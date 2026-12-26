@@ -212,6 +212,21 @@ def test_the_map_sparkcad_tests_its_stamp_with_is_still_the_one_made_here(tmp_pa
     assert os.path.getsize(os.path.join(DATA, name + '.pdf')) > 10000
 
 
+def test_the_strip_and_the_list_show_the_approved_letter_only(monkeypatch):
+    """sparkCAD's answers name the coming letter of an open change."""
+    from srdp_lifecycle import strip, vault_client
+    files = [{'file_name': 'P.srdrawing', 'stored': True, 'sha256': 'a' * 64, 'path': 'x'}]
+    new = {'vault_id': 'PRT-0001', 'rev': 'A', 'working': {'files': files}, 'released': None, 'checked_out_by_me': True}
+    change = dict(new, vault_id='PRT-0002', rev='B', released={'rev': 'A', 'files': files})
+    done = dict(change, vault_id='PRT-0003', working=None, checked_out_by_me=False, released={'rev': 'B', 'files': files})
+    vault = vault_client.HttpVault('http://vault.test')
+    monkeypatch.setattr(vault, '_rpc', lambda name, args: [new, change, done])
+    assert [(i['number'], i['rev']) for i in vault.items()] == [('PRT-0001', ''), ('PRT-0002', 'A'), ('PRT-0003', 'B')]
+    cards = [strip.card(i['vault_id'], i) for i in (new, change, done)]
+    assert [(c['rev'], c['state']['text']) for c in cards] == [
+        ('', 'Change open, not released yet'), ('A', 'Change open on Rev A'), ('B', 'Released Rev B')]
+
+
 if __name__ == '__main__':
     for _name, _doc in (('rev-AA-two-sheets', _change('AA')), ('rev-B', _first_change())):
         _doc = revmarks.vault_copy(dict(_doc, draft=None))

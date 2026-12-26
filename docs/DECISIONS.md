@@ -1173,6 +1173,8 @@ ADR-311; ADR-211 by ADR-213.
   - That holds once sparkCAD says it can (`stampsRevLetters` in the answer every save reads before it writes anything). One that does not say so gets the letters printed as before: it would approve a drawing with no letter.
   - Which rev is open goes by sparkCAD's word on the last released one, so a row that a script wrote counts too.
   - The editor's page does not print from a browser; it says to click PDF.
+  - The sparkCAD strip in Fusion and the list of Open from vault show the approved rev only, none for a part never approved: sparkCAD's answers can name the coming letter. The Save to vault window calls its letter
+    "Rev once approved".
 - Looked at and clean: file names, the parts list, SR Export, SR BOM and SR Fastener carry no rev letter.
 - Rejected: a letter in brackets or gray (still a letter); leaving the row or the triangle out (the approver has to see what changed).
 - handbuilt-cad: its DRAWING-RULES 1 and 33 print the letter before approval; the new wording went to the HB project on 2026-12-26.

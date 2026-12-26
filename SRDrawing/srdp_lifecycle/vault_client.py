@@ -146,6 +146,13 @@ def shown(item):
     return item.get(which) or {}
 
 
+def approved_rev(item):
+    """The rev letter to show for an item: the one sparkCAD approved last, '' when it never was (ADR-352). The item's own 'rev' can be
+    the coming letter of an open change."""
+    there = (item or {}).get('released') or {}
+    return str(there.get('rev') or ('' if not there or item.get('working') else item.get('rev')) or '')
+
+
 def _check_request(kind, count):
     if kind not in KINDS:
         raise VaultError('unknown kind %r (vault kinds: %s)' % (kind, ', '.join(KINDS)))
@@ -662,7 +669,7 @@ class HttpVault(object):
             return None
         for f in (item.get('released') or {}).get('files') or []:
             if (f.get('file_name') or '').lower() == '%s.step' % part_number.lower() and f.get('stored'):
-                return {'rev': str(item.get('rev') or ''), 'path': f['path'], 'sha256': f.get('sha256')}
+                return {'rev': approved_rev(item) or str(item.get('rev') or ''), 'path': f['path'], 'sha256': f.get('sha256')}
         return None
 
     def released_drawing(self, part_number):
@@ -705,7 +712,7 @@ class HttpVault(object):
 
     def items(self):
         """The items Open from vault can pick from (ADR-185): [{'number', 'description', 'rev', 'drawing', 'mine', 'held_by',
-        'change'}], by number. Items with an editable drawing or a model; obsolete ones are left out. drawing: it has an editable
+        'change'}], by number. rev: the approved one. Items with an editable drawing or a model; obsolete ones are left out. drawing: it has an editable
         drawing. held_by as in find_drawing. change: a change is open. Reads only: nothing is checked out."""
         answer = self._rpc('scad_bundles', {'p_query': ''})
         if not isinstance(answer, list):
@@ -715,7 +722,7 @@ class HttpVault(object):
             drawing = bool(_editable(shown(item)))
             if not item.get('vault_id') or item.get('obsolete') or not (drawing or _has_model(shown(item))):
                 continue
-            out.append({'number': item['vault_id'], 'rev': item.get('rev') or '', 'drawing': drawing,
+            out.append({'number': item['vault_id'], 'rev': approved_rev(item), 'drawing': drawing,
                         'description': item.get('description') or '',
                         'mine': bool(item.get('checked_out_by_me')), 'change': item.get('working') is not None,
                         'held_by': '' if item.get('checked_out_by_me') else item.get('checked_out_by_name') or ''})
