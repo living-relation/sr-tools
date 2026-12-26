@@ -10,6 +10,8 @@ const LOOK: Vec3 = [1, -1, 0.85];
 const CELLS = 110;
 /** How much of the smaller piece another may cover. */
 const COVERED = 0.05;
+/** Cells left free round a piece that has to go further, for its balloon's line. */
+const ROOM = 5;
 const REACH = 1.6; // the longest extra way, in model sizes
 const AXES: Vec3[] = [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1]];
 
@@ -59,6 +61,16 @@ function outline(p: CadModel['parts'][number], cell: number): Shape {
   return { x, y, w, h, on, area: on.reduce((s, o) => s + o, 0) };
 }
 
+/** The same outline with `ROOM` round it. */
+function wider(s: Shape): Shape {
+  const [w, h] = [s.w + 2 * ROOM, s.h + 2 * ROOM];
+  const on = new Uint8Array(w * h);
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.on[y * s.w + x]) {
+    for (let r = 0; r <= 2 * ROOM; r++) on.fill(1, (y + r) * w + x, (y + r) * w + x + 2 * ROOM + 1);
+  }
+  return { x: s.x - ROOM, y: s.y - ROOM, w, h, on, area: s.area };
+}
+
 function covered(a: Shape, da: readonly number[], b: Shape, db: readonly number[]): number {
   const [ax, ay, bx, by] = [a.x + da[0]!, a.y + da[1]!, b.x + db[0]!, b.y + db[1]!];
   let n = 0;
@@ -102,8 +114,7 @@ export function clearOnPaper(model: CadModel, listed: CadModel, own: (id: string
     }
     return [x1 - x0, y1 - y0] as const;
   };
-  const clear = (id: string, d: Vec3) => {
-    const mine = shapes.get(id)!;
+  const clear = (id: string, d: Vec3, mine: Shape = shapes.get(id)!) => {
     const here = flat(d);
     for (const [other, s] of shapes) if (other !== id && s.area >= mine.area && covered(mine, here, s, flat(at(other))) > COVERED) return false;
     return true;
@@ -113,6 +124,7 @@ export function clearOnPaper(model: CadModel, listed: CadModel, own: (id: string
     const steps = out.get(id)!;
     const end = at(id);
     if (clear(id, end)) continue;
+    const roomy = wider(shapes.get(id)!);
     const mine = boxes.get(id)!.map((b) => moved(b, end));
     const rest = [...boxes].filter(([o]) => o !== id).flatMap(([o, bs]) => bs.map((b) => moved(b, at(o)))).filter((b) => !mine.some((m) => meet(m, b, cell / 10)));
     const last = unit(steps[steps.length - 1]!);
@@ -125,7 +137,7 @@ export function clearOnPaper(model: CadModel, listed: CadModel, own: (id: string
         const d: Vec3 = [axis[0] * k * size, axis[1] * k * size, axis[2] * k * size];
         if (mine.some((m) => rest.some((b) => meet(swept(m, d), b, cell / 10)))) break;
         const to: Vec3 = [end[0] + d[0], end[1] + d[1], end[2] + d[2]];
-        if (!clear(id, to)) continue;
+        if (!clear(id, to, roomy)) continue;
         const [fw, fh] = frame(id, to);
         const cost = k * 0.5 + 2 * (Math.max(fw / w, 1) * Math.max(fh / h, 1) - 1) + (along > 0.9 ? 0 : 0.1);
         if (!best || cost < best.cost) {

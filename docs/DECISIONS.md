@@ -1161,7 +1161,7 @@ ADR-311; ADR-211 by ADR-213.
 - Tests: `tests/test_parts_list_up.py`.
 - Reopen if: no saved drawing with the old order is left; then that code goes.
 
-## ADR-348: An exploded view moves the rows of the parts list, and nothing inside one (2026-12-26, Daniel; carries out ADR-034, changes ADR-123, ADR-129, ADR-317)
+## ADR-348: An exploded view moves the rows of the parts list, and nothing inside one (2026-12-26, Daniel; HB: rule 25a; carries out ADR-034, changes ADR-123, ADR-129, ADR-317)
 - Context: Daniel: "Drawings with exploded views for the main assembly or the Master as we can call it, should only show exploded views of the sub assemblies and parts as they appear on the bom. Do not explode
   components that are not listed individually on the BOM." And: "We need to find a way to make that enforced." ADR-034 had the rule since 2026-11-23 without a test. Two things broke it. A bought part of
   several solids (a wire duct and its cover, a filter) had each solid moved by itself. And a sub-assembly was planned as loose parts, then given the steps of its largest part, which on a big machine were often none:
@@ -1170,6 +1170,9 @@ ADR-311; ADR-211 by ADR-213.
   - One place says what moves in one piece: `sheet2d/bompieces.py`, from the drawing's parts list and the model's assembly tree. A row is one piece at each place it stands: a sub-assembly with its own screws, a bought
     part with all its solids, a part. The outermost component the list names counts. Equal screws the list counts one by one stay loose.
   - The planner gets each piece as one part, so it cannot take it apart and looks for a way out for the whole. sparkCAD's own planner files stay as they are; `drawing.ts` joins the pieces and gives every solid the steps of its piece.
+  - Then the rows get clear of each other on the paper (`apart.ts`): a piece that stands in front of or behind a larger one, inside the outline of an open frame too, goes further along its last step or takes one more step along
+    an axis, whichever makes the picture grow least and hits nothing. Only in a model where some row has several solids; a piece with no clear place keeps the planner's steps.
+  - As in handbuilt-cad's DRAWING-RULES 25a: screws of one row may go different ways, each screw whole, and each copy of a row gets one dotted line, not one for each part in it.
   - There is no view that takes a row apart any more. "Exploded, every item" stands beside "Exploded" only when the file has groups the list does not name.
   - The 3D explode window shows, picks, moves and hides rows. A click or a drag on any part of a sub-assembly takes all of it, Alt-click too, and its list names the rows. To take a sub-assembly apart the engineer opens its own drawing.
     What the window sends back is put in one piece again before it is kept, in a saved explode state too.

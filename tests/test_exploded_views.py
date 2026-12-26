@@ -509,6 +509,30 @@ def test_two_of_a_sub_assembly_are_two_pieces_also_inside_a_group_the_list_does_
     assert len({json.dumps(steps[p]) for p in ('p0', 'p3', 'p4', 'p5', 'p8')}) == 5
 
 
+def test_a_row_inside_an_open_frame_stands_clear_of_it_on_the_paper(tmp_path):
+    # Daniel 2026-12-26: on the machine's exploded view the drives stood in the middle of the frame (ADR-348)
+    pytest.importorskip('OCP')
+    from sheet2d.project import basis_of
+    rails = [('Rail 1', _box(0, 0, 0, 40, 600, 40)), ('Rail 2', _box(360, 0, 0, 400, 600, 40)), ('Bar 1', _box(40, 0, 0, 360, 40, 40)),
+             ('Bar 2', _box(40, 560, 0, 360, 600, 40)), ('Shelf', _box(40, 280, 0, 360, 320, 40))]
+    drive = [('Plate', _box(180, 285, 40, 220, 315, 46)), ('Motor', _box(190, 290, 46, 210, 310, 90))]
+    plan, whole = _planned(tmp_path, [('Frame', rails), ('Drive', drive)], {'frame', 'drive'})
+    assert len(whole) == 2
+    steps = _steps(plan['all'])
+    still, gone = ('p0', 'p5') if not steps['p0'] else ('p5', 'p0')
+    assert not steps[still] and steps[gone]
+    _toward, right, up = basis_of('trimetric')
+    move = [sum(s[k] for s in steps[gone]) * (1 if gone == 'p5' else -1) for k in range(3)]       # the drive's, seen from the frame
+    flat = lambda q: (sum(a * b for a, b in zip(q, right)), sum(a * b for a, b in zip(q, up)))
+    corners = [flat(q) for q in ((0, 0, 40), (400, 0, 40), (400, 600, 40), (0, 600, 40))]
+    for x in (180, 220):
+        for y in (285, 315):
+            for z in (40, 90):
+                u, v = flat((x + move[0], y + move[1], z + move[2]))
+                turns = [(b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) for a, b in zip(corners, corners[1:] + corners[:1])]
+                assert min(turns) < 0 < max(turns), (x, y, z)       # outside the frame's outline
+
+
 def test_the_outermost_row_of_the_list_is_the_piece():
     from sheet2d.bompieces import pieces
     frame, rail, second, group = ['a', 'Frame v3:1'], ['b', 'Rail set:1'], ['c', 'Frame:2'], ['g', 'Group:1']
