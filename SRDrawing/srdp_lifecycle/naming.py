@@ -38,7 +38,7 @@ def _clean(text):
     if parsed:
         text = parsed['desc']
     text = re.split(r'[|;:/\\<>"?*\n(\[]', text)[0]
-    text = part_numbers.DATE_RE.sub(' ', text)
+    text = part_numbers.REV_RE.sub(' ', part_numbers.DATE_RE.sub(' ', text))
     for _words, rx in PROCESS_WORDS:
         text = rx.sub(' ', text)
     for _process, _name, rx in PRINT_MATERIALS:

@@ -1160,3 +1160,17 @@ ADR-311; ADR-211 by ADR-213.
 - Not taken over: the title of a later table stays `BILL OF MATERIALS (CONT.)`; handbuilt-cad names the sheet it comes from.
 - Tests: `tests/test_parts_list_up.py`.
 - Reopen if: no saved drawing with the old order is left; then that code goes.
+
+## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
+- Context: a released laser cut part was changed to milled, and a milled one to laser cut. sparkCAD refused it, as ADR-335 has it, but only at the last save. Until then SR Drawing said "this is Rev C: click New rev", so the
+  engineer drew a rev and its marker for nothing.
+- Decision:
+  - SR Drawing compares how the released drawing and this one say the part is made. When one needs a cut file and the other does not, Checks, New rev and the first Save to vault say that it is another part and needs its
+    own part number. No rev is drawn first.
+  - It reads the words on the two drawings only, not the released files. sparkCAD holds the rule and still decides. When one of the two drawings does not say how the part is made, SR Drawing says nothing.
+  - Another machine that needs the same files (laser to waterjet, milled to turned) stays a rev of the same part (ADR-319).
+- Replaces: the last line of ADR-335, "Rejected: a check of the released files in SR Drawing too". That line was Claude Code's own design choice, not Daniel's words (his are in ADR-334), and the rest of ADR-335 stands.
+- Rejected: leaving it to sparkCAD alone: right in the end, too late for the engineer.
+- HB: not a drawing rule.
+- Tests: `tests/test_rev_letter_rule.py`.
+- Reopen if: sparkCAD answers this at a Rebuild; then its words are enough.

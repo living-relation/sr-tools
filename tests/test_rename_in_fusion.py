@@ -43,6 +43,12 @@ def test_only_names_that_can_be_fixed_here_are_offered():
         [('a', 'poop', 'PRT-0034', '')]
 
 
+@pytest.mark.parametrize('name', ['PRT-0711 PLATE, MOTOR Rev B.01', 'PRT-0711 PLATE, MOTOR Rev B.01 (1)', 'Motor plate Rev B', 'Motor plate_revB.01',
+                                  'Motor plate Rev. AA.12 v3'])
+def test_a_rev_in_the_file_name_is_no_part_of_the_description(name):
+    assert naming.describe(name) == 'PLATE, MOTOR'
+
+
 def test_parts_told_apart_only_by_a_number_keep_it():
     def offered(*names, **kw):
         recs = [_rec(id=str(i), name=n, part_number='PRT-%04d' % (40 + i), **kw) for i, n in enumerate(names)]

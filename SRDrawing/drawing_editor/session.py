@@ -1057,6 +1057,9 @@ class Session(object):
             self._ask_rev(client, flow.released_model(self.work, client))
         except vault_client.VaultError as e:
             return '', 'No new rev: %s. Click New rev again.' % e, []
+        other = self._made_another_way()
+        if other:
+            return '', 'No new rev: %s.' % other, []
         need = self._rev_need()
         if need is None:
             return '', '', []
@@ -1144,6 +1147,25 @@ class Session(object):
                 'letter': rev['drawingLetter'] if theirs else
                 ((rev or {}).get('nextLetter') or next_letter(base_letter(last))) if needed else base_letter(last)}
 
+    def _made_another_way(self):
+        """Why this can't be a rev of the released part, or '': how a part is made sets its files for good, so one made another way is
+        another part (ADR-335). sparkCAD holds that rule and refuses the save; said here before a rev is drawn for nothing."""
+        from sheet2d.model import process_text
+        from srdp_lifecycle import flow, shopfiles
+        there = self.released
+        if self._kind() != 'PRT' or not there or there['drawing'] is None or there['number'] != flow.item_number(self.work):
+            return ''
+        ways = []
+        for doc in (there['drawing'], DrawingDocument.from_dict(self.doc)):
+            text, metal = process_text(doc)[0], bool((doc.properties or {}).get('sheet_metal'))
+            if not (text or metal):
+                return ''           # nobody said it on one of the two
+            ways.append(shopfiles.needs_cut_file(text or '', metal))
+        if ways[0] == ways[1]:
+            return ''
+        return 'Rev %s was made %s and this one is made %s, so it is another part: give it its own part number' % (
+            (there['rev'],) + tuple('from a cut file' if cut else 'without a cut file' for cut in ways))
+
     def _look_at_rev(self):
         """Ask sparkCAD after a Rebuild, so Checks says at once that the change needs a new rev letter."""
         from srdp_lifecycle import flow, vault_client
@@ -1162,6 +1184,9 @@ class Session(object):
     def rev_problem(self):
         """One line when the revision table does not end with the letter this change is, or '' (ADR-318, ADR-319)."""
         from sheet2d.revmarks import open_letter
+        other = self._made_another_way()
+        if other:
+            return other
         need, newest = self._rev_need(), self._newest_letter()
         if need is None or newest in ('', need['letter']):
             return ''
@@ -1806,6 +1831,9 @@ class Session(object):
                 self._ask_rev(client, was)
             except vault_client.VaultError as e:
                 raise ValueError('Not saved to the vault: %s. Save again.' % e)
+            other = self._made_another_way()
+            if other:
+                raise ValueError('Not saved to the vault: %s.' % other)
             need = self._rev_need()
             if need and need['ask'] and self._newest_letter() == need['last'].partition('.')[0]:
                 return {'vault': {'uploaded': False, 'ask_words': need['ask'],

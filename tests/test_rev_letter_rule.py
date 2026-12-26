@@ -267,3 +267,24 @@ def test_a_drawing_with_another_number_is_not_sent(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='the title block says PRT-0999, but this is '):
         _save(ses)
     assert not sent
+
+
+@pytest.mark.parametrize('was, now', [('PROCESS: LASER CUT', 'PROCESS: CNC MILLED'), ('PROCESS: CNC MILLED', 'PROCESS: LASER CUT')])
+def test_a_part_made_another_way_is_told_before_a_rev_is_drawn(tmp_path, monkeypatch, was, now):
+    """Look 20: sparkCAD's no came at the last save only, after New rev and a rev marker for nothing (ADR-335)."""
+    ses, _asked_, _say = _asked(tmp_path, monkeypatch, _says(needsLetter=True, drawingLetter='B', changes='the process'))
+    monkeypatch.setattr(Session, '_kind', lambda self: 'PRT')       # the test's own item is an assembly
+    ses.command('set_process', {'text': was})
+    release(ses.vault_client, flow.item_number(ses.work), ses.doc)
+    ses._look_at_rev()
+    assert 'another part' not in ses.rev_problem()          # still made the same way
+    ses.command('set_process', {'text': now})
+    ses._look_at_rev()
+    line = 'is another part: give it its own part number'
+    assert line in ses.rev_problem() and any(line.replace(': ', '; ') in t for t in ses.part_checks())
+    info = ses.command('new_rev_info', {})
+    assert info['blocked'] and line in info['reason']
+    with pytest.raises(ValueError, match=line):
+        ses.command('save_to_vault', {'wanted': ['drawing_pdf']})
+    ses.command('set_process', {'text': was.replace('CNC MILLED', 'CNC TURNED').replace('LASER', 'WATERJET')})
+    assert 'another part' not in ses.rev_problem()          # another machine, the same files
