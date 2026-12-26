@@ -16,18 +16,10 @@ from sheet2d.model import DrawingDocument
 from sheet2d.pdf import MM, write_pdf
 from sheet2d.sample import build_sample
 from sheet2d.stampmap import stamp_map
+from rev_letter_samples import DATA, _change, _first_change
 from test_rev_letter_rule import MATERIAL, _asked, _says
 
 WRITTEN = {}
-DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'rev-letters')
-
-
-def _change(letter=None, sheets=('s1', 's2')):
-    """The sample (approved to Rev C) with an open change, one triangle on each of these sheets."""
-    doc = execute(build_sample(), 'new_rev', dict({'by': 'DG', 'desc': 'HOLE TO 9'}, **({'rev': letter} if letter else {})))['document']
-    for sheet in sheets:
-        doc = execute(doc, 'place_rev_mark', {'sheet': sheet, 'x': 60, 'y': 60})['document']
-    return doc
 
 
 @pytest.fixture(autouse=True)
@@ -41,17 +33,6 @@ def sheets_written(monkeypatch):
 def _words(pdf):
     """[(page, text, x, y)] of every text in the PDF, y up from the bottom, in points."""
     return [(n, it[3], it[1] * MM, it[2] * MM) for n, sheet in enumerate(WRITTEN[str(pdf)], 1) for it in sheet.items if it[0] == 'tx' and it[3]]
-
-
-def _first_change():
-    """The sample as if only Rev A was approved, with Rev B open and one triangle on sheet 1."""
-    doc = build_sample()
-    doc['revlog'] = [r for r in doc['revlog'] if r['rev'] == 'A']
-    doc['properties']['rev'] = 'A'
-    for sheet in doc['sheets']:
-        sheet['elements'] = [e for e in sheet['elements'] if e['type'] != 'rev_mark']
-    doc = execute(doc, 'new_rev', {'by': 'DG', 'desc': 'HOLE TO 9'})['document']
-    return execute(doc, 'place_rev_mark', {'sheet': 's1', 'x': 160, 'y': 185})['document']
 
 
 def _in(words, page, box):
@@ -205,7 +186,7 @@ def test_the_editor_page_itself_does_not_print():
 @pytest.mark.parametrize('name, doc', [('rev-AA-two-sheets', lambda: _change('AA')), ('rev-B', _first_change)])
 def test_the_map_sparkcad_tests_its_stamp_with_is_still_the_one_made_here(tmp_path, name, doc):
     """tests/data/rev-letters: two made-up PDFs and their maps. sparkCAD's own tests fill in the same two, so a change here goes there
-    too. `python tests/test_no_letter_before_approval.py` makes them again."""
+    too. `python tests/rev_letter_samples.py` makes them again."""
     made = revmarks.vault_copy(dict(doc(), draft=None))
     with open(os.path.join(DATA, name + '.stamp-map.json'), encoding='utf-8') as f:
         assert json.load(f) == stamp_map(DrawingDocument.from_dict(made))
@@ -225,11 +206,3 @@ def test_the_strip_and_the_list_show_the_approved_letter_only(monkeypatch):
     cards = [strip.card(i['vault_id'], i) for i in (new, change, done)]
     assert [(c['rev'], c['state']['text']) for c in cards] == [
         ('', 'Change open, not released yet'), ('A', 'Change open on Rev A'), ('B', 'Released Rev B')]
-
-
-if __name__ == '__main__':
-    for _name, _doc in (('rev-AA-two-sheets', _change('AA')), ('rev-B', _first_change())):
-        _doc = revmarks.vault_copy(dict(_doc, draft=None))
-        exports.export_pdf(_doc, os.path.join(DATA, _name + '.pdf'))
-        with open(os.path.join(DATA, _name + '.stamp-map.json'), 'w', encoding='utf-8', newline='\n') as _f:
-            json.dump(stamp_map(DrawingDocument.from_dict(_doc)), _f, indent=1)

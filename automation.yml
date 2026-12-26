@@ -40,7 +40,7 @@ automations:
     run_cmd: python3 tools/release/server_lock.py
     owner: claude
   - id: rev-letter-samples      # made-up drawings sparkCAD tests its approval stamp with (ADR-352)
-    script: tests/test_no_letter_before_approval.py
+    script: tests/rev_letter_samples.py
     helpers: []
     trigger: manual
     reads: ["SRDrawing/sheet2d/stampmap.py"]
@@ -48,7 +48,7 @@ automations:
     committed: yes
     auto_commit: false
     enabled: true
-    run_cmd: PYTHONPATH=SRDrawing:tests python3 tests/test_no_letter_before_approval.py
+    run_cmd: python3 tests/rev_letter_samples.py
     owner: claude
   - id: state-check
     script: .github/workflows/state-check.yml
