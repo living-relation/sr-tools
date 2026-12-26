@@ -11,7 +11,7 @@ side is vault_strip.py, the page is strip_page/strip.html.
 import datetime
 
 from .part_numbers import is_vault_number, parse_name
-from .vault_client import approved_rev, shown
+from .vault_client import shown
 
 DOCS_SHOWN = 6          # linked documents listed before "+ n more"
 PARTS_SHOWN = 4         # parts someone else has, listed before "+ n more"
@@ -41,11 +41,11 @@ def when(stamp, zone=None):
 def _state(item):
     """(words, tone) of the item's state. tone: ok (released), work (a change is open), off (obsolete), new."""
     released = item.get('released') or {}
-    rev = approved_rev(item)
+    rev = str(item.get('rev') or released.get('rev') or '')
     if item.get('obsolete'):
         return 'Obsolete', 'off'
     if item.get('working') or (item.get('checked_out_by') and not released):
-        return ('Change open on Rev %s' % rev if rev else 'Change open' if released else 'Change open, not released yet'), 'work'
+        return ('Change open on Rev %s' % rev if released and rev else 'Change open, not released yet'), 'work'
     if released:
         return ('Released Rev %s' % rev if rev else 'Released'), 'ok'
     return 'Not released yet', 'new'
@@ -127,7 +127,7 @@ def card(number, item, url='', subject='Open model', parts=None, zone=None, aske
         return out
     words, tone = _state(item)
     names, more, version = _documents(item)
-    out.update(rev=approved_rev(item), description=str(item.get('description') or ''), state={'text': words, 'tone': tone}, lock=_lock(item, zone),
+    out.update(rev=str(item.get('rev') or ''), description=str(item.get('description') or ''), state={'text': words, 'tone': tone}, lock=_lock(item, zone),
                fields=[[label, str(item.get(key) or '')] for label, key in FIELDS], last=_last(item, zone),
                documents={'names': names, 'more': more, 'of': version}, action=action(item, engineer))
     return out

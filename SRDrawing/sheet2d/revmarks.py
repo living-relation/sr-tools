@@ -350,7 +350,7 @@ def vault_copy(doc_dict):
 
 
 def print_copy(doc):
-    """The drawing as a PDF prints it (Daniel 2026-12-26, ADR-352: "A file which hasn't been approved may not have a revision
+    """The drawing as a PDF prints it and the editor shows it (Daniel 2026-12-26, ADR-352: "A file which hasn't been approved may not have a revision
     letter stamped on it. Period."). The letter of a rev that is not approved is left out of its row, with the draft date, and of its
     triangles, and the REV box is blank on a draft and on a rev not approved. The drawing itself keeps its letters."""
     out = copy.copy(doc)

@@ -193,16 +193,18 @@ def test_the_map_sparkcad_tests_its_stamp_with_is_still_the_one_made_here(tmp_pa
     assert os.path.getsize(os.path.join(DATA, name + '.pdf')) > 10000
 
 
-def test_the_strip_and_the_list_show_the_approved_letter_only(monkeypatch):
-    """sparkCAD's answers name the coming letter of an open change."""
-    from srdp_lifecycle import strip, vault_client
-    files = [{'file_name': 'P.srdrawing', 'stored': True, 'sha256': 'a' * 64, 'path': 'x'}]
-    new = {'vault_id': 'PRT-0001', 'rev': 'A', 'working': {'files': files}, 'released': None, 'checked_out_by_me': True}
-    change = dict(new, vault_id='PRT-0002', rev='B', released={'rev': 'A', 'files': files})
-    done = dict(change, vault_id='PRT-0003', working=None, checked_out_by_me=False, released={'rev': 'B', 'files': files})
-    vault = vault_client.HttpVault('http://vault.test')
-    monkeypatch.setattr(vault, '_rpc', lambda name, args: [new, change, done])
-    assert [(i['number'], i['rev']) for i in vault.items()] == [('PRT-0001', ''), ('PRT-0002', 'A'), ('PRT-0003', 'B')]
-    cards = [strip.card(i['vault_id'], i) for i in (new, change, done)]
-    assert [(c['rev'], c['state']['text']) for c in cards] == [
-        ('', 'Change open, not released yet'), ('A', 'Change open on Rev A'), ('B', 'Released Rev B')]
+def test_the_words_about_an_open_version_name_no_letter():
+    """sparkCAD's answer about the version of an open change has the coming letter in it."""
+    from srdp_lifecycle.checkout import look_only, version_words
+    seen = {'number': 'PRT-0001', 'which': 'working', 'rev': 'B', 'held_by': '', 'change_open': True}
+    assert version_words(seen) == 'under change, last checked-in version' and 'Rev' not in look_only(seen)
+    assert version_words(dict(seen, which='released', rev='A')) == 'Rev A, released'
+
+
+def test_the_editor_shows_the_sheet_as_it_prints():
+    from sheet2d.scene import build_scene
+    svg = build_scene(_change('AA'), 's1')
+    assert '>AA<' not in svg['svg'] and '>HOLE TO 9<' in svg['svg'] and '>C<' in svg['svg']
+    assert svg['revisions']['open'] == 'AA' and 'AA' in [m['rev'] for m in svg['revisions']['marks']]        # the panel names it
+    approved = execute(_change('AA'), 'approve_rev', {'rev': 'AA', 'date': '2026-12-20'})['document']
+    assert build_scene(dict(approved, draft=None), 's1')['svg'].count('>AA<') == 3

@@ -1167,14 +1167,14 @@ ADR-311; ADR-211 by ADR-213.
   changed feature. The editor's own check print had it in REV too, and so had the editor's page when printed from a browser.
 - Decision:
   - The one place that makes PDFs leaves the letter out for every PDF: in the open rev's row (with New Rev's date), in its triangles on every sheet, and in REV while the drawing is a draft. The row's words and initials
-    and the empty triangle, as big as with its letter, stay. Letters of approved revs stay. The drawing file and the screen keep the letter, so the engineer sees which rev a triangle belongs to.
+    and the empty triangle, as big as with its letter, stay. Letters of approved revs stay. The sheet in the editor shows
+    the same, as it shows what prints. Only one rev can be open, so an empty triangle is that one's; the revision list beside the sheet and a click on the triangle name it. The drawing file keeps the letter.
   - Save to vault tells sparkCAD where each letter was left out (`rev_letters` in the stamp map, handover-schema.md). sparkCAD writes them in at approval, and approves nothing when one can't be filled in or is not
     the letter being approved.
   - That holds once sparkCAD says it can (`stampsRevLetters` in the answer every save reads before it writes anything). One that does not say so gets the letters printed as before: it would approve a drawing with no letter.
   - Which rev is open goes by sparkCAD's word on the last released one, so a row that a script wrote counts too.
   - The editor's page does not print from a browser; it says to click PDF.
-  - The sparkCAD strip in Fusion and the list of Open from vault show the approved rev only, none for a part never approved: sparkCAD's answers can name the coming letter. The Save to vault window calls its letter
-    "Rev once approved".
+  - The Save to vault window calls its letter "Rev once approved". The sparkCAD strip, the list of Open from vault and the view only words show the approved rev only, none for a part never approved.
 - Looked at and clean: file names, the parts list, SR Export, SR BOM and SR Fastener carry no rev letter.
 - Rejected: a letter in brackets or gray (still a letter); leaving the row or the triangle out (the approver has to see what changed).
 - handbuilt-cad: its DRAWING-RULES 1 and 33 print the letter before approval; the new wording went to the HB project on 2026-12-26.
