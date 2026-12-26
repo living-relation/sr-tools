@@ -1753,7 +1753,8 @@ class Session(object):
         if stops:       # Daniel 2026-12-23: no part goes to the vault without a number (ADR-227)
             raise ValueError('Not saved to the vault: %s.' % '; '.join(stops))
         client = self._save_client(a)
-        refused = self._not_checked_out(client, flow.item_number(self.work))
+        state = {}
+        refused = self._not_checked_out(client, flow.item_number(self.work), state)
         if refused:
             return {'vault': refused}
         from sheet2d.annotate import tol_units_mismatch
@@ -1812,7 +1813,9 @@ class Session(object):
                                   'message': 'Not saved to the vault: %s.' % self.rev_problem()}}
         self._first_rev()
         self._drawn_by()
-        from sheet2d.revmarks import missing
+        from sheet2d.revmarks import missing, open_after
+        if self.rev_said is not None:       # sparkCAD's word on what is approved, never the row's own (ADR-352)
+            self.doc = open_after(self.doc, self.rev_said.get('releasedRev') or '')
         gaps = missing(DrawingDocument.from_dict(self.doc))
         if gaps:
             # ADR-148 (Daniel 2026-12-15): a drawing never goes to the vault with a rev that has no rev marker.
@@ -1846,6 +1849,9 @@ class Session(object):
         # sparkCAD shows Draft or Approved and the release stamp fills REV and APPROVED BY, so a released PDF must
         # not say draft. The .srdrawing keeps its draft number; the PDF and its stamp map are made without it.
         # ADR-148: a rev-log date still New Rev's draft date prints blank; sparkCAD stamps the approval date there.
+        # ADR-352: so does the letter of a rev that is not approved, once sparkCAD says it writes it in. One that does not would
+        # approve a drawing with no letter.
+        printed = state.get('stampsRevLetters') is not True
         from sheet2d.bomlink import typed_beside, typed_mfr
         from sheet2d.revmarks import vault_copy
         vault_doc = vault_copy(dict(self.doc, draft=None))
@@ -1854,7 +1860,8 @@ class Session(object):
         step = work.get('step')         # without one flow.save_to_vault says so and sends nothing
         files['drawing_pdf'] = exports.export_pdf(vault_doc, self._beside('.pdf'), {
             'Title': item, 'Subject': 'Made from STEP SHA-256 %s' % vault_client.sha256_file(step) if step else '',
-            'Keywords': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')})['path']
+            'Keywords': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')},
+            open_letters=printed)['path']
         self.exports['pdf'] = files['drawing_pdf']
         if 'parts_list' in wanted:
             files['parts_list'] = exports.write_parts_list(vault_doc, self._beside('.parts-list.csv'))['path']
@@ -1863,7 +1870,7 @@ class Session(object):
         try:
             res = flow.save_to_vault(work, files, wanted, attachments, out_root, client,
                                      part_type=self._part_type(), shop_files=shop and shop['answer'], stamp_map=stampmap.stamp_map(
-                                         DrawingDocument.from_dict(vault_doc)), typed_numbers=typed_mfr(d),
+                                         DrawingDocument.from_dict(vault_doc), printed), typed_numbers=typed_mfr(d),
                                      typed_beside=typed_beside(d), letter=letter)
         except vault_client.VaultUnavailable as e:
             self._session_gone(e)
@@ -1879,12 +1886,12 @@ class Session(object):
             out.update(self._open_in_sparkcad(client, (res.get('handover') or {}).get('part_number')))
         return {'vault': out}
 
-    def _not_checked_out(self, client, number):
+    def _not_checked_out(self, client, number, seen=None):
         """The answer when this item is not the engineer's to change (ADR-202), None when it is. Asked before anything is
-        written: a refused save leaves the drawing as it was."""
+        written: a refused save leaves the drawing as it was. seen: a dict that takes sparkCAD's whole answer."""
         from srdp_lifecycle import flow, vault_client
         try:
-            problem = flow.checkout_problem(client, number)
+            problem = flow.checkout_problem(client, number, seen=seen)
         except vault_client.VaultUnavailable as e:
             self._session_gone(e)
             raise ValueError('Not saved to the vault: %s' % e)

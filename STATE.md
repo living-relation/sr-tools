@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: af937a2
-Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); parts list reads down (346)
+Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file (344); parts list reads down (346); no rev letter before approval (352)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -24,7 +24,7 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
-- Latest_ADR: ADR-346 (the parts list reads down on every sheet), ADR-345 (balloons make room), ADR-344 (a typed number that another file has)
+- Latest_ADR: ADR-352 (no rev letter in a PDF before approval), ADR-346 (the parts list reads down on every sheet), ADR-345 (balloons make room)
 - Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8

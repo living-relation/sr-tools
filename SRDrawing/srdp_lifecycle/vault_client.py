@@ -608,7 +608,8 @@ class HttpVault(object):
         """Who may change this item now (ADR-202): {'known', 'rev', 'released', 'obsolete', 'change_open', 'mine',
         'held_by', 'fusion_file'}. known: sparkCAD has the item. mine: a change is open and checked out to the signed-in
         engineer. held_by: the other person who has it checked out, else ''. fusion_file: the Fusion file its last save
-        came from, '' when not known. Reads only."""
+        came from, '' when not known. 'stampsRevLetters': true when it can write a rev letter into the PDF at approval (ADR-352); an older
+        one does not say so. Reads only."""
         try:
             answer = self._rpc('scad_checkout_state', {'p_part_number': (part_number or '').strip().upper()})
             if not isinstance(answer, dict) or 'mine' not in answer:

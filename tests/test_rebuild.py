@@ -263,7 +263,7 @@ def test_a_description_or_material_changed_in_fusion_reaches_the_drawing_and_the
     assert ses.doc['properties']['title'] == 'PLATE, TEXT, Y13' and ses.command('rebuild')['said'] == 'Nothing changed in the model.'
     # a drawing that still says something else is stopped
     ses.vault_client = FakeVault(str(tmp_path / 'fv'))
-    monkeypatch.setattr(type(ses), '_not_checked_out', lambda self, client, number: None)
+    monkeypatch.setattr(type(ses), '_not_checked_out', lambda self, client, number, *a: None)
     ses.doc['properties']['title'] = 'PLATE, TEXT, Y5'
     with pytest.raises(ValueError, match='the description is PLATE, TEXT, Y5, but the model says PLATE, TEXT, Y13. Click Rebuild'):
         ses.command('save_to_vault', {'wanted': ['drawing_pdf']})

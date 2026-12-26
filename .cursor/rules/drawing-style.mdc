@@ -17,7 +17,7 @@ answer. Name a standard only for text you read. Where a source differs, these ru
 - Size B, 11x17 in landscape (431.8 x 279.4 mm). Double border, 8 x 4 zone grid (8..1 across, D..A down).
 - Title block bottom right: the company row (logo or name, no PROJECT box: ADR-149), DESCRIPTION, PART / DWG NO., REV, MATERIAL (`SEE BOM` on an assembly),
   SCALE (the sheet scale), UNITS (the model's, ADR-143), SIZE `B (11x17)`, SHEET `n OF N`, DATE (yyyy-mm-dd, the approval date), DRAWN, SOURCE (the STEP
-  name), projection symbol (third angle unless the drawing is first angle). Every field filled on a released sheet. REV equals the newest rev-log row (ADR-011).
+  name), projection symbol (third angle unless the drawing is first angle). Every field filled on a released sheet. REV equals the newest approved rev-log row (ADR-011, ADR-352).
 - DRAWN and BY are a person's initials from the drawing-initials setting, never an agent or tool name. DRAWN
   is filled when the drawing is made; REV, APPROVED BY and DATE stay blank until the vault stamps them at approval, and no
   drawn date prints anywhere (ADR-306);
@@ -26,7 +26,7 @@ answer. Name a standard only for text you read. Where a source differs, these ru
   Sheet 2 and on: one thin strip (ADR-155: company, number, REV, SIZE, SCALE, UNITS, SHEET, "see sheet 1" for the
   tolerances and notes), no rev table, no tolerance block. Add a sheet only when it carries content.
 - Rev-log rows come only from New Rev in the editor (letter, date, initials filled automatically; description free
-  text). Rev markers: triangle with the rev letter, placed with the rev-marker tool New Rev turns on. Never fill the
+  text). A PDF never shows the letter of a rev that is not approved: its row, its triangles and REV print without it (ADR-352). Rev markers: triangle with the rev letter, placed with the rev-marker tool New Rev turns on. Never fill the
   rev log from the vault's history (ADR-098).
 - No missing rev markers (ADR-148): every rev after A has at least one, old ones stay, each follows what it marks and
   touches no line, text, block or border; Save to vault refuses a drawing with one missing. The row's date is a draft
@@ -98,8 +98,8 @@ answer. Name a standard only for text you read. Where a source differs, these ru
   one size typed two ways each print their own. An angle prints up to 2 decimals when that is exact, else the nearest whole degree; a bend radius that is not exact 3 places in inches, 2 in mm. SR Drawing adds
   no decimals and no tolerance of its own; the engineer can add zeros to any one size, never take one away or change a digit, and an agent only when
   asked (ADR-326). Only a bend's allowance and deduction, worked out here, get one more. On an inch weldment a weld size, a root gap and a stock size keep 3.
-- An assembly's BOM sits on top of the title block as a parts list (header at the bottom, item 1 above it, growing up) and
-  stops 25 mm under the rev log; the views keep clear of it (ADR-221).
+- An assembly's BOM sits on top of the title block as a parts list (header on top, item 1 under it, `BOM CONTINUED ON SHEET n` under
+  the last row, ADR-346) and stops 25 mm under the rev log; the views keep clear of it (ADR-221).
 - An exploded view has no `EXPLODED VIEW` caption; only a name the engineer typed prints. A long MATERIAL breaks onto two
   lines before it shrinks. Checks lists a flat face with no size and part-drawing text that names a wire or mating part (ADR-222).
 - One dimensioning method per drawing: a part's overall sizes are the far ordinate lines of its Dimensions sheet, not plain

@@ -143,11 +143,15 @@ def item_number(work):
     return ((work.get('handover') or {}).get('part_number') or records[0].get('part_number') or '').strip()
 
 
-def checkout_problem(client, number, again='save again'):
-    """Why sparkCAD will not take a change to this item from this engineer now, '' when it will (ADR-202)."""
+def checkout_problem(client, number, again='save again', seen=None):
+    """Why sparkCAD will not take a change to this item from this engineer now, '' when it will (ADR-202). seen: a dict that takes
+    sparkCAD's whole answer."""
     if not number or not hasattr(client, 'checkout_state'):
         return ''
-    return vault_client.checkout_problem(number, client.checkout_state(number), again)
+    state = client.checkout_state(number)
+    if seen is not None:
+        seen.update(state)
+    return vault_client.checkout_problem(number, state, again)
 
 
 NOT_DRAWN = 'not_drawn'         # a drawing's property: nobody has made it yet

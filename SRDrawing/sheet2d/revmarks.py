@@ -18,11 +18,13 @@ handbuilt-cad DRAWING-RULES 33; credit: handbuilt-cad, read-only, ADR-009):
 - The row's date: New Rev writes today's date as a draft date. sparkCAD's approval sets the real date (Daniel
   2026-12-15 card pick "Approval date"): the vault PDF leaves a draft date blank and the stamp map names its box
   (`revdate`), and `approve_rev` writes the approval date into the drawing.
+- The letter waits for the approval too (ADR-352): no PDF shows it in the row, a triangle or REV before that.
 
 Element: {'id', 'type': 'rev_mark', 'rev', 'x', 'y', 'pin': {...} | absent, 'dx', 'dy'}. With a pin, x, y are
 worked out from it every time (pin point + dx, dy); without one they are where the marker sits.
 Plain Python: no Fusion and no OCP.
 """
+import copy
 import datetime
 import math
 
@@ -38,6 +40,7 @@ from .revs import (
 )
 
 TEXT_H = 3.0          # letter height in the triangle, sheet mm
+TEXT_DROP = 0.2       # the letter's middle is this far under the triangle's, sheet mm
 SIDE_MIN = 6.5        # the triangle's side, sheet mm (wider for AA, AB ...)
 CLEAR = 0.8           # free space kept round a marker, sheet mm
 CELL = 0.5            # the free-spot grid, sheet mm
@@ -66,9 +69,17 @@ def box_of(x, y, letter):
     return (x - s / 2.0, y - h / 3.0, x + s / 2.0, y + h * 2.0 / 3.0)
 
 
-def draw_rev_mark(canvas, x, y, letter):
+def draw_rev_mark(canvas, x, y, letter, blank=False):
+    """blank: the rev is not approved, so only the triangle prints, as big as with its letter (ADR-352)."""
     canvas.pl(triangle(x, y, letter), 'tb', closed=True)
-    canvas.txt(x, y - 0.2, str(letter), h=TEXT_H, bold=True)
+    if not blank:
+        canvas.txt(x, y - TEXT_DROP, str(letter), h=TEXT_H, bold=True)
+
+
+def letter_width(letter):
+    """Room for the letter inside its triangle, sheet mm: the triangle's width at the top of the letter."""
+    s = side_of(letter)
+    return s * 2.0 / 3.0 - (TEXT_H / 2.0 - TEXT_DROP) * 2.0 / math.sqrt(3)
 
 
 # ---------------------------------------------------------------- where a marker sits
@@ -338,22 +349,72 @@ def vault_copy(doc_dict):
     return out
 
 
-def revdate_box(doc, sheet_width, sheet_height):
-    """(x, y, w, h) sheet mm of the newest rev-log row's DATE cell on sheet 1, its text height, and whether that
-    row's date is a draft. None with no rev log rows."""
-    from .canvas import REVLOG_COLS, REVLOG_RH, revlog_layout
+def print_copy(doc):
+    """The drawing as a PDF prints it (Daniel 2026-12-26, ADR-352: "A file which hasn't been approved may not have a revision
+    letter stamped on it. Period."). The letter of a rev that is not approved is left out of its row, with the draft date, and of its
+    triangles, and the REV box is blank on a draft and on a rev not approved. The drawing itself keeps its letters."""
+    out = copy.copy(doc)
+    out.unlettered = draft_letters(doc)
+    rev = str(doc.properties.get('rev') or '')
+    if doc.draft is not None or rev.partition('.')[0] in out.unlettered:
+        out.properties = dict(doc.properties, rev='')
+    return out
+
+
+def open_after(doc_dict, released):
+    """The drawing with every rev later than the one sparkCAD released last ('' for none) marked as not approved, however its row got
+    there (ADR-352). The same drawing when there is nothing to mark."""
+    last = letter_to_index(base_letter(released)) if released else -1
+    from .model import DrawingDocument
+    doc = DrawingDocument.from_dict(doc_dict)
+    late = {x for x in logged_letters(doc) if letter_to_index(x) > last} - draft_letters(doc)
+    if not late:
+        return doc_dict
+    return dict(doc_dict, revlog=[dict(r, draft=True) if r.get('rev') in late else r for r in doc_dict['revlog']])
+
+
+def letter_places(doc, sheet, sheet_no, sheet_width, sheet_height):
+    """Where print_copy left a letter out on this sheet, for the approval to write it in (ADR-352): [{'where': 'table' or
+    'marker', 'rev', 'box': (x, y, w, h), 'center': (x, y), 'width', 'text_h'}], sheet mm."""
+    out, drafts = [], draft_letters(doc)
+    if sheet_no == 1:
+        for row in _table_boxes(doc, sheet_width, sheet_height, 0):
+            if row['rev'] in drafts:
+                x, y, w, h = row['box']
+                out.append({'where': 'table', 'rev': row['rev'], 'box': row['box'], 'center': (x + w / 2.0, y + h / 2.0),
+                            'width': w - 1.0, 'text_h': row['text_h']})
+    for el in sheet.get('elements') or []:
+        if el.get('type') == 'rev_mark' and el.get('rev') in drafts:
+            x, y = mark_xy(doc, sheet, el)
+            x0, y0, x1, y1 = box_of(x, y, el['rev'])
+            out.append({'where': 'marker', 'rev': el['rev'], 'box': (x0, y0, x1 - x0, y1 - y0), 'center': (x, y - TEXT_DROP),
+                        'width': letter_width(el['rev']), 'text_h': TEXT_H})
+    return out
+
+
+def _table_boxes(doc, sheet_width, sheet_height, column):
+    """[{'rev', 'box': (x, y, w, h), 'text_h'}] sheet mm: one column's cell in every row of sheet 1's revision table, top first."""
+    from .canvas import REVLOG_COLS, revlog_layout
     from .model import FRAME_MARGIN
     from .revs import REVLOG_MAX_ROWS, table_rows
     rows = table_rows(doc.revlog, REVLOG_MAX_ROWS)
     if not rows:
-        return None
+        return []
     _cells, hts, (_hd, ho), tot = revlog_layout(rows)
-    x1, y1 = sheet_width - FRAME_MARGIN, sheet_height - FRAME_MARGIN
-    y0 = y1 - tot
-    x_date = x1 - REVLOG_COLS[3]
-    del REVLOG_RH
-    return {'box': (x_date, y0, REVLOG_COLS[3], hts[-1]), 'text_h': ho, 'rev': rows[-1].rev,
-            'draft': rows[-1].rev in draft_letters(doc)}
+    x = sheet_width - FRAME_MARGIN - sum(REVLOG_COLS[column:])
+    y = sheet_height - FRAME_MARGIN - tot + sum(hts)
+    out = []
+    for row, tall in zip(rows, hts):
+        y -= tall
+        out.append({'rev': row.rev, 'box': (x, y, REVLOG_COLS[column], tall), 'text_h': ho})
+    return out
+
+
+def revdate_box(doc, sheet_width, sheet_height):
+    """(x, y, w, h) sheet mm of the newest rev-log row's DATE cell on sheet 1, its text height, and whether that
+    row's date is a draft. None with no rev log rows."""
+    cells = _table_boxes(doc, sheet_width, sheet_height, 3)
+    return dict(cells[-1], draft=cells[-1]['rev'] in draft_letters(doc)) if cells else None
 
 
 # ---------------------------------------------------------------- commands
