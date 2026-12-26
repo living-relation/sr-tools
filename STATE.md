@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 921e240
-Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); list reads down (346)
+Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345); duplicates (342); typed number of another file, a description stays in its own file (344); list reads down (346)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -20,7 +20,6 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 
 ## Next Single Step
 - [NEXT] Release 3, when vault step 0321 is on the test server: look in work Fusion at who sees which version (ADR-338, BACKLOG) and at a new process on a released cut part (ADR-335); the rest passed on af937a2. Then the duplicate stop (342, step 0324), which does not hold it.
-- [NEXT] After release 3: look in work Fusion at an exploded view of a machine with sub-assemblies, and Rebuild on an older drawing of one (ADR-348).
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
