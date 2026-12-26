@@ -96,7 +96,7 @@ Help text goes in a tooltip, not a paragraph.
   for sparkCAD's explode planner in the background (`/api/explode/copy.glb`, cached by fingerprint); the page runs the
   planner script (`/explode-planner.js`: the copy in `static/`, built by `tools/explode_bundle/build.sh`, or
   `SRDP_EXPLODE_PLANNER`) in a Web Worker and sends
-  its answer (`explode_plan`). Cards: Exploded, Exploded every part, one per subassembly. Drag or double-click places
+  its answer (`explode_plan`). The planner gets each row of the parts list as one part (`pieces`, ADR-348). Cards: Exploded; Exploded every item and one per group when the file has groups the list does not name. Drag or double-click places
   one (`place_exploded_view`), drawn from the model with the parts moved. A selected exploded view has Explode lines
   (Simple / All / Off), Looks from, Draw explode line (two clicks, bent onto a model axis), Edit lines by hand, Delete
   last hand line. A model change leaves it "Out of date" until the new plan comes in (`replan_exploded`).

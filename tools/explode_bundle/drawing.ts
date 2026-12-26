@@ -11,6 +11,7 @@ import { EXPLODE_FILE_VERSION, modelKey } from './iap/data/explode-file';
 import { type AutoGroup, autoGroups, listedGroup, rigidPaths, subModel } from './iap/data/explode-groups';
 import { planExplode } from './iap/data/explode-plan';
 import { type LineMode } from './iap/data/explode-steps';
+import { clearOnPaper } from './apart';
 import { type Block, centres, linesOf, modelSize } from './lines';
 
 export { EXPLODE_FILE_VERSION };
@@ -142,7 +143,8 @@ export function planDrawing(
     variants.push({ id, label, partIds: all ? null : own(shown), paths: [...paths],
                     lines: linesOf(paths, own(shown), home, near, new Map(holds), blocks), holds, blocks });
   };
-  const whole = plan(listed);
+  const got = plan(listed);
+  const whole = got && members.size ? { ...got, paths: clearOnPaper(model, listed, (id) => own([id]), got.paths) } : got;
   add('all', 'Exploded', whole, allIds, subs, true);
   if (subs.length) add('parts', 'Exploded, every item', whole, allIds, [], true);
   for (const sub of subs) {
