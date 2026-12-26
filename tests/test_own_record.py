@@ -402,3 +402,15 @@ def test_a_description_the_cloud_does_not_take_is_not_written_at_all(pair):
     (_name, text), = twice(cloud, lambda: lf.rename_part(copy, 'root', new, known))
     assert 'did not keep the description' in text and 'root' not in known       # read again before it is shown
     assert told(copy) == ('PRT-0050', 'BEFORE') and told(first) == ('2026-10-05-15-28-15-864', 'BEFORE')
+
+
+def test_the_holders_copy_is_not_told_to_take_another_number(pair):
+    """Look 20: whoever has the item checked out may save from a Save As copy (ADR-337), and Checks said to give it its own number."""
+    cloud, _first, _copy = pair
+    cloud.file('P', 'PRT-0034 PLATE', 'PRT-0034', 'PLATE')
+    held = cloud.file('H', 'PLATE COPY', '', 'PLATE')
+    assert 'in use already' in lf.write_numbers(held, {'root': 'PRT-0034'})[0][1]        # anybody else's file
+    lf.stamp(held, 'PRT-0034')                                                           # what the click does for the holder
+    assert lf.write_numbers(held, {'root': 'PRT-0034'}) == [] and told(held)[0] != 'PRT-0034'
+    (_name, text), = lf.rename_part(held, 'root', {'name': 'PRT-0034 PLATE', 'number': 'PRT-0034', 'description': 'PLATE, NEW'})
+    assert 'its own part number' not in text and 'use PRT-0034 all the same' in text

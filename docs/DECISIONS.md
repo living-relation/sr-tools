@@ -1183,3 +1183,17 @@ ADR-311; ADR-211 by ADR-213.
 - Rejected: a warning only; steps of the largest part with a larger distance (the planner would still look for a way for each part); a switch to pick single parts (the engineer has the sub-assembly's own drawing for that).
 - Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`.
 - Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.
+
+## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
+- Context: a released laser cut part was changed to milled, and a milled one to laser cut. sparkCAD refused it, as ADR-335 has it, but only at the last save. Until then SR Drawing said "this is Rev C: click New rev", so the
+  engineer drew a rev and its marker for nothing.
+- Decision:
+  - SR Drawing compares how the released drawing and this one say the part is made. When one needs a cut file and the other does not, Checks, New rev and the first Save to vault say that it is another part and needs its
+    own part number. No rev is drawn first.
+  - It reads the words on the two drawings only, not the released files. sparkCAD holds the rule and still decides. When one of the two drawings does not say how the part is made, SR Drawing says nothing.
+  - Another machine that needs the same files (laser to waterjet, milled to turned) stays a rev of the same part (ADR-319).
+- Replaces: the last line of ADR-335, "Rejected: a check of the released files in SR Drawing too". That line was Claude Code's own design choice, not Daniel's words (his are in ADR-334), and the rest of ADR-335 stands.
+- Rejected: leaving it to sparkCAD alone: right in the end, too late for the engineer.
+- HB: not a drawing rule.
+- Tests: `tests/test_rev_letter_rule.py`.
+- Reopen if: sparkCAD answers this at a Rebuild; then its words are enough.
