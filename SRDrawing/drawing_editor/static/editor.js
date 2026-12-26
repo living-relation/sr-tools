@@ -1080,7 +1080,7 @@ function x3dOpen(id, sid) {
     $('x3d-angle').lastElementChild.textContent = 'Use this angle';
     $('x3d-angle').disabled = !id;
     x3d.ed = lib.open($('x3d-host'), {copy: got[2], fileName: 'model.glb', paths: data.paths, planned: data.planned,
-                                      shown: data.shown, holds: data.holds, blocks: data.blocks, picks: data.picks,
+                                      shown: data.shown, holds: data.holds, blocks: data.blocks, rows: data.rows, picks: data.picks,
                                       edited: data.edited, hidden: data.hidden, lineMode: $('x3d-lines').value}, x3dState);
     x3dParts();
     x3dState(x3d.ed.state());
@@ -1125,7 +1125,7 @@ function x3dParts() {
     li.addEventListener('click', function (e) {
       x3d.ed.select([p.solid], (e.ctrlKey || e.metaKey || e.shiftKey) ? 'toggle' : 'set');
     });
-    li.addEventListener('dblclick', function () { x3d.ed.select([p.solid], 'set'); x3d.ed.scene.focusParts(['p' + p.solid]); });
+    li.addEventListener('dblclick', function () { x3d.ed.select([p.solid], 'set'); x3d.ed.focus(p.solid); });
     ul.appendChild(li);
   });
 }

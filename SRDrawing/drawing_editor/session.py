@@ -71,6 +71,7 @@ LOOKS = READ_ONLY + ('bom_offer', 'set_sheet', 'select_view', 'select_bom_row', 
 NOTHING_NEW = 'Nothing changed in the model.'
 NOT_SHOWN = 'The model changed, but nothing that this drawing shows.'
 TITLE_WORDS = {'pn': 'part number', 'title': 'description', 'material': 'material'}      # the title block's, from the model
+BY_ROWS = 'The exploded views move each row of the parts list in one piece.'
 NEW_WORDS = 'The words are the ones this SR Tools version writes.'
 SKETCH_NEW = 'The "Cut file" sketch changed.'       # the shape did not (ADR-319)
 AGENT_READS = ('agent_query', 'agent_render', 'agent_check')   # answers only: no new sheet picture (ADR-144)
@@ -347,7 +348,7 @@ class Session(object):
     def catch_up(self):
         """Rebuild without a new read from Fusion: what the last read still has to bring in. Returns what was done, or ''."""
         if self.step is None or not (self.model_changed() or self.model_unknown() or self.left_behind() or self.views_old()
-                                     or self.outside() and self._heals()):
+                                     or self.outside() and self._heals() or self.explode.due(self.doc)):
             return ''
         before, made_from = copy.deepcopy(self.doc), copy.deepcopy(self._made_from())
         self._follow_model()
@@ -376,6 +377,13 @@ class Session(object):
                 raise
         else:
             self.join = False
+            self.explode.redo = True
+            if self.explode.due(self.doc):          # nothing else is new: only the exploded views go by the rows (ADR-348)
+                if self.rebuild_from is not before:
+                    self.rebuild_from = None                # a step of its own
+                if self.explode.planned():
+                    self._replan_exploded()
+                return ' '.join(said + [BY_ROWS])
             said = [NOTHING_NEW] + said if said in ([], [NEW_WORDS]) else said      # not when views are drawn again: new sizes may follow
         return ' '.join(said)
 
@@ -1473,7 +1481,8 @@ class Session(object):
                 return bom_change.offer(self.doc, self.new_list)
             def swap(doc):
                 doc, said = bom_change.take(doc, self.new_list, self.step, self._bubble_spot)
-                return self.explode.by_list(doc), said
+                self.explode.redo = True        # the exploded views go by the new rows
+                return doc, said
             got = self._edit(swap)
             if not self.explode.planned():
                 self.rebuild_from = self.undo_stack[-1]     # the exploded view follows in a moment, in this same step
@@ -1749,7 +1758,7 @@ class Session(object):
             raise ValueError('this drawing was not made by SR Drawing from a Fusion design, so it has no model '
                              'to send to the vault; open the design in Fusion, then click Rebuild')
         from .sheetchecks import blank_views, on_blocks, overlap_stops, vault_stops
-        stops = vault_stops(DrawingDocument.from_dict(self.doc))
+        stops = vault_stops(DrawingDocument.from_dict(self.doc)) + self.explode.stops(self.doc)
         if stops:       # Daniel 2026-12-23: no part goes to the vault without a number (ADR-227)
             raise ValueError('Not saved to the vault: %s.' % '; '.join(stops))
         client = self._save_client(a)
@@ -2134,7 +2143,7 @@ class Session(object):
         doc = DrawingDocument.from_dict(self.doc)
         model = flow.vault_blockers(self.work)
         return {'confirm': getattr(self, '_confirm', None),
-                'blocked': model + [t for t in [getattr(self, '_twin', '')] if t] + vault_stops(doc) + overlap_stops(over),      # shown when the window opens, not after pressing
+                'blocked': model + [t for t in [getattr(self, '_twin', '')] if t] + vault_stops(doc) + self.explode.stops(self.doc) + overlap_stops(over),      # shown when the window opens, not after pressing
                 'fix_in_fusion': bool(model),       # the rest is put right on the drawing
                 'rename': flow.fix_note(self.work),
                 'material_warning': processnote.material_warning(self._model_record(), printed),
@@ -2355,6 +2364,7 @@ class Session(object):
         self.join, self.rebuild_from = False, self.undo_stack[-1]
         self.rescaled = links.rescaled(self.rebuild_from, self.doc)
         self._drawn_from_model(result)
+        self.explode.redo = True
         if self.explode.planned() and not self.in_batch:        # Rebuild after an undo: the page has planned this model already
             self._replan_exploded()
 
