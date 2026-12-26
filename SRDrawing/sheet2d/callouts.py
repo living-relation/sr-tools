@@ -12,6 +12,7 @@ multiple instances, and Insert magnetic line(s) (not offered for Circular).
 import math
 from collections import Counter
 
+from . import leads
 from .canvas import BALLOON_R
 
 LAYOUTS = ('square', 'circular', 'top', 'bottom', 'left', 'right')
@@ -269,8 +270,37 @@ def crosses(p1, p2, p3, p4):
     return o(p1, p2, p3) * o(p1, p2, p4) < 0 and o(p3, p4, p1) * o(p3, p4, p2) < 0
 
 
+def path_of(p, r=BALLOON_R):
+    """The bent leader of the balloon p (x, y, ax, ay), of radius r, on to the balloon's middle."""
+    tip, knee, _end = leads.balloon(p[0], p[1], p[2], p[3], r)
+    return tip, knee, (p[0], p[1])
+
+
+def tangled(p, o, r):
+    """True when one leader runs through the circle of radius r round the other's balloon, or the leaders cross."""
+    if min(p[0], p[2]) - max(o[0], o[2]) > 4 * r or min(o[0], o[2]) - max(p[0], p[2]) > 4 * r or \
+            min(p[1], p[3]) - max(o[1], o[3]) > 2 * r or min(o[1], o[3]) - max(p[1], p[3]) > 2 * r:
+        return False
+    if _through(p, o, r) or _through(o, p, r):
+        return True
+    a, b = path_of(p), path_of(o)
+    return any(crosses(a[i], a[i + 1], b[j], b[j + 1]) for i in (0, 1) for j in (0, 1))
+
+
+def bends(p, r=BALLOON_R):
+    """True when the leader of p leaves its part at an angle and comes level into its balloon, with no hook (ADR-354)."""
+    path = leads.balloon(p[0], p[1], p[2], p[3], r)
+    return leads.problem(path) is None and not leads.doubles_back(path)
+
+
+def runs_into(p, box):
+    """True when the leader of p passes through the rectangle."""
+    a = path_of(p)
+    return _cuts(a[0], a[1], box) or _cuts(a[1], a[2], box)
+
+
 def untangle(placed, passes=200):
-    """Swap the balloons of any two leaders that cross. Two crossing straight leaders swapped never cross and are
+    """Swap the balloons of any two tips whose straight lines cross. Two of those swapped never cross and are
     shorter together, so this ends. placed: (x, y, ax, ay, side) tuples; the tips stay, the balloons move."""
     placed = list(placed)
     for _pass in range(passes):
@@ -289,9 +319,13 @@ def untangle(placed, passes=200):
 
 def _through(p, q, r):
     """True when the leader of p runs through the circle of radius r round balloon q."""
-    dx, dy = p[2] - p[0], p[3] - p[1]
-    t = max(0.0, min(1.0, ((q[0] - p[0]) * dx + (q[1] - p[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
-    return math.hypot(p[0] + t * dx - q[0], p[1] + t * dy - q[1]) < r
+    tip, knee, end = path_of(p)
+    for a, b in ((tip, knee), (knee, end)):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
+        if math.hypot(a[0] + t * dx - q[0], a[1] + t * dy - q[1]) < r:
+            return True
+    return False
 
 
 def off_bubbles(placed, r, passes=20):
@@ -304,9 +338,8 @@ def off_bubbles(placed, r, passes=20):
             for k, o in enumerate(placed):
                 if k == a or (a == j and k == i):
                     continue
-                p = placed[a]
-                bad += _through(p, o, r) + _through(o, p, r) + crosses(p[:2], p[2:4], o[:2], o[2:4])
-        return bad
+                bad += 2 * tangled(placed[a], o, r)
+        return bad + (not bends(placed[i])) + (not bends(placed[j]))
     for _pass in range(passes):
         swapped = False
         for i in range(len(placed)):
@@ -369,7 +402,7 @@ def _cuts(a, b, box):
 
 
 def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed=(), only=None):
-    """placed (x, y, ax, ay) with each balloon whose leader runs through the box `text` (the view's caption), another
+    """placed (x, y, ax, ay) with each balloon whose leader has no room to bend (`bends`) or runs through the box `text` (the view's caption), another
     balloon or another leader moved the shortest way to a place where it does none of that. With no such place it takes
     one where a single neighbor is in the way, and that neighbor moves on, two of them at most (ADR-345); else it stays.
     frame, outline: the balloons' own view, its rectangle and the outline round its lines. With them a leader that runs
@@ -382,13 +415,13 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
     loose = others + ([text] if text else [])
 
     def clash(p, o):
-        return _through(p, o, clear) or _through(o, p, clear) or crosses(p[:2], p[2:], o[:2], o[2:])
+        return tangled(p, o, clear)
 
     def bad(p, rest):
-        return bool(text and _cuts(p[:2], p[2:], text)) or any(clash(p, o) for o in rest)
+        return not bends(p) or bool(text and runs_into(p, text)) or any(clash(p, o) for o in rest)
 
     def over(p):
-        return any(_cuts(p[:2], p[2:], box) for box in others)
+        return any(runs_into(p, box) for box in others)
 
     rooms, looks = {}, [LOOKS]
 
@@ -425,8 +458,26 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 if new:
                     return new
         return None
+
+    def traded(placed, i):
+        """The balloons with number i and another one in each other's places, where that leaves the fewest of the two in trouble; None
+        when no trade helps."""
+        def trouble(all_, *ks):
+            return sum((not bends(all_[k])) + bool(text and runs_into(all_[k], text)) + over(all_[k])
+                       + sum(clash(all_[k], o) for n, o in enumerate(all_ + fixed) if n != k) for k in ks)
+        best = None
+        for k in range(len(placed)):
+            if k != i:
+                a, b = placed[i], placed[k]
+                new = list(placed)
+                new[i], new[k] = b[:2] + a[2:], a[:2] + b[2:]
+                gain = trouble(placed, i, k) - trouble(new, i, k)
+                if gain > 0 and (best is None or gain > best[0]):
+                    best = (gain, new)
+        return best and best[1]
     placed = [tuple(p) for p in placed]
-    for i in range(len(placed)) if only is None else only:
+    order = range(len(placed)) if only is None else only
+    for i in list(order) * (2 if only is None else 1):          # once more for those that found no place before the others had moved
         p = placed[i]
         rest = placed[:i] + placed[i + 1:] + fixed
         astray = over(p)
@@ -443,7 +494,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 placed[i] = q
                 break
         else:
-            placed = aside(placed, i, 1) or aside(placed, i, 2) or placed
+            placed = aside(placed, i, 1) or aside(placed, i, 2) or traded(placed, i) or placed
     return placed
 
 
@@ -461,7 +512,8 @@ def balloon_counts(placed, radius):
                 out['overlaps'] += 1
             if math.hypot(a[2] - b[2], a[3] - b[3]) < TIP_MIN_SEP * 0.6:
                 out['crowded'] += 1
-            if crosses((a[0], a[1]), (a[2], a[3]), (b[0], b[1]), (b[2], b[3])):
+            a, b = path_of(a, radius), path_of(b, radius)
+            if any(crosses(a[m], a[m + 1], b[k], b[k + 1]) for m in (0, 1) for k in (0, 1)):
                 out['crossings'] += 1
     return out
 

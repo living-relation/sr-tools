@@ -17,7 +17,7 @@ import math
 import re
 
 from .units import along, either, in_view, shown_units
-from . import auxview, cutview, formedpart, letters, ordlines, ownsize
+from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize
 from .anchors import view_basis
 from .features import DIA, hole_key, hole_note, holes_in_view, num, rims
 from .font import text_width_mm
@@ -661,8 +661,13 @@ def _line_boxes(place, circles=True, room=2.0):
     return out
 
 
+def _path_boxes(path):
+    """Small boxes along a bent leader, so the next one does not cross it."""
+    return [b for p, q in leads.legs(path) for b in _leader_boxes(p, q)]
+
+
 def _leader_boxes(p, q):
-    """Small boxes along a leader, so the next one does not cross it."""
+    """Small boxes along a line."""
     n = max(1, int(math.dist(p, q) / 3.0))
     pts = [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n + 1)]
     return [(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])) for a, b in zip(pts, pts[1:])]
@@ -683,7 +688,7 @@ def _place(lines, tips, taken, light, bounds):
     from .autodims import best_text
     best = None
     for i, (tip, right, rad) in enumerate(tips[:TRY]):
-        got = best_text(lines, tip, right, taken, bounds, min_dy=min(rad, 20.0) + 4.0, light=light)
+        got = best_text(lines, tip, right, taken, bounds, min_dy=min(rad, 20.0) + 4.0, light=light, rad=rad)
         if got and (best is None or got[0] + 5.0 * i < best[0]):
             best = (got[0] + 5.0 * i, tips[i], got[1:])
         if best and best[0] < 60.0:         # near and clear
@@ -731,7 +736,7 @@ def blocked(doc, sheet, parts=None):
             if b:
                 out.append(b)
             if el['type'] == 'hole':
-                out += _leader_boxes((float(el['ax']), float(el['ay'])), (float(el['x']), float(el['y'])))
+                out += _path_boxes(leads.on_round(el, (float(el['x']), float(el['y'])), 1 if float(el['ax']) <= float(el['x']) else -1))
         elif auxview.is_aux(el):
             out += auxview.boxes(doc, sheet, el)
     m = FRAME_MARGIN + 1.0
@@ -742,7 +747,7 @@ _PLACED = {}
 
 
 def _callouts(doc, sheet, parts):
-    """{part_dims id: [(text, tip, (x, y))]}, worked out once per state of the sheet."""
+    """{part_dims id: [(text, its leader, (x, y), what it gives)]}, worked out once per state of the sheet."""
     from .autodims import _text_box
     units = shown_units(doc.properties)
     jobs = [(el['id'], text, pts, r, place, size) for el, _v, place, what in parts
@@ -762,10 +767,9 @@ def _callouts(doc, sheet, parts):
     for n, (ident, text, _pts, _r, _at, size) in enumerate(jobs):
         (tip, _right, rad), (x, y) = _place([text], tips[n], taken + ends[:n] + ends[n + 1:], light, bounds)
         taken.append(_text_box([text], x, y, tip[0] <= x))
-        taken += _leader_boxes(tip, (x, y))
-        L = max(math.hypot(x - tip[0], y - tip[1]), 1e-9)
-        tip = (tip[0] + (x - tip[0]) / L * rad, tip[1] + (y - tip[1]) / L * rad)
-        out.setdefault(ident, []).append((text, tip, (x, y), size))
+        path = leads.bent(tip, (x, y), 1 if tip[0] <= x else -1, rad)
+        taken += _path_boxes(path)
+        out.setdefault(ident, []).append((text, path, (x, y), size))
     _PLACED.clear()
     _PLACED[key] = out
     return out
@@ -933,9 +937,9 @@ def draw_item(sh, doc, sheet, el):
         if any(not m['hidden'] and abs(m['at'] - at) < SAME * 2 for m in ords[(el['id'], 'uv'[k])]):
             _draw_corner(sh, place, corner)
     from .autodims import _text_box
-    for text, tip, (x, y), (k, p, numbers) in _callouts(doc, sheet, parts).get(el['id'], []):
-        ownsize.hit(sh, el, k, p, text, _text_box([text], x, y, tip[0] <= x), numbers)
-        draw_hole_callout(sh, {'x': x, 'y': y, 'ax': tip[0], 'ay': tip[1]}, [text])
+    for text, path, (x, y), (k, p, numbers) in _callouts(doc, sheet, parts).get(el['id'], []):
+        ownsize.hit(sh, el, k, p, text, _text_box([text], x, y, path[1][0] <= x), numbers)
+        draw_hole_callout(sh, {'x': x, 'y': y, 'ax': path[0][0], 'ay': path[0][1], 'path': path}, [text])
 
 
 def _draw_corner(sh, place, corner):
@@ -1306,7 +1310,7 @@ def place_hole_callouts(doc, sheet):
             box = element_box(doc, made)
             if box:
                 taken.append(box)
-            taken += _leader_boxes((made['ax'], made['ay']), (x, y))
+            taken += _path_boxes(leads.on_round(made, (x, y), 1 if made['ax'] <= x else -1))
 
 
 def _angled_given(doc):

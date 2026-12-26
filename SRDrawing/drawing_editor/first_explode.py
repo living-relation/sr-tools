@@ -284,7 +284,7 @@ def parts_of(step, doc, vid, lines):
 
 def _clear_caption(doc, vid, wish):
     """The drawing with view `vid`'s caption moved below its balloons when one of them, or its leader, is on the words."""
-    from sheet2d.callouts import _cuts
+    from sheet2d.callouts import runs_into
     from sheet2d.canvas import balloon_radius
     from sheet2d.layoutcheck import caption_box
     from sheet2d.model import find_element, item_of
@@ -296,7 +296,7 @@ def _clear_caption(doc, vid, wish):
                 if b.get('type') == 'balloon' and b.get('view') == vid]
         return caption_box(drawing, sheet, el), mine
     box, mine = look(doc)
-    if box is None or not any(_cuts((b['x'], b['y']), (b['ax'], b['ay']), box)
+    if box is None or not any(runs_into((b['x'], b['y'], b['ax'], b['ay']), box)
                               or (box[0] - r < b['x'] < box[2] + r and box[1] - r < b['y'] < box[3] + r) for b, r in mine):
         return doc
     links.find_view(doc, vid)[1]['caption_drop'] = BALLOONS     # out of the way while they are placed

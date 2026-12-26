@@ -4,6 +4,7 @@ an item; what prints on a block or the border stops Save to vault (ADR-289). The
 import math
 import re
 
+from sheet2d import leads
 from sheet2d.layoutcheck import _touches
 from sheet2d.model import FRAME_MARGIN, DrawingDocument, _sheet_wh, item_of, note_number
 
@@ -23,7 +24,7 @@ def _touching(doc, sheet):
 def _leaders(doc, sheet):
     """[(balloon, what its line runs over)] on one sheet (ADR-292): another balloon, another balloon's line. A table: `on_blocks`.
     Read from where the balloons are now, so it follows a drag. Two balloons that touch are `_touching`'s."""
-    from sheet2d.callouts import _through, crosses
+    from sheet2d.callouts import _through, tangled
     from sheet2d.canvas import balloon_radius
     found = [(el, (float(el['x']), float(el['y']), float(el['ax']), float(el['ay'])),
               balloon_radius(item_of(doc, el.get('bom_key')) or ''))
@@ -35,9 +36,13 @@ def _leaders(doc, sheet):
                 continue
             if _through(p, q, r2):
                 out.append((el, _name(doc, sheet, other).lower()))
-            elif j < i and not _through(q, p, r) and crosses(p[:2], p[2:], q[:2], q[2:]):
+            elif j < i and not _through(q, p, r) and tangled(p, q, 0.0):
                 out.append((el, 'the line of %s' % _name(doc, sheet, other).lower()))
     return out
+
+
+def _lower(name):
+    return name[:1].lower() + name[1:]
 
 
 def _short(text, n=28):
@@ -363,6 +368,9 @@ def sheet_checks(ses, printed=()):
             add(a, '%s touches %s' % (_name(doc, sheet, a), _name(doc, sheet, b).lower()))
         for el, what in _leaders(doc, sheet):
             add(el, 'The line of %s runs over %s' % (_name(doc, sheet, el).lower(), what))
+        for el, path in leads.of_sheet(doc, sheet) if leads.style(doc) == 'bent' else []:      # ADR-354
+            if leads.problem(path):
+                add(el, 'The line of %s has no bend: %s' % (_lower(_name(doc, sheet, el)), leads.problem(path)))
         views = []
         for ident, boxes in items.items():
             el = by_id[ident]

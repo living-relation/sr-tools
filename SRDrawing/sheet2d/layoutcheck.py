@@ -7,8 +7,8 @@
 Each problem is one warning line; export still works, as for every other check.
 """
 import math
-from .canvas import DIM_TEXT_H, TOL_W, balloon_radius, note_flag_box, revlog_rect
-from .callouts import _through, balloon_counts
+from .canvas import TOL_W, balloon_radius, note_flag_box, revlog_rect
+from .callouts import _through, balloon_counts, runs_into
 from .model import FRAME_MARGIN, TITLE_H, TITLE_W, item_of, layout_bom, note_number, table_rows, title_height
 
 PAD = 0.05
@@ -129,16 +129,11 @@ def _dim_box(el, text=None):
 
 
 def _hole_box(doc, el):
-    from .font import text_width_mm
+    from .canvas import side_box
+    from .leads import style
     from .render import hole_lines
-    lines = hole_lines(doc, el)
-    x, y = float(el['x']), float(el['y'])
-    from .symbols import has_symbols, line_width
-    wmax = max([line_width(t, DIM_TEXT_H) if has_symbols(t) else text_width_mm(t, DIM_TEXT_H)
-                for t in lines] or [0]) + 2.0
-    tall = 0.6 + DIM_TEXT_H * 1.6 * max(1, len(lines))
-    left = float(el['ax']) <= x
-    return (x, y, x + wmax, y + tall) if left else (x - wmax, y, x, y + tall)
+    x = float(el['x'])
+    return side_box(x, float(el['y']), '\n'.join(hole_lines(doc, el)), 1 if float(el['ax']) <= x else -1, style(doc))
 
 
 def _touches(a, b):
@@ -290,7 +285,7 @@ def balloon_warnings(doc):
             through = sum(any(o is not p and _through(p, o, radius) for o in placed) for p in placed)
             if through:
                 out.append('%s: %d balloon leader(s) run through another balloon' % (where, through))
-            over = [el for el, p in zip(els, placed) if any(_crosses(p[:2], p[2:], t) for t in tables)]
+            over = [el for el, p in zip(els, placed) if any(runs_into(p, t) for t in tables)]
             if over:
                 items = sorted({str(item_of(doc, el.get('bom_key')) or '?') for el in over}, key=lambda t: (len(t), t))
                 out.append('%s: the leader of balloon %s runs over the parts list' % (where, ', '.join(items)))
