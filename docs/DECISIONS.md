@@ -366,6 +366,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-152: Rev letters skip I, L and O, matching the vault and the doc control SOP. Replaced by ADR-164.
 - ADR-184: Save to vault on an assembly also saves the made parts inside its file. Replaced by ADR-213.
 - ADR-272: The side a press-in part goes in is asked, never guessed. Replaced by ADR-315.
+- ADR-346: The parts list reads down on every sheet. Replaced by ADR-353.
 
 ### In full below, but changed in part by a later one
 
@@ -1149,14 +1150,16 @@ ADR-311; ADR-211 by ADR-213.
 - Tests: `tests/test_outline_and_layout.py`.
 - Reopen if: Checks still lists such lines on real machines.
 
-## ADR-346: The parts list reads down on every sheet (2026-12-26, handbuilt-cad DRAWING-RULES 102a, template e921ecd1da68, PR 254; changes ADR-221)
-- Context: on the first sheet the header stood at the bottom and the items went up; on the next sheet the same list went down. One list read two ways.
+## ADR-353: The parts list always reads bottom to top (2026-12-26, Daniel in words; replaces ADR-346)
+- Context: ADR-346 turned the parts list round so that it read down on every sheet. It copied handbuilt-cad DRAWING-RULES 102a (its PR 254), and no word of Daniel stood behind that. It went
+  out in release 3. Daniel, in handbuilt-cad's project on 2026-12-26: "No. Bom is always bottom to top." and "Never make a change like that without my permission".
 - Decision:
-  - Every table has its header row on top, item 1 under it and later items below, and the next sheet carries on in order. A weldment's cut list too, since it is the same table.
-  - `BOM CONTINUED ON SHEET 2` prints under the last row when the list goes on on another sheet (`CUT LIST CONTINUED ON SHEET 2` on a weldment). The row that has no room beside it goes to the next sheet.
-  - The table stays on top of the title block, takes room upward and ends 25 mm under the rev log. Columns, widths and typed cells stay.
-  - A drawing saved before this keeps its order, and has no such line, until Rebuild or Update views (ADR-330). A file of an earlier version is known by saying nothing about the order.
-- Kept for that: the code that draws a list upward, for saved drawings only.
-- Not taken over: the title of a later table stays `BILL OF MATERIALS (CONT.)`; handbuilt-cad names the sheet it comes from.
-- Tests: `tests/test_parts_list_up.py`.
-- Reopen if: no saved drawing with the old order is left; then that code goes.
+  - Every BOM table on every sheet has its header row at the bottom, item 1 just above it and later items upward: the list on the title block, the sheets it goes on on, a table that was moved or
+    split, and a weldment's cut list. Before ADR-346 only the list on the title block did; the sheets after it read down.
+  - The next sheet carries on in order, `BILL OF MATERIALS (CONT.)` on top of its tables. The line `BOM CONTINUED ON SHEET 2` came with ADR-346 and goes with it.
+  - Item numbers, the order of the rows, balloons, columns, widths and the place of the tables do not change.
+  - A drawing saved with another order keeps it until Rebuild or Update views (ADR-330), then reads bottom to top on every sheet. A released PDF stays as it is.
+- Kept for that: the code that draws a list downward, for saved drawings only.
+- handbuilt-cad: rule 102a. Its template 9f6186cb347b still said top to bottom when this was written; it sends a new one. A kept difference until then.
+- Tests: `tests/test_parts_list_up.py` (what prints on every sheet of a list of 166 rows; moved, split and bottom-left tables; saved drawings).
+- Reopen if: Daniel says so in words. No template copy changes it.

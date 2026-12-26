@@ -12,7 +12,7 @@ from .drawingfile import as_saved
 
 DRAWN = ('bolt_circle', 'flat_item', 'part_dims', 'part_tables', 'weld', 'weld_table', 'weld_key')      # drawn as one: kept as one
 
-ORDER = 'parts list order'      # 'down'; 'up' in a drawing saved before ADR-346, whose list on the title block has its header at the bottom
+ORDER = 'parts list order'      # 'bottom to top' (ADR-353); 'down' in a drawing saved under ADR-346; 'up' before that: the list on the title block only
 
 
 def keep(doc, key, made):

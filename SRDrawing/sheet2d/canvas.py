@@ -351,14 +351,14 @@ def bom_header_height(h, continued):
     return band
 
 
-BOM_NOTE_H = 2.6                        # 'BOM CONTINUED ON SHEET 2' under the last row (ADR-346)
+BOM_NOTE_H = 2.6                        # 'BOM CONTINUED ON SHEET 2' under the last row, only in a drawing saved under ADR-346
 BOM_NOTE_ROOM = BOM_NOTE_H * 1.6 + 1.5
 
 
 def draw_bom(sh, rows, el, continued, cut=None, up=False, goes_on=None):
     """Draw one BOM segment. `rows` are already the rows that fit here. cut: a weldment's cut list columns
-    (`weldment.table`), printed instead of the BOM's. up: only in a drawing saved before ADR-346: the header row at the
-    bottom and later rows stacked upward. goes_on: the number of the sheet the list goes on, printed under the last row."""
+    (`weldment.table`), printed instead of the BOM's. up: the header row at the bottom and later rows stacked upward (ADR-353). The
+    other way round, with goes_on (the sheet the list goes on, printed under the last row), only in an older saved drawing."""
     if up:
         return _draw_bom_up(sh, rows, el, continued, cut)
     heads = cut[0] if cut else BOM_HEADS
