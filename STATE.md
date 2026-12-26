@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: af937a2
-Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); parts list reads down (346)
+Last_Verified_SHA: 921e240
+Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); list reads down (346)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -12,7 +12,7 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337
   when Fusion closes (ADR-159), Save to vault browses for files (ADR-162), the new editor screen (ADR-163), one template with HB (ADR-164).
 - Also on main: sharp details, one universal Part, approval (ADR-165 to 169); a click opens the existing drawing (ADR-173);
   arranging to made parts inside a file (ADR-177 to 185); own text, drawing-only revs (ADR-190, 191); a full first assembly sheet, check-out first (ADR-201 to 203); logo lock, balloons, numbers, tolerances (ADR-204 to 208); every decision in the file up to ADR-317 but ADR-311.
-- Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts of the list: docs/DECISIONS-ARCHIVE.md, one entry at a time); newest: ADR-344 (a typed number that another file has)
+- Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts of the list: docs/DECISIONS-ARCHIVE.md, one entry at a time); newest: ADR-348 (exploded views by BOM row)
 
 ## Active Blocker
 - Status: NONE
@@ -20,11 +20,12 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337
 
 ## Next Single Step
 - [NEXT] Release 3, when vault step 0321 is on the test server: look in work Fusion at who sees which version (ADR-338, BACKLOG) and at a new process on a released cut part (ADR-335); the rest passed on af937a2. Then the duplicate stop (342, step 0324), which does not hold it.
+- [NEXT] After release 3: look in work Fusion at an exploded view of a machine with sub-assemblies, and Rebuild on an older drawing of one (ADR-348).
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
-- Latest_ADR: ADR-346 (the parts list reads down on every sheet), ADR-345 (balloons make room), ADR-344 (a typed number that another file has)
+- Latest_ADR: ADR-348 (exploded views move the rows of the parts list), ADR-346 (the parts list reads down on every sheet), ADR-345 (balloons make room)
 - Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
