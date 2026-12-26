@@ -62,7 +62,7 @@ def test_a_table_moved_split_or_set_down_elsewhere_reads_bottom_to_top_too():
     doc = _placed(9)['document']
     key = doc['bom'][5]['key']
     moved = execute(doc, 'move_bom', {'id': 'bom', 'x1': 200, 'ytop': 180, 'max_height': 120})['document']
-    split = execute(doc, 'split_table', {'id': 'bom', 'key': key, 'where': 'above'})['document']
+    split = execute(doc, 'split_table', {'row': key, 'where': 'above'})['document']
     left = execute(None, 'add_sheet', {'id': 's1'})['document']
     left = execute(left, 'bom_from_components', {'components': _components(3), 'sheet': 's1', 'anchor': 'bottom_left'})['document']
     for got, pieces in ((moved, 1), (split, 2), (left, 1)):
