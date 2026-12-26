@@ -511,7 +511,7 @@ def draw_note_flag(sh, x, y, ax, ay, number):
         leader(sh, [(ax, ay), tip])
 
 
-VIEW_CAPTION_H = 3.4
+VIEW_CAPTION_H = 3.5
 VIEW_SUB_H = 2.6
 CAPTION_WIDE = 110.0    # a view title wider than this goes on: half an A sheet inside its border
 

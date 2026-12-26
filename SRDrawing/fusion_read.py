@@ -541,19 +541,19 @@ def _kind(thing):
 
 
 def _made_from(feature):
-    """What a feature was made from: 'text', 'shape', or None when Fusion does not say (it can need the timeline rolled back, which a
-    read must not do) or it is some of each."""
+    """(what a feature was made from: 'text', 'shape', or None when Fusion does not say (it can need the timeline rolled back, which a
+    read must not do) or it is some of each; what that is)."""
     try:
         got = feature.profile
         got = _items(got) if _kind(got) == 'ObjectCollection' else [got] if got else []
     except Exception:  # noqa: BLE001 - told from the text's own outline then
-        return None
+        return None, []
     kinds = {_kind(g) == 'SketchText' for g in got}
-    return None if len(kinds) != 1 else 'text' if kinds.pop() else 'shape'
+    return None if len(kinds) != 1 else 'text' if kinds.pop() else 'shape', got
 
 
 def _outlines(comp):
-    """[(sketch, [x0, y0, x1, y1])]: where each text of a component stands in its sketch, cm, from the curves of its letters."""
+    """[(sketch, text, [x0, y0, x1, y1])]: where each text of a component stands in its sketch, cm, from the curves of its letters."""
     out = []
     for sketch in _items(comp.sketches):
         for text in _items(sketch.sketchTexts):
@@ -563,7 +563,7 @@ def _outlines(comp):
                 _ok, t0, t1 = ev.getParameterExtents()
                 pts += [_xyz(ev.getPointAtParameter(t0 + (t1 - t0) * q / 8.0)[1]) for q in range(9)]
             if pts:
-                out.append((sketch, [f(p[k] for p in pts) for f in (min, max) for k in (0, 1)]))
+                out.append((sketch, text, [f(p[k] for p in pts) for f in (min, max) for k in (0, 1)]))
     return out
 
 
@@ -573,24 +573,50 @@ def _corners(face):
 
 
 def _on_text(corners, texts):
-    """True when a face stands within the outline of a text, seen square to its sketch."""
+    """(sketch, text) of the text whose outline a face stands in, seen square to its sketch, or None."""
     import adsk.core
-    for sketch, (x0, y0, x1, y1) in texts:
+    for sketch, text, (x0, y0, x1, y1) in texts:
         flat = [sketch.modelToSketchSpace(adsk.core.Point3D.create(*c)) for c in corners]
         if all(x0 - TEXT_TOL <= p.x <= x1 + TEXT_TOL and y0 - TEXT_TOL <= p.y <= y1 + TEXT_TOL for p in flat):
-            return True
-    return False
+            return sketch, text
+    return None
 
 
 TEXT_TOL = 0.005        # cm
 
 
-def letter_boxes(design):
-    """[[x0, y0, z0, x1, y1, z1]] in model mm: the box of each face that a sketch text made, by an extrude or an emboss (ADR-341). They
-    get no sizes on the drawing. A feature that Fusion does not name the text of counts by its place on the text."""
-    out, comps = [], _comps_with_places(design.rootComponent)
+def _depth(sketch, faces):
+    """(the direction one text faces, how deep or high it is in cm, True when it is raised), or None when its letters have no flat ends
+    all in one plane square to the sketch, or their walls differ (cut through, or on a round face). faces: [(face, corners)]."""
+    x, y = _xyz(sketch.xDirection), _xyz(sketch.yDirection)
+    n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]
+    if max(abs(v) for v in n) < 1.0 - 1e-6:
+        return None
+    ends, walls, ways = set(), set(), set()
+    for face, corners in faces:
+        along = sorted(_dot(c, n) for c in corners)
+        way = _dot(_xyz(face.evaluator.getNormalAtPoint(face.pointOnFace)[1]), n) if _kind(face.geometry) == 'Plane' else 0.0
+        if abs(way) > 1.0 - 1e-6:
+            ends.add(round(along[0], 4))
+            ways.add(way > 0)
+        else:
+            walls.add((round(along[0], 4), round(along[-1], 4)))
+    if len(ends) != 1 or len(walls) != 1 or len(ways) != 1:
+        return None
+    end, (lo, hi), up = ends.pop(), walls.pop(), ways.pop()
+    if end not in (lo, hi) or hi - lo < 1e-4:
+        return None
+    return [v if up else -v for v in n], hi - lo, (end == hi) == up
+
+
+def letters(design):
+    """(boxes, texts). boxes: [[x0, y0, z0, x1, y1, z1]] in model mm, the box of each face that a sketch text made, by an extrude or an
+    emboss (ADR-341): they get no sizes on the drawing. texts: [{'text', 'box', 'toward', 'depth', 'raised'}], one for each text, for
+    its note (ADR-351); the last three only where the model gives them (`_depth`). A feature that Fusion does not name the text of
+    counts by its place on the text."""
+    out, notes, comps = [], [], _comps_with_places(design.rootComponent)
     if sum(1 for c, _moves in comps if c.bRepBodies.count) > 1:
-        return []           # an assembly has no sizes of its parts' edges
+        return [], []           # an assembly has no sizes of its parts' edges
     for comp, moves in comps:
         if not any(sk.sketchTexts.count for sk in _items(comp.sketches)):
             continue
@@ -598,18 +624,39 @@ def letter_boxes(design):
         for feature in _items(fs.extrudeFeatures) + _items(getattr(fs, 'embossFeatures', None)):
             if _suppressed(feature):
                 continue
-            made = _made_from(feature) if _kind(feature) == 'ExtrudeFeature' else None
+            made, named = _made_from(feature) if _kind(feature) == 'ExtrudeFeature' else (None, [])
             if made == 'shape':
                 continue
-            if made is None and texts is None:
+            one = (named[0].parentSketch, named[0]) if made == 'text' and len(named) == 1 else None
+            if one is None and texts is None:
                 texts = _outlines(comp)
+            groups = []
             for face in _items(feature.faces):
                 corners = _corners(face)
-                if made == 'text' or _on_text(corners, texts):
-                    for m in moves:
-                        pts = corners if m is None else [[sum(m[4 * r + c] * p[c] for c in range(3)) + m[4 * r + 3] for r in range(3)] for p in corners]
-                        out.append([round(f(p[k] for p in pts) * 10.0, 5) for f in (min, max) for k in range(3)])
-    return out
+                on = one or _on_text(corners, texts)
+                if made == 'text' or on:
+                    out += [_placed_box(corners, m) for m in moves]
+                if on:
+                    mine = next((g for g in groups if g[0][1] is on[1]), None)
+                    if mine is None:
+                        mine = (on, [])
+                        groups.append(mine)
+                    mine[1].append((face, corners))
+            for (sketch, text), faces in groups:
+                got = _depth(sketch, faces)
+                for m in moves:
+                    note = {'text': ' '.join(str(text.text or '').split()), 'box': _placed_box([c for _f, cs in faces for c in cs], m)}
+                    if got:
+                        way = got[0] if m is None else [sum(m[4 * r + c] * got[0][c] for c in range(3)) for r in range(3)]
+                        note.update(toward=[round(v, 6) + 0.0 for v in way], depth=round(got[1] * 10.0, 5), raised=got[2])
+                    notes.append(note)
+    return out, notes
+
+
+def _placed_box(corners, m):
+    """The box round some points of a component, cm, at one of its places: model mm."""
+    pts = corners if m is None else [[sum(m[4 * r + c] * p[c] for c in range(3)) + m[4 * r + 3] for r in range(3)] for p in corners]
+    return [round(f(p[k] for p in pts) * 10.0, 5) for f in (min, max) for k in range(3)]
 
 
 def _comps_with_places(root):
@@ -727,7 +774,7 @@ def list_step(out_dir):
     except Exception as error:  # noqa: BLE001 - the holes then print as drilled, and the checks say so
         data['tapped_error'] = '%s: %s' % (type(error).__name__, error)
     try:
-        data['letters'] = letter_boxes(design)
+        data['letters'], data['texts'] = letters(design)
     except Exception as error:  # noqa: BLE001 - letters then get sizes like any other edge
         data['letters_error'] = '%s: %s' % (type(error).__name__, error)
     try:

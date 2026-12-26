@@ -290,7 +290,8 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
     cache = geom.setdefault('_thinned', {})
     if key not in cache:
         cache.clear()
-        kept, left_out = thin_small_features(geom['lines'], s, min_mm, small_mm)
+        from .threads import on_paper
+        kept, left_out = thin_small_features(on_paper(geom['lines'], geom.get('threads'), s), s, min_mm, small_mm)
         cache[key] = merge_tangent_lines(kept, s), left_out
     lines, dropped = cache[key]
     plain = el.get('style') == 'shaded_plain'      # Shaded: the picture and no lines at all (ADR-164)
@@ -307,7 +308,8 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
                 cache[hkey] = [dict(line, hatch=True) for line in clip_lines(cache[hkey], geom['clip'])]
         lines = list(cache[hkey]) + list(lines)
     if extra and not plain:
-        lines = list(lines) + list(extra)
+        from .threads import without_chamfers
+        lines = without_chamfers(list(lines), [line['end'] for line in extra if line.get('end')]) + list(extra)
     from sheet2d.engines.curves import arc_points, segments_for
     for line in lines:
         if line['style'] == 'bend':

@@ -262,6 +262,7 @@ def build_drawing(out_dir, wait=None):
         doc.setdefault('properties', {})['studs'] = studs       # none read is not the same as none there (ADR-319)
     if part and occurrences.get('letters'):
         doc.setdefault('properties', {})['letters'] = occurrences['letters']     # ADR-341
+        doc['properties']['texts'] = occurrences.get('texts') or []             # ADR-351
     if part and occurrences.get('typed_sizes'):
         from sheet2d.units import typed_rows
         doc.setdefault('properties', {})['typed_sizes'] = typed_rows(occurrences['typed_sizes'])     # ADR-295

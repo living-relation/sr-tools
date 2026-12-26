@@ -45,6 +45,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'weldment',                                           # an assembly marked as welded, ADR-161
                    'tapped',                                             # the model's tapped holes, from Fusion, ADR-172
                    'letters',                                            # the boxes of the faces a text made, ADR-341
+                   'texts',                                              # what they say, how deep and which way, ADR-351
                    'studs',                                              # a part's threads on the outside of a shaft, ADR-319
                    'cut_sketch',                                         # the lines of the engineer's own "Cut file" sketch, ADR-319
                    'design',                                             # the Fusion file the drawing belongs to, ADR-319
@@ -721,7 +722,7 @@ def tol_mismatch_text(props):
 
 
 def _faceted_warnings(doc, warnings):
-    """A body made from a mesh (many flat facets) is drawn as its outline only; drawings need solid bodies."""
+    """A body made from a mesh, or with curves cut into flats, is drawn without the lines between its flats; drawings need solid bodies."""
     from .viewsheet import view_geometry
     seen = set()
     for sheet in doc.sheets:
@@ -730,8 +731,8 @@ def _faceted_warnings(doc, warnings):
             for body in (geom or {}).get('faceted') or []:
                 if body not in seen:
                     seen.add(body)
-                    warnings.append('%s is made of flat facets (a mesh, not a solid): drawn as its outline only. '
-                                    'Use a solid body for a full drawing.' % body)
+                    warnings.append('%s is made of flat facets (a mesh, not a true curve): drawn without the lines between them. '
+                                    'Use the real solid for a full drawing.' % body)
 
 
 def _annotation_warnings(doc, warnings):

@@ -12,6 +12,10 @@ Pure Python. No Fusion import.
 """
 import math
 
+GAP_MM = 1.0        # the thin line and the thick one stand at least this far apart on paper: twice the thick line (ISO 6410-1, 3.2.2)
+SMALL_MM = 1.6      # a crest circle with a smaller radius on paper has no room for a second line
+SAME = 0.08         # a chamfer's edge this close to the thread's own circle is left out of an end view
+
 FLANK_DEG = 30.0  # half of the ISO / unified 60 degree thread angle
 
 # ISO 261 coarse pitch by nominal diameter (mm): used only when a view has no measured pitch.
@@ -104,6 +108,66 @@ def real_thread_lines(info, span):
         k += 1
     # The thread-end lines stay: a realistic thread still stops at them.
     return out
+
+
+def thin_radius(crest, root, scale):
+    """Where the thin line of a thread is drawn, model units: at its root, or further from the crest when the two lines would run
+    together on paper. None: too small for two lines, so it gets no symbol (handbuilt-cad DRAWING-RULES 16b, ADR-351)."""
+    if crest * scale < SMALL_MM:
+        return None
+    if abs(root - crest) * scale >= GAP_MM:
+        return root
+    gap = GAP_MM / scale
+    return crest + gap if root > crest else max(crest - gap, 0.4 * crest)
+
+
+def on_paper(lines, infos, scale):
+    """A view's lines with its thread symbols as they print at this scale: the thin lines clear of the thick ones, and in an end
+    view no chamfer edge on the thread's circle."""
+    if not any(line.get('thread_part') for line in lines):
+        return lines
+    sides = {info['thread']: info for info in infos or ()}
+    out, ends = [], []
+    for line in lines:
+        part, info = line.get('thread_part'), sides.get(line.get('thread'))
+        if line.get('end') and part == 'arc':
+            cx, cy, crest, root = line['end']
+            ends.append((cx, cy, crest, root))
+            r = thin_radius(crest, root, scale)
+            if r is not None:
+                out.append(line if r == root else
+                           dict(line, pts=[(cx + (p[0] - cx) * r / root, cy + (p[1] - cy) * r / root) for p in line['pts']]))
+            continue
+        if info and part in ('major', 'minor', 'end') and line['kind'] == 'poly':
+            crest, root = (info['r0'], info['r1']) if info['internal'] else (info['r1'], info['r0'])
+            r, (nx, ny), (px, py) = thin_radius(crest, root, scale), info['n'], info['p0']
+            if part == ('major' if info['internal'] else 'minor'):
+                if r is None:
+                    continue
+                if r != root:
+                    off = (line['pts'][0][0] - px) * nx + (line['pts'][0][1] - py) * ny
+                    move = (r - root) * (1.0 if off > 0 else -1.0)
+                    line = dict(line, pts=[(p[0] + move * nx, p[1] + move * ny) for p in line['pts']])
+            elif part == 'end' and info['internal']:
+                if r is None:
+                    continue
+                if r != root:       # the thick end line reaches the thin lines
+                    offs = [(p[0] - px) * nx + (p[1] - py) * ny for p in line['pts']]
+                    line = dict(line, pts=[(p[0] + off * (r / root - 1.0) * nx, p[1] + off * (r / root - 1.0) * ny)
+                                           for p, off in zip(line['pts'], offs)])
+        out.append(line)
+    return without_chamfers(out, ends)
+
+
+def without_chamfers(lines, ends):
+    """The lines of an end view without the round edges a chamfer leaves on a thread's own circle; its thin arc is there instead.
+    ends: [(center u, center v, crest radius, root radius)]."""
+    def gone(line):
+        if line.get('style') != 'vis' or line.get('kind') not in ('circle', 'arc') or line.get('thread_part'):
+            return False
+        return any(math.dist(line['c'], (cx, cy)) < SAME * root and abs(line['r'] - root) < SAME * root
+                   and (line['r'] - crest) * (root - crest) > 0 for cx, cy, crest, root in ends)
+    return [line for line in lines if not gone(line)] if ends else lines
 
 
 def with_real_threads(lines, threads):

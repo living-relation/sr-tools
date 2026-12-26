@@ -16,7 +16,7 @@ def cells(rec):
     named = part_numbers.with_name_fields([rec])[0]
     got = part_numbers.bom_cells(named)
     typed = (rec.get('description') or '').strip()
-    if part_numbers.WRITER_TEXT_RE.match(typed):
+    if part_numbers.WRITER_TEXT_RE.match(typed) or part_numbers.says_nothing(typed, rec.get('part_number')):
         typed = ''
     if not typed and not rec.get('fastener_pn') and hardware.read_name(rec.get('name')):
         typed = got['desc']

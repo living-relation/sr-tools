@@ -1,10 +1,11 @@
-"""Letters cut into a part or raised on it get no sizes (ADR-341). Fusion says which faces a text made: the read of the design
+"""Letters cut into a part or raised on it get no sizes (ADR-341) and one note that says the text (ADR-351). Fusion says which faces a text made: the read of the design
 (`fusion_read.letter_boxes`) gives the box of each one, model mm, kept in the drawing's properties under KEY. The outline of a
 letter is then no edge, corner, hole or step to size, in any view. Nothing is told from its shape: a part whose model has no text has
-no boxes, and a shape that only looks like a letter keeps its sizes."""
+no boxes, and a shape that only looks like a letter keeps its sizes. The text itself, its depth and the way it faces are kept under NOTES;
+the note goes on the view that looks straight at it."""
 import math
 
-KEY = 'letters'
+KEY, NOTES = 'letters', 'texts'
 TOL = 0.05      # mm
 
 
@@ -54,6 +55,29 @@ def in_view(props, basis):
 def shape_lines(lines, text):
     """A view's lines without those of a letter: a line, arc or circle that lies whole in the box of a letter's face."""
     return [ln for ln in lines if not inside(_line_box(ln), text)] if text else lines
+
+
+def facing(props, basis):
+    """[{'text', 'depth', 'raised', 'box' [u0, v0, u1, v1]}]: the texts that face a view's reader and whose depth the model gives."""
+    out = []
+    for t in (props or {}).get(NOTES) or []:
+        if t.get('text') and t.get('depth') and sum(a * b for a, b in zip(t['toward'], basis[0])) > 1.0 - 1e-6:
+            ends = [sorted(sum(t['box'][3 * e + k] * axis[k] for k in range(3)) for e in (0, 1)) for axis in basis[1:]]
+            out.append({'text': t['text'], 'depth': t['depth'], 'raised': t['raised'], 'box': [round(ends[k][e], 5) for e in (0, 1) for k in (0, 1)]})
+    return out
+
+
+def points(lines, box):
+    """Where a view draws the letters in a box: the ends of its solid lines there. None drawn, none given."""
+    out = []
+    for ln in lines:
+        if (ln.get('style') or 'vis') == 'vis' and inside(_line_box(ln), [box]):
+            if ln.get('kind') in ('arc', 'circle') and ln.get('c'):
+                turns = (ln['a0'], ln['a1']) if ln['kind'] == 'arc' else (0.0, math.pi / 2)
+                out += [(ln['c'][0] + ln['r'] * math.cos(t), ln['c'][1] + ln['r'] * math.sin(t)) for t in turns]
+            else:
+                out += [tuple(p[:2]) for p in ln.get('pts') or [ln['a'], ln['b']]]
+    return out
 
 
 def _line_box(ln):
