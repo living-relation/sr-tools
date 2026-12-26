@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 63288f9
-Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345), moved views fit (298); duplicates (342); typed number of another file, a description stays in its own file (344); parts list reads down (346); LUG 01, 02 keep numbers
+Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); parts list reads down (346); LUG 01, 02 keep numbers
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -19,7 +19,7 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save 
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] Release 3: a look in work Fusion at what the owner's rules of 2026-12-25 changed (ADR-334): the confirmation at every save (339) and duplicates (342), with sparkCAD's own half (vault step 0324).
+- [NEXT] Release 3, when vault step 0321 is on the test server: look in work Fusion at who sees which version (ADR-338, BACKLOG) and at a new process on a released cut part (ADR-335); the rest passed on af937a2. Then the duplicate stop (342, step 0324), which does not hold it.
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
