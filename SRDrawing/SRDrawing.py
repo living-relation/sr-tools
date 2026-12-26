@@ -709,7 +709,7 @@ class _Step(adsk.core.CustomEventHandler):
                     return
                 _busy()
                 if side is _rebuilding:
-                    _door.tell('asking', 'Fusion asks about part names or materials. Answer it there')
+                    _door.tell('asking', 'Fusion asks about part numbers, descriptions or materials. Answer it there')
                 import rename_dialog
 
                 def named(found):

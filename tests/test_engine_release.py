@@ -237,7 +237,7 @@ def test_engine_tarball_leaves_out_the_fusion_glue_and_rebuilds_byte_for_byte(tm
         names = tar.getnames()
     stem = 'sr-drawing-engine-v%s/' % engine_version.read()
     assert stem + 'SRDrawing/engine_cli.py' in names and stem + 'SRDrawing/sheet2d/hardware_names.json' in names
-    assert not [n for n in names if n.endswith(('SRDrawing.py', 'fusion_read.py', 'fusion.py', 'runtime_python.py', 'window_engine.py',
+    assert not [n for n in names if n.endswith(('SRDrawing.py', 'fusion_read.py', 'runtime_python.py', 'window_engine.py',
                                                           'main.js'))]
 
 

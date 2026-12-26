@@ -8,12 +8,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the render log check compares with the base (ADR-349)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y libosmesa6
       - run: pip install pytest vtk cadquery-ocp
       - run: python tools/check.py
+        env:
+          CHECK_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || '' }}
   windows-depth-window:
     runs-on: windows-latest
     steps:

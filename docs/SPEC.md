@@ -190,7 +190,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 What the user does (on screen) and what runs behind it, from model to new rev. Vault side: the IAP sparkCAD
 vault (ADR-079, ADR-102; the add-in's calls: ADR-107). Gaps are marked **GAP**.
 
-Each step is labelled (ADR-072, AGENTS.md "Buttons and workflow"). A step is **not** a button unless its label says
+Each step is labelled (ADR-072, `.claude/rules/01-addin-workflow.md`). A step is **not** a button unless its label says
 so, and the add-in has one button only:
 - **[the one button]**: the SR Drawing toolbar button; one click runs every internal step in order.
 - **[internal, not a button]**: runs automatically inside that click, in a fixed order; never its own command.

@@ -61,6 +61,13 @@ def decisions_check():
     return decisions.check(ROOT)
 
 
+def rules_check():
+    """Rules stay short, stand once and are held by a check (ADR-349)."""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'rules'))
+    import rules_check as rules
+    return rules.check(ROOT)
+
+
 def main():
     errors = scan()
     rc = subprocess.call([sys.executable, '-m', 'pytest', '-q', os.path.join(ROOT, 'tests')])
@@ -73,6 +80,7 @@ def main():
             errors.append('pytest failed in tests/addins/%s' % addin)
     errors.extend(catalog_check())
     errors.extend(decisions_check())
+    errors.extend(rules_check())
     for e in errors:
         print('FAIL', e)
     print('checks: %s' % ('FAIL' if errors else 'PASS'))
