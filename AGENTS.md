@@ -76,6 +76,7 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
   Open from vault without a check-out is view only, drawing and model: `SRDrawing/vault_open.py`, `flow.ask_vault` (ADR-303); which version opens is sparkCAD's answer, never ours (ADR-338).
   The Fusion preferences sparkCAD needs are put back on every connection: `srdp_lifecycle/fusion_settings.py` (ADR-211).
   Save to vault takes only a file built the vault's way (no parts only inside, no Hybrid assembly, no configurations): `flow.built_blockers` (ADR-213); one question splits such parts into linked files: `drawing_job._split` (ADR-214).
+  A fastener SR Fastener has but did not make stops it too, known by its measured solid: `srdp_lifecycle/sr_fasteners.py`, `fastener_shape.py`, `fastener_read.py` (ADR-347).
   The "Work in sparkCAD" strip on Fusion's right: `SRDrawing/vault_strip.py`, words in `srdp_lifecycle/strip.py`, page `strip_page/` (ADR-215); its Start change and Check out button (ADR-220).
   The vault is reached only through `srdp_lifecycle/vault_client.py`. Hand-over record: `docs/engine/handover-schema.md`.
 - `.claude/rules/drawing-engine.md`: how the engine must draw (read before changing `SRDrawing/`).

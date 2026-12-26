@@ -36,4 +36,7 @@ SR Drawing, joined with their full history. Their old repos are archived; nothin
   names and codes come from McMaster-Carr's category names (screws: S + head letter + H; set screws: SS + tip letter).
   New screw, nut and washer types are pre-approved once checked against McMaster-Carr or Fastenal and cited; list
   the ones not built yet in `docs/addins/sr-fastener/MISSING-SCREWS.md`.
+- Every fastener SR Fastener has must come from SR Fastener, in every model (ADR-347). SR Drawing and SR BOM measure each part's solid against
+  `SRFastener/data/catalog.json`, so a type or size added to the catalog is stopped from other sources from then on: run
+  `tests/test_fasteners_from_sr_fastener.py` after a catalog change.
 - No assembly instructions such as tightening torque or threadlocker notes.

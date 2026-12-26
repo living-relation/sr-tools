@@ -24,7 +24,7 @@ import shutil
 import tempfile
 
 from . import handover as ho
-from . import checkout, existing, looks, materials, naming, one_name, package, part_numbers, preflight, stepcopy, twins, vault_client
+from . import checkout, existing, looks, materials, naming, one_name, package, part_numbers, preflight, sr_fasteners, stepcopy, twins, vault_client
 from .vault_client import VaultError, VaultUnavailable, sha256_file
 
 NOT_GIVEN = 'this sparkCAD never gave out %s; '
@@ -257,7 +257,8 @@ def flags(work, listed=()):
         checks = [p for p in checks if p['problem'] != preflight.NO_DESCRIPTION]
     out += ['%s: %s%s' % (p['component'], 'warning: ' if p.get('level') == preflight.WARN else '', p['problem'])
            for p in checks if not (p['problem'] in preflight.NO_NUMBER and p.get('id') in listed)]
-    out += [n for n in [bought_file_note(records)] if n]
+    out += sr_fasteners.lines(records) + sr_fasteners.notes(records)
+    out += [n for n in [bought_file_note([r for r in records if not sr_fasteners.stopped(r)])] if n]
     out += [p if isinstance(p, str) else '%s: %s' % tuple(p) for p in work.get('number_problems') or []]
     out += [n for n in [work.get('vault_note')] if n]
     out += list(work.get('capture_problems') or [])
@@ -392,12 +393,16 @@ def built_blockers(records):
 def vault_blockers(work):
     """What in the Fusion model stops Save to vault, one line each; [] when it can go: how the file is built
     (built_blockers, ADR-213), a blank Description (ADR-296), file names (ADR-090), made parts with no material (ADR-201), a part number Fusion would
-    not take (ADR-216), one of our numbers on two parts (ADR-310) and a model without its F3D (ADR-260). What was typed on sparkCAD's Data Card never stops it: the
+    not take (ADR-216), a fastener SR Fastener has that came from elsewhere (ADR-347), one of our numbers on two parts (ADR-310) and a model without its F3D (ADR-260). What was typed on sparkCAD's Data Card never stops it: the
     file's own values win."""
     records = part_numbers.with_name_fields(work.get('records') or [])
+    outside = sr_fasteners.lines(records)       # they have to go, so nothing else about them is asked (ADR-347)
+    if records and sr_fasteners.stopped(records[0]):
+        return outside
+    records = [r for r in records if not sr_fasteners.stopped(r)]
     bare = part_numbers.unnumbered(records)
     listed = {r.get('id') for r in bare}        # named once, in the one line about numbers
-    return built_blockers(records) + no_number_blockers(bare) + no_description_blockers(records) + \
+    return outside + built_blockers(records) + no_number_blockers(bare) + no_description_blockers(records) + \
         ['%s: %s' % (p['component'], p['problem']) for p in preflight.name_blockers(records) if p['id'] not in listed] + \
         ['%s: no material%s' % (r.get('name') or '', '; set it in its own design' if r.get('is_linked') else '')
          for r in materials.missing(records)] + \

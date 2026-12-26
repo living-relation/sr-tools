@@ -1160,3 +1160,25 @@ ADR-311; ADR-211 by ADR-213.
 - Not taken over: the title of a later table stays `BILL OF MATERIALS (CONT.)`; handbuilt-cad names the sheet it comes from.
 - Tests: `tests/test_parts_list_up.py`.
 - Reopen if: no saved drawing with the old order is left; then that code goes.
+
+## ADR-347: A fastener SR Fastener has must come from SR Fastener (2026-12-26, Daniel in words; adds to ADR-213, ADR-214, ADR-317)
+- Context: Daniel: "As a global rule for ALL models created in fusion and or saved in the vault, any Fasteners that are available in Sr fastener must be used in the model. If Fasteners exist in the model that exists in Sr
+  fastener but were added by another source such as an external file it should be blocked and flagged for the user to update the Fasteners using the SR fastener tool." One SR Fastener does not have keeps its own model in the
+  hub's standard components folder. Until now an outside screw file with a number typed in went through like any bought part, also one with a number that looks like ours.
+- Decision:
+  - SR Fastener's own parts are known by the mark it leaves on the component. A number or name that looks like ours is no proof.
+  - Every other part with one solid is measured: outline, axis, hollow, flats, drive, tip. The measures come from the points of its mesh, so chamfers, roundings and modeled threads do not matter. They must be those of one
+    type, size and length in the SR Fastener catalog. The words of the part come after that, and only for what a solid can't show.
+  - Stopped: a screw with a head, a set screw or a hex nut by its solid alone; a washer or coupling nut when its words call it one too. Save to vault names it, where it sits and which file to open, and the SR Fastener item to place. The line
+    is in Checks and in SR BOM too. The model is never changed by the program.
+  - Allowed, with one warning in Checks: the same size in a kind the catalog lacks, as its description, name or part number says (316, brass, Torx, fine thread, captive, drilled). This is also the way out when a stop is wrong: say what it is in the
+    Description. The material set in Fusion counts only when the words name none, and never aluminum or plastic, which a file has when nobody chose.
+  - A washer's or coupling nut's size under another word (spacer, ring, standoff) is only pointed out.
+  - Screws inside a bought unit are its maker's and stay. A screw drawn as one more solid of a made part is found by that solid.
+  - A stopped fastener takes no vault number, is not split into a file of its own, and nothing else about it is asked.
+- Not caught: a sheet metal screw or a dog point set screw so short that the point is most of it (6 of the 1,070 sizes tried, unless words name it); a part whose file was deleted from the hub, since no solid is left to measure (`lost_parts` says that one); a
+  press-in part without its maker's number in the words.
+- Rejected: by name or part number only ("TERMINAL BLOCK, SCREW" would stop, a file named Component1 would not). A box to tick "this is another kind": the description must say it anyway.
+- Files: `SRDrawing/fastener_shape.py` (measures), `SRDrawing/fastener_read.py` (goes through the design), `srdp_lifecycle/sr_fasteners.py` (the rule and the lines).
+- Tests: `tests/test_fasteners_from_sr_fastener.py`, on real solids (`tests/fastener_solids.py`).
+- Reopen if: a stop is wrong on a real part and its description can't fairly say what it is.
