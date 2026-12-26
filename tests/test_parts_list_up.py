@@ -1,5 +1,5 @@
-"""An assembly's BOM is a parts list on top of the title block: header on top, item 1 under it, as high as 25 mm under
-the rev log, and the views keep clear of it (ADR-221, ADR-346, handbuilt-cad DRAWING-RULES 102a)."""
+"""The BOM reads bottom to top on every sheet: header at the bottom, item 1 above it (ADR-353). An assembly's sits on top of the title
+block, grows up to 25 mm under the rev log, and the views keep clear of it (ADR-221)."""
 import json
 
 from sheet2d.canvas import BOM_COLS, revlog_rect
@@ -25,69 +25,80 @@ def _texts(sheet):
     return {i[3]: i[2] for i in sheet.items if i[0] == 'tx'}
 
 
-def test_the_header_is_on_top_and_item_1_right_under_it():
+def _up(piece):
+    """The header is the table's bottom, item 1 sits on it, every later item above the one before."""
+    rows = piece['rows']
+    return (piece['up'] and abs(piece['header']['y0'] - piece['y0']) < 1e-6 and abs(rows[0]['y0'] - piece['header']['y1']) < 1e-6
+            and [r['item'] for r in rows] == list(range(rows[0]['item'], rows[0]['item'] + len(rows)))
+            and all(abs(a['y1'] - b['y0']) < 1e-6 for a, b in zip(rows, rows[1:])))
+
+
+def test_the_header_is_at_the_bottom_and_item_1_just_above_it():
     doc = _placed(4)['document']
     piece = piece_geometry(doc, 's1')[0]
-    assert piece['anchor'] == 'above_title' and piece['header']['y1'] == piece['y1']
-    rows = piece['rows']
-    assert [r['item'] for r in rows] == [1, 2, 3, 4]
-    assert abs(rows[0]['y1'] - piece['header']['y0']) < 1e-6
-    assert all(abs(a['y0'] - b['y1']) < 1e-6 for a, b in zip(rows, rows[1:]))      # later items below
-    assert abs(rows[-1]['y0'] - piece['y0']) < 1e-6
+    assert piece['anchor'] == 'above_title' and _up(piece) and [r['item'] for r in piece['rows']] == [1, 2, 3, 4]
+    assert abs(piece['rows'][-1]['y1'] - piece['y1']) < 1e-6
     assert abs(piece['x1'] - piece['x0'] - sum(BOM_COLS)) < 1e-6   # the full columns, right edge on the frame
 
 
-def test_a_long_list_reads_down_on_every_sheet_and_says_where_it_goes_on():
+def test_the_list_reads_bottom_to_top_on_every_sheet():
+    """ADR-353, Daniel 2026-12-26: "Bom is always bottom to top." What prints, on the first sheet and on every sheet after it."""
     drawing = DrawingDocument.from_dict(_placed(166, continue_sheets=True)['document'])
-    segments, sheets = layout_bom(drawing)['segments'], render_sheets(drawing)
-    first, said = segments[0], _texts(sheets[0])
-    names = [t for t in said if t.startswith('Part ')]
-    assert said['ITEM'] > said[names[0]] and names == sorted(names) == sorted(names, key=lambda t: -said[t])
-    assert first['bottom'] < said['BOM CONTINUED ON SHEET 2'] < said[names[-1]]                # under the last row, above the title block
-    assert 'Part %03d' % len(names) in _texts(sheets[1])            # the next item opens the next sheet
-    for number, (sheet, own) in enumerate(zip(drawing.sheets, sheets), 1):
-        notes = [t for t in _texts(own) if t.startswith('BOM CONTINUED')]
-        assert notes == (['BOM CONTINUED ON SHEET %d' % (number + 1)] if number < len(sheets) else [])
-    assert 'BOM CONTINUED ON SHEET 2' not in _texts(render_sheets(DrawingDocument.from_dict(_placed(3)['document']))[0])
+    drawn, sheets = [], render_sheets(drawing)
+    assert len(sheets) > 2
+    for sheet, own in zip(drawing.sheets, sheets):
+        pieces, said = piece_geometry(drawing.to_dict(), sheet['id']), [i for i in own.items if i[0] == 'tx']
+        assert pieces and all(_up(p) for p in pieces)
+        for p in pieces:
+            inside = {t[3]: t[2] for t in said if p['x0'] <= t[1] <= p['x1'] and p['y0'] <= t[2] <= p['y1']}
+            names = sorted((t for t in inside if t.startswith('Part ')), key=inside.get)
+            assert len(names) == len(p['rows']) and inside['ITEM'] < inside[names[0]] and names == sorted(names)
+            drawn += names
+        assert not [t[3] for t in said if 'CONTINUED ON' in t[3]]
+    assert drawn == ['Part %03d' % n for n in range(166)]
+
+
+def test_a_table_moved_split_or_set_down_elsewhere_reads_bottom_to_top_too():
+    doc = _placed(9)['document']
+    key = doc['bom'][5]['key']
+    moved = execute(doc, 'move_bom', {'id': 'bom', 'x1': 200, 'ytop': 180, 'max_height': 120})['document']
+    split = execute(doc, 'split_table', {'row': key, 'where': 'above'})['document']
+    left = execute(None, 'add_sheet', {'id': 's1'})['document']
+    left = execute(left, 'bom_from_components', {'components': _components(3), 'sheet': 's1', 'anchor': 'bottom_left'})['document']
+    for got, pieces in ((moved, 1), (split, 2), (left, 1)):
+        found = [p for s in got['sheets'] for p in piece_geometry(got, s['id'])]
+        assert len(found) == pieces and all(_up(p) for p in found)
 
 
 def test_a_saved_drawing_keeps_its_order_until_a_rebuild(tmp_path):
-    """ADR-346, ADR-330: a file of an earlier version says nothing about the order, and its list read upward."""
+    """ADR-353, ADR-330: a file saved under ADR-346 reads down on every sheet; one from before that says nothing about the order, and
+    read upward on the title block and down on the next sheets."""
     from sheet2d.commands import take_new_words
     from sheet2d.drawingfile import read_drawing_file, write_drawing_file
     from sheet2d.savedwords import ORDER, older
     path = str(tmp_path / 'a.srdrawing')
 
-    def rows(doc):
-        return [round(r['y0'], 3) for r in piece_geometry(doc, 's1')[0]['rows']]
+    def ups(doc):
+        pieces = [p for s in doc['sheets'] for p in piece_geometry(doc, s['id'])]
+        return [rows == sorted(rows) for rows in [[r['y0'] for r in p['rows']] for p in pieces]]
     new = _placed(166, continue_sheets=True)['document']
     write_drawing_file(path, new)
     assert 'words' not in read_drawing_file(path)['document']
     with open(path, encoding='utf-8') as handle:
         data = json.load(handle)
-    assert data['words'].pop(ORDER) == ['down']
-    for words in (data['words'], None):             # the version before this one, and one that kept no words yet
+    assert data['words'].pop(ORDER) == ['bottom to top']
+    for words, first, rest in ((dict(data['words'], **{ORDER: ['down']}), False, False), (data['words'], True, False), (None, True, False)):
         with open(path, 'w', encoding='utf-8') as handle:
             json.dump(dict(data, words=words), handle)
         old = read_drawing_file(path)['document']
-        assert rows(old) == sorted(rows(old)) and older(old)
+        assert ups(old) == [first] + [rest] * (len(ups(old)) - 1) and older(old)
         said = _texts(render_sheets(DrawingDocument.from_dict(old))[0])
-        assert said['ITEM'] < said['Part 000'] < said['Part 001'] and not [t for t in said if 'CONTINUED ON' in t]
+        assert ('BOM CONTINUED ON SHEET 2' in said) == (not first)
         write_drawing_file(path, old)               # saved again and opened again: the same
-        assert rows(read_drawing_file(path)['document']) == rows(old)
+        assert ups(read_drawing_file(path)['document']) == ups(old)
         drawing = DrawingDocument.from_dict(old)
         take_new_words(drawing)
-        assert rows(drawing.to_dict()) == rows(new) == sorted(rows(new), reverse=True)
-
-
-def test_a_full_last_sheet_gets_another_one_when_the_list_takes_more_room():
-    from sheet2d.commands import _continue_bom_sheets, take_new_words
-    from sheet2d.savedwords import ORDER
-    drawing = DrawingDocument.from_dict(dict(_placed(150)['document'], words={ORDER: ['down', 'up', True]}))
-    _continue_bom_sheets(drawing)
-    assert len(drawing.sheets) == 2
-    take_new_words(drawing)
-    assert len(drawing.sheets) == 3 and layout_bom(drawing)['overflow'] == []
+        assert drawing.to_dict()['bom'] == new['bom'] and all(ups(drawing.to_dict())) and layout_bom(drawing) == layout_bom(DrawingDocument.from_dict(new))
 
 
 def test_it_stops_under_the_rev_log_and_the_rest_goes_to_bom_sheets():
