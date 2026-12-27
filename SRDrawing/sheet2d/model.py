@@ -499,8 +499,8 @@ def layout_bom(doc):
     A later region is a continuation table with its own header. A region made
     by split_table carries start_key: it starts at that row, and the region
     before it stops there. Rows that do not fit are listed in overflow (not drawn).
-    Every table reads down, header row on top, and says under its last row which sheet the list goes on (ADR-346,
-    handbuilt-cad DRAWING-RULES 102a). A drawing saved before that keeps its order until a Rebuild (`savedwords.ORDER`).
+    Every table on every sheet reads bottom to top: the header row at the bottom, item 1 just above it (ADR-353, Daniel: "Bom is
+    always bottom to top"). A drawing saved with another order keeps it until a Rebuild (`savedwords.ORDER`).
     """
     from .canvas import BOM_NOTE_ROOM
     from .savedwords import ORDER, keep
@@ -514,7 +514,7 @@ def layout_bom(doc):
     skipped = []
     from .weldment import table as cut_table
     cut = cut_table(doc.properties)       # a weldment's BOM prints as its cut list (ADR-161)
-    down = not regions or keep(doc, ORDER, 'down') == 'down'
+    order = keep(doc, ORDER, 'bottom to top') if regions else ''
     for n, (sheet, el) in enumerate(regions):
         start = starts[n]
         if start is not None and start > idx:
@@ -544,7 +544,7 @@ def layout_bom(doc):
                 used += hh
                 idx += 1
             after = next((s for s, e in regions[n + 1:] if _capacity(doc, s, e) > 0), sheet)
-            if down and taken and idx < len(rows) and after is not sheet:
+            if order == 'down' and taken and idx < len(rows) and after is not sheet:
                 while not bounded and len(taken) > 1 and used + BOM_NOTE_ROOM > cap:
                     taken.pop()
                     used -= heights.pop()
@@ -563,7 +563,7 @@ def layout_bom(doc):
             'sheet': sheet.get('id'),
             'continued': continued,
             'anchor': bom_anchor(el),
-            'up': not down and bom_anchor(el) == 'above_title',
+            'up': order != 'down' and (order != 'up' or bom_anchor(el) == 'above_title'),
             'goes_on': goes_on,
             'rows': taken,
             'x1': round(x1, 4),
