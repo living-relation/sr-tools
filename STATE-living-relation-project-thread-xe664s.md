@@ -13,7 +13,7 @@ Updated: 2026-12-27 -- Claude Code: SR Tools sets Timeless and two more preferen
 - Detail: none
 
 ## Next Single Step
-- [NEXT] In the work PC turn (the go-live thread messages when the Fusion lock is free), before merge: run Options.Get / Options.Set for the three ids in work Fusion, restart, read again; then a made-up assembly with two parts: edit a checked-out part in place, the assembly's file must not change. Result into ADR-374.
+- [NEXT] In the work PC turn (the go-live thread messages when the Fusion lock is free), before merge: run Options.Get / Options.Set for the three ids in work Fusion, restart, read again; then a made-up assembly with two parts: edit a checked-out part in place, the assembly's file must not change. Time the settings check too (Daniel asked if it slows the click). Result into ADR-374.
 
 ## Pointers
 - Branch_States: none
