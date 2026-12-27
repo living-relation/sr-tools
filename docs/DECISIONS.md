@@ -333,7 +333,8 @@ The decisions below this list are in full because no test holds them yet, or bec
   tools/decisions/decisions.py move` writes the list again.
 - ADR-322: An SR tool never writes to a record that another file uses. Changed in part by ADR-337.
 - ADR-323: Two extension lines may cross; an overall size over another dimension line is listed.
-- ADR-324: Every location line runs to its feature; a rectangle cut-out is its four sides and one radius.
+- ADR-324: Every location line runs to its feature; a rectangle cut-out is its four sides and one radius. Changed in part by
+  ADR-377.
 - ADR-325: A part number this vault never gave out counts as none; every vault needs step 0312 before the add-in is used with it.
   Changed in part by ADR-337.
 - ADR-326: The engineer can add zeros to any one size, and only zeros. Changed in part by ADR-331.

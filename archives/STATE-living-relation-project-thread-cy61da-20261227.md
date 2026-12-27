@@ -1,11 +1,11 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools
 Branch: living-relation/project-thread-cy61da
-Last_Verified_SHA: 1e199cb
+Last_Verified_SHA: 2c393dd
 Updated: 2026-12-27 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal
-- Objective: handbuilt-cad's drawing template dcfed5111fae is copied into SR Drawing, before Daniel's own test.
+- Objective: handbuilt-cad's drawing template ff3476d84db1 is copied into SR Drawing, before Daniel's own test.
 - Spec_Ref: docs/DECISIONS.md ADR-351, ADR-355, ADR-357, ADR-359, ADR-360, ADR-362, ADR-365, ADR-367, ADR-370, ADR-377
 
 ## Built in pull request 466
