@@ -15,14 +15,17 @@ engineer and a read-only login. No crash. Faults:
 - Vault's side (platform repo): the "Released after this assembly" notice after a roll back, and Delete offered to an engineer who may not delete: fixed, seen.
 - F2: no fault. The screw's Description says 316 stainless, which SR Fastener lacks, so it is a warning by rule (ADR-347).
 
+## The full run (done 2026-12-27 on the test server, batches 4 and 5 in)
+All 14 steps of `docs/DANIEL-TEST-STEPS.md` pass, no crash. Done by script: picking the material and placing the screws, so M6 and F5 are still for a hand.
+Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (ADR-298), the Data Card offer both ways (ADR-260), L1 to L9, H1, H2.
+- Fault: a part not saved in Fusion before its approval stopped its assembly: fixed (H4 below).
+- Small, still to look at: the hole note's line runs through the plate's corner; on the exploded page a dotted line runs over its own part's face.
+
 ## Batch 4 (in the integration branch since 2026-12-26; what the workflow run passed is crossed off)
-- R2 (rest, ADR-342): an unchanged model under change gets no new letter.
 - X1 (rest, ADR-348): one balloon per BOM row on the exploded page of an assembly with two sub-assemblies and a loose part.
 - X2: the sub-assembly's own drawing takes its own parts apart.
 - X3: in the 3D explode window a click on a part of a sub-assembly picks the whole sub-assembly.
 - F5 (by hand): a screw placed with SR Fastener's own button gets no line.
-- F6 (ADR-169): the names window keeps a number typed in a Description ("Side plate 3" proposes "PLATE, SIDE, 3").
-- L2 (ADR-354): a hole's leader starts on the circle and points at its middle.
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 - L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing, also two lines that only touch, of balloons or callouts. On a new crowded assembly, items whose line would cross are called out in another view, each item once.
 
@@ -44,7 +47,6 @@ engineer and a read-only login. No crash. Faults:
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
-- T12 (ADR-369, 372): New Rev has an ECR box; type 12 and the revision table prints ECR-12 in its first column; blank is fine. The dates in the revision table print like 12/27/2026, also after approval; the title block's stay 2026-12-27.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.
 - T14 (ADR-373): a bent part with two different bend radii: each `R INSIDE` on the Dimensions sheet stands inside its bend, not across the metal.
 - G1 (ADR-381): on a part's drawing, place a Tolerance on an edge and one under a hole callout, a Datum on an edge, a Surface finish on an edge and with a leader; drag, double-click, Delete; Save, open again: all stand as placed.
@@ -55,15 +57,12 @@ engineer and a read-only login. No crash. Faults:
   Save to vault is never stopped by it. (The rows of the block come from how the part is made; the editor has no place to type one.)
 - C1 (ADR-383): an assembly with a circuit board (its name, number or Description says PCB or circuit board): a plain board with screw holes, connectors and tallest parts in every view, also
   exploded; its balloon stays. Click its row: `Board parts`, type a name, `all`, blank, Undo. The board's own drawing shows every part.
-- L1 to L9 (the full run's drawing faults), H1 and H2: seen in work Fusion on 2026-12-27.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
-- H3 (ADR-298): click SR Drawing on an assembly and click another design's tab while it reads: the drawing has the parts of the first one only.
 - H4 (ADR-298): a new part, never saved by hand after SR Drawing named it: Save to vault saves it in Fusion too (no star at its tab, one new version). Approve it, put it in an assembly: nothing says its
   material is not confirmed. Then Open from vault: the vault's version is Fusion's newest one.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).
 - The split of inside parts on an import with a turned part and one placed more than once (ADR-214).
-- A Data Card change offered and written at the save; "Not now", then a save that replaces the card (ADR-260).
 - The names window and the material window are wide enough to read (2026-12-23).

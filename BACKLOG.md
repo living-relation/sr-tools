@@ -13,7 +13,7 @@ test server before Daniel's one test; then the test server's state is pushed to 
 
 Phases (one owner each, ticked here at its merge or when it is seen done; the lines below say which phase they belong to):
 - [ ] Phase A: Spark PDM's change-flow update and Word files on the test server. Owner: the platform's Spark PDM thread. (platform repo)
-- [ ] Phase B: one run of the whole workflow from Fusion to approved in the real screens, and its fixes. Owner: the go-live thread. Lines 1, 4.
+- [x] Phase B (2026-12-27): one run of the whole workflow from Fusion to approved in the real screens, and its fixes. Owner: the go-live thread. Lines 1, 4.
 - [ ] Phase C: the vault's upload checks (outside fasteners, materials), duplicates refused. SR Tools sets the required Fusion settings; checking out an
   assembly lets that person save the assembly, a part that part. Owners: the platform's vault thread; the Fusion settings thread. Line 3.
 - [ ] Phase D: drawing standards. Owner: the template copy thread. Lines 2, 5.
@@ -24,8 +24,8 @@ Order of work (Daniel 2026-12-26 11:54 PM ET): first the workflow from Fusion to
 in the real screens; drawing standards second. So after batch 4 only ADR-368 (it changes Save to vault) joins; the other drawing rules of line 2 wait, unmerged,
 until the full workflow run of line 1, the required Fusion settings (line 3) and the vault's upload checks are done. What breaks in that run is fixed first.
 
-1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. What broke is fixed and seen in work Fusion.
-   Left: the few points still listed (`docs/TEST-VERSION-CHECKS.md`); the full run of line 6 takes them.
+1. [done 2026-12-27] Test version, batch 4: joined, and the whole workflow was run twice in the real screens. What broke is fixed. Single points still
+   to look at: `docs/TEST-VERSION-CHECKS.md`.
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
    in, and seen in work Fusion), the bend line in Checks (ADR-371: in, points K1 to K3 to look at), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
@@ -36,7 +36,8 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").
 5. [closed 2026-12-27, all built] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07: built, ADR-381); broken, crop and broken-out views (built, ADR-382)
    (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08: built, ADR-380).
-6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test (`docs/DANIEL-TEST-STEPS.md`; update it from that run).
+6. [done 2026-12-27] One full run by us from Fusion to an approved part with everything in: all 14 steps pass. The step list for Daniel's own test is
+   `docs/DANIEL-TEST-STEPS.md`.
 7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.
 
 Parked, not on the list: engine release v0.2.3 and its install on the live server (nothing on the server starts the engine yet; remake the server lock first
