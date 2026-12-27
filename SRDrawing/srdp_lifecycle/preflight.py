@@ -15,7 +15,7 @@ only in the file name leaves the Description property blank, and that stops Save
 import re
 
 from . import hardware, sr_fasteners
-from .materials import missing
+from .materials import lacks, missing, says_another, where
 from .part_numbers import (PLACEHOLDER_RE, REV_WORD_RE, VERSION_RE, bom_cells, classify, default_kind, is_shop_hardware, named_hardware,
                            is_vault_number, parse_name, reads_as_catalogue, revision_words, says_nothing)
 
@@ -93,7 +93,11 @@ def check(records):
         if no_description(rec):
             add(rec, NO_DESCRIPTION)
         if id(rec) in bare:
-            add(rec, 'no material')
+            add(rec, lacks(rec) + where(rec))
+        elif says_another(rec):                 # a question, never a stop (ADR-368)
+            add(rec, says_another(rec), WARN)
+        if sr_fasteners.remade_line(rec):       # an SR Fastener is what its number says (ADR-368)
+            add(rec, sr_fasteners.remade_line(rec))
         if rec.get('vault_material'):           # changed on sparkCAD's Data Card (ADR-224, ADR-260)
             add(rec, _card_line('material', rec['vault_material'], rec), WARN)
         if rec.get('vault_material_note'):      # a name Fusion's libraries do not have cannot be set

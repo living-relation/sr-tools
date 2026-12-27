@@ -186,7 +186,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-198: An outline of a near part is never pulled back to a far one.
 - ADR-199: Tools end cleanly, and Undo shows what it changed.
 - ADR-200: Save to vault sends a print of the model's geometry.
-- ADR-201: A complete first assembly sheet: exploded view, hardware rows, materials. Changed in part by ADR-205, ADR-218.
+- ADR-201: A complete first assembly sheet: exploded view, hardware rows, materials. Changed in part by ADR-205, ADR-218, ADR-368.
 - ADR-202: Save to vault needs the part checked out first. Changed in part by ADR-303.
 - ADR-203: SR Tools guards a vault model that is not checked out; Save As always works; what is stopped is in ADR-219. Changed in
   part by ADR-219, ADR-337.
@@ -374,6 +374,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-362: A scan or a mesh gets no part drawing.
 - ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around.
 - ADR-367: The MATERIAL box prints the model's material.
+- ADR-368: A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to
+  vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself.
 - ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put.
 - ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
   one failed or a test ran nowhere.

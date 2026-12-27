@@ -46,7 +46,14 @@ Result as a table: step, seen or failed, who fixes it. A fault is fixed before a
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
-- M (ADR-368): a part's material counts only once an engineer confirmed it; points from that thread when its pull request joins.
+- M (ADR-368): a part's material counts only once an engineer confirmed it. Passed in work Fusion on 2026-12-26 (the names window, Save to
+  vault, a linked part, Save As, two materials in one part, a changed SR Fastener). Left to see, on what was fixed after that run:
+  - M1: a part named "PLATE, SIDE, STEEL" set to aluminum: the names window still asks "says steel", though it offers "PLATE, SIDE".
+  - M2: in Save to vault a printed part whose material does not fit shows its warning line, with the new Material box above it.
+  - M3: Checks on an assembly with an unconfirmed linked part says to open that part's own design and click SR Drawing.
+  - M4: the names window says from the start that nobody confirmed the materials shown, also while one is still missing.
+  - M5: a single part: the note on the Save to vault page names the window's own Material box, and that save confirms it.
+  - M6 (by hand): pick a material in the names window with the mouse, then the button. Never by script: that crashed Fusion.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).
