@@ -15,7 +15,6 @@
     "living-relation",
     "research655"
   ],
-  "auto_update": "on",
   "autopilot": {
     "tracker": "github",
     "spec_home": "github-issues",
@@ -32,5 +31,5 @@
     "typecheck": null,
     "ui": null
   },
-  "template_id": "7b63200b7814"
+  "template_id": "7342b5837348"
 }
