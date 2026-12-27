@@ -6,6 +6,7 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 
 ## 2026-12-27 · ADR-359, ADR-384 · slots by their radius centers, callouts off the part
 - Folder: `2026-12-27-slots-and-callouts/`: `before-after.png` (a made-up flat pattern and a made-up plate with a through slot and one with a floor).
+  `four-ways-plate.png`, `four-ways-flat.png`, `editor.png`: the four ways an engineer can pick.
 - Result: both sheets size a slot the same way; no words on the blank; the depth stands beside the radius. Cloud; work Fusion next.
 
 ## 2026-12-27 · ADR-358 · a crossed balloon goes to another view

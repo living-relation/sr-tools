@@ -153,6 +153,7 @@ COMMAND_DOCS = {
     'export_pdf': 'Write the PDF. Returns the path, page count, and warnings.',
     'save': 'Save the drawing JSON.',
     'load': 'Replace this drawing with a JSON file.',
+    'set_slots': 'How the drawing sizes its slots, one way for all of them, the engineer\'s own pick (ADR-359): slot_style radius (default), center_to_center, overall or separate; slot_marks all, ends or center for the last three.',
     'set_sheet_size': 'Change the size of every sheet. All sheets share one size.',
     'set_projection': 'First- or third-angle projection for the whole drawing. Generated views are laid out again.',
     'set_view_style': 'A view\'s display (ADR-074): style shaded (shaded with edges), shaded_plain (shaded, no lines), visible (hidden lines removed), hidden_dashed (hidden lines visible) or wireframe; quality draft or high. A setting left out keeps its value. Says when its lines need an update.',
@@ -307,6 +308,14 @@ def _cmd_reorder(doc, args):
     by_id = {s['id']: s for s in doc.sheets}
     doc.sheets = [by_id[i] for i in order]
     return {'order': [s['id'] for s in doc.sheets]}
+
+
+def _cmd_set_slots(doc, args):
+    from . import slotstyle
+    for key in ('slot_style', 'slot_marks'):
+        if key in args:
+            slotstyle.put(doc.properties, key, args[key])
+    return slotstyle.summary(doc)
 
 
 def _cmd_set_sheet_size(doc, args):
@@ -2321,6 +2330,7 @@ COMMANDS = {
     'export_pdf': _cmd_export,
     'save': _cmd_save,
     'load': _cmd_load,
+    'set_slots': _cmd_set_slots,
     'set_sheet_size': _cmd_set_sheet_size,
     'set_projection': _cmd_set_projection,
     'set_view_style': _cmd_set_view_style,
@@ -2427,6 +2437,7 @@ check = _bind('check')
 export_pdf = _bind('export_pdf')
 save = _bind('save')
 load = _bind('load')
+set_slots = _bind('set_slots')
 set_sheet_size = _bind('set_sheet_size')
 set_projection = _bind('set_projection')
 set_view_style = _bind('set_view_style')

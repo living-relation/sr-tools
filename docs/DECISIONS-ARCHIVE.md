@@ -5841,8 +5841,11 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   callout, no note that slots are placed by their centers and no row in the hole table. A slot with a floor gives its depth beside the radius, `2X R5 ↧ 6` (Daniel's pick in handbuilt-cad: "Beside the radius"), and the depth gives the
   floor its size; a through slot says nothing more. A slot in the floor of a wider one is a second callout. Slot ends are counted apart from corners of the same radius. What the engineer typed on a width or a distance stays and
   Checks names it; a tolerance on an end radius moves along to the flat pattern.
-- Not built yet: the engineer's choice of another way for one drawing (rule 53a: center to center, overall, or two dimensions on the slot).
-- Tests: `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
+- Another way, picked by the engineer (2026-12-27, handbuilt-cad rule 53a; Daniel, 2026-12-26: "You can allow multiple ways to detail slots because there is more than one way. Look at how SolidWorks allows it"): the list
+  `Slots` on the Sheet tab, one way for the whole drawing, flat pattern included, never set by how the part is made: `End radius` (default), `Center to center` (`SLOT 10 X 26 CENTER TO CENTER THRU`), `Overall length`
+  (`SLOT 10 X 36 OVERALL THRU`), `Two dimensions` (`10 THRU` and `26` on the slot; one that leans keeps the callout with its angle). The last three place the slot by its middle; `Slot crosses` picks which centers get a cross: all
+  three (default), the radius centers or the middle. A slot with a floor gives its depth in place of THRU. A drawing nobody changed keeps nothing of it.
+- Tests: `tests/test_slot_styles.py`, `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
 - Reopen if: Daniel says so in words.
 
 ## ADR-351: handbuilt-cad's template of 2026-12-26 copied: threads, faceted edges, labels, words, the gap above the title block (2026-12-27, follows handbuilt-cad f8ade9972521; changes ADR-164, ADR-353)

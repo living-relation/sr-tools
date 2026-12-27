@@ -26,7 +26,6 @@
     "Rule 13a (ADR-289): an overlap stops Save to vault, not the drawing; opening, editing and a draft print stay allowed",
     "Rule 109 (ADR-263, ADR-234): Checks has no switch to accept one drafting line or one other fastener finish as it is; the lines never stop a save",
     "Rule 63 (ADR-263): a note about a floor is not tested, because a drawing file keeps the lines of a view and not the depth of its faces",
-    "Not copied yet (BACKLOG.md): rule 53a, the engineer's choice of another way to size the slots of one drawing",
     "Not copied yet (BACKLOG.md): a per-project naming word list and sizes_ok list",
     "handbuilt-cad options that are off by default there are not copied: assembly size views on the parts-list sheet",
     "Rule 19 (ADR-233): SR Drawing writes no edge note itself and prints an engineer's note word for word, on parts, assemblies and weldments, so no note is trimmed or listed",

@@ -266,7 +266,8 @@ def _mixed(sheet, lengths, name):
 def _slots(doc):
     """Rule 53: a slot of the Dimensions sheets whose ends no shown ordinate or dimension of its view gives."""
     from .features import num
-    from .partdims import _all_parts, ordinates
+    from .partdims import _all_parts, ordinates, slot_places
+    from .slotstyle import by_middle
     parts = _all_parts(doc)
     lines, units, out = ordinates(parts), shown_units(doc.properties), []
     for el, view, place, what in parts:
@@ -278,10 +279,10 @@ def _slots(doc):
                     for k in (0, 1):
                         given[k] += [float(a['uv'[k]])] if isinstance(a, dict) and 'uv'[k] in a else []
         for s in what['slots']:
-            if not all(any(abs(end[k] - g) <= 2 * SAME for g in given[k]) for end in s['ends'] for k in (0, 1)):
-                out.append(('the slot %s wide and %s between its radius centers in the %s view has no size to each of them: show its ordinates again'
-                            % (num(s['w'], units), num(math.dist(*s['ends']), units), _view_name(view)), sheet, view))
-    return out + _typed_slots(doc, units) + _left_slots(doc)
+            if not all(any(abs(end[k] - g) <= 2 * SAME for g in given[k]) for end in slot_places(s) for k in (0, 1)):
+                out.append(('the slot %s wide and %s between its radius centers in the %s view has no size to %s: show its ordinates again'
+                            % (num(s['w'], units), num(math.dist(*s['ends']), units), _view_name(view), 'its middle' if s.get('at') else 'each of them'), sheet, view))
+    return out + _typed_slots(doc, units) + ([] if by_middle(doc.properties) else _left_slots(doc))
 
 
 CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'radius', 'cut_radius')      # the callouts the drawing places by itself
@@ -317,7 +318,8 @@ def _typed_slots(doc, units):
     from .partdims import drawn_slots
     from .units import from_mm
     notes = [(s, e, SLOT.search(' '.join(_text(doc, s, e).upper().split()))) for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'text_note']
-    notes = [n for n in notes + [(None, None, SLOT.search(' '.join(str(n.get('text') or '').upper().split()))) for n in doc.notes] if n[2]]
+    notes = [n for n in notes + [(None, None, SLOT.search(' '.join(str(n.get('text') or '').upper().split()))) for n in doc.notes]
+             if n[2] and not n[2].string[n[2].end():].startswith(' OVERALL')]
     if not notes:
         return []
     blank = (sheetmetal.state(doc.properties) or {}).get('blank') or {}

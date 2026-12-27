@@ -11,17 +11,16 @@ Updated: 2026-12-27 -- Claude Code (thread "Copy HB's new view and hole rules")
 ## Built in pull request 466 and the two after it
 - Scales (357), a dragged parts list (370), threads, faceted edges, labels, words and the gap above the title block (351), engraved text (355), slots (359), holes (360), scans (362), cut list order (365), MATERIAL box (367), location lines that stop at the first feature with a count (377), new tolerance blocks and the kind of a weldment (378), groove angle and root gap on the weld symbol (364), no thread lines on assembly drawings (379), one triangle for a view or list (361), dates and the ECR column (369, 372), bend radii from inside the bend (373), explode lines moved, stretched and bent by hand (380), tolerance frames, datum and surface finish symbols (381), cropped, broken and broken-out views (382), plain circuit boards on assemblies (383), leaders that touch count as crossed (358).
 - Then the drawing faults of the full run in work Fusion (points L1 to L9 in docs/TEST-VERSION-CHECKS.md): notes added to ADR-295, 357, 358, 359, 370, 379, 380, 381.
-- Then one slot callout for every part with the depth of a slot with a floor (rest of 359), and callout words off the part, no leader through a corner (384).
+- Then one slot callout for every part with the depth of a slot with a floor (rest of 359), the engineer's choice of another way (Sheet tab), and callout words off the part, no leader through a corner (384).
 
 ## Not built
-- Merged in handbuilt-cad: the engineer's choice of another way to size slots (its rule 53a). Ours: a dotted explode line over its own part's face.
-- Waits for handbuilt-cad: "not shown" (363); 3D print tolerance rows; FAR SIDE for a hole called out from the opposite face.
+- Waits for handbuilt-cad: explode lines hidden behind a part (sent there); "not shown" (363); 3D print tolerance rows; FAR SIDE for a hole called out from the opposite face.
 
 ## Active Blocker
 - Status: NONE. The go-live thread says when merging into the integration branch is open.
 
 ## Next Single Step
-- [NEXT] Build the engineer's choice of slot sizing (rule 53a) and find the cause of the explode line over its own part.
+- [NEXT] Merge when the go-live thread says so, then copy handbuilt-cad's next merged rules as they come.
 
 ## Pointers
 - Branch_States: none

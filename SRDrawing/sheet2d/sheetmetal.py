@@ -29,7 +29,7 @@ import hashlib
 import json
 import math
 
-from . import bendplaces, cutouts
+from . import bendplaces, cutouts, slotstyle
 from . import gauges as G
 from .features import num
 from .modelrule import same_numbers
@@ -68,12 +68,14 @@ def state(props):
         return None
     units = shown_units(props)
     taps = props.get('tapped')
-    key = hashlib.sha1(json.dumps([d, units, taps, props.get('typed_sizes')], sort_keys=True).encode('utf-8')).hexdigest()
+    key = hashlib.sha1(json.dumps([d, units, taps, props.get('typed_sizes'), slotstyle.style(props), slotstyle.marks(props)], sort_keys=True).encode('utf-8')).hexdigest()
     if key not in _CACHE:
         if len(_CACHE) > 16:
             _CACHE.clear()
         _CACHE[key] = dict(_resolve(d, units, taps), key=key, bend_ends=bool(d.get('bend_ends')), named=bool(d.get('bend_names')), cuts=bool(d.get('cut_words')),
-                           bend_places=bool(d.get('bend_places')))
+                           bend_places=bool(d.get('bend_places')), slots=slotstyle.style(props))
+        if slotstyle.by_middle(props) and _CACHE[key]['cuts'] and _CACHE[key]['blank']:
+            _CACHE[key]['blank'] = slotstyle.of_blank(_CACHE[key]['blank'], props)
     return _CACHE[key]
 
 
@@ -599,6 +601,7 @@ def _generated(st, where, doc=None):
         out.append(('cutting', 'FLAT PATTERN FOR CUTTING ONLY; FORMED DIMENSIONS ON %s GOVERN.' % (
             _sheets_text(formed_sheets(doc)) if st['named'] and doc else 'THE OTHER SHEETS' if st['named'] or 'top' in st['unfolded'] or 'error' in st['unfolded'] else 'SHEET 1') + (
             ' %s ARE SIZED AND PLACED HERE%s.' % (said('S'), ', BEFORE BENDING' if st['bends'] else '') if holes or cuts else '') + (
+            ' SLOTS ARE LOCATED BY THEIR CENTERS.' if st['slots'] != 'radius' and any(q['kind'] == 'slot' for q in cuts) else '') + (
             ' ROUNDED CORNERS ARE LOCATED AS IF SHARP.' if any(q['sharp'] for q in cuts) else '')))
         if st['bends']:
             out.append(('lines', 'BEND LINES ARE BEND CENTER LINES (%s).' % (

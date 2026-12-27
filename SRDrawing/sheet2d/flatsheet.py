@@ -20,7 +20,7 @@ from . import sheetmetal as SM
 from .canvas import CMARK_FRAC, DIM_GAP
 from .features import DIA, num
 from .font import text_width_mm
-from . import bendplaces, cutouts, leads, ordlines, ownsize
+from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle
 from .annotate import with_own_text
 from .units import along, at_hole, bent, degrees_text, tight, whole, worked
 
@@ -64,7 +64,7 @@ def _marks_of(st):
     (rule 53), smaller on a short one so that they never touch; the arcs of another shape."""
     out = []
     for q in st['blank']['cuts'] if st.get('cuts') else []:
-        near = MARKS_APART * math.dist(*q['ends']) / CMARK_FRAC if q['kind'] == 'slot' else math.inf
+        near = MARKS_APART * math.dist(*q['ends']) / CMARK_FRAC if q['kind'] == 'slot' else math.inf         # (one placed by its middle has its own, `slotstyle`)
         out += [(c, min(r, near)) for c, r in q['centers']]
     return out
 
@@ -84,7 +84,7 @@ def ensure_geometry(doc):
     st = SM.state(doc.properties)
     if st['blank'] is None:
         return
-    key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 3] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
+    key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 3] + [q['centers'] for q in st['blank']['cuts'] if st['slots'] != 'radius'] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
     if view_geometry(key) is None:
         register_view_geometry(key, {'lines': _lines(st), 'name': 'flat', 'marks': _marks_of(st),
                                      'extent': (0.0, st['blank']['w'], 0.0, st['blank']['h'])})
@@ -489,6 +489,27 @@ def _radius_notes(st, el=None, props=None):
     return out
 
 
+def _slot_notes(st, el=None, props=None):
+    """[(text, [slots], (kind, numbers, parts))]: the slots' callouts when the engineer picked another way than their end radius (rule 53a). They
+    are never in the hole table: the ordinates place every slot."""
+    found = {}
+    for q in st['blank']['cuts'] if st.get('cuts') and st['slots'] != 'radius' else []:
+        if q['kind'] == 'slot' and not slotstyle.in_pair(q['ends'], props):
+            found.setdefault(tuple(round(v, 2) for v in slotstyle.size_of(q['ends'], q['w'] / 2)), []).append(q)
+    return [(text, qs, key) for _k, qs in sorted(found.items()) for text, key in [slotstyle.callout(
+        el, qs[0]['ends'], qs[0]['w'] / 2, 0.0, st['units'], props, bendplaces.units_between(st, *qs[0]['ends']), '%dX ' % len(qs) if len(qs) > 1 else '')]]
+
+
+def _slot_pairs(st, place, taken, light, el, props):
+    """What `slotstyle.lay` gives for the slots with two dimensions."""
+    from .anchors import to_sheet
+    rows = [q for q in st['blank']['cuts'] if q['kind'] == 'slot' and slotstyle.in_pair(q['ends'], props)] if st.get('cuts') else []
+    jobs = [(tuple(to_sheet(place, *c) for c in q['ends']) + (q['w'] / 2 * place['s'],), slotstyle.pair(
+        el, q['ends'], q['w'] / 2, 0.0, st['units'], props, bendplaces.units_between(st, *q['ends']))) for q in rows]
+    return slotstyle.lay(jobs, taken, light, BOUNDS, to_sheet(place, 0, 0) + to_sheet(place, st['blank']['w'], st['blank']['h'])) if jobs else []
+
+
+BOUNDS = (12.0, 64.0, TABLE_X - 3.0, 266.0)         # where the callouts may stand
 OVER = 20.0             # a leader off the blank counts as this much longer for each bend line or location line it crosses (rule 108b)
 STRIP = 10.0            # and words among the location values as this much
 CLEAR = 1.5             # mm on paper between a callout's words and the blank
@@ -593,6 +614,11 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
         # a slot or cut-out: the leader ends on its edge
         on = lambda c: (to_sheet(place, *c), c[0] >= mid[0], [to_sheet(place, *p) for p in size(c)] if isinstance(size(c), list) else size(c) * place['s'])
         jobs = [(t, [on(c) for c in first], key, [on(c)[::2] for c in cs]) for t, first, key, cs in jobs]
+    for text, qs, key in _slot_notes(st, el, props):
+        near = sorted((slotstyle.middle(q['ends']), q['poly']) for q in qs)
+        ends = sorted(near, key=lambda q: (mid[0] - q[0][0]) + 0.6 * (mid[1] - q[0][1]))
+        jobs.append((text, [(to_sheet(place, *c), c[0] >= mid[0], [to_sheet(place, *p) for p in poly]) for c, poly in ends[:TRY]], key,
+                     [(to_sheet(place, *c), [to_sheet(place, *p) for p in poly]) for c, poly in ends]))
     for text, ps, key in _radius_notes(st, el, props):
         p = max(ps, key=lambda p: (p[0] - mid[0]) + 0.6 * (p[1] - mid[1]))
         jobs.append((text, [(to_sheet(place, *p), p[0] >= mid[0], 0.0)], key, [(to_sheet(place, *p), 0.0) for p in ps]))
@@ -674,6 +700,7 @@ def _line_boxes(st, place, bends=1):
 
 
 _PLACED = {}
+_PAIRS = {}             # the two dimensions of each slot, when the engineer picked them (`slotstyle`)
 
 
 def _marks(sh, doc, sheet, st, place, el):
@@ -745,8 +772,15 @@ def _marks(sh, doc, sheet, st, place, el):
         elif st['bend_ends']:       # the title's own strips: a leader through it costs more than one box (rule 13a, ADR-267)
             half = text_width_mm('FLAT PATTERN', 3.8, True) / 2 + 1.0
             occupied += [((x0 + x1) / 2 - half, top + 5.0 + i, (x0 + x1) / 2 + half, top + 6.0 + i) for i in range(5)]
-        _PLACED[key] = _callouts(st, place, occupied, (12.0, 64.0, TABLE_X - 3.0, 266.0), st['bend_ends'], el, doc.properties, lines, around)
+        pairs = _slot_pairs(st, place, tags + words, _line_boxes(st, place) + lines, el, doc.properties)
+        if around:
+            around.solid += slotstyle.boxes(pairs)
+        occupied += slotstyle.boxes(pairs)
+        _PLACED[key] = _callouts(st, place, occupied, BOUNDS, st['bend_ends'], el, doc.properties, lines, around)
+        _PAIRS.clear()
+        _PAIRS[key] = pairs
     from .autodims import _text_box
+    slotstyle.draw(sh, el, _PAIRS.get(key) or [])
     for text, path, (x, y), (k, p, numbers) in _PLACED[key]:
         words = text.split('\n')
         ownsize.hit(sh, el, k, p, text.replace('\n', ' / '), _text_box(words, x, y, path[1][0] <= x), numbers)
