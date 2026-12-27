@@ -114,6 +114,10 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 - Save to vault stops while anything prints on the title block, tolerance block, rev log, border, or on a table that is not its own (BOM, hole, cut, bend or weld table, empty cells too, ADR-336), and names it; opening, editing and a draft print stay allowed. DRAWN BY and APPROVED BY print initials only (ADR-289).
 - DATE is the approval date. It and APPROVED BY stay blank until sparkCAD stamps them at approval; there is no drawn date. Save to vault never sends a drawing with no DRAWN BY or no Rev A row, and New rev blanks the last approval (ADR-306).
 
+### Cropped and broken views (ADR-382)
+The engineer crops a view to a drawn shape, or takes a length out of a long part and closes the gap. Sizes stay the model's true ones, views in line break together, and what
+points at something left out comes back when it shows again. The program does neither by itself.
+
 ### Tolerance frames, datums and surface finish (ADR-381)
 The engineer places geometric tolerance frames, datum symbols and surface finish symbols in the editor and types all of what they say; the program places none. Shapes
 and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the model like every annotation, and a changed one counts as a new rev.

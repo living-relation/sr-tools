@@ -98,7 +98,7 @@ def _views(doc, sheet):
     """Scale controls: the sheet scale, each view's own scale, and the standard list."""
     from .model import resolved_view, sheet_scale
     from .engines import PRESETS, default_quality, mode_label, small_part_pct
-    from .viewcuts import handles
+    from .viewcuts import handles, refused
     from .viewsheet import PICKED, min_line_mm, small_feature_mm
     sc = sheet_scale(doc, sheet)
     rows = []
@@ -114,6 +114,7 @@ def _views(doc, sheet):
             'shown': shown.get('scale') or sc,
             'generated': bool(el.get('geom')),
             'cuts': handles(doc, sheet, el),       # its crop and breaks (ADR-382)
+            'no_cut': refused(doc, sheet, el),     # why it takes none
         })
     return {
         'sheet_scale': sc,

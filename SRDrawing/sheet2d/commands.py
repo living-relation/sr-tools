@@ -192,7 +192,7 @@ COMMAND_DOCS['crop_view'] = (
 COMMAND_DOCS['uncrop_view'] = 'Show all of a cropped view again. id.'
 COMMAND_DOCS['break_view'] = (
     'Take a length out of a long part and close the gap (ADR-382); every size stays the true one. id; axis u (across) or v (up); from, to (sheet mm '
-    'along it); in_line (true): the views in line break there too; set: change that break; gap (sheet mm, 5) and line (zigzag, curve, straight) of '
+    'along it); in_line (true): the views in line break there too; set: change that break (or move its two lines: from_by, to_by, sheet mm); gap (sheet mm, 5) and line (zigzag, curve, straight) of '
     'the view\'s breaks.')
 COMMAND_DOCS['unbreak_view'] = 'Take a break off a view and the views it goes through. id; set (without it: every break).'
 COMMAND_DOCS['part_dimensions'] = (

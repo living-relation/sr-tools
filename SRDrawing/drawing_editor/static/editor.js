@@ -72,6 +72,7 @@ function pickOnly(kind, id) {
   selWeld = kind === 'weld' ? id : null;
   selGdt = kind === 'gdt' ? id : null;
   selHand = null;
+  selCut = null;
   selRev = kind === 'rev' ? id : null;
   selFlag = kind === 'flag' ? id : null;
   balSel = kind === 'balloon' ? id : null;
@@ -103,7 +104,8 @@ function load(next, quiet) {      // quiet: views came in by themselves, so a re
 
 // A tool ends when the sheet its clicks were made on is no longer shown, or its view is gone (undo, delete).
 function toolsLetGo(moved) {
-  var was = [sec, det, sd, bc, noteTool, exDraw].some(Boolean);
+  var was = [sec, det, sd, bc, noteTool, exDraw, cutTool].some(Boolean);
+  if (cutTool && (moved || !frameById(cutTool.view))) cutStop();
   if (sec && (moved || !frameById(sec.parent))) secStop();
   if (det && (moved || !frameById(det.parent))) detStop();
   if (moved) {
@@ -112,7 +114,7 @@ function toolsLetGo(moved) {
     if (noteTool && noteTool.tip) noteStop();
     if (exDraw) exStopDraw();
   }
-  if (was && ![sec, det, sd, bc, noteTool, exDraw].some(Boolean)) say('');
+  if (was && ![sec, det, sd, bc, noteTool, exDraw, cutTool].some(Boolean)) say('');
 }
 
 // ---- sign-in (ADR-128, ADR-130): only sparkCAD Engineers get past the card; the server decides who is one.
@@ -184,15 +186,18 @@ function draw() {
   if (sd) { svg.classList.add('sd-on'); sdDraw(); }
   if (sec) { svg.classList.add('sec-on'); secDraw(); }
   if (det) { svg.classList.add('sec-on'); detDraw(); }
+  if (cutTool) { svg.classList.add('sec-on'); cutDraw(); }
   noteOverlay(svg);
   weldOverlay(svg);
   gdtOverlay(svg);
   handOverlay(svg);
+  cutOverlay(svg);
   if (noteTool) { svg.classList.add('note-on'); noteDraw(); }
   revOverlay(svg);
   if (revTool) svg.classList.add('revmark-on');
   svg.addEventListener('dblclick', function (e) {
     if (sec) { e.preventDefault(); secFinish(); }
+    else if (cutTool) { e.preventDefault(); cutFinish(); }
     else if (bc) { e.preventDefault(); bcFinish(); }
   });
   if (bc) { svg.classList.add('sd-on'); bcDraw(); }
@@ -374,6 +379,7 @@ function onDown(e) {
   if (exDraw) { exClick(svg, e); e.preventDefault(); return; }
   if (sec) { secClick(svg, e); e.preventDefault(); return; }
   if (det) { detClick(svg, e); e.preventDefault(); return; }
+  if (cutTool) { cutClick(svg, e); e.preventDefault(); return; }
   if (noteTool) { noteClick(svg, e); e.preventDefault(); return; }
   var revHit = e.target.closest('[data-revmark]');
   if (revTool && !revHit) { revClick(svg, e); e.preventDefault(); return; }
@@ -391,6 +397,7 @@ function onDown(e) {
   var weldHit = e.target.closest('[data-weld-id]');
   var gdtHit = e.target.closest('[data-gdt-id]');
   var handHit = e.target.closest('[data-hand]');
+  var cutHit = e.target.closest('[data-cut]');
   var view = e.target.closest('[data-view]');
   var head = e.target.closest('[data-drag]');
   var balloon = e.target.closest('[data-balloon]');
@@ -415,6 +422,8 @@ function onDown(e) {
     var key = row.getAttribute('data-key'), under = viewUnder(sheetPt(svg, e));
     if (!under) { drag = {mode: 'row', key: key, start: start}; return; }
     drag = {mode: 'view', frame: under, ids: followers(under.id), key: key, start: start, last: start, moved: false};
+  } else if (cutHit && !revTool) {
+    drag = cutDown(cutHit, start);
   } else if (handHit && !revTool) {
     drag = handDown(handHit, start, e.shiftKey);
   } else if (weldHit) {
@@ -476,6 +485,7 @@ function onMove(e) {
   if (bc) { bcHover(e.currentTarget, e); return; }
   if (sec) { secMove(e.currentTarget, e); return; }
   if (det) { detMove(e.currentTarget, e); return; }
+  if (cutTool) { cutMove(e.currentTarget, e); return; }
   if (noteTool) { noteMove(e.currentTarget, e); return; }
   if (!drag || !drag.last) return;
   var p = point(e.currentTarget, e);
@@ -488,6 +498,7 @@ function onMove(e) {
     drag.el.classList.add('sel');
   }
   if (drag.mode === 'hand' && drag.moved) handGhost(drag, p);
+  if (drag.mode === 'cut' && drag.moved) cutGhost(drag, p);
   if (drag.mode === 'dim' && drag.moved) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
@@ -540,6 +551,7 @@ function onUp(e) {
   if (done.mode === 'weld') { weldUp(done, p); return; }
   if (done.mode === 'gdt') { gdtUp(done, p); return; }
   if (done.mode === 'hand') { handUp(done, p); return; }
+  if (done.mode === 'cut') { cutUp(done, p); return; }
   if (done.mode === 'note') {
     pickOnly('note', done.id);
     if (!done.moved) {
@@ -1387,6 +1399,7 @@ function viewPanel() {
   $('break-link').disabled = !f || !f.follows;
   secTools(f);
   detTools(f);
+  cutTools(f);
   if (!f) return;
   // A child view shows what its parent shows until Break link (ADR-209); its parent may be on another sheet.
   var p = f.follows ? frameById(f.follows) : null;
@@ -2396,7 +2409,7 @@ function status() {
   var bar = scene.status_bar || {open: 0, indicator: null};
   $('bang').hidden = !bar.indicator;
   vaultPanel();
-  if (sd || bc || sec || det || noteTool || exDraw || balMode || revTool || rtState) return;   // keep the tool's prompt
+  if (sd || bc || sec || det || cutTool || noteTool || exDraw || balMode || revTool || rtState) return;   // keep the tool's prompt
   if (scene.result && (scene.result.path || scene.result.paths || scene.result.vault)) return;   // keep the message
   if (quietly && $('status').classList.contains('bad')) return;
   if (rb.keep) { rebuildTells(rb.keep.html, rb.keep.bad); return; }
@@ -2486,6 +2499,7 @@ $('ex-direction').addEventListener('change', function () {
 });
 $('ex-draw').addEventListener('click', function () {
   if (exDraw) { exStopDraw(); say(''); return; }
+  if (cutTool) cutStop();
   exDraw = {id: scene.selected_view, a: null};
   $('sheet').querySelector('svg').classList.add('ex-drawing');
   $('ex-draw').classList.add('on');
@@ -2497,6 +2511,7 @@ document.addEventListener('keydown', function (e) {
 $('view-balloon').addEventListener('click', function () {
   if (balMode) { balStop(); say(''); return; }
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (sd) sdStop();
   if (sec) secStop();
   if (det) detStop();
@@ -2768,6 +2783,7 @@ function sdStart() {
   if (det) detStop();
   if (noteTool) noteStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   sd = {picks: [], hover: null, asking: false, want: null, lock: null, lockAt: null, prev: null, pAsking: false, pWant: null};
   selDim = null;
@@ -3118,6 +3134,7 @@ var det = null;   // {parent, c, r, at, phase 'circle' | 'place'}
 function detStart() {
   if (sd) sdStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   if (sec) secStop();
   if (noteTool) noteStop();
@@ -3212,6 +3229,7 @@ var SEC_RUN = 4.0;  // the cut runs this far past the parent view's frame (sheet
 function secStart(mode, parentId, editId) {
   if (sd) sdStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   if (det) detStop();
   if (!scene.model) { showError(new Error('A section is cut from the model: open the design in Fusion, then click Rebuild.')); return; }
@@ -3610,6 +3628,7 @@ function noteStart() {
   if (sec) secStop();
   if (det) detStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   noteTool = {tip: null, phase: 'tip', snap: null, hover: null};
   selNote = null;
@@ -4260,6 +4279,7 @@ function bcStart() {
   if (det) detStop();
   if (noteTool) noteStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   bc = {picks: [], hover: null, asking: false, want: null, view: null};
   var svg = $('sheet').querySelector('svg');
@@ -4384,6 +4404,8 @@ function sheetMenu(svg, e) {
     (scene.ordinates || []).filter(function (o) { return o.hidden && o.view === vid; }).forEach(function (o) {
       add('Show ' + (o.name ? o.name + ' ' : '') + o.text, function () { run('part_dimensions', {id: o.id, axis: o.axis, at: o.at, hidden: false}); });
     });
+    add('Crop view…', function () { run('select_view', {id: vid}, function () { cutStart('crop'); }); }, !!cutNo(vid, 'crop'));
+    add('Break view…', function () { run('select_view', {id: vid}, function () { cutStart('break'); }); }, !!cutNo(vid, 'break'));
     add('Break alignment', function () { run('break_link', {id: vid}); }, !(f.link && f.link.linked));
     scene.sheets.forEach(function (s) {
       if (s.id !== scene.sheet.id) add('Move to ' + (s.name || s.id), function () { toSheet([vid], s.id); });
@@ -4608,6 +4630,7 @@ function revStart() {
   if (sec) secStop();
   if (det) detStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   if (noteTool) noteStop();
   revTool = true;

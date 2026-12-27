@@ -303,6 +303,13 @@
   .sec-ghost { fill: #e0360b; fill-opacity: 0.05; stroke: #e0360b; stroke-width: 0.5; stroke-dasharray: 2 1.5; pointer-events: none; }
   .sec-snap { fill: #e0360b; stroke: none; pointer-events: none; }
   #sec-new[hidden], #sec-tools[hidden] { display: none; }
+  /* Crop and break (ADR-382) */
+  .cut-hit { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 2.4; cursor: move; }
+  .cut-hit.u { cursor: ew-resize; } .cut-hit.v { cursor: ns-resize; }
+  .cut-hit:hover { stroke: #2a6fdb; stroke-opacity: 0.25; }
+  .cut-on { fill: none; stroke: #2a6fdb; stroke-width: 0.6; pointer-events: none; }
+  .cut-dot { fill: #2a6fdb; stroke: #fff; stroke-width: 0.2; cursor: move; }
+  .cut-ghost { fill: #2a6fdb; fill-opacity: 0.08; stroke: #2a6fdb; stroke-width: 0.5; stroke-dasharray: 1.6 1; pointer-events: none; }
   /* Rich-text notes (ADR-141) */
   .notehit { fill: #000; fill-opacity: 0; stroke: #2a6fdb; stroke-opacity: 0; stroke-width: 0.4; cursor: move; }
   .notehit:hover { stroke-opacity: 0.5; }
@@ -433,6 +440,8 @@
   <symbol id="i-al-b" viewBox="0 0 24 24"><path d="M3 20h18M6 4h4v12H6zM14 9h4v7h-4z"/></symbol>
   <symbol id="i-sp-h" viewBox="0 0 24 24"><path d="M3 4v16M21 4v16M9.500 7h5v10h-5z"/></symbol>
   <symbol id="i-sp-v" viewBox="0 0 24 24"><path d="M4 3h16M4 21h16M7 9.500h10v5H7z"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 2v15h15M2 7h15v15"/></symbol>
+  <symbol id="i-break" viewBox="0 0 24 24"><path d="M9 7H2v10h7M15 7h7v10h-7"/><path d="M9 4v6l2 1-4 2 2 1v6M15 4v6l2 1-4 2 2 1v6"/></symbol>
   <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M10 7 12 5a4.2 4.2 0 0 1 6 6l-2 2M14 17l-2 2a4.2 4.2 0 0 1-6-6l2-2M4 4l16 16"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
   <symbol id="i-views" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></symbol>
@@ -490,12 +499,14 @@
     <button type="button" data-side="left"><svg class="ic"><use href="#i-left"/></svg><span>Left</span></button>
     <button type="button" data-side="right"><svg class="ic"><use href="#i-right"/></svg><span>Right</span></button>
   </div>
-  <div id="sec-new" class="group" data-name="Section and detail">
+  <div id="sec-new" class="group" data-name="Section, detail, crop and break">
     <button type="button" data-sec="h" title="Horizontal cut across the whole view: click once"><svg class="ic"><use href="#i-sec-h"/></svg><span>Horizontal</span></button>
     <button type="button" data-sec="v" title="Vertical cut across the whole view: click once"><svg class="ic"><use href="#i-sec-v"/></svg><span>Vertical</span></button>
     <button type="button" data-sec="a" title="Cut at any angle: click two points. Shift: 15 degree steps"><svg class="ic"><use href="#i-sec-a"/></svg><span>Auxiliary</span></button>
     <button type="button" data-sec="s" title="Stepped (offset) cut: click its corners. Double-click or Enter ends it"><svg class="ic"><use href="#i-sec-s"/></svg><span>Stepped</span></button>
     <button id="detail-tool" type="button" disabled><svg class="ic"><use href="#i-detail"/></svg><span>Detail</span></button>
+    <button id="crop-tool" type="button" disabled><svg class="ic"><use href="#i-crop"/></svg><span>Crop</span></button>
+    <button id="break-tool" type="button" disabled><svg class="ic"><use href="#i-break"/></svg><span>Break</span></button>
   </div>
   <div class="group" data-name="Selected">
     <button id="break-link" type="button" title="Make this view independent: it no longer follows its parent view"><svg class="ic"><use href="#i-unlink"/></svg><span>Break link</span></button>
@@ -564,6 +575,26 @@
           <label class="row"><span>Letter height</span><span><input id="sec-height" class="short" type="number" step="0.2"> mm</span></label>
           <label class="row"><span>Cut line</span><select id="sec-line"></select></label>
           <div class="actions"><button id="sec-recut" type="button" title="Draw this section's cut line again on its parent view"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit cut line</span></button></div>
+        </details>
+        <details class="sec" id="crop-tools" hidden open>
+          <summary>Crop</summary>
+          <label class="row"><span>Shape</span><select id="crop-shape"><option value="circle">Circle</option><option value="rect">Rectangle</option><option value="curve">Curve</option><option value="lines">Straight lines</option></select></label>
+          <label class="row" id="crop-edge-row" title="Draw the edge of the crop on the sheet"><span>Show edge</span><input id="crop-edge" type="checkbox"></label>
+          <div class="actions">
+            <button id="crop-draw" type="button" title="Draw the shape around what this view shows"><svg class="ic"><use href="#i-crop"/></svg><span></span></button>
+            <button id="crop-remove" type="button" title="Show the whole view again"><svg class="ic"><use href="#i-trash"/></svg><span>Remove crop</span></button>
+          </div>
+        </details>
+        <details class="sec" id="break-tools" hidden open>
+          <summary>Break</summary>
+          <label class="row" title="Which way the part runs: the length taken out"><span>Shorten</span><select id="break-axis"><option value="u">Across</option><option value="v">Up and down</option></select></label>
+          <label class="row" title="The views lined up with this one break at the same place"><span>Views in line too</span><input id="break-line-too" type="checkbox" checked></label>
+          <label class="row" id="break-style-row"><span>Break line</span><select id="break-style"><option value="zigzag">Zigzag</option><option value="curve">Curve</option><option value="straight">Straight</option></select></label>
+          <label class="row" id="break-gap-row"><span>Gap</span><span><input id="break-gap" class="short" type="number" min="1" max="50" step="0.5"> mm</span></label>
+          <div class="actions">
+            <button id="break-draw" type="button" title="Click where the break starts and where it ends"><svg class="ic"><use href="#i-break"/></svg><span></span></button>
+            <button id="break-remove" type="button"><svg class="ic"><use href="#i-trash"/></svg><span>Remove break</span></button>
+          </div>
         </details>
         <details class="sec" id="ex-tools" hidden open>
           <summary>Explode</summary>
@@ -1042,5 +1073,6 @@
 <script src="/editor.js"></script>
 <script src="/arrange.js"></script>
 <script src="/notes.js"></script>
+<script src="/cuts.js"></script>
 </body>
 </html>

@@ -270,3 +270,121 @@ def test_a_shaded_picture_is_cropped_and_moved_with_the_lines():
     doc = _go(doc, 'crop_view', id='v_top', cx=x, cy=y, r=10)[0]
     got = next(i for i in _lines(doc) if i[0] == 'sh')[5]
     assert (got['w'], got['h']) == (4, 4) and 0 < got['alpha'].count(0) < 16
+
+
+def test_a_break_line_is_dragged_by_what_it_gives_or_takes():
+    doc, _ = _break(_bar('cut-drag'), 100, 160)
+    name = _el(doc, 'v_top')['breaks'][0]['set']
+    doc, _ = _go(doc, 'break_view', id='v_top', set=name, from_by=-10)          # 10 mm on paper at 1:2
+    assert (_el(doc, 'v_top')['breaks'][0]['a'], _el(doc, 'v_top')['breaks'][0]['b']) == (80.0, 160.0)
+    doc, _ = _go(doc, 'break_view', id='v_top', set=name, to_by=-5)             # into the gap: gives length back
+    assert (_el(doc, 'v_top')['breaks'][0]['a'], _el(doc, 'v_top')['breaks'][0]['b']) == (80.0, 150.0)
+    with pytest.raises(ValueError, match='too close'):
+        _go(doc, 'break_view', id='v_top', set=name, to_by=-32)
+
+
+# ---------------------------------------------------------------- in the editor, on views drawn from a model
+needs_screen = pytest.mark.skipif(not os.environ.get('DISPLAY') and os.name != 'nt', reason='needs a screen (xvfb-run)')
+
+
+def _long_plate(tmp_path):
+    """A 400 x 40 x 20 bar with a hole at each end, drawn by the engine, open in the editor."""
+    pytest.importorskip('OCP')
+    pytest.importorskip('vtk')
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    import thread_parts as tp
+    from drawing_editor.session import Session
+    from sheet2d.viewsheet import build_step_sheet
+    s = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), 400, 40, 20).Shape()
+    for x in (20, 380):
+        s = BRepAlgoAPI_Cut(s, BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, 20, -1), gp_Dir(0, 0, 1)), 5, 22).Shape()).Shape()
+    step = str(tmp_path / 'bar.step')
+    tp.write_step(step, [(s, 'bar')])
+    clear_view_geometry()
+    return Session(build_step_sheet(step, 'BAR', key='cutbar', mode='exact', small_pct=0)[0], step=step)
+
+
+def _row(ses, vid):
+    return next(v for v in ses.scene()['views']['views'] if v['id'] == vid)
+
+
+@needs_screen
+def test_the_editor_breaks_crops_and_undoes_views_of_a_model(tmp_path):
+    ses = _long_plate(tmp_path)
+    els = ses.doc['sheets'][0]['elements']
+    top = next(e for e in els if e.get('label') == 'TOP')
+    front = next(e for e in els if e.get('label') == 'FRONT')
+    flat = next(e for e in els if e.get('type') == 'view' and 'metric' in e['id'])
+    assert _row(ses, flat['id'])['no_cut']['break'] and not _row(ses, flat['id'])['no_cut']['crop']
+    wide, ratio = top['w'], top['w'] / 400.0
+    made = ses.command('break_view', {'id': top['id'], 'axis': 'u', 'from': top['x'] + 100 * ratio, 'to': top['x'] + 300 * ratio})
+    assert {top['id'], front['id']} <= set(made['views'])
+    now = {f['id']: f for f in ses.scene()['frames']}
+    assert now[top['id']]['w'] == pytest.approx(wide - 200 * ratio + 5, abs=0.1) == now[front['id']]['w']
+    assert now[top['id']]['x'] == pytest.approx(now[front['id']]['x'], abs=0.01)
+    lines = _row(ses, top['id'])['cuts']['breaks']
+    assert len(lines) == 1 and lines[0]['to'] - lines[0]['from'] == pytest.approx(5.0, abs=0.01)
+    ses.command('undo')
+    assert next(f for f in ses.scene()['frames'] if f['id'] == top['id'])['w'] == pytest.approx(wide) and not _row(ses, top['id'])['cuts']
+    ses.command('redo')
+    # the same view cropped as well, then both taken off
+    f = next(f for f in ses.scene()['frames'] if f['id'] == top['id'])
+    ses.command('crop_view', {'id': top['id'], 'cx': f['x'] + 20 * ratio, 'cy': f['y'] + f['h'] / 2, 'r': 15 * ratio + 2})
+    assert _row(ses, top['id'])['cuts']['crop']['r'] == pytest.approx(15 * ratio + 2, abs=0.01)
+    ses.command('uncrop_view', {'id': top['id']})
+    ses.command('unbreak_view', {'id': top['id']})
+    assert next(f for f in ses.scene()['frames'] if f['id'] == front['id'])['w'] == pytest.approx(wide, abs=0.01)
+
+
+@needs_screen
+def test_a_view_projected_from_a_broken_one_breaks_too_and_a_section_is_cut_true(tmp_path):
+    ses = _long_plate(tmp_path)
+    top = next(e for e in ses.doc['sheets'][0]['elements'] if e.get('label') == 'TOP')
+    ratio = top['w'] / 400.0
+    ses.command('break_view', {'id': top['id'], 'axis': 'u', 'from': top['x'] + 100 * ratio, 'to': top['x'] + 300 * ratio})
+    side = next(f for f in ses.scene()['frames'] if f['id'] == top['id'])['sides']
+    if 'top' in side:
+        ses.command('project_view', {'id': top['id'], 'side': 'top'})
+        new = ses.scene()['frames'][-1]
+        assert len(_row(ses, new['id'])['cuts']['breaks']) == 1
+        assert new['w'] == pytest.approx(next(f for f in ses.scene()['frames'] if f['id'] == top['id'])['w'], abs=0.1)
+    # across the hole at the right end, past the break: the cut goes through the hole of the model
+    f = next(f for f in ses.scene()['frames'] if f['id'] == top['id'])
+    x = f['x'] + f['w'] - 20 * ratio
+    made = ses.command('add_section_view', {'parent': top['id'], 'cut': [[x, f['y'] - 4], [x, f['y'] + f['h'] + 4]], 'x': 300, 'y': 60})
+    el = _el(ses.doc, made['id'])
+    ys = sorted({round(p[0], 1) for h in view_geometry(el['geom'])['hatch'] for loop in h['loops'] for p in loop})
+    assert any(abs(b - a - 10.0) < 0.05 for a in ys for b in ys)                  # the 10 mm hole, cut through its middle
+
+
+def test_the_page_has_the_crop_and_break_tools():
+    from drawing_editor import server
+    static = os.path.join(os.path.dirname(server.__file__), 'static')
+    page, js = (open(os.path.join(static, n), encoding='utf-8').read() for n in ('index.html', 'cuts.js'))
+    assert server.STATIC['/cuts.js'][0] == 'cuts.js' and '<script src="/cuts.js"></script>' in page
+    for ident in ('crop-tool', 'break-tool', 'crop-shape', 'crop-edge', 'break-axis', 'break-line-too', 'break-style', 'break-gap'):
+        assert 'id="%s"' % ident in page and ident.split('-')[0] in js
+    for needed in ("run('crop_view'", "run('uncrop_view'", "run('break_view'", "run('unbreak_view'"):
+        assert needed in js
+
+
+def test_a_rebuild_keeps_the_break_and_the_crop_and_shows_the_changed_model(tmp_path):
+    import test_rebuild as tr
+    ses, fusion = tr._open(tmp_path)
+    top = next(e for e in ses.doc['sheets'][0]['elements'] if e.get('label') == 'TOP')
+    ratio, hole = top['w'] / (view_geometry(top['geom'])['extent'][1] - view_geometry(top['geom'])['extent'][0]), tr._hole_x(ses)
+    ses.command('break_view', {'id': top['id'], 'axis': 'u', 'from': top['x'] + top['w'] * 0.5, 'to': top['x'] + top['w'] * 0.5 + 8})
+    f = next(f for f in ses.scene()['frames'] if f['id'] == top['id'])
+    ses.command('crop_view', {'id': top['id'], 'cx': f['x'] + f['w'] / 2, 'cy': f['y'] + f['h'] / 2, 'r': f['w'] * 0.45})
+    kept = {k: _el(ses.doc, top['id'])[k] for k in ('crop', 'breaks')}
+    was = next(f for f in ses.scene()['frames'] if f['id'] == top['id'])
+    tr._change(fusion, 's2', hole_x=60)
+    assert 'problem' not in ses.command('rebuild')
+    assert hole != 60.0 and ratio > 0
+    el, now = _el(ses.doc, top['id']), next(f for f in ses.scene()['frames'] if f['id'] == top['id'])
+    assert {k: el[k] for k in kept} == kept
+    assert (now['x'], now['y'], now['w']) == pytest.approx((was['x'], was['y'], was['w']), abs=0.01)
+    whole = V.whole_of(view_geometry(el['geom']))
+    assert any(abs(line['c'][0] - 60.0) < 0.01 for line in whole['lines'] if line.get('c'))

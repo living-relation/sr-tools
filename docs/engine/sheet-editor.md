@@ -319,6 +319,10 @@ The drawing rules are in `.claude/rules/drawing-style.md`, one line each.
 
 `part_dimensions` with `step` (or `features` and `rounds`) makes the sheet `dims`, or brings it up to date with a changed model. Each view there has a `part_dims` element that holds what the model knows about that view (holes, round faces) and the engineer's `edits`; the ordinates, slots, bosses and radii are worked out at each render. Hole callouts are ordinary `hole` elements. `part_tables` draws the hole tables and the note. With `id`, `axis` (`u` across, `v` up) and `at` (the distance in mm) it edits one ordinate: `name` (null restores ours) and `hidden`.
 
+## Cropped and broken views (ADR-382)
+
+`crop_view`, `uncrop_view`, `break_view` and `unbreak_view` keep `crop`, `breaks`, `break_gap` and `break_line` on the view (`sheet2d/viewcuts.py`), in true model units. Only the step from model to sheet closes the gap (`fold`), and the way back opens it (`unfold`): anchors, sizes, picks and sections never see it. `settle` runs after every command and gives the view the lines it should show at its scale now; its lines record carries the whole view as `whole`, so both can be changed or taken off with no model open. What points at something left out waits in the view's `away`. Rebuild draws the whole views and then cuts them again (`opened`, `closed`). The page's part is `static/cuts.js`.
+
 ## Tolerance frames, datums and surface finish (ADR-381)
 
 `place_gdt`, `move_gdt` and `delete_gdt` keep one element, `gdt`, whose `what` is `frame`, `datum` or `finish` (`sheet2d/gdt.py`). Numbers are kept as typed, with the units they were typed in. `box` is measured from what draws, so the editor's click box and the layout checks never differ from the print.

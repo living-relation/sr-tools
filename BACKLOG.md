@@ -34,7 +34,7 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 3. [done 2026-12-27] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, tried in work Fusion). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).
 4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").
-5. [open] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07: built, ADR-381); broken, broken-out and crop views
+5. [open] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07: built, ADR-381); broken and crop views (built, ADR-382); broken-out views
    (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08: built, ADR-380).
 6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test (`docs/DANIEL-TEST-STEPS.md`; update it from that run).
 7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.

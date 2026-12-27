@@ -207,7 +207,7 @@ def whole(key):
 
 
 def _plain(key):
-    return key.split('~', 1)[1] if key.startswith(('cut-', 'whole~')) else key
+    return key.split('~', 1)[1] if '~' in key and key.startswith(('cut-', 'whole~')) else key
 
 
 def shaped(view, cut):
@@ -450,9 +450,23 @@ NOT = {'detail': 'a detail view has its own boundary: draw it around what you ne
        'flat': 'the flat pattern is always shown whole'}
 
 
-def _allowed(el, word):
+def refused(doc, sheet, el):
+    """Why this view takes no crop and why it takes no break: {'crop': words or None, 'break': words or None}."""
+    from . import anchors as A
     if el.get('kind') in NOT:
-        raise ValueError('%s, so it is not %s' % (NOT[el['kind']], word))
+        return {'crop': NOT[el['kind']] + ', so it is not cropped', 'break': NOT[el['kind']] + ', so it is not broken'}
+    place = A.view_place(doc, sheet, el)
+    if place is None:
+        return {'crop': 'the view is still being drawn', 'break': 'the view is still being drawn'}
+    sized = any(e.get('type') == 'part_dims' and e.get('view') == el['id'] for e in sheet.get('elements') or [])
+    return {'crop': 'this view carries the sizes of the whole part: crop the same view on another sheet, or add a detail view' if sized else None,
+            'break': 'a 3D view is not broken: break the view that looks straight at the length' if A.is_pictorial(place) else None}
+
+
+def _allowed(doc, sheet, el, what):
+    why = refused(doc, sheet, el)[what]
+    if why:
+        raise ValueError(why)
 
 
 def crop(doc, args):
@@ -460,9 +474,7 @@ def crop(doc, args):
     hides its edge. Only outline: the same crop with or without its edge."""
     from . import anchors as A
     sheet, el, place = _view(doc, args)
-    _allowed(el, 'cropped')
-    if any(e.get('type') == 'part_dims' and e.get('view') == el['id'] for e in sheet.get('elements') or []):
-        raise ValueError('this view carries the sizes of the whole part: crop the same view on another sheet, or add a detail view')
+    _allowed(doc, sheet, el, 'crop')
     old = el.get('crop')
     if args.get('r') is None and not args.get('points'):
         if not old or 'outline' not in args:
@@ -545,23 +557,26 @@ def _room(geom, k, a, b, others):
 
 def break_view(doc, args):
     """break_view: id, axis (u: a part that runs across the sheet, v: up), from and to (sheet mm along that axis). set: change that
-    break. in_line (True): the views in line with it break at the same place. gap (sheet mm) and line for all breaks of the view."""
+    break; from_by and to_by (sheet mm) move its two lines instead: outward takes more out, inward gives it back. in_line (True): the views in line with it break at the same place. gap (sheet mm) and line for all breaks of the view."""
     from . import anchors as A
     sheet, el, place = _view(doc, args)
-    _allowed(el, 'broken')
-    if A.is_pictorial(place):
-        raise ValueError('a 3D view is not broken: break the view that looks straight at the length')
+    _allowed(doc, sheet, el, 'break')
     mine = [b for b in el.get('breaks') or [] if b['set'] == args.get('set')]
     if args.get('set') and not mine:
         raise ValueError('that break is gone')
     views = [el]
-    if args.get('from') is not None and args.get('to') is not None:
+    moved = mine and (args.get('from_by') is not None or args.get('to_by') is not None)
+    if moved or args.get('from') is not None and args.get('to') is not None:
         axis = args.get('axis') or (mine[0]['axis'] if mine else None)
         if axis not in ('u', 'v'):
             raise ValueError('axis must be u or v')
         k = 'uv'.index(axis)
-        ends = [A.to_model(place, *((float(p), place['cy']) if k == 0 else (place['cx'], float(p))))[k] for p in (args['from'], args['to'])]
-        a, b = round(min(ends), 4), round(max(ends), 4)
+        if moved:
+            a = round(mine[0]['a'] + float(args.get('from_by') or 0) / place['s'], 4)
+            b = round(mine[0]['b'] + float(args.get('to_by') or 0) / place['s'], 4)
+        else:
+            ends = [A.to_model(place, *((float(p), place['cy']) if k == 0 else (place['cx'], float(p))))[k] for p in (args['from'], args['to'])]
+            a, b = round(min(ends), 4), round(max(ends), 4)
         gap = float(args.get('gap') or el.get('break_gap') or GAP_MM)
         if (b - a) * place['s'] <= gap:
             raise ValueError('the two break lines are too close: take out more than the %g mm gap they leave' % gap)

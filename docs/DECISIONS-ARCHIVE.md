@@ -6091,3 +6091,18 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule; handbuilt-cad has no such symbols, and none prints unless an engineer places it.
 - Tests: `tests/test_gdt_symbols.py`.
 - Reopen if: handbuilt-cad gets its own rule for these symbols.
+
+## ADR-382: A view can be cropped and broken in the drawing editor, and its sizes stay the true ones (2026-12-27, Daniel 2026-11-23; finish list line 5)
+- Context: Daniel asked for "auxiliary, section, detail, broken, broken-out and crop views". The first three were built. This is crop and broken; broken-out follows on its own.
+- Decision:
+  - Crop: a circle, a rectangle, a curve or straight lines drawn round what the view shows. Its edge is a thin line that can be switched off. What stays stands still on the sheet.
+  - Break: two clicks take a length out of a long part. The gap is 5 mm on paper at every scale and can be typed; the break line is zigzag, curve or straight. The views in line with it break at the same place unless the tick is off,
+    and a view projected from it later is broken too.
+  - Both are properties of the view, kept in the model's own units, like SOLIDWORKS: dragged, changed, undone and removed with no model open. The lines record keeps the whole view, so nothing is lost.
+  - A size across a break is the true size. What points at something left out is kept off the sheet and comes back when it shows again; Checks says so.
+  - Not offered: detail, exploded and flat pattern views; a break on a 3D view, over another break or over a place where a size starts; a crop on the view that carries the sizes of the whole part (a size would be missing without a word).
+  - The program crops and breaks nothing by itself.
+- Checked against later rules: every view says its scale only where it differs (357) stays; sizes always come from the model (319) stays.
+- HB: not a drawing rule; handbuilt-cad has no such views, and none prints unless an engineer makes it.
+- Tests: `tests/test_view_cuts.py`.
+- Reopen if: handbuilt-cad gets its own rule for broken or cropped views.
