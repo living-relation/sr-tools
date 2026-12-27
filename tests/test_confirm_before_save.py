@@ -286,3 +286,34 @@ def test_new_words_on_a_released_part_go_into_a_new_step_and_stay_a_change_of_wo
     assert record['model_sha256'] == model_fingerprint(first)
     assert one_name.said('step', step, 'PRT-0001') == ('PRT-0001', 'PLATE, LONG')
     assert _window(ses)['rev'] == 'A.01'
+
+
+# ---- the design is saved in Fusion too (ADR-298) ----
+@pytest.mark.parametrize('read, answer, says', [
+    ({'fusion_version': 3, 'fusion_unsaved': True}, {}, ''),
+    ({'fusion_version': 3, 'fusion_unsaved': True}, {'problem': 'a command is open there'}, 'not saved in Fusion (a command is open there)'),
+    ({'fusion_version': 3, 'fusion_unsaved': True}, {'busy': True}, 'did not answer in time'),
+    ({'fusion_version': 3, 'fusion_unsaved': False}, None, '')])
+def test_a_design_read_unsaved_is_saved_in_fusion_with_the_save_to_the_vault(part, read, answer, says):
+    ses, fusion, _vault = part
+    ses.work['records'][0].update(read)
+    asked = []
+
+    def ask(what, body, timeout=None):
+        if what != 'save':
+            return fusion(what, body, timeout)
+        asked.append(body['version'])
+        return answer
+    ses.rebuild.ask = ask
+    out = _press(ses, number='PRT-0001', description='PLATE')
+    assert out['uploaded'] and asked == ([] if answer is None else [3])
+    assert says in out['message'] if says else 'saved in Fusion' not in out['message']
+
+
+def test_a_refused_save_to_the_vault_saves_nothing_in_fusion(part):
+    ses, fusion, _vault = part
+    ses.work['records'][0].update(fusion_version=3, fusion_unsaved=True)
+    fusion.stamp = 's2'
+    with pytest.raises(ValueError, match='the model in Fusion changed'):
+        _press(ses, number='PRT-0001', description='PLATE')
+    assert 'save' not in [what for what, _body in fusion.asked]

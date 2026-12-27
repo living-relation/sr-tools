@@ -44,7 +44,7 @@ engineer and a read-only login. No crash. Faults:
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
-- T12 (ADR-369, 372): New Rev has an ECR box; type 12 and the revision table prints ECR-12 in its first column; blank is fine. Dates print like 12/27/2026, also after approval.
+- T12 (ADR-369, 372): New Rev has an ECR box; type 12 and the revision table prints ECR-12 in its first column; blank is fine. The dates in the revision table print like 12/27/2026, also after approval; the title block's stay 2026-12-27.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.
 - T14 (ADR-373): a bent part with two different bend radii: each `R INSIDE` on the Dimensions sheet stands inside its bend, not across the metal.
 - G1 (ADR-381): on a part's drawing, place a Tolerance on an edge and one under a hole callout, a Datum on an edge, a Surface finish on an edge and with a leader; drag, double-click, Delete; Save, open again: all stand as placed.
@@ -57,6 +57,8 @@ engineer and a read-only login. No crash. Faults:
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 - H3 (ADR-298): click SR Drawing on an assembly and click another design's tab while it reads: the drawing has the parts of the first one only.
+- H4 (ADR-298): a new part, never saved by hand after SR Drawing named it: Save to vault saves it in Fusion too (no star at its tab, one new version). Approve it, put it in an assembly: nothing says its
+  material is not confirmed. Then Open from vault: the vault's version is Fusion's newest one.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).

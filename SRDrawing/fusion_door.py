@@ -16,7 +16,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 EVENT = 'srDrawingFusionDoor'
-ASKS = ('rebuild', 'stamp', 'open_model')      # what Fusion's main thread answers (SRDrawing.py `_asked`)
+ASKS = ('rebuild', 'stamp', 'save', 'open_model')      # what Fusion's main thread answers (SRDrawing.py `_asked`)
 FILE = 'fusion'                 # <settings>/fusion.json
 WAIT_S = 6.0                    # how long the main thread may take to pick a request up
 SAVES_KEPT = 200

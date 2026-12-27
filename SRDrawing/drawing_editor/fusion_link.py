@@ -112,6 +112,18 @@ class Rebuild(object):
             return self.behind()
         return 'model' if self.session.read_moved() else self._newer(got['stamp'])
 
+    def save_design(self, version):
+        """Save to vault saves the design in Fusion too: '' or why it is not saved. Never stops the save to the vault. Closed by
+        now: '', since nobody can say whether it was saved before that."""
+        late = 'Fusion did not answer in time'
+        try:
+            got = self.ask('save', dict(self.session.fusion_design(), version=version))
+        except Closed:
+            return ''
+        except Held:
+            return late
+        return late if got.get('busy') else got.get('problem') or ''
+
     # ---- the background ----
     def _run(self):
         asked = self.session.fusion_design()

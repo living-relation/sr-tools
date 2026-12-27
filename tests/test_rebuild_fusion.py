@@ -236,6 +236,35 @@ def test_the_stamp_of_a_design_behind_another_one_is_given(sr, monkeypatch):
     assert module._asked('stamp', dict(ASK, design_id='urn:gone'))[0] == {'stamp': ''}
 
 
+@pytest.mark.parametrize('case, says, saves', [
+    ('unsaved', '', 1), ('behind', '', 1), ('saved since', '', 0), ('nothing changed', '', 0), ('closed', '', 0),
+    ('no file', 'no Fusion file yet', 0), ('command', 'a command is open', 0), ('locked', 'PRT-1 is not checked out', 0),
+    ('fails', 'Fusion did not save it', 1), ('breaks', 'no cloud', 1)])
+def test_save_to_vault_saves_the_design_it_read(sr, monkeypatch, case, says, saves):
+    """The number and the confirmed material must be in the file before the approval locks it (work Fusion, 2026-12-27)."""
+    module, app = sr
+    doc, asked = app.front(Doc('PRT-1 Plate v3', '' if case == 'no file' else 'urn:plate')), []
+    doc.isModified, doc.dataFile.versionNumber = case != 'nothing changed', 4 if case == 'saved since' else 3
+
+    def save(text):
+        asked.append(text)
+        if case == 'breaks':
+            raise RuntimeError('no cloud')
+        return case != 'fails'
+    doc.save = save
+    if case == 'behind':
+        app.front(Doc('PRT-2 Cover v1', 'urn:cover'))
+    if case == 'command':
+        app.userInterface.activeCommand = 'Extrude'
+    monkeypatch.setattr(module, '_lock', types.SimpleNamespace(
+        seen=lambda _doc: '', looked_at=lambda _n: '', is_item=lambda _d, _n: case == 'no file',
+        save_problem=lambda _d: 'PRT-1 is not checked out' if case == 'locked' else ''))
+    ask = dict(ASK, version=3, design_id='urn:gone' if case == 'closed' else '' if case == 'no file' else 'urn:plate')
+    answer, after = module._asked('save', ask)
+    assert after is None and len(asked) == saves
+    assert says in answer['problem'] if says else answer == {}
+
+
 def _words(monkeypatch, parts):
     """The parts' descriptions, which Fusion gives one in each slice."""
     import lifecycle_fusion
