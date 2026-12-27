@@ -250,6 +250,9 @@ def test_an_item_saved_before_the_file_was_kept_says_why_its_model_does_not_open
         flow.model_wanted(answer)
     answer['handover'] = {'fusion_file': 'urn:one', 'fusion_version': 4, 'fusion_unsaved': True}
     assert flow.model_wanted(answer) == {'number': 'PRT-1', 'file': 'urn:one', 'version': 4, 'unsaved': True, 'view_only': ''}
+    client = NS(cards=lambda numbers: {numbers[0]: {'checked_out_at': '1970-01-01T01:00:00+00:00'}})
+    assert flow.model_wanted(dict(answer, checked_out_at=flow._since(client, 'PRT-1')))['since'] == 3600.0
+    assert flow._since(NS(cards=lambda numbers: {}), 'PRT-1') is None and flow._since(NS(), 'PRT-1') is None
 
 
 def test_the_editor_can_start_on_the_vault_window_with_nothing_open():
@@ -263,11 +266,16 @@ def test_the_editor_can_start_on_the_vault_window_with_nothing_open():
 # ---- the model in Fusion ----
 class Doc:
     def __init__(self, app, file, version, modified=False):
-        self.app, self.isValid, self.isModified = app, True, modified
+        self.app, self.isValid, self.isModified, self.tip = app, True, modified, version == file.latestVersionNumber
         self.dataFile = NS(id=file.id, versionNumber=version, latestVersionNumber=file.latestVersionNumber)
 
     def activate(self):
         self.app.activeDocument = self
+
+    def close(self, save):
+        assert not save and not self.isModified and len(self.app.open_docs) > 1      # Fusion crashed on closing the last one
+        self.app.open_docs.remove(self)
+        self.isValid = False
 
 
 class App:
@@ -283,7 +291,15 @@ class App:
     def __iter__(self):
         return iter(self.open_docs)
 
+    def add(self, kind):
+        assert kind == 0
+        self.open_docs.append(Doc(self, NS(id='', latestVersionNumber=0), 0))
+        return self.open_docs[-1]
+
     def open(self, data, _visible):
+        tip = next((d for d in self.open_docs if d.dataFile.id == data.id and d.tip), None)
+        if tip is not None:     # Fusion gives the window opened at what was the newest version (tried 2026-12-27)
+            return tip
         doc = Doc(self, self.file, data.versionNumber)
         self.open_docs.append(doc)
         self.activeDocument = doc
@@ -312,6 +328,77 @@ def test_looking_opens_the_version_the_vault_has_and_marks_it():
     said = vault_open.open_model(app, lock, _wanted(view_only=''))
     assert [d.dataFile.versionNumber for d in app.open_docs] == [3, 5] and 'checked out to you' in said and 'newer than' in said
     assert lock.seen(app.open_docs[0]) and not lock.seen(app.open_docs[1])
+
+
+def _dated(app, *saved):
+    """The file's versions with when each was saved, and Fusion's promote."""
+    def version(n, at):
+        def promote():
+            app.promoted.append(n)
+            app.file = make_file([*saved_now[0], 9000.0])
+            return True
+        return NS(id='urn:one', versionNumber=n, dateModified=at, promote=promote)
+
+    def make_file(times):
+        saved_now[0] = times
+        file = version(len(times), times[-1])
+        file.latestVersionNumber, file.latestVersion = len(times), file
+        file.versions = [version(i + 1, at) for i, at in enumerate(times)]
+        return file
+    saved_now, app.promoted = [None], []
+    app.file = make_file(list(saved))
+    return app
+
+
+def test_a_change_after_a_roll_back_starts_from_the_vaults_version():
+    """Work Fusion, 2026-12-27: PRT-0729 rolled back from B to A; the next change opened Rev B's model under Rev A's drawing."""
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    said = vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == [3] and app.activeDocument.dataFile.versionNumber == 6
+    assert 'has version 3' in said and 'as version 6' in said and 'history' in said and 'newer than' not in said
+
+
+def test_what_this_change_saved_in_fusion_is_never_put_aside():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 8500.0)
+    said = vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == [] and app.activeDocument.dataFile.versionNumber == 5 and 'newer than' in said
+    for more in ({}, {'since': 8000.0, 'version': 5}, {'since': 8000.0, 'version': 0}):     # not known, or nothing newer
+        app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+        vault_open.open_model(app, _lock(app), _wanted(**dict({'view_only': ''}, **more)))
+        assert app.promoted == [] and app.activeDocument.dataFile.versionNumber == 5
+
+
+def test_a_changed_model_on_screen_stops_the_vaults_version_from_coming_back():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    app.open_docs.append(Doc(app, app.file, 5, modified=True))
+    lock = _lock(app)
+    with pytest.raises(ValueError, match='keep them with Save As, or close it without saving'):
+        vault_open.open_model(app, lock, _wanted(view_only='', since=8000.0))
+    assert app.promoted == [] and len(app.open_docs) == 1
+    assert 'version 3' in lock.seen(app.open_docs[0])[1]         # and a save over the file is stopped: it would win for good
+
+
+def test_a_cloud_that_is_slow_says_to_open_it_again():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    for v in app.file.versions:
+        v.promote = lambda: True
+    with pytest.raises(ValueError, match='once more in a minute'):
+        vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert not app.open_docs
+
+
+def test_a_change_started_in_the_strip_gets_the_vaults_version_too():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    app.open_docs.append(Doc(app, app.file, 5))
+    said = vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == [3] and app.activeDocument.dataFile.versionNumber == 6 and 'has version 3' in said
+    assert [d.dataFile.versionNumber for d in app.open_docs] == [6]         # the old window and the empty design are gone
+    for right in (_wanted(view_only='', since=4500.0), _wanted(since=8000.0), _wanted(view_only='')):
+        app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+        assert vault_open.put_right(app, _lock(app), right) == '' and not app.promoted and not app.open_docs
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    app.open_docs.append(Doc(app, app.file, 5, modified=True))
+    assert 'keep them with Save As' in vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
 
 
 def test_the_same_window_goes_from_view_only_to_change_unless_it_was_changed_on_screen():
@@ -374,6 +461,9 @@ def test_a_view_only_model_is_stopped_at_every_save_also_after_a_check_out():
     assert args.isOperationCancelled and 'view only' in args.cancelReason
     lock.stopped_doc.clear()
     lock._say('stopped', 'PRT-0034', 'why')
+    assert lock.picked.pop()[1] is False                            # checked out already: no button to check it out
+    lock.states.take('PRT-0034', RELEASED)
+    lock._say('stopped', 'PRT-0034', 'why')
     assert 'then open it from the vault again.' in lock.picked[0][0]
     assert not stopped(lock, 'PLM360SaveAsCommand')
     design.parentDocument.dataFile = NS(id='urn:two')               # saved as another file: the engineer's own
@@ -431,7 +521,7 @@ def test_the_button_with_no_model_or_a_view_only_one_opens_the_vault_window(addi
 def test_the_button_on_an_empty_new_design_opens_the_vault_window(addin, monkeypatch, saved, sketches, meshes, parts, opens):
     import lifecycle_fusion
     started, told = [], []
-    root = NS(sketches=NS(count=sketches), meshBodies=NS(count=meshes), allOccurrences=NS(count=parts))
+    root = NS(id='r', sketches=NS(count=sketches), meshBodies=NS(count=meshes), allOccurrences=NS(count=parts, item=lambda i: NS(component=NS(id='p', meshBodies=NS(count=0)))))
     design = NS(parentDocument=NS(isSaved=saved), rootComponent=root)
     monkeypatch.setattr(addin, '_front_design', lambda: design)
     monkeypatch.setattr(addin, '_lock', None)
@@ -441,7 +531,7 @@ def test_the_button_on_an_empty_new_design_opens_the_vault_window(addin, monkeyp
     import srdp_lifecycle.lost_parts as lost
     monkeypatch.setattr(lost, 'lost_parts', lambda _r: [])
     assert addin.begin() is None
-    assert started == ([''] if opens else []) and ['nothing to draw yet' in t for t in told] == ([] if opens else [True])
+    assert started == ([''] if opens else []) and ['is a scan or a mesh' in t if meshes else 'nothing to draw yet' in t for t in told] == ([] if opens else [True])
 
 
 def test_the_model_opens_after_the_answer_and_a_rebuild_never_takes_a_view_only_model(addin, monkeypatch):

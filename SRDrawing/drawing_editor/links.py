@@ -21,11 +21,12 @@ side (the top view below the front, the right view left of it).
 """
 import copy
 
-from sheet2d import family
+from sheet2d import family, tapsymbol, threads
 from sheet2d.annotate import scale_value
 from sheet2d.commands import execute
-from sheet2d.model import DrawingDocument, projection_of, resolved_view, sheet_scale
-from sheet2d.viewsheet import GAP, PROJECTED_SIDE, scale_label, view_geometry
+from sheet2d.model import DrawingDocument, is_assembly, projection_of, resolved_view, sheet_scale
+from sheet2d.viewcuts import inherit, line_up, paper_extent, whole
+from sheet2d.viewsheet import GAP, PROJECTED_SIDE, scale_text, view_geometry
 
 SIDES = ('left', 'right', 'top', 'bottom')
 OPPOSITE = {'left': 'right', 'right': 'left', 'top': 'bottom', 'bottom': 'top'}
@@ -141,8 +142,24 @@ def drag_view(doc, vid, dx, dy):
 def break_link(doc, vid):
     doc = copy.deepcopy(doc)
     _sheet, el = find_view(doc, vid)
+    if threads.turned_on(DrawingDocument.from_dict(doc), el):
+        el['cosmetic_threads'] = True       # it keeps what it shows now
     family.orphan(el)
     return doc, {'id': vid}
+
+
+def set_cosmetic_threads(doc, vid, on):
+    """Thread lines in one view of an assembly drawing, and in the views that follow it (ADR-379)."""
+    doc = copy.deepcopy(doc)
+    _sheet, el = find_view(doc, vid)
+    model = DrawingDocument.from_dict(doc)
+    if not is_assembly(model):
+        raise ValueError('A part drawing always shows its threads; the choice is for the views of an assembly')
+    family.refuse_driven(model, el)
+    el['cosmetic_threads'] = bool(on)
+    after = DrawingDocument.from_dict(doc)
+    views = [(s, v) for s in after.sheets for v in family.views_on(s) if v['id'] == vid] + family.followers(after, vid) if on else []
+    return doc, {'id': vid, 'cosmetic_threads': bool(on), 'too_small': sum(tapsymbol.too_small(after, s, v) for s, v in views)}
 
 
 def delete_view(doc, vid):
@@ -167,7 +184,7 @@ def _shown_scale(doc, sheet, el):
 def shown_scales(doc):
     """{view id: the scale it is drawn at, as text} for a drawing dict."""
     model = DrawingDocument.from_dict(doc)
-    return {el['id']: scale_label(scale_value(resolved_view(model, sheet, el).get('scale') or sheet_scale(model, sheet)) or 1.0)
+    return {el['id']: scale_text(resolved_view(model, sheet, el).get('scale') or sheet_scale(model, sheet))
             for sheet in model.sheets for el in views(sheet)}
 
 
@@ -180,8 +197,8 @@ def rescaled(old, new):
 def _lines_for(doc, name):
     for sheet in doc.get('sheets') or []:
         for el in views(sheet):
-            if view_name(el) == name:
-                return el['geom']
+            if view_name(el) == name and not view_geometry(el['geom']).get('breakout_sig'):
+                return whole(el['geom'])
     return None
 
 
@@ -219,7 +236,7 @@ def project_view(doc, vid, side, make_geometry=None):
     if key is None or view_geometry(key) is None:
         raise ValueError('open the editor with the model (from Fusion, or --fusion / --step) to make a new %s view'
                          % name)
-    u0, u1, v0, v1 = view_geometry(key)['extent']
+    u0, u1, v0, v1 = paper_extent(view_geometry(key))
     s = _shown_scale(doc, sheet, parent)
     w, h = (u1 - u0) * s, (v1 - v0) * s
     px, py = centre(parent)
@@ -245,6 +262,8 @@ def project_view(doc, vid, side, make_geometry=None):
             child[field] = value
         else:
             child.pop(field, None)
+    if parent.get('crop') or parent.get('breaks'):
+        doc = _together(doc, lambda d: inherit(d, child['id']))
     return doc, child['id']
 
 
@@ -262,7 +281,18 @@ def _keep_centres(doc, change):
                 _resize(doc, sheet, el)
                 el['x'] = round(cx - float(el['w']) / 2.0, 4)
                 el['y'] = round(cy - float(el['h']) / 2.0, 4)
+    if any(el.get('crop') or el.get('breaks') for sheet in doc.get('sheets') or [] for el in views(sheet)):
+        doc = _together(doc, line_up)
     return doc, result
+
+
+def _together(doc, change):
+    """The drawing after `change` moved its cropped and broken views (sheet2d.viewcuts), with what is on them."""
+    from sheet2d.anchors import reanchor
+    model = DrawingDocument.from_dict(doc)
+    change(model)
+    reanchor(model)
+    return model.to_dict()
 
 
 def _resize(doc, sheet, el):
@@ -270,7 +300,7 @@ def _resize(doc, sheet, el):
     geom = view_geometry(el.get('geom'))
     if not geom or el.get('kind') == 'detail':
         return
-    u0, u1, v0, v1 = geom['extent']
+    u0, u1, v0, v1 = paper_extent(geom)
     s = _shown_scale(doc, sheet, el)
     el['w'], el['h'] = round((u1 - u0) * s, 4), round((v1 - v0) * s, 4)
 
@@ -328,9 +358,9 @@ def fit_lone_views(doc):
                 and view_geometry(el.get('geom'))]
         for el in free:
             vid = el['id']
-            u0, u1, v0, v1 = view_geometry(el.get('geom'))['extent']
+            u0, u1, v0, v1 = paper_extent(view_geometry(el.get('geom')))
             now = _shown_scale(doc, sheet, el)
-            if (u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6:
+            if not el.get('own_scale') and ((u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6):        # one the engineer gave stays (ADR-357)
                 fits = [label for s, label in STD_SCALES
                         if s < now - 1e-9 and (u1 - u0) * s <= x1 - x0 and (v1 - v0) * s <= y1 - y0]
                 if fits:

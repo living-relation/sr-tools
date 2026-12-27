@@ -45,11 +45,9 @@ def _frame_map(doc, el, pgeom):
     ps = scale_value(shown.get('scale') or sheet_scale(doc, psheet))
     if not ps:
         return None
-    u0, u1, v0, v1 = pgeom['extent']
-    uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
-    fx = float(parent['x']) + float(parent['w']) / 2.0
-    fy = float(parent['y']) + float(parent['h']) / 2.0
-    return lambda p: (uc + (float(p[0]) - fx) / ps, vc + (float(p[1]) - fy) / ps)
+    from .viewcuts import maps
+    to_view = maps(pgeom, float(parent['x']) + float(parent['w']) / 2.0, float(parent['y']) + float(parent['h']) / 2.0, ps)[1]
+    return lambda p: to_view(*p)
 
 
 def arrow_dir(el):

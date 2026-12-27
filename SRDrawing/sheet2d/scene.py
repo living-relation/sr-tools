@@ -7,6 +7,7 @@ page is right side up in a browser.
 Every primitive is drawn. Centerlines and hidden lines are not dropped and
 are not turned into something else.
 """
+import json
 import math
 
 from .canvas import BALLOON_R, STY, bom_header_height, bom_row_cells, bom_row_height
@@ -14,6 +15,7 @@ from .commands import execute
 from .font import text_width_mm
 from .model import DrawingDocument, _bom_colw, _bom_text_h, bom_regions, layout_bom, size_of
 from .render import dimension_text, hole_lines, render_sheets
+from .revmarks import shown_copy
 from .suggest import status_bar
 from .annotate import TEXT_FIELDS
 from .bomlink import NO_NUMBER, numberless
@@ -33,7 +35,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     sheet = _sheet(doc, sheet_id)
     spec = size_of(doc, sheet.get('size') or 'B')
     width, height = float(spec['width']), float(spec['height'])
-    rendered = render_sheets(doc)
+    rendered = render_sheets(shown_copy(doc))
     if look is not None:
         look(doc, rendered)
     canvas = rendered[doc.sheets.index(sheet)]
@@ -46,6 +48,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     from .partdims import readouts as ordinate_readouts     # ADR-160
     from .ownsize import readouts as size_readouts     # ADR-295
     from .weldment import summary as weldment_summary, symbols as weld_symbols     # ADR-161
+    from .gdt import choices as gdt_choices, symbols as gdt_symbols     # ADR-381
     return {
         'ordinates': ordinate_readouts(doc, sheet),
         'sizes': size_readouts(doc, sheet),
@@ -65,6 +68,8 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
         'numbered_notes': _numbered_notes(doc, sheet),
         'welds': weld_symbols(doc, sheet),
         'weldment': weldment_summary(doc),
+        'gdt': gdt_symbols(doc, sheet),
+        'gdt_choices': gdt_choices(doc),
         'views': _views(doc, sheet),
         'revisions': _revisions(doc, sheet),
     }
@@ -74,14 +79,16 @@ def _revisions(doc, sheet):
     """The editor's Revisions panel and rev-marker hits (ADR-098, ADR-148)."""
     from .revmarks import (box_of, cmd_new_rev_info, draft_letters, mark_xy, markable_letters, missing, needed_letters,
                            open_letter)
+    from .revs import to_mmddyyyy
     drafts = draft_letters(doc)
     marks = []
     for el in sheet.get('elements') or []:
         if el.get('type') == 'rev_mark':
             x, y = mark_xy(doc, sheet, el)
             marks.append({'id': el.get('id'), 'rev': el.get('rev'), 'x': x, 'y': y,
-                          'box': list(box_of(x, y, el.get('rev') or '')), 'pin': (el.get('pin') or {}).get('kind')})
-    rows = [{'rev': e.rev, 'desc': e.desc, 'by': e.by, 'date': e.date, 'draft': e.rev in drafts} for e in doc.revlog]
+                          'box': list(box_of(x, y, el.get('rev') or '', bool(el.get('small')))), 'pin': (el.get('pin') or {}).get('kind')})
+    rows = [{'rev': e.rev, 'desc': e.desc, 'by': e.by, 'date': to_mmddyyyy(e.date), 'ecr': e.ecr, 'draft': e.rev in drafts}
+            for e in doc.revlog]
     return {'rows': rows, 'marks': marks, 'needed': needed_letters(doc), 'missing': missing(doc),
             'markable': markable_letters(doc), 'open': open_letter(doc) or '',
             'current': doc.properties.get('rev') or '', 'new_rev': cmd_new_rev_info(doc, {})}
@@ -91,7 +98,8 @@ def _views(doc, sheet):
     """Scale controls: the sheet scale, each view's own scale, and the standard list."""
     from .model import resolved_view, sheet_scale
     from .engines import PRESETS, default_quality, mode_label, small_part_pct
-    from .viewsheet import STD_SCALES, min_line_mm, small_feature_mm
+    from .viewcuts import handles, refused
+    from .viewsheet import PICKED, min_line_mm, small_feature_mm
     sc = sheet_scale(doc, sheet)
     rows = []
     for el in sheet.get('elements') or []:
@@ -105,10 +113,12 @@ def _views(doc, sheet):
             'scale': el.get('scale') or None,
             'shown': shown.get('scale') or sc,
             'generated': bool(el.get('geom')),
+            'cuts': handles(doc, sheet, el),       # its crop and breaks (ADR-382)
+            'no_cut': refused(doc, sheet, el),     # why it takes none
         })
     return {
         'sheet_scale': sc,
-        'options': [label for _v, label in STD_SCALES],
+        'options': [label for _v, label in PICKED],
         'views': rows,
         'min_line_mm': min_line_mm(doc.properties),
         'small_feature_mm': small_feature_mm(doc.properties),
@@ -139,6 +149,9 @@ def piece_geometry(doc, sheet_id):
         break
     rows = {r.get('key'): r for r in doc.bom}
     out = []
+    from .bomplace import lines
+    here = next((s for s in doc.sheets if s.get('id') == sheet_id), None)
+    snap_to = lines(doc, here) if here is not None else {}
     from .weldment import table as cut_table
     cut = cut_table(doc.properties)
     for seg in layout['segments']:
@@ -186,6 +199,7 @@ def piece_geometry(doc, sheet_id):
             'header': {'x0': x0, 'y0': head_y0, 'x1': x1, 'y1': head_y0 + (band if up else header)},
             'up': up,
             'rows': boxes,
+            'lines': snap_to,
         })
     return out
 
@@ -233,6 +247,8 @@ def render_svg(items, width, height, pieces=None, marks=None, balloons=None):
             'data-drag': piece['id'],
             'data-x1': '%.4f' % piece['x1_edge'],
             'data-ytop': '%.4f' % piece['ytop'],
+            'data-box': '%.4f %.4f %.4f %.4f' % (piece['x0'], piece['y0'], piece['x1'], piece['y1']),       # for the ghost of a drag (ADR-370)
+            'data-lines': json.dumps(piece.get('lines') or {}, separators=(',', ':')),
         }))
         for row in piece['rows']:
             parts.extend(_row_marks(row, height))
@@ -361,6 +377,7 @@ def _readouts(doc, sheet):
             'box': [round(float(v), 3) for v in box] if box else None,
             'lost': any(a.get('lost') for a in (el.get('anchors') or {}).values()),
             'tied': bool(el.get('anchors')),
+            'view': (el.get('bind') or {}).get('view') or el.get('view'),
         }
         parts = size_parts(doc, el)
         common['parts'] = part_rows(el, parts)

@@ -54,13 +54,14 @@ def read(tmp_path):
     return go
 
 
-@pytest.mark.parametrize('deg', [60, 82, 90, 100, 110, 120])
+@pytest.mark.parametrize('deg', [6, 45, 60, 82, 82.5, 90, 100, 110, 120, 140])
 def test_every_countersink_angle_prints_on_both_faces(read, deg):
     """100 and wider were left off; 90 printed as 9 and 100 as 1 (work Fusion, 2026-12-24)."""
-    near, far = ['⌀5 THRU', '⌵ ⌀9 X %d°' % deg], ['⌀5 THRU', '⌵ ⌀9 X %d° FAR SIDE' % deg]
-    part = B.cut(plate(6), bore(5, -1, 7), sink(9, 5, deg, 6))
+    big = 5.5 if deg < 10 else 6 if deg < 50 else 9
+    near, far = ['⌀5 THRU', '⌵ ⌀%g X %g°' % (big, deg)], ['⌀5 THRU', '⌵ ⌀%g X %g° FAR SIDE' % (big, deg)]
+    part = B.cut(plate(6), bore(5, -1, 7), sink(big, 5, deg, 6))
     assert read(part) == (near, []) and read(part, 'bottom') == (far, [])
-    part = B.cut(plate(6), bore(5, -1, 7), sink(9, 5, deg, 0, up=False))
+    part = B.cut(plate(6), bore(5, -1, 7), sink(big, 5, deg, 0, up=False))
     assert read(part) == (far, []) and read(part, 'bottom') == (near, [])
 
 
@@ -101,8 +102,6 @@ def test_drill_points_are_no_countersinks(read):
 
 
 @pytest.mark.parametrize('cut, what, why', [
-    ([sink(6, 5, 6, 12)], '⌀6 X 6° cone', 'a taper'),
-    ([sink(9, 5, 140, 12)], '⌀9 X 140° cone', 'wider than any countersink'),
     ([sink(5.5, 5, 90, 12)], '⌀5.5 X 90° cone', 'a broken edge'),
     ([bore(9, 4, 6)], '⌀9 bore', 'it is inside the hole, not at either end'),
     ([bore(9, 4, 6), bore(7, 6, 13)], '⌀9 bore', 'an undercut: the bore above it is narrower'),
@@ -124,6 +123,12 @@ def test_checks_says_what_is_not_called_out():
     doc['properties']['hole_unread'] = [['Z', '⌀6 X 6° cone in the ⌀5 hole', 'a taper', 2], ['Z', '⌀5.5 X 90° cone in the ⌀5 hole', 'a broken edge', 1]]
     assert warnings(DrawingDocument.from_dict(doc)) == ['2X ⌀6 X 6° cone in the ⌀5 hole is not called out (a taper): add a note with its size',
                                                         '⌀5.5 X 90° cone in the ⌀5 hole is not called out (a broken edge): add a note with its size']
+    doc['properties'].update(tapped=[{'dia': 5.035}], hole_unread=[['Z', 'depth in the ⌀5.03 hole', 'why', 1], ['Z', 'depth in the ⌀9.25 hole', 'why', 1]])
+    said = warnings(DrawingDocument.from_dict(doc))
+    assert '⌀5.0 hole' in said[0] and '⌀9.25 hole' in said[1]       # as their callouts print them (full run, 2026-12-27)
+    doc['properties'].update(units='in')
+    assert '⌀.20 hole' in warnings(DrawingDocument.from_dict(doc))[0]
+    doc['properties'].update(units='mm', tapped=[], hole_unread=[['Z', '⌀5.5 X 90° cone in the ⌀5 hole', 'a broken edge', 1], ['Z', '⌀6 X 6° cone in the ⌀5 hole', 'a taper', 2]])
     doc['notes'] = [{'text': 'BREAK ALL EDGES .25'}]
     assert len(warnings(DrawingDocument.from_dict(doc))) == 1
 

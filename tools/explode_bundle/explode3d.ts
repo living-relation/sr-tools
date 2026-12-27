@@ -5,7 +5,9 @@
 // around it and sends the result to the engine (`set_explode_steps`), which keeps it on the view element.
 //
 // Part ids are the engine's solids (`p<i>` = solid i, `p<i>.<k>` a piece of it, vieweng/explode_copy.py): steps,
-// picks and edits are kept per solid, and every piece of a solid moves with it.
+// picks and edits are kept per solid, and every piece of a solid moves with it. What the engineer picks, moves, hides and
+// sees listed is a row of the parts list (`rows`, ADR-348): all solids of a sub-assembly or of a bought part of many pieces go
+// together, and no key takes one out. Its inside is exploded on its own drawing.
 import * as THREE from 'three';
 import { type CadModel, type Vec3 } from './iap/data/cad-model';
 import { readViewCopy } from './iap/data/view-copy';
@@ -26,8 +28,10 @@ export interface EditorInput {
   shown: number[] | null;
   /** each screw's held parts, planner part ids */
   holds: [string, string[]][];
-  /** subassemblies that move as one block, planner part ids */
+  /** what moves as one block in the view, planner part ids */
   blocks: Block[];
+  /** the rows of the parts list that hold several solids: they move as one, always (sheet2d/bompieces.py) */
+  rows?: { name: string; parts: string[] }[];
   /** solid index -> the engineer's own line pick (true = always drawn, false = never) */
   picks?: Record<string, boolean>;
   /** solid index -> part name, for every solid whose steps the engineer made or changed */
@@ -184,6 +188,7 @@ export class ExplodeEditor {
   private holds: [string, string[]][];
   private blocks: Block[];
   private blockOf = new Map<number, number[]>();
+  private rowOf = new Map<number, { name: string; solids: number[] }>();
   private selected: number[] = [];
   private undoStack: Snapshot[] = [];
   private redoStack: Snapshot[] = [];
@@ -207,6 +212,10 @@ export class ExplodeEditor {
       const solids = [...new Set(b.partIds.map(solidOf).filter((s) => s >= 0))];
       for (const s of solids) this.blockOf.set(s, solids);
     }
+    for (const r of input.rows ?? []) {
+      const solids = r.parts.map(solidOf).filter((s) => (this.m.pieces.get(s) ?? []).some((id) => this.m.base.has(id)));
+      if (solids.length > 1) for (const s of solids) this.rowOf.set(s, { name: r.name, solids });
+    }
     this.size = modelSize(this.m.model);
     this.scene = new CadScene(host);
     this.scene.load(this.m.model);
@@ -221,7 +230,7 @@ export class ExplodeEditor {
     const key = (e: KeyboardEvent) => this.key(e);
     const dbl = (e: MouseEvent) => {
       const hit = this.scene.pick(e.clientX, e.clientY);
-      if (hit) this.scene.focusParts(this.m.pieces.get(solidOf(hit.partId)) ?? []);
+      if (hit) this.focus(solidOf(hit.partId));
     };
     host.addEventListener('pointerdown', down, true);
     window.addEventListener('pointermove', move);
@@ -233,11 +242,29 @@ export class ExplodeEditor {
                   () => host.removeEventListener('dblclick', dbl));
   }
 
-  // ---- what the page lists ----
+  /** every solid of the row this one belongs to */
+  private row(solid: number): number[] {
+    return this.rowOf.get(solid)?.solids ?? [solid];
+  }
+
+  private rowsOf(solids: Iterable<number>): number[] {
+    return [...new Set([...solids].flatMap((s) => this.row(s)))];
+  }
+
+  private nameOf(solid: number): string {
+    return this.rowOf.get(solid)?.name ?? this.m.names.get(solid) ?? `Part ${solid + 1}`;
+  }
+
+  /** Look at one row from close by. */
+  focus(solid: number) {
+    this.scene.focusParts(this.row(solid).flatMap((s) => this.m.pieces.get(s) ?? []));
+  }
+
+  // ---- what the page lists: one line for each row, under its first solid ----
   parts(): { solid: number; name: string; shown: boolean; hidden: boolean; edited: boolean; pick: boolean | null; steps: number }[] {
-    return [...this.m.pieces.keys()].sort((a, b) => a - b).map((s) => ({
+    return [...this.m.pieces.keys()].filter((s) => this.row(s)[0] === s).sort((a, b) => a - b).map((s) => ({
       solid: s,
-      name: this.m.names.get(s) ?? `Part ${s + 1}`,
+      name: this.nameOf(s),
       shown: (this.m.pieces.get(s) ?? []).some((id) => this.m.base.has(id)),
       hidden: this.hidden.has(s),
       edited: this.edited.has(s),
@@ -249,20 +276,20 @@ export class ExplodeEditor {
   state(): EditorState {
     const first = this.selected[0];
     return {
-      selected: this.selected.map((s) => ({ solid: s, name: this.m.names.get(s) ?? `Part ${s + 1}` })),
+      selected: this.selected.filter((s) => this.row(s)[0] === s).map((s) => ({ solid: s, name: this.nameOf(s) })),
       steps: first === undefined ? [] : (this.paths.get(first) ?? []).map((v) => [...v] as Vec3),
       drag: this.live && this.live.axis >= -1 ? { axis: this.live.axis, mm: this.live.mm } : null,
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
-      edited: this.edited.size,
-      hidden: this.hidden.size,
+      edited: this.parts().filter((p) => p.edited).length,
+      hidden: this.parts().filter((p) => p.hidden).length,
     };
   }
 
   // ---- selection ----
   /** mode: 'set' (only these), 'toggle' (add or take away), 'add' */
   select(solids: number[], mode: 'set' | 'toggle' | 'add' = 'set') {
-    const shown = solids.filter((s) => (this.m.pieces.get(s) ?? []).some((id) => this.m.shown.has(id)));
+    const shown = this.rowsOf(solids).filter((s) => (this.m.pieces.get(s) ?? []).some((id) => this.m.shown.has(id)));
     if (mode === 'set') this.selected = [...new Set(shown)];
     else {
       const cur = new Set(this.selected);
@@ -276,9 +303,17 @@ export class ExplodeEditor {
     this.paint();
   }
 
-  /** A click picks a part's whole subassembly when the view moves it as one block; Alt picks the part alone. */
+  /** A click picks what the view moves as one block. Alt picks one row of a subassembly whose parts the list has as rows of
+   * their own, never a part inside a row (ADR-348). */
   private unitOf(solid: number, alone: boolean): number[] {
-    return !alone && this.blockOf.has(solid) ? this.blockOf.get(solid)! : [solid];
+    return !alone && this.blockOf.has(solid) ? this.blockOf.get(solid)! : this.row(solid);
+  }
+
+  /** The row takes these steps, all of it. */
+  private put(solid: number, steps: Vec3[]) {
+    const all = this.row(solid);
+    for (const s of all) this.paths.set(s, steps.map((v) => [...v] as Vec3));
+    this.touched(all);
   }
 
   // ---- edits (each one undo step) ----
@@ -313,8 +348,9 @@ export class ExplodeEditor {
   }
 
   /** Add one step to each of these parts (mm along one model axis). */
-  addStep(solids: number[], step: Vec3) {
+  addStep(some: number[], step: Vec3) {
     const st = axisStep(step);
+    const solids = this.rowsOf(some);
     if (!solids.length || Math.hypot(...st) < 1e-6) return;
     this.remember();
     for (const s of solids) this.paths.set(s, [...(this.paths.get(s) ?? []), st]);
@@ -338,8 +374,7 @@ export class ExplodeEditor {
     if (Math.abs(mm) < 1e-6 || len < 1e-9) next.splice(i, 1);
     else if (k >= 0) next[i] = AXES[k]!.map((c) => c * mm) as Vec3;
     else next[i] = v.map((c) => (c / len) * mm) as Vec3;
-    this.paths.set(solid, next);
-    this.touched([solid]);
+    this.put(solid, next);
     this.apply();
   }
 
@@ -354,8 +389,7 @@ export class ExplodeEditor {
     const signed = k >= 0 ? v[k]! : Math.hypot(v[0], v[1], v[2]);
     const next = st.map((w) => [...w] as Vec3);
     next[i] = AXES[axis]!.map((c) => c * signed) as Vec3;
-    this.paths.set(solid, next);
-    this.touched([solid]);
+    this.put(solid, next);
     this.apply();
   }
 
@@ -363,8 +397,7 @@ export class ExplodeEditor {
     const st = this.paths.get(solid);
     if (!st || !st[i]) return;
     this.remember();
-    this.paths.set(solid, st.filter((_v, j) => j !== i));
-    this.touched([solid]);
+    this.put(solid, st.filter((_v, j) => j !== i));
     this.apply();
   }
 
@@ -376,8 +409,7 @@ export class ExplodeEditor {
     this.remember();
     const next = st.map((v) => [...v] as Vec3);
     [next[i], next[j]] = [next[j]!, next[i]!];
-    this.paths.set(solid, next);
-    this.touched([solid]);
+    this.put(solid, next);
     this.apply();
   }
 
@@ -392,7 +424,8 @@ export class ExplodeEditor {
   }
 
   /** These parts go back to the planner's own steps (and stop counting as hand-edited). */
-  resetToPlanner(solids: number[]) {
+  resetToPlanner(some: number[]) {
+    const solids = this.rowsOf(some);
     if (!solids.length) return;
     this.remember();
     for (const s of solids) {
@@ -405,7 +438,8 @@ export class ExplodeEditor {
   }
 
   /** The parts' own explode line: true = always drawn, false = never, null = as the line mode says. */
-  setPick(solids: number[], value: boolean | null) {
+  setPick(some: number[], value: boolean | null) {
+    const solids = this.rowsOf(some);
     if (!solids.length) return;
     this.remember();
     for (const s of solids) {
@@ -418,7 +452,7 @@ export class ExplodeEditor {
   /** Hide these parts (true) or show them again (false): one undo step. A hidden part is not drawn in the window
    * or on the sheet, and has no explode line. */
   setHidden(solids: number[], hide: boolean) {
-    const change = solids.filter((s) => this.m.pieces.has(s) && this.hidden.has(s) !== hide);
+    const change = this.rowsOf(solids).filter((s) => this.m.pieces.has(s) && this.hidden.has(s) !== hide);
     if (!change.length) return;
     this.remember();
     for (const s of change) {

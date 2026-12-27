@@ -13,7 +13,7 @@ Every function changes the DrawingDocument it is given.
 """
 from .annotate import scale_value
 from .model import find_element, resolved_view, sheet_scale
-from .viewsheet import STD_SCALES, scale_label, view_geometry
+from .viewsheet import STD_SCALES, scale_label, scale_text, view_geometry
 
 SAME = 1e-6
 
@@ -64,10 +64,10 @@ def shown_value(doc, sheet, el):
     return scale_value(resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet)) or 1.0
 
 
-def _own_text(doc, sheet, value):
-    """The scale a view keeps for itself: None when it is the sheet's."""
+def _own_text(doc, sheet, value, typed=None):
+    """The scale a view keeps for itself: None when it is the sheet's. typed: as the engineer wrote it."""
     have = scale_value(sheet_scale(doc, sheet))
-    return None if have and abs(have - value) < SAME * value else scale_label(value)
+    return None if have and abs(have - value) < SAME * value else scale_text(typed) if typed else scale_label(value)
 
 
 def step_value(value, old, new):
@@ -91,9 +91,12 @@ def _step_details(doc, vid, old, new):
                 step_detail(doc, sheet, el, old, new)
 
 
+TYPED = 'view'          # own_scale of a view the engineer gave a scale of its own (drawing_editor.grown): a new sheet scale leaves it
+
+
 def step_detail(doc, sheet, el, old, new):
     d = el.get('detail') or {}
-    if d.get('scale') and (d.get('scale_mode') or 'custom') == 'custom' and scale_value(d['scale']):
+    if el.get('own_scale') != TYPED and d.get('scale') and (d.get('scale_mode') or 'custom') == 'custom' and scale_value(d['scale']):
         d['scale'] = scale_label(step_value(scale_value(d['scale']), old, new))
 
 
@@ -119,11 +122,11 @@ class _Frames(object):
 def _follow_scale(doc, vid):
     """Give every view driven by `vid` its scale; their own details step along. Returns the ids changed."""
     sheet, el = find_element(doc, vid)
-    want = shown_value(doc, sheet, el)
+    want, typed = shown_value(doc, sheet, el), resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet)
     changed = []
     for s, child in followers(doc, vid):
         have = shown_value(doc, s, child)
-        child['scale'] = _own_text(doc, s, want)
+        child['scale'] = _own_text(doc, s, want, typed)
         if abs(have - want) > SAME * want:
             changed.append(child['id'])
             _step_details(doc, child['id'], have, want)
@@ -169,13 +172,13 @@ def set_view_scale(doc, sheet, el, text):
         # The title block follows the main view; what followed the sheet scale before keeps its size.
         stay = [(o, shown_value(doc, sheet, o)) for o in views_on(sheet) if o is not el and driver_of(o) is None
                 and (o.get('kind') != 'detail' or (o.get('detail') or {}).get('scale_mode') == 'sheet')]
-        _put_sheet_scale(doc, sheet, scale_label(now))
+        _put_sheet_scale(doc, sheet, scale_text(text or now))
         for other, value in stay:
             if other.get('kind') == 'detail':
                 other['detail'].update(scale_mode='custom', scale=scale_label(value))
             else:
                 other['scale'] = _own_text(doc, sheet, value)
-    el['scale'] = _own_text(doc, sheet, now)
+    el['scale'] = _own_text(doc, sheet, now, text)
     if abs(was - now) > SAME * now:
         _step_details(doc, el['id'], was, now)
     changed = _follow_scale(doc, el['id'])
@@ -184,16 +187,22 @@ def set_view_scale(doc, sheet, el, text):
 
 
 def set_sheet_scale(doc, sheet, text):
-    """One sheet's scale: every view on it moves the same number of steps; children on other sheets follow."""
+    """One sheet's scale: every view on it moves the same number of steps, but for one the engineer gave a scale of its own; children on
+    other sheets follow."""
     frames = _Frames(doc)
     old, new = scale_value(sheet_scale(doc, sheet)), scale_value(text)
     on = views_on(sheet)
     before = {el['id']: shown_value(doc, sheet, el) for el in on}
+    main = main_view(sheet)
+    kept = {el['id']: resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet) for el in on
+            if el.get('own_scale') == TYPED and el is not main and driver_of(el) is None and el.get('kind') != 'detail'}
     _put_sheet_scale(doc, sheet, text)
     for el in on:
         if el.get('kind') == 'detail':
             if old:
                 step_detail(doc, sheet, el, old, new)
+        elif el['id'] in kept:          # the engineer's own scale for this view (ADR-357), as typed
+            el['scale'] = _own_text(doc, sheet, before[el['id']], kept[el['id']])
         elif el.get('scale') and scale_value(el['scale']):
             el['scale'] = _own_text(doc, sheet, step_value(before[el['id']], old, new) if old else before[el['id']])
     mine = {el['id'] for el in on}

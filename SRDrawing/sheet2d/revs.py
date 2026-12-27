@@ -4,7 +4,7 @@ Letters run A..Z skipping I, L, O and Q, then AA, AB, ... (same skips; ADR-011 a
 A model change bumps the letter and resets the decimal (C.02 -> D).
 A drawing-only change is a clerical rev: C -> C.01 -> C.02.
 The rev log lists one row per release. Clerical revs are never listed.
-Rev A is always "Initial". Dates are dd/mm/yy.
+Rev A is always "Initial". Dates are kept as dd/mm/yy and print as MM/DD/YYYY (ADR-369).
 Drafts are not clerical revs and are not written here.
 """
 import datetime
@@ -17,7 +17,8 @@ _IDX = {c: i for i, c in enumerate(LETTERS)}
 _IDX['Q'] = _IDX['P']   # a Rev Q made before ADR-164 still reads, and steps to R
 N = len(LETTERS)
 
-RevEntry = namedtuple('RevEntry', 'rev desc by date')
+# ecr: the number of the change request that asked for this letter (Daniel 2026-12-26, ADR-372), '' where there is none.
+RevEntry = namedtuple('RevEntry', 'rev desc by date ecr', defaults=('',))
 REVLOG_NAME = 'REVLOG.md'
 REVLOG_MAX_ROWS = 6
 
@@ -102,7 +103,8 @@ def rev_key(rev):
 
 
 def to_ddmmyy(d):
-    """date / datetime / 'YYYY-MM-DD' / 'dd/mm/yy' / 'dd/mm/yyyy' -> 'dd/mm/yy'."""
+    """date / datetime / 'YYYY-MM-DD' / 'dd/mm/yy' / 'dd/mm/yyyy' -> 'dd/mm/yy'. The sheet prints the month first with four
+    digits for the year, so such a date is read the one way it can be, and refused when it can be read both ways (ADR-369)."""
     if d is None or d == '':
         return ''
     if isinstance(d, (datetime.date, datetime.datetime)):
@@ -115,8 +117,35 @@ def to_ddmmyy(d):
     if m:
         y = int(m.group(3))
         y = y + 2000 if y < 100 else y
-        return datetime.date(y, int(m.group(2)), int(m.group(1))).strftime('%d/%m/%y')
+        day, month = int(m.group(1)), int(m.group(2))
+        if len(m.group(3)) == 4:
+            if day <= 12 and month <= 12 and day != month:
+                raise ValueError('the date %s can be read two ways; write it as year-month-day, like %04d-%02d-%02d' % (s, y, day, month))
+            if month > 12:
+                day, month = month, day
+        return datetime.date(y, month, day).strftime('%d/%m/%y')
     raise ValueError('unrecognised date %r (use dd/mm/yy)' % d)
+
+
+def to_mmddyyyy(d):
+    """A rev log date as the revision table prints it: MM/DD/YYYY, always with its zeros (ADR-369). Text that is no date stays."""
+    try:
+        s = to_ddmmyy(d)
+    except ValueError:
+        return str(d)
+    return datetime.datetime.strptime(s, '%d/%m/%y').strftime('%m/%d/%Y') if s else ''
+
+
+def ecr_numbers(text):
+    """['ECR-12', ...] from what the engineer typed: 'ECR-12', '12', or several with a comma or a space between. '' is none."""
+    out = []
+    for word in re.split(r'[,;\s]+', str(text or '').strip()):
+        m = re.match(r'^(?:ECR-?)?(\d{1,6})$', word, re.I)
+        if word and not m:
+            raise ValueError('%r is no ECR number; type it as the ECR app shows it, like ECR-12, or leave it blank' % word)
+        if m and 'ECR-' + m.group(1) not in out:
+            out.append('ECR-' + m.group(1))
+    return out
 
 
 HEADER = """# REVLOG{title}
@@ -125,15 +154,15 @@ Rev log for this model and its drawing. One row per release, never per edit.
 Clerical revs (C.01, C.02 ...) are not listed. Rev A is always "Initial". Date is dd/mm/yy.
 The drawing's rev log table (sheet 1, top right) is generated from this file.
 
-| Rev | Description | By | Date |
-|-----|-------------|----|------|
+| Rev | Description | By | Date | ECR |
+|-----|-------------|----|------|-----|
 """
 
 
 def _as_entry(e):
     if isinstance(e, RevEntry):
         return e
-    return RevEntry(e['rev'], e.get('desc', ''), e.get('by', ''), e.get('date', ''))
+    return RevEntry(e['rev'], e.get('desc', ''), e.get('by', ''), e.get('date', ''), e.get('ecr', ''))
 
 
 def revlog_candidates(step_path, pn=None):
@@ -174,7 +203,7 @@ def read_revlog(path):
                 continue
             if cells[0].lower() == 'rev' or set(cells[0]) <= set('-: '):
                 continue
-            out.append(RevEntry(cells[0].upper(), cells[1], cells[2], cells[3]))
+            out.append(RevEntry(cells[0].upper(), cells[1], cells[2], cells[3], cells[4] if len(cells) > 4 else ''))
     return out
 
 
@@ -183,10 +212,10 @@ def write_revlog(path, entries, title=''):
         f.write(HEADER.format(title=(' - %s' % title) if title else ''))
         for e in entries:
             e = _as_entry(e)
-            f.write('| %s | %s | %s | %s |\n' % (e.rev, e.desc.replace('|', '/'), e.by, to_ddmmyy(e.date)))
+            f.write('| %s | %s | %s | %s | %s |\n' % (e.rev, e.desc.replace('|', '/'), e.by, to_ddmmyy(e.date), e.ecr))
 
 
-def release_entries(entries, rev, desc, by, date):
+def release_entries(entries, rev, desc, by, date, ecr=None):
     """Return a new RevEntry list with one release applied.
 
     `by` must already be valid initials. Clerical revs and a letter older than
@@ -199,14 +228,14 @@ def release_entries(entries, rev, desc, by, date):
     if letter == 'A':
         desc = 'Initial'
     date = to_ddmmyy(date or datetime.date.today())
-    made = RevEntry(letter, desc, by, date)
+    made = RevEntry(letter, desc, by, date, ', '.join(ecr_numbers(ecr)))
     logged = [x.rev for x in entries if not is_clerical(x.rev)]
     latest = max(logged, key=letter_to_index) if logged else None
     if latest and letter_to_index(letter) < letter_to_index(latest):
         raise ValueError('rev %s is older than the latest logged rev %s' % (letter, latest))
     if letter == latest:
         i = max(k for k, x in enumerate(entries) if x.rev == letter)
-        entries[i] = made
+        entries[i] = made if ecr is not None else made._replace(ecr=entries[i].ecr)
     else:
         entries.append(made)
     return entries
@@ -237,7 +266,7 @@ def table_rows(entries, max_rows=REVLOG_MAX_ROWS):
             continue
         if clerical:
             continue
-        by_letter[letter] = RevEntry(letter, 'Initial' if letter == 'A' else e.desc, e.by, to_ddmmyy(e.date))
+        by_letter[letter] = RevEntry(letter, 'Initial' if letter == 'A' else e.desc, e.by, to_ddmmyy(e.date), e.ecr)
     rows = sorted(by_letter.values(), key=lambda e: letter_to_index(e.rev))
     return rows[-max_rows:] if max_rows else rows
 

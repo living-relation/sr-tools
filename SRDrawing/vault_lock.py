@@ -385,7 +385,7 @@ class Lock(object):
         other, act = '', None
         if client is not None and not self.sign_in():
             other, act = 'sign in to sparkCAD, then save again.', self.ask_sign_in
-        elif url:
+        elif url and not (self.states.get(number)[0] or {}).get('mine'):      # checked out already: `why` says what to do
             again = 'open it from the vault again' if self.looked_at(number) else 'save again'
             other, act = 'open %s in sparkCAD to check it out, then %s.' % (number, again), lambda: window.open_web(url)
         answer = self._pick(checkout.refusal(why, other), bool(other))
@@ -402,6 +402,12 @@ class Lock(object):
         """SR Drawing wrote numbers: what was read before may be wrong now."""
         self.numbers.clear()
         self.show()
+
+
+def behind(design):
+    """The open model is an older version of its Fusion file, so a save is refused (checkout.older)."""
+    version, newest = _safe(lambda: _versions(design), (0, 0))
+    return version < newest
 
 
 def _versions(design):

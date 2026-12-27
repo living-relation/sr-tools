@@ -3201,6 +3201,9 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Not built yet: the one-click split into linked files (K7a; trial on a copy of the AOI first); the same checks inside linked
   files (each is checked at its own save); the vault writing number, description and file name back into Fusion, with a block
   when Fusion refuses (thread "Fix part types in Save to vault").
+- Updated 2026-12-27 (full run in work Fusion): a Hybrid design whose parts are all linked is told only to change its design type, and where
+  in Fusion; "link each part in" is said only while parts live inside. A linked part held at an older version than the newest of its own
+  file gets a warning in Checks that says how to take the newest; it never stops the save, since an engineer may hold an older one on purpose.
 - Tests: `tests/test_built_for_the_vault.py`, `tests/test_fusion_settings.py`.
 
 ## ADR-214: One question turns the parts inside a file into linked files of their own (2026-12-22, Daniel's card K7a; continues ADR-213)
@@ -3280,6 +3283,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   Passed in work Fusion on 2026-12-23 05:11 ET (this build run as an add-in, signed out; a new Assembly design with a block and
   a pin placed twice, once turned 90 degrees): one new version, an earlier unsaved change saved along, no box but the question,
   49 s in all. Reopened from the hub: both are linked files with their numbers, and no placement moved. Not seen: a close by hand.
+- Updated 2026-12-27 (full run in work Fusion): a finished split makes an imported Hybrid design an Assembly design before it saves. It
+  stayed Hybrid before, so Save to vault stopped although every part was linked. A stopped split leaves the design type alone.
 - Tests: `tests/test_split_inside_parts.py`, `tests/test_vault_lock.py` (stand-ins).
 
 ## ADR-217: A part's old number goes to sparkCAD when it takes its vault number (2026-12-22, Claude Code, built overnight at Daniel's word; continues ADR-174)
@@ -4594,6 +4599,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   sub-assembly gives it and the design a new mark (logged in work Fusion, always inside the first step), and that counted as the engineer's change. Fusion runs a step in one go, so only a change
   between two steps is the engineer's. One exception: after the names window Fusion gives the design its new file name a second later, between two steps (every new assembly opened with "The model
   changed", 2026-12-25). While SR Drawing waits for that name, the design's own mark may change; a part's mark may not.
+- 2026-12-27: every step reads the design SR Drawing was clicked on. The parts list step read the design in front, so clicking another tab
+  during the read could pair one design's shape with the other's parts (seen in work Fusion, by script).
 - After a save that stopped because the model changed, Rebuild never says "Nothing changed in the model": when no view, BOM row or property differs it says that nothing this drawing shows changed.
   Nor does it say so when it draws the views again: new sizes may follow in the same message.
 - Tests: `tests/test_rebuild.py`, `tests/test_rebuild_fusion.py`, `tests/test_grown.py`.
@@ -4644,6 +4651,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Seen in work Fusion on 2026-12-24, a made-up plate: end zeros stay ("2.150 mm", "100.00 mm", "5.0 mm") in an inch design with General Precision 3, so neither changes the text. All 17 typed sizes came with the
   right hole or distance. The sizes were set through the API; one typed by hand in the dimension box is still to be looked at.
 - 2026-12-26, look 20: a hole typed 12.0 across and 12.0 up printed 12 up, because equal distances were both read as the one across. The way Fusion says the dimension runs (across or up) decides now.
+- Added 2026-12-27 (full run in Fusion): a width no bend changes prints on the flat pattern, and in BLANK, with the decimals its view on sheet 1 has. It read 3.543 there and 3.54 here, two rows of the block. A hole named in Checks prints as its callout does.
 - Tests: `tests/test_typed_sizes.py`, `tests/test_part_dimensions.py`, `tests/test_dimension_text.py`, `tests/addins/srexport/test_sidecar.py`.
 - Reopen if: Fusion's typed text turns out to follow a setting of the person who opens the file.
 
@@ -4797,9 +4805,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - An older version of a vault model is never saved over the newer one, whoever has it checked out, and a drawing read from an older version does not go to the vault.
   - The vault hands the files and the record over in a call that checks nothing out (IAP step 0297). A sparkCAD without it: refused as before.
   - Read-only users still get nothing in the editor (ADR-132).
+- Update 2026-12-27 (workflow run: after a roll back from B to A the next change opened Rev B's model under Rev A's drawing): when every Fusion version newer than the vault's was saved before
+  the engineer checked the item out, the vault's version is made the newest again first, as Fusion's own Save As Latest does, and opens. Open from vault does it, and so do Start change and Check out in
+  the strip. Fusion keeps the versions between in the file's history. Work saved during this check-out is never put aside, and a model with unsaved changes on screen stops it. Not done when sparkCAD
+  does not say when it was checked out.
+  Tried in work Fusion the same night: from the vault window it works, the model is open in about 5 seconds. From the strip Fusion kept giving the window opened before, so that window is closed first when
+  nothing in it was changed. One with changes is view only from then on: saved, it would be the newest for good. Accepted: an engineer's own Fusion save that never went to the vault is put aside too when
+  the item was checked in and out again (the vault's version counts; Fusion's history keeps the save, the message says so), and each new check-out without a save adds one copy of the same version.
+  Not covered: a change started on sparkCAD's page and the model then opened from Fusion's own file panel.
 - Rejected: opening the vault's own F3D (one of an assembly with linked parts cannot be opened again); lifting view only when the item is checked out later (what is on screen may be
   an older rev); closing the engineer's other windows of the same file.
-- Tests: `tests/test_view_only.py`.
+- Tests: `tests/test_view_only.py`, `tests/test_vault_strip.py`.
 - Reopen if: engineers need to compare two revs side by side, or Fusion will not open an older version by script.
 
 ## ADR-304: A bent part's holes are on the flat pattern sheet only, and every bent size is on the formed views (2026-12-24, Daniel; follows handbuilt-cad e80420183fc2, rules 80 and 81; replaces the held ADR-287, changes ADR-158, ADR-160, ADR-285)
@@ -5366,6 +5382,249 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_sheet_checks.py`.
 - Reopen if: a good drawing is stopped.
 
+## ADR-013: Outputs open without Fusion (2026-11-19)
+- Status: Accepted
+- Context: Users without a Fusion seat must download and view drawings.
+- Decision: Every released output is a standard file that opens without Fusion. A Fusion-only drawing file (.f2d) is never the deliverable. Which formats each drawing purpose needs is still open.
+- Rejected: Fusion-native drawings as the released file.
+- Supersedes: none
+- Reopen if: none.
+
+## ADR-017: One agent rules file (2026-11-19)
+- Status: Accepted
+- Context: Sibling repos use AGENTS.md only.
+- Decision: `AGENTS.md` is the only agent rules file. No CLAUDE.md.
+- Rejected: per-tool rules files.
+- Supersedes: none
+- Reopen if: none.
+
+## ADR-018: No DWG export (2026-11-19)
+- Status: Accepted
+- Context: DWG from our own engine would need an outside converter with its own license. Daniel does not need DWG.
+- Decision: The app exports PDF and DXF. DWG is dropped. Other formats may be added per drawing purpose; that list is still open.
+- Rejected: DWG through a converter.
+- Supersedes: the DWG part of ADR-004
+- Reopen if: a customer or shop requires DWG.
+
+## ADR-019: The PDM issues part and assembly numbers (2026-11-19)
+- Status: Accepted
+- Context: Numbers must be unique and simple, and serve as both drawing number and model number. Two PCs each generating the "next" number could hand out the same one.
+- Decision: The PDM hands out every part and assembly number from its single counter. The app never generates a number; it uses the one it is given.
+- Rejected: the app generating numbers; a shared counter file; hand-typed numbers.
+- Supersedes: none
+- Reopen if: the app must work before the PDM can issue numbers.
+
+## ADR-021: Views come from saved model orientations (2026-11-19)
+- Status: Accepted. How a view becomes 2D geometry is open.
+- Context: Views must be picked, not rotated by hand on the sheet.
+- Decision: A side panel lists the home view, standard views (front, top, side, back, bottom, iso), variations (trimetric and so on) and the user's saved custom-named orientations. The user drags them onto the sheet, SolidWorks-style. The 3D model is never rotated inside the 2D drawing. Saved orientations are read through Fusion's API: Autodesk's reference documents `Design.namedViews`, a `NamedViews` collection with `itemByName` and `add(camera, name)`, and `NamedView.camera` (introduced September 2023). Verified against the docs only, not yet run in Fusion. The docs list four built-in views (TOP, FRONT, RIGHT, HOME), so back, bottom, iso and the variations must be computed by the app. If a live test shows named views cannot be read, a small "save drawing orientation" tool ships inside this package, not as a separate add-in.
+- Rejected: rotating the model in the drawing; a separate orientation add-in.
+- Supersedes: none
+- Reopen if: the live test fails. Open: 2D hidden-line geometry from (a) Fusion's native drawing engine on a saved cloud design, then extracting lines, or (b) out-of-process projection from exported STEP with the handbuilt-cad build123d engine. Both are being tested in sr-drawing-pdf; do not commit yet.
+
+## ADR-022: Identity, data card and the rev hook (2026-11-19)
+- Status: Accepted
+- Context: Answers to the open data card questions.
+- Decision: The part number is the identity; Fusion's hidden component ID is kept only as a trace. The app writes the trimmed data card in `docs/DATA-CARD.md`. At approval the PDM calls the app to re-export with the rev filled in. STEP, sliced files and G-code are package files the PDM handles.
+- Rejected: a hidden ID as identity; a hash-chained history in the app; the PDM stamping files itself.
+- Supersedes: the Proposed parts of ADR-014
+- Reopen if: the PDM app needs a different hand-off.
+
+## ADR-028: STEP plus a Fusion data file, exported together (2026-11-22)
+- Status: Accepted
+- Context: A STEP gives the engine exact geometry and the component tree, but not the BOM description or material, and not which holes are tapped or how deep the thread is. Engineers who make drawings always have Fusion. An `.f3d` cannot be read outside Autodesk software.
+- Decision: When a drawing is made, the add-in exports the STEP and a data file from the open Fusion design in the same step. The engine draws views from the STEP and takes BOM fields and hole / thread definitions from the data file. The `.f3d` is never read by the engine. Views come from the STEP with the engine (spike B), which settles the open point of ADR-021.
+- Rejected: STEP alone (BOM and thread data missing); reading the `.f3d` directly (no open reader); Fusion's drawing engine for views (spike A).
+- Supersedes: the open point of ADR-021 (how a view becomes 2D geometry). Works with ADR-002 (the spec file still overrides Fusion).
+- Reopen if: a real hub design shows data the export cannot reach. Evidence: docs/RESEARCH.md, "Fusion data file with the STEP".
+
+## ADR-029: sr-export's data file, and the drawing's own BOM (2026-11-23)
+- Status: Accepted
+- Context: sr-export already writes `<name>.bom.json` next to every STEP (schema `sr-bom-sidecar` v1): BOM rows with occurrence paths, linked source and version, holes, threads, tap drills, mass and thumbnails. Our own export script repeated part of it.
+- Decision: The engine reads sr-export's `bom.json` as its data file (the "data file" of ADR-028). `research/fusion-data/export_step_and_data.py` is retired as a research script. The drawing still carries its own BOM: it can be moved around the sheets, and every row links to the actual part in every view, so balloons and other annotations can be placed on that part. Part visibility is added to sr-export's file so each view can have its own hide list (sr-export change).
+- Rejected: our own export script; a BOM that is only an external file.
+- Supersedes: the "data file" source in ADR-028. Works with ADR-002 (the spec file still overrides Fusion fields).
+- Reopen if: sr-export's schema changes in a breaking way.
+
+## ADR-038: Tolerance by decimal places, per dimension (2026-11-23)
+- Status: Accepted
+- Context: Question H21. Builds on ADR-027.
+- Decision: Any feature dimension can carry its own tolerance. The title block's tolerance block sets the tolerance for each number of decimal places, so the number of decimals shown on a dimension sets its tolerance. Each dimension shows the default number of decimals, or more or fewer as the user sets it. In a hole table the decimals can be set per row or for the whole table.
+- Rejected: one fixed tolerance per file for holes.
+- Supersedes: the open point of ADR-027.
+- Reopen if: a dimension needs an explicit ± tolerance that no decimal count gives.
+
+## ADR-039: Thumbnails from F3D; view lines must look like a drawing (2026-11-23)
+- Status: Accepted. The view method per model type is being tested.
+- Context: Questions H25 and H32 (DRAWING-RULES 16 against the fast method of ADR-030).
+- Decision: BOM thumbnails come from F3D, bundled with the app. For views, the test is the result: every view shows smooth, continuous lines and never looks like a mesh, whatever the model is made of (solids, surfaces, B-rep bodies or mesh bodies). A drawing that shows thousands of triangle edges from a mesh body is a defect. The method that meets this per model type is chosen from example drawings.
+- Rejected: Fusion screenshots for thumbnails; a method chosen by name rather than by how the drawing looks.
+- Supersedes: refines ADR-030.
+- Reopen if: the example drawings show no method meets the test for a model type.
+
+## ADR-044: Line endings: LF everywhere, Windows scripts CRLF (2026-11-23, Daniel, H42)
+- Status: Accepted
+- Context: Windows `core.autocrlf` rewrote copied gate scripts, so `.github/registry-check.py` on disk no longer matched the workstation copy. Daniel answered this in another session as "answer T" (relayed in PR #31 by Grok Bot); it is numbered H42 here on the one question counter.
+- Decision: A root `.gitattributes` (PR #31) sets `* text=auto eol=lf`, CRLF for `.bat/.cmd/.ps1/.psd1/.vbs`, and marks images, PDF, zip, xlsx and CAD files (STEP, STL, 3MF, f3d) binary. Same base rules as workstation and handbuilt-cad. `.gitattributes` is the enforcer.
+- Rejected: per-clone `core.autocrlf` settings.
+- Supersedes: none.
+- Reopen if: a tool needs CRLF files.
+
+## ADR-052: Two render modes: Exact Lines and Quick Look (2026-11-25, Daniel, B1a)
+- Status: Accepted
+- Context: The fix2 and XQ runs (docs/RESEARCH.md) left one method that is both the fastest and the most exact: XQ, exact
+  B-rep edges with visibility from the GPU depth buffer. UHQ and FAST fail ADR-051; HQ and DRAFT are mesh-based.
+- Decision: Two modes, named by what they give. **Exact Lines**: XQ at full depth-buffer resolution with true arcs; used
+  for released files. **Quick Look**: XQ at a 2048 px depth buffer with no arc fitting; for previews while editing.
+  Code: `research/render-tests/xq_render.py --mode exact|quick`.
+- Rejected: XQ with HQ as the fast mode (B1b); XQ only (B1c).
+- Supersedes: the four modes of ADR-040 and the per-model pick of ADR-045; settles ADR-048.
+- Reopen if: a model shows a defect Exact Lines cannot fix, or Quick Look is not much faster on large models.
+
+## ADR-053: STEP read cached by file hash (2026-11-25, Daniel, B5a)
+- Status: Accepted
+- Context: The STEP read was 48 % of the worst XQ time (CC-000: 42 s of 88 s), on one core; open-source OCCT has no
+  parallel STEP reader.
+- Decision: A STEP is read once. Its shape is kept as `<cache>/<sha256 of the file>.brep` (cache folder: `SRDP_CACHE`,
+  else `~/.cache/sr-drawing-pack`). The file content, not its name or date, decides a cache hit. The file is written
+  under a temporary name and renamed, so a stopped run never leaves a half-written cache.
+- Rejected: parallel STEP read in worker processes (B5b, kept as a later option); no cache (B5c).
+- Supersedes: none.
+- Reopen if: the cache folder grows too large (no clean-up yet; BACKLOG).
+
+## ADR-069: Third angle is the template default (2026-11-30, Daniel)
+- Status: Accepted
+- Context: PR #53 added first-angle projection as a drawing setting.
+- Decision: Every new drawing uses third-angle projection unless the user picks first angle for that drawing. The template, the engine defaults and the editor all start in third angle.
+- Rejected: first angle as default.
+- Supersedes: none.
+- Reopen if: none.
+
+## ADR-087: Which machine file each made part gets (2026-12-02, Daniel)
+- Status: Accepted.
+- Context: Daniel shared his 2026-11-18 file-types email to Max (project files
+  `reference/2026-11-18-file-types-email.md`). He said it is out of date in places; use it only for the machine file
+  types of made parts (CNC, laser, plasma, 3D print). He added: "Step files are better than stl".
+- Decision: a made part's package (ADR-086, J5) holds the file its machine takes, under the part's number and rev:
+  - 3D printed (Bambu Lab H2S, HP 4200): STEP plus the sliced file / gcode. No STL unless a machine requires it.
+  - CO2 laser (LightBurn), fiber laser deck, fiber engraver: DXF.
+  - Router: `.nc` / `.gcode`.
+  - Tube fiber laser: STEP.
+  - The engineer's cut type pick (G9a) decides which machine file is packaged.
+- Rejected: STL as the default print file (Daniel: STEP is better). Everything else in the email (Daniel: outdated).
+- Reopen if: the shop adds a machine.
+
+## ADR-093: Fusion's own drawing is a test answer key only (2026-12-06, Daniel, Q1a)
+- Status: Accepted
+- Context: Fusion Desktop's automatic drawing was timed against ours on FH-200 (project render log, 2026-12-06).
+  Fusion took 89 to 105 s to create and open the drawing; ours makes the whole package in 13.5 to 20 s. Its PDF draws
+  round holes and the hose clamp band cleanly, where ours still shows octagon holes and a solid black band. Its view
+  curves cannot be lifted into our engine: no hidden or visible flag, splines give only end points and ellipses no
+  shape (about 20% of the curves), as spike A also found (docs/RESEARCH.md). Cloud Fusion cannot make drawings.
+- Decision: a Fusion drawing PDF of a test model may be used as the answer key when checking our views (outlines,
+  holes, edges). It is made by hand or by a test script outside this repo's add-in, and never becomes a step of the
+  SR Drawing button, the editor or the server job. ADR-072 and rule 01 stand.
+- Rejected: hybrid (Fusion makes the views, we import its DXF or curves): slow, needs Fusion open, and the curve read
+  loses shapes; none (no comparison at all): loses a free, trusted reference for line accuracy.
+- Supersedes: none.
+- Reopen if: Fusion's API gains section/detail creation and typed, flagged view curves.
+
+## ADR-341: Letters of a text get no sizes (2026-12-25, look 19 in work Fusion; adds to ADR-160, ADR-301)
+- Context: on a plate with engraved text the Dimensions sheet sized the strokes of the letters (EDGE 41.746 and the like), and Checks asked for the ones it had not sized.
+- Decision:
+  - SR Drawing asks Fusion which faces a sketch text made, by an extrude or an emboss. The drawing keeps their places. Nothing is told from the shape, so a groove that looks like a letter keeps its sizes.
+  - Those faces give no edge, corner, round or depth on the Dimensions sheet, in any view, and Checks does not ask for them. The letters are drawn as before.
+  - A hole drilled inside a letter is still a hole. An engineer can still size a letter by hand. The overall height of a part with raised letters is still given to their top.
+- Not covered: text repeated by a pattern or a mirror (Fusion gives those faces to the repeat), text turned into plain lines before the cut, letters cut through a sheet on its flat pattern, and a STEP file with no Fusion model.
+- An older drawing takes this with its next Rebuild.
+- Rejected: telling letters by their small size or many edges (a guess, ADR-301).
+- Tests: `tests/test_letters.py`.
+- Reopen if: a text on a part needs its position given on the drawing.
+
+## ADR-339: Every Save to vault starts with what is being saved, and every file says the same part number and description (2026-12-25, Daniel in words; adds to ADR-072, ADR-337)
+- Context: Daniel: "The pop-up should show not only for new parts but for ones you are revising also it's just a good confirmation so that the user is forced to double check the actual file
+  they're saving before they do it", "And it has to happen in such a way so that the model and the drawing both always have the same part number and description", "And any other required files".
+- Decision:
+  - The top of the Save to vault window shows the Fusion file's name, the part number, the description, the revision, and "New part" or "Revision of ...". No second window.
+  - The description can be changed there, and so can the number of a part nothing is saved under yet. Another number must come from the vault and be free; the refusal names the part's own free one. A part
+    that is in the vault keeps its number.
+  - A change, or a file name that is not `<part number> <description>`, goes into Fusion first (file name, then the properties, because a rename wipes values written just before), is read back, and the design is
+    read again: STEP, F3D, DXF, BOM, title block, PDF and file names are all made new. Then the save goes on by itself. It is a Rebuild with words (`fusion_link.Rebuild.start`), one path.
+  - Right before anything is sent, `srdp_lifecycle/one_name.py` opens the drawing file, the parts list and the STEP and compares their own words with the record, and every file's name with the number. The first
+    difference stops the save and names the file. What was read goes into the record beside each file's fingerprint, so the vault can refuse a mismatch too.
+  - Drawing, PDF and parts list have the part number as their name in the vault, whatever the drawing is called on the PC.
+  - Nothing is saved when Fusion was changed while the window was open, is closed or busy, or did not keep a value. Fusion may then hold the new file name already; the next save writes the rest.
+  - A new description on a released part gives a new STEP and F3D too. The shape is the same, so it stays a change of words (A.01): only the part's own words inside the STEP differ. With no new words the
+    released STEP goes again, as before (ADR-191).
+  - The Drawing PDF tick is gone (it left the PDF out of the vault). Drawing and PDF always go, and an assembly's parts list too.
+- Needs the vault (step 0324) to compare the shape, not the file's bytes, before it asks for a new letter; until then a new description on a released part takes one. sparkCAD's answer counts: it is asked about the new STEP itself.
+- An assembly's save sends no part along, so the window has one row.
+- Tests: `tests/test_confirm_before_save.py`.
+- Reopen if: Fusion writes something else than the file's name as the product name of a part's STEP.
+
+## ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place (2026-12-26, look 20 in work Fusion; changes ADR-131, ADR-340)
+- Context: a part was put on top of a machine. No other part moved in the model, but every part stood elsewhere in the exploded view. The arrows followed their parts and the bubbles did not: one the
+  engineer had dragged stood 19.5 mm above its part and then 42.8. And two countersunk holes with their middle 1.0 mm past the edge of an angled face had that 1.0 mm nowhere on the drawing, with nothing in Checks.
+- Decision:
+  - In an exploded view every bubble keeps its distance from its arrow when its part goes elsewhere, by a Rebuild or by the engineer's own explode steps. ADR-131 did this only when the part itself moved in the model.
+  - One the engineer placed gets another spot only when a part or the edge of the paper is there. One the program placed also when another balloon or its line is there.
+  - A balloon in an exploded view is tied to its part only, no more to a line of the view as well: the two could be some hundredths apart.
+  - In a view square to an angled face a hole whose middle is past the low corner gives its distance like any other: `HOLE 1`, on the other side of the 0.
+- Rejected: only a line in Checks for such a place (the model gives the number, so it prints).
+- Tests: `tests/test_balloons_follow_parts.py`, `tests/test_angled_face_changes.py`.
+- Reopen if: engineers want a bubble to stay on its spot of the sheet when the exploded view changes.
+
+## ADR-342: A model is compared by its measured shape: an unchanged copy is no new part, and a color alone takes no letter (2026-12-25, Daniel in words; adds to ADR-191, ADR-337)
+- Context: Daniel: "that would create a duplicate and it should get flagged. Duplicates need to be prevented", and of a copy with a new number: "we can't block that, unless the fingerprint is able to
+  identify that model as still identical to the original". The print of ADR-191 is the STEP's text. In work Fusion it stayed the same for a plain copy, a new name and another material, but a color changed it, and so
+  did a hole changed and changed back (the last digit of a number).
+- Decision:
+  - `vieweng/shapeprint.py` measures every face of the STEP: kind, area, middle, and how it is spread around that middle, in the model's own axes, in steps of 0.0001 mm. The spread has a sign, so a mirrored part differs, also a bar twisted left or right.
+    It is sent in the record as `shape_sha256`.
+  - **Duplicate:** a new part number is stopped when sparkCAD has an item with the same shape, material, threads, sheet metal data and, for an assembly, parts and quantities. The Save to vault window names that item;
+    an obsolete one is to be recovered. Made parts and assemblies only. sparkCAD compares (`scad_same_model`), so there is one rule; the save itself is to be refused there too.
+  - **Rev letter:** a released model with other colors only, or with a change taken back, is the released model: its file is sent again, so the change keeps its letter. sparkCAD shows the released colors until the next
+    change of the model.
+  - Any physical change is a changed model, down to 0.01 mm on a hole, a thickness or a fillet (tried). In doubt (a face that can't be read or measured, no OpenCascade) the model counts as changed for the letter and
+    as no duplicate; sparkCAD not answering stops nothing.
+- Two parts that differ only in their finish are told apart by the material's name in Fusion, such as "Aluminum 6061, black anodized" (coordinator's pick; tried in work Fusion through the save, the data card, the
+  MATERIAL box and an assembly's BOM). The finish itself stays a note on the drawing.
+- Limits: a part moved inside its file, or modeled again somewhere else, is another shape here (BACKLOG). An assembly of 18,000 faces takes 40 s to read, once per model.
+- Rejected: rounding the numbers in the STEP's text (the order of its lines changes with a color); volume, area and middle of the whole part (two parts can share them).
+- Tests: `tests/test_same_shape.py`.
+- Reopen if: a new OpenCascade gives other values for the same file (saved values then no longer match), or real twins turn up that were moved in their file.
+
+## ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again (2026-12-26, Claude Code; found on the second 60-part assembly; adds to ADR-322, ADR-325)
+- Context: work Fusion, made-up files: a number typed on a part inside the assembly, one that another file has. Fusion says nothing, the part shows the other file's description from then on, and SR Drawing listed it like
+  any other row. The check of ADR-322 looks only when something is written, so it was named after the click on Rename, in Checks, and not at all when the name needed no change.
+- Decision:
+  - At an SR Drawing click Fusion's cloud is asked whose record each part inside the file uses, when the part has a number of ours. One question covers 40 parts (the cloud refuses more than 58).
+  - A number that is another file's counts as none, as in ADR-325. The part gets its own number, and the other file's description goes too: the window suggests one from the part's name, and with Not now it is blank, which
+    stops Save to vault until there is one. The part gets a record of its own first, so the other file does not change.
+  - The window and Checks name the number, the other file and the new number, and say what to do when it is meant to be that very part: delete it here and insert that file.
+  - Parts of one file that share a number are not meant here (ADR-310 stops those), nor a maker's number, which many files may have.
+- With no answer from the cloud nothing is taken off; the check before every write still holds (ADR-322).
+- Update 2026-12-26 (seen in work Fusion): the description of the part with the new number landed in the OTHER file. After a part gets a record of its own (ADR-322), Fusion's own description field goes on writing to the
+  record it had before, until Fusion has had about a second to itself; a wait by the clock does not help. So a part that got its number in this session gets its description from Fusion's cloud, into its own record by id. When
+  the cloud does not take it, nothing is written and Checks says so. The same way in SR BOM.
+- Rejected: only a warning. The wrong description would stay on the part, and a split would carry the shared record into the new file.
+- Tests: `tests/test_typed_number_of_another_file.py`.
+- Reopen if: Fusion refuses a number that another file has.
+
+## ADR-345: A balloon makes room for another one (2026-12-26, look 20 in work Fusion; changes ADR-182, ADR-292)
+- Context: on an exploded view with 42 balloons the lines of three ran over two other balloons. One line came from the
+  first layout of the view. The other two ran over balloon 41, which stood 14 mm from its part because no spot was free for it. In a layout a balloon with no clean place stayed where it was. On 40 made-up views of 42 items 16 had a line over another balloon or line.
+- Decision:
+  - A balloon with no clean place takes one where a single neighbor is in the way, and that neighbor moves to a clean place; at most two of them move for one balloon. Only balloons the
+    program is placing at that moment move. One the engineer placed or dragged is an obstacle, and so is its line.
+  - The same for a balloon that comes with a Rebuild, or whose part went elsewhere, when no spot is free for it: until now it went 14 mm from its part, whatever was there. Its automatic neighbors
+    on that view make room; nothing moves while a spot is free.
+- Result: the machine of look 20 has none left when its view gets its balloons, and balloon 41 finds a clean
+  place when 37 and 38 move. 2 of the 40 views have one line left. Those stay lines in Checks. The search ends after a fixed number of tries, 3 seconds on the slowest view.
+- Rejected: smaller balloons (an 11x17 print must stay readable); fewer items on a view (one view more for a few lines).
+- Tests: `tests/test_outline_and_layout.py`.
+- Reopen if: Checks still lists such lines on real machines.
+
 ## ADR-346: The parts list reads down on every sheet (2026-12-26, handbuilt-cad DRAWING-RULES 102a, template e921ecd1da68, PR 254; changes ADR-221)
 - Context: on the first sheet the header stood at the bottom and the items went up; on the next sheet the same list went down. One list read two ways.
 - Decision:
@@ -5377,3 +5636,491 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Not taken over: the title of a later table stays `BILL OF MATERIALS (CONT.)`; handbuilt-cad names the sheet it comes from.
 - Tests: `tests/test_parts_list_up.py`.
 - Reopen if: no saved drawing with the old order is left; then that code goes.
+
+## ADR-349: A rule is done only when a check holds it (2026-12-26, Daniel in words; adds to ADR-080, ADR-211, ADR-321)
+- Context, the owner's words: "I've repeated myself a lot of times", "make sure that the rules aren't so long that I keep repeating", "we might have duplicate rules in these long rule lists and we should
+  probably convert a lot of them into hooks or scripts rather than just words", and about the exploded view rule: "It should have been written long ago", "We need to find a way to make that enforced".
+  What the lists showed: 57 decisions had no test, the exploded view one (ADR-034) among them. The drawing rules stood in three files (25 KB), did not load for whoever changed the drawing code, and one
+  of the three was out of date. Three rules given more than once were being broken with nobody noticing: a way to Fusion's own drawing engine was still in the package, a message spoke of "part names", and
+  the list every agent reads spoke of "tilted holes". Of the last eleven pull requests that changed the drawing code, ten had no entry in the render log.
+- Decision:
+  - A rule Daniel gives a second time gets a check in the same pull request, not more words. One rule, one line, one home.
+  - Every decision from this one on names its test (`- Tests:`) or says why none can hold it (`- No test:`), and says where handbuilt-cad stands (`- HB:` its rule number, `sent <date>`, or `not a drawing rule`).
+  - The drawing rules are one file, `.claude/rules/drawing-style.md`: one line per rule, 200 characters at most, each held by a test. The few no test can hold stand in its last section. It loads for whoever
+    opens the drawing code. `drawing-engine.md` and the sheet rules beside the code went into it; what AGENTS.md said twice is gone.
+  - A pull request that changes how a drawing is made adds an entry to the render log (ADR-080): the three test models with their pictures, or one line on why no picture is needed.
+  - Rules for the whole package have tests that read every file of all four add-ins: our engine only, no DWG, no part number made up here, no banned word on screen, no torque, threadlocker or edge-break note.
+  - The way to Fusion's drawing engine is deleted. Nothing used it.
+  - A session in this repo cannot start a Fusion in the cloud (`.claude/settings.json`). handbuilt-cad is asked for the same in every repo.
+- The check: `tools/rules/rules_check.py`, part of `tools/check.py`, so GitHub refuses a merge into `main` without it. The old files, put back, turn it red.
+- Rejected: moving every word to a hook (a hook sees a tool call, not what a drawing shows; a test does); a check that a new test is a good one (only a reader can tell).
+- Limits: the check sees that a rule names a test, not that the test is right. Two rules that say the same in other words are not seen.
+- Tests: `tests/test_rules_check.py`, `tests/test_standing_rules.py`.
+- HB: not a drawing rule. The words of the drawing rules did not change.
+- Reopen if: a rule that has a check is broken again, or the check stops work that breaks no rule.
+
+## ADR-353: The parts list always reads bottom to top (2026-12-26, Daniel in words; replaces ADR-346)
+- Context: ADR-346 turned the parts list round so that it read down on every sheet. It copied handbuilt-cad DRAWING-RULES 102a (its PR 254), and no word of Daniel stood behind that. It went
+  out in release 3. Daniel, in handbuilt-cad's project on 2026-12-26: "No. Bom is always bottom to top." and "Never make a change like that without my permission".
+- Decision:
+  - Every BOM table on every sheet has its header row at the bottom, item 1 just above it and later items upward: the list on the title block, the sheets it goes on on, a table that was moved or
+    split, and a weldment's cut list. Before ADR-346 only the list on the title block did; the sheets after it read down.
+  - The next sheet carries on in order, `BILL OF MATERIALS (CONT.)` on top of its tables. The line `BOM CONTINUED ON SHEET 2` came with ADR-346 and goes with it.
+  - Item numbers, the order of the rows, balloons, columns, widths and the place of the tables do not change.
+  - A drawing saved with another order keeps it until Rebuild or Update views (ADR-330), then reads bottom to top on every sheet. A released PDF stays as it is.
+- Kept for that: the code that draws a list downward, for saved drawings only.
+- HB: rule 102a. Its template 9f6186cb347b still said top to bottom when this was written; it sends a new one. A kept difference until then.
+- Tests: `tests/test_parts_list_up.py` (what prints on every sheet of a list of 166 rows; moved, split and bottom-left tables; saved drawings).
+- Reopen if: Daniel says so in words. No template copy changes it.
+
+## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
+- Context: a released laser cut part was changed to milled, and a milled one to laser cut. sparkCAD refused it, as ADR-335 has it, but only at the last save. Until then SR Drawing said "this is Rev C: click New rev", so the
+  engineer drew a rev and its marker for nothing.
+- Decision:
+  - SR Drawing compares how the released drawing and this one say the part is made. When one needs a cut file and the other does not, Checks, New rev and the first Save to vault say that it is another part and needs its
+    own part number. No rev is drawn first.
+  - It reads the words on the two drawings only, not the released files. sparkCAD holds the rule and still decides. When one of the two drawings does not say how the part is made, SR Drawing says nothing.
+  - Another machine that needs the same files (laser to waterjet, milled to turned) stays a rev of the same part (ADR-319).
+- Replaces: the last line of ADR-335, "Rejected: a check of the released files in SR Drawing too". That line was Claude Code's own design choice, not Daniel's words (his are in ADR-334), and the rest of ADR-335 stands.
+- Rejected: leaving it to sparkCAD alone: right in the end, too late for the engineer.
+- HB: not a drawing rule.
+- Tests: `tests/test_rev_letter_rule.py`.
+- Reopen if: sparkCAD answers this at a Rebuild; then its words are enough.
+
+## ADR-034: Sub-assemblies, hole positions, tapped holes (2026-11-23)
+- Status: Accepted
+- Context: Questions H15, H16, H17. handbuilt-cad skill cad-drawing and DRAWING-RULES 21a and 40; Daniel's 2026-11-22 drawing instruction.
+- Decision: A finished sub-assembly is one installation item (one balloon) in its parent package; its own parts are ballooned on the step that builds it, or in its own package. Hole positions and other fabrication-critical sizes go in dimensioned assembly sections and details, never on separate part sheets. Tapped holes are called out with thread and tap drill; through holes (plain or tapped) are THRU with no depth; blind holes show the real thread depth and the drill depth when it is deeper.
+- Rejected: ballooning every child on sheet 1; separate part sheets for hole positions; thread-only callouts.
+- Supersedes: none
+- Reopen if: a hole table is wanted as well as the sections and details.
+
+## ADR-348: An exploded view moves the rows of the parts list, and nothing inside one (2026-12-26, Daniel; HB: rule 25a; carries out ADR-034, changes ADR-123, ADR-129, ADR-317)
+- Context: Daniel: "Drawings with exploded views for the main assembly or the Master as we can call it, should only show exploded views of the sub assemblies and parts as they appear on the bom. Do not explode
+  components that are not listed individually on the BOM." And: "We need to find a way to make that enforced." ADR-034 had the rule since 2026-11-23 without a test. Two things broke it. A bought part of
+  several solids (a wire duct and its cover, a filter) had each solid moved by itself. And a sub-assembly was planned as loose parts, then given the steps of its largest part, which on a big machine were often none:
+  two sub-assemblies stayed on the frame, inside each other.
+- Decision:
+  - One place says what moves in one piece: `sheet2d/bompieces.py`, from the drawing's parts list and the model's assembly tree. A row is one piece at each place it stands: a sub-assembly with its own screws, a bought
+    part with all its solids, a part. The outermost component the list names counts. Equal screws the list counts one by one stay loose.
+  - The planner gets each piece as one part, so it cannot take it apart and looks for a way out for the whole. sparkCAD's own planner files stay as they are; `drawing.ts` joins the pieces and gives every solid the steps of its piece.
+  - Then the rows get clear of each other on the paper (`apart.ts`): a piece that stands in front of or behind a larger one, inside the outline of an open frame too, goes further along its last step or takes one more step along
+    an axis, whichever makes the picture grow least and hits nothing. Only in a model where some row has several solids; a piece with no clear place keeps the planner's steps.
+  - As in handbuilt-cad's DRAWING-RULES 25a: screws of one row may go different ways, each screw whole, and each copy of a row gets one dotted line, not one for each part in it.
+  - There is no view that takes a row apart any more. "Exploded, every item" stands beside "Exploded" only when the file has groups the list does not name.
+  - The 3D explode window shows, picks, moves and hides rows. A click or a drag on any part of a sub-assembly takes all of it, Alt-click too, and its list names the rows. To take a sub-assembly apart the engineer opens its own drawing.
+    What the window sends back is put in one piece again before it is kept, in a saved explode state too.
+  - The check: a view on the sheet, automatic or the engineer's own, in which two solids of one row went different ways, or that shows only the inside of one row, is a line in Checks and stops Save to vault.
+  - A drawing saved before this opens as it was (ADR-330). Checks names the view; Rebuild, or "Use the new list", moves its rows in one piece, in one step to undo. Steps the engineer made stay: the row goes where the part they moved
+    went (the largest, when they moved several).
+  - A sub-assembly's own drawing works the same way with its own list.
+  - One Undo takes back a Rebuild with its exploded views, and Redo brings it back. The page works the smart lines of a view with the engineer's steps out a moment later; they join the Rebuild's step (`explode_relines`). In work
+    Fusion (2026-12-26, ASY-0080) they were a step of their own that came back after every Undo. Nothing is planned again by itself on what an Undo brought back.
+- Rejected: a warning only; steps of the largest part with a larger distance (the planner would still look for a way for each part); a switch to pick single parts (the engineer has the sub-assembly's own drawing for that).
+- Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`, `tests/test_rebuild.py` (Undo).
+- Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.
+
+## ADR-347: A fastener SR Fastener has must come from SR Fastener (2026-12-26, Daniel in words; adds to ADR-213, ADR-214, ADR-317)
+- Context: Daniel: "As a global rule for ALL models created in fusion and or saved in the vault, any Fasteners that are available in Sr fastener must be used in the model. If Fasteners exist in the model that exists in Sr
+  fastener but were added by another source such as an external file it should be blocked and flagged for the user to update the Fasteners using the SR fastener tool." One SR Fastener does not have keeps its own model in the
+  hub's standard components folder. Until now an outside screw file with a number typed in went through like any bought part, also one with a number that looks like ours.
+- Decision:
+  - SR Fastener's own parts are known by the mark it leaves on the component. A number or name that looks like ours is no proof.
+  - Every other part with one solid is measured: outline, axis, hollow, flats, drive, tip. The measures come from the points of its mesh, so chamfers, roundings and modeled threads do not matter. They must be those of one
+    type, size and length in the SR Fastener catalog. The words of the part come after that, and only for what a solid can't show.
+  - Stopped: a screw with a head, a set screw or a hex nut by its solid alone; a washer or coupling nut when its words call it one too. Save to vault names it, where it sits and which file to open, and the SR Fastener item to place. The line
+    is in Checks and in SR BOM too. The model is never changed by the program.
+  - Allowed, with one warning in Checks: the same size in a kind the catalog lacks, as its description, name or part number says (316, brass, Torx, fine thread, captive, drilled). This is also the way out when a stop is wrong: say what it is in the
+    Description. The material set in Fusion counts only when the words name none, and never aluminum or plastic, which a file has when nobody chose.
+  - A steel grade that is only a number (316, 347, 420) counts in the Description or the material, or with the word for steel beside it ("316 SS", "SS316", "AISI 316"). In a file name it may
+    be a job number: a file named "... 347 OUTSIDE SCREW" went through as 347 stainless in the trial.
+  - A washer's or coupling nut's size under another word (spacer, ring, standoff) is only pointed out.
+  - Screws inside a bought unit are its maker's and stay. A screw drawn as one more solid of a made part is found by that solid.
+  - A stopped fastener takes no vault number, is not split into a file of its own, and nothing else about it is asked, also not for its BOM row. When it sits in this design and in linked files, the
+    line says to put it right in both.
+  - Checks says one thing about a part whose solid was measured. The older line by words (ADR-201, `BOM item n: insert with SR Fastener`) stays only for a part with no solid to measure.
+- Not caught: a sheet metal screw or a dog point set screw so short that the point is most of it (6 of the 1,070 sizes tried, unless words name it); a part whose file was deleted from the hub, since no solid is left to measure (`lost_parts` says that one); a
+  press-in part without its maker's number in the words.
+- Rejected: by name or part number only ("TERMINAL BLOCK, SCREW" would stop, a file named Component1 would not). A box to tick "this is another kind": the description must say it anyway.
+- Files: `SRDrawing/fastener_shape.py` (measures), `SRDrawing/fastener_read.py` (goes through the design), `srdp_lifecycle/sr_fasteners.py` (the rule and the lines).
+- Tests: `tests/test_fasteners_from_sr_fastener.py`, on real solids (`tests/fastener_solids.py`).
+- HB: CAD rule 22 (fasteners are always SR Fasteners).
+- Tried in work Fusion on 2026-12-26 with made-up designs: 17 parts in one design, then a frame with a linked arm, an outside screw file linked into both, and that screw file opened by itself.
+- Reopen if: a stop is wrong on a real part and its description can't fairly say what it is.
+
+## ADR-354: Every leader is bent and ends level at the side of its text (2026-12-26, Daniel in words; follows handbuilt-cad 8fea116d57b7, rule 108a; changes ADR-239, ADR-345)
+- Context: balloons, note flags and problem numbers had one straight line. A hole callout, diameter, radius and chamfer had a slanted line with the text standing on a line at its end. Daniel, in handbuilt-cad's project:
+  "All leaders (note, item, balloon, or dim) must come off the feature with a bent leader that finishes with a horizonal line going to the text. The Radius leader is correct. The hole one is not."
+- Decision:
+  - Every leader of an annotation is three points: its tip on the feature, a bend, and a level end that meets the side of the text, balloon or flag at the middle of its height. A round feature's leader starts on
+    the circle and points at its middle; none runs from the middle through the hole any more. The arrowhead stays (ADR-239). Shape and lengths are handbuilt-cad's.
+  - Whatever places a text or balloon by itself looks for a spot where the leader bends, 30 to 65 degrees from level where there is room. A balloon beside a view also moves a little when its level part would run across
+    the neighbors in the view.
+  - A leader the engineer leaves level or upright with its feature is drawn as it is, and Checks says which way to move it. It stops nothing.
+  - Not leaders, so unchanged: dimension lines, ordinates, section and viewing arrows, the line from a detail circle to its enlarged view, exploded-view lines. A weld symbol's reference line is its level part.
+  - A drawing saved before this keeps its straight leaders until Rebuild or Update views (ADR-330).
+- Result: on 72 made-up views with 14 or 20 balloons every leader bends and none crosses another. Bent lines take more room: of 12 views with 42 balloons on a sheet of their own, 10 are clean; the other two keep two
+  or three leaders with no bend, and one of them two crossings (none of the 12 had one before). ADR-358 goes on from there.
+- Kept for that: the code that draws a straight leader, for saved drawings only.
+- Rejected: the bend always the same length (a flat angle then reads as one level line); a text under its line, as hole callouts had it.
+- HB: rule 108a, the same; there a leader with no bend holds the drawing, here Checks only tells.
+- Tests: `tests/test_bent_leaders.py` (every kind from the lines that print, automatic places, saved drawings, Checks), `tests/test_flat_leaders.py`, `tests/test_outline_and_layout.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-358: A leader that crosses another annotation never stops a save (2026-12-26, Daniel in words; follows handbuilt-cad 99baebb22610, rule 27a)
+- Context: Daniel, in handbuilt-cad's project, asked whether a line over another balloon should stop the drawing: "Sometimes it's impossible to avoid leader lines crossing over other annotations so it can't be a blocker it just
+  has to be something that we ideally try to avoid by making the leaders longer so that they have more space or simply not calling out the items in that view and doing it in another view where there is more room for more balloons".
+- Decision: a leader over a balloon, a text or another leader is a line in Checks and never stops a save. That was so already; a test now holds it. What prints on the title block, another table or the border still
+  stops the save, a leader too (ADR-289, ADR-336), as in handbuilt-cad.
+- Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
+- HB: rule 27a, the same (its template 99baebb22610).
+- Added 2026-12-27 (full run in Fusion): two balloons no longer trade places when a leader would run more than 15 mm further over the view for it, and after a new sheet scale the program's balloons leave the border, the tables and the title block too.
+- Tests: `tests/test_sheet_checks.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-357: Any typed scale, and standard scales for an assembly of any size (2026-12-26, Daniel in words; follows handbuilt-cad 21ad221584f5, rules 44a, 44b; changes ADR-209, ADR-298)
+- Context: Daniel, in handbuilt-cad's project: "Yes we need enough scale sizes to allow Giant or Assemblies of any size to be able to be displayed we also need the ability to allow users to enter manual scales as needed".
+  Tried on made-up models: an assembly 100 m long got no drawing, the list ended at 1:200. A typed 3:4 printed as 1:1.3333. A Rebuild that laid the sheet out again took the scale typed for the 3D view away.
+- Decision:
+  - Past 1:200 the standard scales go on in 1-2-5 steps (1:500, 1:1000, 1:2000 and so on) without end for any real machine. The list to pick from ends at 1:10000; any other is typed.
+  - A typed scale is any ratio, for a sheet or for one view, and prints as it was typed: 3:4, 1:12.5. 12, 1:0 and words are refused. Projected views, sections and details take the same text.
+  - A scale the engineer gave, typed or picked, is never swapped for another, by a Rebuild or a smaller sheet: the sheet's, the 3D view's, an exploded view's. Where it has no room Checks names the largest standard scale
+    that fits. A scale the program chose still gives way (ADR-298).
+  - Right after a new scale the program's balloons move clear of each other, of the view's caption, and to where their leaders bend. The engineer's own stay.
+- Kept difference: 1:30, which handbuilt-cad's list does not have.
+- HB: rule 44a and rule 44b, the same (its template 21ad221584f5), but for 1:30.
+- Added 2026-12-27 (full run in Fusion): a scale given to one view, a detail too, stays as given when the sheet gets another scale (1:12.5 became 1:8.4459). `Sheet` in the scale list puts the view back with its sheet.
+- Tests: `tests/test_typed_scales.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put (2026-12-26, Daniel in words; adds to ADR-221, ADR-228, ADR-353)
+- Context: Daniel, in handbuilt-cad's project: "inside the drawing editor the engineer can always drag the bom anywhere they want including in the middle of a sheet but as it gets dragged closer to the
+  title block borders it snaps to it so it helps us align it but we can still move it around. So by default if it's auto-generated yes it should be snapped to the same position generally always unless there's no
+  room or the layout demands that it be somewhere else". Tried the same day on a made-up list of 9 rows: it went anywhere, nothing lined it up, and a dragged list kept the height it had when it was dragged, so a
+  tenth part went alone onto a new sheet.
+- Decision:
+  - The engineer drags the parts list anywhere on the sheet. Let go within 4 mm of the border or of the title block (its top line, its left end, the left end of the tolerance block), it lines up with that line.
+    Alt held while letting go: no line-up, as for views.
+  - While it is dragged a dashed box shows where it will land, and a line shows what it lines up with. The page draws that from the engine's own lines (`sheet2d/bomplace.py`); the engine decides again when it is let go.
+  - Set down where the program puts it (on the title block, against the right border), it is the program's list again.
+  - Anywhere else its header stays where it was put and the list grows upward with new rows, up to the border, or to the room under the rev log where it stands below it. Rows that do not fit go on as before.
+  - A piece cut off with Split keeps the height the engineer gave it. A table saved with a top and a height stays as it is.
+- Not in this entry: the room between the title block and a list the program places. handbuilt-cad decides it (rule 102a); it comes with the template copy.
+- HB: not a drawing rule; handbuilt-cad has no editor.
+- Added 2026-12-27 (full run in Fusion): a piece cut off with Split lands on the nearest free paper, not on a view. Above and below are as the list reads on the sheet, bottom to top. With the row beside the cut picked, the same button says Join and puts the table together again; no new button. A size of the first sheet keeps its number off the list's top line.
+- Tests: `tests/test_parts_list_place.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length (2026-12-26, Daniel in words; follows handbuilt-cad e0a5d78fa4e1, rules 53, 65, 81a, its PR 269; changes ADR-160, ADR-308)
+- Context: Daniel, in handbuilt-cad's project, on `SLOT 6.0 X 20.0 OVERALL THRU`: "you're normally supposed to dimension slots by their width and the distance between their radius centers. Or you can call out the radius and
+  the distance between the radius centers. Look up how solid works does it. But it should always be on the flat pattern". SOLIDWORKS measures a slot's length `Center to Center` or as `Overall Length`; handbuilt-cad's rule 53 has its sources.
+- Decision:
+  - Flat pattern: one callout, `2X SLOT 6 X 14 CENTER TO CENTER THRU`, width first, then the distance between the radius centers. A slot that leans keeps its second line, `30° TO HORIZONTAL`. Its place is its middle, as before.
+    A cross marks each radius center and the middle; on a short slot the crosses are smaller, so they never touch. A hole table row reads the same.
+  - A part with no flat pattern: the end radius with its value, counted over the ends of that size in the view (`2X R5`), and the ordinates to both radius centers, which give the distance. No width and no overall length beside them.
+  - A cut open to one side with a round end: its two walls, its end radius, and the center of that radius from the edge. Across, the walls already give that center, so it is not given twice.
+  - A note that gives a slot's overall length (`SLOT 6 X 20`, where the drawing has a slot 6 wide and 20 over all) is listed in Checks; it stops no save.
+  - A tolerance the engineer typed on the old width or overall length of a slot no longer has a number to stand on. Checks says so until the new size has one; nothing is carried over by guessing. Words typed on a slot stay.
+  - A slot of a bent part is sized on the flat pattern sheet only (ADR-304, ADR-308), also when the drawing was made before ADR-308.
+- A saved drawing keeps the words it was saved with until Rebuild or Update views (ADR-330).
+- HB: rule 53, rule 65, rule 81a, the same.
+- Added 2026-12-27 (full run in Fusion): a slot cut right through shows from both sides; the view that sizes it does so alone, and the opposite view gives its long edges no size. A hole level with such an edge keeps its own.
+- Tests: `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-351: handbuilt-cad's template of 2026-12-26 copied: threads, faceted edges, labels, words, the gap above the title block (2026-12-27, follows handbuilt-cad f8ade9972521; changes ADR-164, ADR-353)
+- Context: Daniel, 2026-12-26 11:49 PM ET: the new drawing rules go in before he tests, and before live. handbuilt-cad changed its template many times that day; this entry holds the small ones, the larger ones have their own (355, 359, 360, 362, 365, 367).
+- Decision:
+  - The thin line of the thread symbol stands at least 1 mm on paper from the thick one, so the two never read as one line; no circle for the chamfer at its mouth (rule 16b).
+  - Two flat faces that turn a little to each other show no line between them when they stand for a curve (rule 16c).
+  - View and section labels are 3.5 mm high.
+  - The parts list stands 3 mm above the title block; Daniel: "I like a little space between the title block and the bottom of the bom" (rule 102a). A dragged one stays where it is.
+  - A description that says nothing (`TBD`, `-`, the part number again) counts as blank, so it stops Save to vault like a blank one. More words that name what goes into a hole are listed (rule 86b).
+  - Explode lines on top of each other print as one line (rule 25b).
+- Rejected: holding a drawing as NOT READY for an open check (rule 111): here Checks tells it, and a save stops only where a decision says so.
+- HB: rule 16b, rule 16c, rule 25b, rule 86b, rule 102a, the same.
+- Tests: `tests/test_tapsymbol.py`, `tests/test_faceted_and_threads.py`, `tests/test_standing_rules.py`, `tests/test_details_tables_tiers.py`, `tests/test_exploded_views.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place (2026-12-27, Daniel in words; follows handbuilt-cad a837d91fcbdd, rule 50d; adds to ADR-341)
+- Context: Daniel, in handbuilt-cad's project: "It needs to have a line underneath it that marks its position. Every text needs to be called out in font and font size", "And depth of course", and its color where it differs from the part.
+- Decision:
+  - One note a text, on the view that faces it: its words, `FONT: ... BOLD`, its size as the sketch has it, then engraved or raised with its depth. Its letters get no sizes (ADR-341).
+  - The line the text stands on is drawn under it, 1 mm longer at each end, and has its place: the ordinates of its first end, and of both ends when it is not level.
+  - Font, style, size and line come from the text in Fusion's sketch. What Fusion does not give is not guessed: Checks says what is missing.
+  - A color the letters have and the part has not is told in Checks by its name in Fusion; the engineer types the paint or the fill in the callout. The program names no finish.
+- HB: rule 50d, the same.
+- Tests: `tests/test_letters.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-360: THRU means all the way through, and a hole is called out only where it is seen (2026-12-27, Daniel in words; follows handbuilt-cad f180972dd846, rules 21a, 21b, 21d; changes ADR-280, ADR-288, ADR-309)
+- Context: Daniel, in handbuilt-cad's project: "Through means literally all the way through"; "only ever dimension holes that are visible in The view"; "Both sides and far side are used when you have a through hole that's also counter board or countersunk on both sides";
+  "Far side and near side are also used when you have walls that are after the current wall"; "Anytime you use a 2x or 3x on a dimension call out, everything that it's calling out has to be visible in that view normal to the screen"; on countersinks: "Look up how solid works does it."
+- Decision:
+  - Any metal left makes a hole blind and its depth prints. A floor under 0.01 mm is most likely a slip in the model: Checks says so, and the drawing still prints the depth.
+  - With more of the part in line with a hole the callout says which walls: `THRU ALL` through every one, `THRU NEAR SIDE ONLY`, `THRU FAR SIDE ONLY`, `THRU ONE WALL` or `THRU 2 WALLS`. A wide hole in one wall and a small one in the other are two lines, never a counterbore.
+    On a flat pattern every hole goes through one sheet, so it stays `THRU`.
+  - Two holes that face each other are each called out in the view that looks at them, equal or not. A count covers only what its view shows. A view from the other side is added when one is needed.
+  - A through hole stepped on one face is called out in the view that looks at that face. Stepped on both it is one callout, with `FAR SIDE` or `BOTH SIDES` on its steps.
+  - Every countersink prints its own diameter and angle, whatever the angle.
+- Kept difference: a drawing that already has its Dimensions sheet gets no new view by itself when the model changes; the step then keeps `FAR SIDE`, and a hole no view shows is told in Checks (ADR-309).
+- HB: rule 21a, rule 21b, rule 21d, the same but for that.
+- Tests: `tests/test_facing_holes.py`, `tests/test_hole_steps.py`, `tests/test_flat_hole_callouts.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-362: A scan or a mesh gets no part drawing (2026-12-27, Daniel in words; follows handbuilt-cad 8389bfa73945, rule 16d; adds to ADR-039)
+- Context: Daniel, in handbuilt-cad's project: mesh or scanned bodies are never put on a drawing, and "it should be flagged".
+- Decision: a part whose body is a scan or a mesh gets no drawing, new or at Rebuild. The message says to rebuild it as a real model first. A design with only Fusion mesh bodies says the same at the click.
+  A body counts as one when all its faces are flat, 12 or more, most of them triangles, and half or more of its edges turn little. A real model with curves or sharp flat faces is drawn as always.
+  A mesh beside a real body is only something to look at, and a bought part inside an assembly keeps its outline.
+- HB: rule 16d, the same.
+- Tests: `tests/test_mesh_part.py`, `tests/test_view_only.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around (2026-12-27, Daniel in words; follows handbuilt-cad 61b1a0baa0c4, rule 93; adds to ADR-161, ADR-353)
+- Context: Daniel, on a card in handbuilt-cad's project: "Bottom to top, can be flipped".
+- Decision: a tick on the weldment panel, `Cut list reads down`, turns the list of that drawing around. A parts list has no such tick: it always reads bottom to top (ADR-353).
+- HB: rule 93, the same.
+- Tests: `tests/test_weldment.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-367: The MATERIAL box prints the model's material (2026-12-27, Daniel in words; follows handbuilt-cad f8ade9972521, rule 42; keeps ADR-319)
+- Context: Daniel, in handbuilt-cad's project: "model by default. User may overwrite in drawing editor".
+- Decision: the box prints the material of the part in Fusion, as before; none there leaves it blank, and nothing is guessed. A material typed in the editor goes into the model first and the drawing takes it from there, so the two never differ.
+- Kept difference: handbuilt-cad prints typed words on one drawing and notes that they differ from the model.
+- HB: rule 42.
+- Tests: `tests/test_model_rule.py`, `tests/test_standing_rules.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-368: A part's material counts only once an engineer confirmed it in SR Tools (2026-12-26, Daniel in words; changes ADR-201; adds to ADR-224, ADR-319, ADR-339, ADR-347)
+- Context: Daniel: "None of the RTR frames should actually be aluminum what tells you that that's what it is? Or is it just the material that happens to be elected in Fusion by default because in the past typically no one
+  really used that properly. I'm looking to enforce using that properly in the future so pretty much all frame stuff for large router tables is steel if you're not sure just ask". Fusion cannot tell a chosen material from its
+  default: a solid's material is a plain value, the default is each person's own setting, and an imported STEP gets the default of that PC on that day (Autodesk's API reference and support articles, read 2026-12-26). Until now
+  only this PC's default counted as "no material" (ADR-201), so a default from another PC or another day went to the title block, the parts list and the vault as if somebody chose it. On the MATERIAL box, in the handbuilt-cad
+  project the same day: "model by default. User may overwrite in drawing editor".
+- Decision:
+  - SR Tools keeps its own record on the part of the material an engineer confirmed. A made part's material counts only when that record names the very material the part has now. No record, or another material than the
+    recorded one (it was changed in Fusion's own window since): it is asked again.
+  - Until then Save to vault waits, and Checks and SR BOM say "nobody confirmed its material ... yet". The printed sheet does not change: the title block and the parts list print the model's material, confirmed or
+    not (ADR-367, Daniel: "model by default").
+  - Confirmed in the window in Fusion, at the SR Drawing click: every part of the design in one list, each with the material its file has shown as picked, so one look and Save confirms a whole assembly. Fusion's default is
+    never offered as a yes. A confirmed material that did not change is not asked again.
+  - Confirmed in the Save to vault window too (ADR-339): it shows a made part's material at every save. One nobody confirmed is confirmed by that save. Another one picked or typed there, as Fusion names it, is set in the
+    Fusion model first, then every file is made new from the model, so the drawing never says another material than the model (ADR-319 stays). Only a person who may save the part changes it; sparkCAD gives a released part
+    its next letter for a changed material, as before.
+  - One part has one material. Solids of one part with different materials stop the save, and the material confirmed goes on every solid of the part. This changes ADR-201, where a solid with its own material kept it.
+  - An SR Fastener is what its number says. A placed fastener whose material in Fusion is another kind than its number stands for stops the save, in Checks and SR BOM too: delete it and place it again with SR Fastener. The same
+    kind under the library's own name passes (ADR-347 covers fasteners from other sources).
+  - A description that names another material than the model ("PLATE, SIDE, STEEL" on aluminum) is asked about in both windows and is a warning in Checks. It never stops: "SPACER, STEEL FRAME" may rightly be aluminum. Only
+    words that mean nothing else count, never a bare number and never the file name (the lesson of ADR-347).
+  - SR Tools never sets, guesses or changes a material by itself. A linked part is confirmed in its own design. A material from sparkCAD's Data Card is set as before, on the engineer's approval (ADR-224), and counts as confirmed.
+  - A read from before this rule says nothing about the record and counts as before: every material but Fusion's default.
+- Rejected: trusting every material that is not this PC's default (the old rule: the default differs by PC and by day). Guessing from the shape or the name (cut and bent sheet is mild steel, machined with many holes is
+  aluminum): Daniel's rule of thumb for the router tables can be a hint beside the material at most, and is not built. A material typed on the drawing only (handbuilt-cad's CAD rule 27): model and drawing would differ.
+  Stopping for a description that names another material: it may be right.
+- Not built: sparkCAD still takes a save without a material; the stop is in SR Tools. How the MATERIAL box prints is ADR-367.
+- Files: `SRDrawing/srdp_lifecycle/materials.py` (the rule and the lines), `SRDrawing/lifecycle_fusion.py` (the record and the write), `SRDrawing/rename_dialog.py` (the window in Fusion), `SRDrawing/drawing_editor/vaultwindow.py`
+  (the Save to vault window: `material`, `confirmed`, and `set_material`, the one call by which a material chosen anywhere in the editor reaches the model), `SRDrawing/srdp_lifecycle/sr_fasteners.py` (`remade`).
+- Tried in work Fusion on 2026-12-26 with made-up designs and real saves to the test vault: every point passed. A new solid and an
+  imported STEP solid both get this PC's default ("Steel"), also a STEP exported as aluminum; the record is read through a link from the
+  parent assembly and survives Save As, a saved copy and closing and reopening. Found there and fixed in the same PR: the Material box had
+  taken the id of the printed-part warning line; a description offered without its metal word lost the question; Checks did not say where a
+  linked part is put right. Not tried: picking in the window's drop-down by mouse (a script that set it crashed Fusion).
+- Tests: `tests/test_material_confirmed.py`, `tests/test_missing_material.py`, `tests/test_confirm_before_save.py`.
+- HB: CAD rule 27 differs. There the material on the drawing and in the BOM counts and Fusion's is only a file property; here the model's counts, and one typed in the editor goes into the model first.
+- Reopen if: Fusion's own window is to count as a confirmation, or the vault is to refuse a made part without a material.
+
+## ADR-371: Checks says when the bends between two edges could use up the tolerance block; the K factor stays in Fusion's sheet metal rule (2026-12-26, Daniel in words in handbuilt-cad's project; the limit is the agents' pick; adds to ADR-313, ADR-326)
+- Context: Daniel, asked where the K factor of a bent part should live: "I would like to stick with a general rule of thumb but allow the user to change it as needed. I don't know where to store that value or if there's some sort of
+  user editable table. For my personal projects it doesn't really matter. But for the PDM system at spark robotic it should probably be more closely tied to the general tolerance block we have so that we're not accidentally bending
+  things outside of our stated general tolerances". Also: "we don't have any predefined k values".
+- What was read first:
+  - Fusion makes the flat pattern, and so the shop file, with the K factor of the part's sheet metal rule (Autodesk help, "Sheet metal rule reference": unfold method, K-factor). Its Sheet Metal Rules Library keeps Shared rules for the
+    whole hub that the team edits ("Sheet metal rules library", "Edit sheet metal rules"). That is the table an engineer can edit. SR Drawing reads that K and prints it in the bend table; it puts no K of its own into the shop file (ADR-127).
+  - A bend's allowance is pi/180 x angle x (inside radius + K x thickness). So a K that is off moves each bend by pi/180 x angle x thickness x the difference, and it adds up over the bends between two edges: .0079 in for one
+    90 degree bend in 1/8 in sheet with K off by .04.
+- Decision:
+  - **No second K table.** Fusion's sheet metal rule is the one place for K. The drawing keeps printing the K it read (ADR-313).
+  - **One line in Checks, never a stop.** For the two corners of the blank that a wrong K moves apart the most, SR Drawing works out how far K may be off before that size leaves its tolerance. Under the limit, Checks says how many
+    bends lie between two edges, the K difference that uses the tolerance up, and where to change K in Fusion (Sheet Metal tab, Modify, Sheet Metal Rules Library, right-click the rule, Edit). Nothing printed or cut changes.
+  - **The tolerance is read from the block in force**, the row of the decimals a size across a bend prints with (ADR-326): the drawing's own rows when it has them, else the rows for how the part is made. No value of a block
+    is written into the check, so a block with new values needs no change here. A part drawn as modeled has no rows and gets no line.
+  - **The limit is .05**, in one place (`K_SPREAD`): the spread of the usual rule-of-thumb values, .40 to .45. Published K runs from .33 to .50, average .4468 (The Fabricator, "Analyzing the k-factor in sheet metal bending"). It is the
+    agents' pick, not Daniel's number; it only decides when the line shows.
+  - What it means with .XX at ±.03: one bend in 1/8 in sheet stays quiet, four speak up (K off by .04), and so do two in 1/4 in.
+- Rejected: a K table of our own (a second home for one value, and the shop file would not follow it); a stop (Daniel's word is "accidentally", and no words of his ask for one); the worst published case, .11, as the limit (it
+  would show on nearly every U shape in 1/8 in).
+- HB: not a drawing rule (a line in Checks; handbuilt-cad's project passed the question on and sends the block's new values itself).
+- Tests: `tests/test_bend_k_note.py` (also against the same part unfolded with another K).
+- Reopen if: Daniel gives his own limit, asks for a stop, or the shop measures its own K values.
+
+## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)
+- Context: Daniel: "why do full github checks take so long? 40 plus minutes?" The 20 full runs before this took 28 to 44 minutes, 41 in the middle, and nearly
+  all of it was one list of 3000 tests on one machine. Each push also left the run of the push before it going, so one pull request held up to four machines.
+- Decision:
+  - `checks.yml` starts 8 machines. Each finds the whole list of tests, runs only its own part (`tools/split_tests.py`) and sends a report: the whole list,
+    and what it ran. Part 1 also does everything else `tools/check.py` does.
+  - The job GitHub requires keeps its name, `checks` (ADR-171). It waits for all parts, always runs, and is green only when every part is green and the reports
+    together show every test on the list, run on one of the machines, none failed. A skipped job would count as passed, so it is never skipped.
+  - No test is dropped, shortened or marked slow for this. `python tools/check.py` on one PC still runs everything in one go.
+  - `tools/test_seconds.json` only makes the parts equally long. A new test needs nothing: it runs without a time. When the parts in the `checks` job's log are
+    far apart, download the reports of that run and use `python tools/split_tests.py seconds <folder>`.
+  - A new push to a pull request stops the run of the push before it. GitHub gives an account 20 machines at a time.
+- Rejected: leaving slow tests out of pull requests (a fault would show only later); several tests at once on one machine (the view tests already use every
+  core, and two of them measure time); a ready-made add-on for splitting (it does not prove that every test ran).
+- HB: not a drawing rule.
+- Tests: `tests/test_split_tests.py`.
+- Reopen if: a full run takes more than 15 minutes again, or machines wait in line.
+
+## ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place (2026-12-27, Daniel in words; follows handbuilt-cad dcfed5111fae, rule 62b; changes ADR-324)
+- Context: Daniel, in handbuilt-cad's project, on a plate whose lines ran from hole to hole across the view: "Stop the extension line at the first primary feature you're marking. If there's another one further down that it applies to, add Xn for
+  the total number of features that dim applies to. ... Don't connect them with the line. Stop the line at the first one." On where the count stands: "Fine if the multiplayer goes first in SolidWorks then so be it that's what we will use".
+- Decision:
+  - The line stops at the feature nearest its number. The count goes first, `2X HOLE 60`, on a flat pattern `2X 60`. On the part views, the flat pattern and a view square to an angled face.
+  - A hole is one, a slot is one (also on a line through both its radius centers), a boss is one, a hole in the middle of a boss is one with it, a cut-out is one, and the outline of a flat pattern is one. Different features on one line are counted
+    together: two holes and a slot are `3X HOLE/SLOT 55`. On a part view an edge at the same place is not counted, and the line goes to the hole.
+  - The 0 lines, the overall sizes, bend lines and hole tables carry no count.
+  - The end of a slot that the model cuts into pieces has its center cross too: no line runs over it now to show where it is.
+- HB: rule 62b, the same.
+- Tests: `tests/test_ordinate_lines.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is (2026-12-27, Daniel in words; follows handbuilt-cad 91f0370cab3f, rules 58, 58a, 58b, 77, 92; changes ADR-208, ADR-218, ADR-222, ADR-301, ADR-333)
+- Context: Daniel, in handbuilt-cad's project: "I found most tolerance blocks were too loose in general." Then: "I'm trying to set defaults in general that people normally use. At my old job every drawing used something like this: X.X +/- 0.1 IN,
+  X.XX +/- 0.01 IN, X.XXX +/- 0.005 IN. Regardless of the part size." and "Don't quote my numbers exactly because I don't remember". The other rows were Daniel's picks there, from shops' and makers' own pages; handbuilt-cad's DECISIONS names them.
+- Decision (inches `.X / .XX / .XXX`, then mm `X / X.X / X.XX`; the looser value on each row where a part is made in several steps, as before):
+  - Milled, turned, routed, laser cut under 1/4 in, punched up to .13 in, assemblies, and no process named: `.1 / .01 / .005`, `2 / 0.3 / 0.13`.
+  - Laser cut 1/4 in and thicker (1/4 itself too), waterjet, machined plastic or wood: `.1 / .02 / .010`, `2 / 0.5 / 0.25`. Punched over .13 in: `.1 / .02 / .015`, `2 / 0.5 / 0.38`.
+  - Bent sheet metal: `.1 / .03 / .020`, `2 / 0.8 / 0.50`. Welded sheet metal, plasma cut, sawn: `.1 / .06 / .030`, `2 / 1.5 / 0.76`. A large weldment: `.2 / .13 / .063`, `5 / 3.2 / 1.60`.
+  - Circuit boards, harnesses, engraved marks, angles and 3D prints keep theirs; 3D prints get rows per print method once handbuilt-cad has them.
+  - A weldment, and a part whose note says welded, must say which kind: `WELDED SHEET METAL` or `LARGE WELDMENT`. Until then the block has no rows, Checks says so and Save to vault stops, as for a part whose process nobody picked (ADR-301).
+    The editor asks it in the same question and the same Process note field; no new button or window. No source says where large starts, so nothing guesses it.
+  - The rows the engineer types on a drawing still win.
+- HB: rule 58, the same. HB: rule 92, the same; there the drawing is not made until the kind is said, here it opens with an empty block.
+- Tests: `tests/test_process_blocks.py`, `tests/test_cut_only_block.py`, `tests/test_weldment.py`, `tests/test_sheet_metal.py`.
+- Reopen if: handbuilt-cad changes a value; it changes there first.
+
+## ADR-364: Groove angle and root gap print on the weld symbol, and leave the weld table (2026-12-27, Daniel in words; follows handbuilt-cad 30969c9195b8, rules 90a, 103; changes ADR-221)
+- Context: Daniel, in handbuilt-cad's project: "On the weld symbol only". Both stood only in the weld table, and the table came with the first of them. handbuilt-cad read ISO 2553:2019 (6.2, 6.3, Tables 7 and 8) for their places.
+- Decision:
+  - The root gap prints inside a butt weld's symbol, the groove angle beyond its open end. The symbol grows until the gap's number stands clear inside it. A symbol with neither is drawn as before.
+  - A weld on both sides has its angle on both sides, each its own when the engineer gives two, and the gap once, above the line.
+  - A fillet weld has neither, a square butt weld no angle: the editor shows only the boxes the weld can have, and a change of kind or side takes off what no longer fits.
+  - The weld table has no ANGLE and ROOT GAP columns and comes only when the engineer turns it on. Welds that differ only in one of the two still get a number each.
+- HB: rule 90a, the same. HB: rule 103, the same.
+- Tests: `tests/test_weldment.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view (2026-12-27, Daniel in words; follows handbuilt-cad 3592af86a76e, rule 16e; changes ADR-114, ADR-235)
+- Context: Daniel, in handbuilt-cad's project: "If you say SolidWorks never shows threads in an assembly view then that's what we do", "Including larger detail views". SOLIDWORKS puts a part's cosmetic
+  threads in an assembly's drawing only when somebody inserts them (its help pages on cosmetic threads, 2024 and 2025).
+- Decision:
+  - No view of an assembly drawing draws thread lines, at any size: also exploded views, sections and details. A screw is a plain cylinder at its major diameter, a tapped hole its bore. The mouse
+    does not catch a line that is not drawn.
+  - `Cosmetic threads` in the properties of a view turns them on for it, for the views that follow it and for its details; a detail may have its own choice. `Real threads` on a detail or section still works.
+  - Where a screw's shank is as wide as its thread there is no step, so the line there is the thread's own and goes too. Where the shank is thinner the line is the part's outline and stays.
+  - A part drawing and a weldment, which is drawn as one part, show their threads as before. A thread size in a callout or a note stays.
+- `VIEW_RULES` is not raised: no size and no callout of an older drawing is wrong by it.
+- HB: rule 16e, the same; there the choice is a line in the drawing's spec.
+- Added 2026-12-27 (full run in Fusion): when threads are turned on, the editor says how many get no arc because they are under 3.2 mm across on paper (handbuilt-cad's own limit, rule 16b); the tick of a view that follows another says which one sets it. A 3D view shows plain cylinders (16b).
+- Tests: `tests/test_assembly_threads.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-361: One revision triangle near each view that changed and one beside the parts list, however much changed there (2026-12-27, Daniel in words; follows handbuilt-cad e9006ec2c654, rules 33 and 60; changes ADR-098, ADR-148)
+- Context: Daniel, in handbuilt-cad's project: "Having way too many rev triangles is distracting", "Just put a triangle next to the bom somewhere. The Rev table description can cover that item changed to what. Same for changes on views", "Just put one near but not directly on the view that was changed."
+- Decision:
+  - A click on a view, or on one of its balloons, marks the view: the triangle stands off its upper right corner, outside every view, and follows the view. A click on a parts-list row puts it beside
+    the list, level with that row (left first, then right, at most 20 mm away), or just above or below the list where neither side has room. The notes have one too. A click on the bare sheet marks that spot, as before.
+  - A second click there for the same letter adds none; the editor says that one stands there already.
+  - 1.5 mm stays free to a dimension, extension or leader line. Where the full size fits nowhere, the triangle is 0.7 of it. No leader and no bracket.
+  - The engineer can drag it anywhere. Triangles of older letters, and those an older drawing put on a balloon, stay as they are.
+- `VIEW_RULES` is not raised: no size and no callout of an older drawing is wrong by it.
+- HB: rule 33, the same; there the changes come from comparing two revisions, here the engineer clicks them.
+- Tests: `tests/test_rev_marks.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-369: The revision table prints its dates as month, day and year: MM/DD/YYYY (2026-12-27, Daniel in words; follows handbuilt-cad e9006ec2c654, rule 8; changes ADR-098, ADR-126)
+- Context: Daniel, in handbuilt-cad's project: "title block as is, revision table month day year. Two digits two digits four digits always".
+- Decision:
+  - The table prints 04/03/2026, always with its zeros and on one line. The title block's date stays year-month-day.
+  - The drawing file and the rev log file keep dd/mm/yy, so nothing saved changes its meaning.
+  - The approval date sparkCAD stamps into the table follows: the stamp map asks for `mm/dd/yyyy`. sparkCAD refuses a format it does not know, so this reaches SR Tools' main only after sparkCAD knows it.
+  - A typed date with a four-digit year and slashes is read the one way it can be; one that can be read both ways is refused with a word on how to write it.
+- HB: rule 8, the same.
+- Tests: `tests/test_revlog_table.py`, `tests/test_revs.py`, `tests/test_rev_marks.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-372: The revision table starts with the ECR number, and its short columns are as wide as their longest text (2026-12-27, Daniel in words; follows handbuilt-cad e9006ec2c654, rule 8; changes ADR-098)
+- Context: Daniel, in handbuilt-cad's project: "First column ECR number and allow it enough spaces to take the full ECR code that is generated by the ECR app", "The Rev log columns use too much margin on either side of the cell text".
+- Decision:
+  - The columns are ECR, REV, DESCRIPTION, BY, DATE = 17, 8, 58, 9, 16 mm; the table keeps its 108 mm.
+  - The engineer types the number in New Rev or in the Revisions table, as the ECR app shows it (`ECR-12`; `12` becomes that), any number of times. Two or more stand under each other. Blank is allowed and stops nothing; nothing
+    ever fills it in or prints a word in its place.
+  - The rev log file has the number as its last column, so older files are read as before.
+- Rejected: taking the number from the ECR app now: sparkCAD keeps no link between a revision and an ECR.
+- HB: rule 8, the same.
+- Tests: `tests/test_revlog_table.py`.
+- Reopen if: sparkCAD knows which ECR a revision belongs to; then the cell fills itself.
+
+## ADR-373: A bend's own radius is called out from inside the bend, never across the sheet (2026-12-27, Daniel in words; follows handbuilt-cad 492dfe5d75de, rules 54a and 110; adds to ADR-327, ADR-329, ADR-302)
+- Context: Daniel, in handbuilt-cad's project: "The R2 annotation should be placed on the inside of the bend so the leader doesn't cross over the body", and on the choice between arrows and none, "a) No arrows": the note and the
+  bend table give the radius, an odd bend gets one inside.
+- Decision:
+  - Where every bend has the note's radius the formed views have no radius callout, and an outside radius never prints: as ADR-327 has it, nothing changes there.
+  - Where bends differ, each inside radius (and one the engineer typed a tolerance on) is called out from the open side of its bend: its leader and text cross no line of the part. Where no bend of that size has the room it is placed
+    as any other callout.
+  - A drawing issued before keeps its callouts where they are until its next issue.
+  - How a drawing should show something is looked up in the industry standards first, then in accepted shop practice, then in the CAD programs' help; the answer says which standard could not be read.
+- Not built: dragging one of these automatic callouts round the bend. A radius the engineer places with Smart dimension can be dragged.
+- HB: rule 54a and rule 110, the same.
+- Tests: `tests/test_bend_radius_inside.py`, `tests/test_bend_radius_once.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse (2026-12-27, Daniel 2026-12-08; finish list line 5; adds to ADR-123)
+- Context: Daniel asked that the engineer "can add, move, reshape and delete explode lines by hand as plain sketch lines on the drawing". Adding and deleting were built; a line in the wrong place had to be deleted and drawn again.
+- Decision:
+  - A click on a hand-drawn line picks it. Dragging a piece moves that piece and the ones beside it stretch; dragging an end makes the line longer or shorter; Shift and drag moves the whole line. A double-click puts a bend in, as
+    SOLIDWORKS' jog line; a bend dragged back onto the line goes away. Delete removes the picked line, not only the last one.
+  - Every piece stays along its model axis (ADR-111), so no line can become crooked. The automatic lines are edited after `Edit lines`, as before.
+  - No new button: the mouse, Shift, double-click and Delete do it.
+- Checked against later rules: only the drawing editor edits lines, the vault's viewer never does (2026-12-08); exploded views show the parts list's rows (ADR-348), which this does not touch.
+- HB: not a drawing rule; how an explode line looks is unchanged.
+- Added 2026-12-27 (full run in Fusion): two automatic lines that meet at a corner become one line with a bend under `Edit lines`, so a dragged piece keeps the corner closed.
+- Tests: `tests/test_explode_lines_by_hand.py`.
+- Reopen if: Daniel wants a line at an angle to the model's axes.
+
+## ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor (2026-12-27, Daniel 2026-12-07, R4a; finish list line 5)
+- Context: Daniel asked to "add GD&T feature control frames, datum symbols, surface finish symbols and weld symbols as annotations, each with a leader that snaps like the others". Weld symbols were built (ADR-161).
+- Decision:
+  - Three tools under Annotate: Tolerance, Datum, Surface finish. The same two clicks as a note: the edge or hole, then the place. A click on a dimension or hole callout puts the frame right under it; a click on empty sheet gives a frame
+    with no leader. Double-click changes a symbol; it drags, deletes, undoes and follows its view like every other annotation.
+  - The engineer types everything. Nothing is suggested, worked out or filled in, but for the next free datum letter. No symbol is ever placed by the program or its AI helper.
+  - A frame has one or two rows (composite for position and profile), a round zone, M or L, projected, unequal, tangent plane, free state, three datums with M or L, words above and below, all around or all over. A finish symbol has machining
+    required, any process or none allowed, the largest and smallest roughness, process, lay, sampling length and material to remove.
+  - Only what ASME Y14.5-2018 gives no meaning to is refused: a datum on a form tolerance, none on an orientation or runout, a diameter sign or M where the feature has no size. Concentricity and symmetry are not offered: that edition took them
+    out, and the title block names it.
+  - Shapes in letter heights: Goodheart-Willcox "Drafting Symbols" (ASME Y14.5's table) and Machinery's Handbook (ASME Y14.36). Leaders are bent (ADR-354); a datum's triangle stands flat on its edge, so its line leaves square to it.
+  - Checks tells when a frame names a datum the drawing does not show. A changed tolerance, datum or finish counts as a new rev; a moved symbol does not (ADR-334).
+- Checked against later rules: no surface finish line in the title block (ADR-143) stays; "the drawing generator shouldn't be deciding tolerances for us" (2026-12-24) holds, the engineer types them.
+- HB: not a drawing rule; handbuilt-cad has no such symbols, and none prints unless an engineer places it.
+- Added 2026-12-27 (full run in Fusion): a surface finish symbol dragged along its edge takes its arrow along; dragged off it, it gets a leader from where it stood. A tolerance frame placed under a size or a hole callout goes where that goes; when the size is deleted it stays.
+- Tests: `tests/test_gdt_symbols.py`.
+- Reopen if: handbuilt-cad gets its own rule for these symbols.
+
+## ADR-382: A view can be cropped, broken and cut open in the drawing editor, and its sizes stay the true ones (2026-12-27, Daniel 2026-11-23; finish list line 5)
+- Context: Daniel asked for "auxiliary, section, detail, broken, broken-out and crop views". The first three were built. These are the other three.
+- Decision:
+  - Crop: a circle, a rectangle, a curve or straight lines drawn round what the view shows. Its edge is a thin line that can be switched off. What stays stands still on the sheet.
+  - Break: two clicks take a length out of a long part. The gap is 5 mm on paper at every scale and can be typed; the break line is zigzag, curve or straight. The views in line with it break at the same place unless the tick is off,
+    and a view projected from it later is broken too.
+  - Broken-out section, as SOLIDWORKS does it: a shape drawn on the view, then the depth, clicked in another view (the middle of a hole) or typed from the front of the part. The model is cut open inside the shape, the cut faces are hatched part by
+    part, fasteners stay whole, and the edge is a thin line (ASME Y14.3). Several in one view, never over each other. A detail of the view shows it too. It is cut again by Rebuild; one that meets nothing any more says so in Checks.
+  - All three are properties of the view, kept in the model's own units: dragged, changed, undone and removed. Crop and break need no model open (the lines record keeps the whole view); a broken-out section is cut from the model.
+  - A size across a break is the true size. What points at something left out is kept off the sheet and comes back when it shows again; Checks says so.
+  - Not offered: detail, exploded and flat pattern views; a break on a 3D view, over another break or over a place where a size starts; a crop on the view that carries the sizes of the whole part (a size would be missing without a word).
+    A broken-out section goes on a standard or 3D view, not on a detail, section, exploded, flat pattern or single-face view, nor on the one that carries the sizes of the whole part.
+  - The program crops, breaks and cuts open nothing by itself.
+- Checked against later rules: every view says its scale only where it differs (357) stays; sizes always come from the model (319) stays.
+- HB: not a drawing rule; handbuilt-cad has no such views, and none prints unless an engineer makes it.
+- Tests: `tests/test_view_cuts.py`, `tests/test_broken_out.py`.
+- Reopen if: handbuilt-cad gets its own rule for broken, cropped or broken-out views.

@@ -31,6 +31,7 @@ chain lines (ISO 128 phantom) and run straight along the model axes, as the plan
 """
 import hashlib
 import json
+import math
 
 LINE_MODES = ('simple', 'all', 'off')
 DEFAULT_VIEW = 'trimetric'
@@ -449,6 +450,35 @@ def trail_lines(el, geom):
     return out
 
 
+def as_one(lines, near):
+    """Explode lines that lie on top of each other, as one line: their dots would fill each other's gaps and read as a solid line (handbuilt-cad
+    DRAWING-RULES 25b, ADR-351). A line that touches no other one stays as it is. near: how close reads as one, in the view's units."""
+    out, segs = [], []
+    for k, line in enumerate(lines):
+        for a, b in zip(line, line[1:]):
+            run = math.dist(a, b)
+            if run > 1e-9:
+                d = ((b[0] - a[0]) / run, (b[1] - a[1]) / run)
+                d = (-d[0], -d[1]) if d[0] < -1e-9 or abs(d[0]) <= 1e-9 and d[1] < 0 else d
+                along = sorted(p[0] * d[0] + p[1] * d[1] for p in (a, b))
+                segs.append([d, a[1] * d[0] - a[0] * d[1], along[0], along[1], {k}])
+    done = []
+    for seg in segs:
+        d, off, lo, hi, who = seg
+        while True:
+            hit = next((q for q in done if abs(q[0][0] * d[1] - q[0][1] * d[0]) < 0.01 and abs(q[1] - off) < near and q[2] < hi and q[3] > lo), None)
+            if hit is None:
+                break
+            done.remove(hit)
+            d, off, lo, hi, who = hit[0], hit[1], min(lo, hit[2]), max(hi, hit[3]), who | hit[4]
+        done.append([d, off, lo, hi, who])
+    shared = {k for q in done if len(q[4]) > 1 for k in q[4]}
+    for d, off, lo, hi, who in done:
+        if who & shared:
+            out.append([(t * d[0] - off * d[1], t * d[1] + off * d[0]) for t in (lo, hi)])
+    return [line for k, line in enumerate(lines) if k not in shared] + out
+
+
 def view_trails(doc, el, geom):
     """The explode lines to draw on a view: an exploded view's own, or for a detail of one (or a detail of that), the
     part of them inside its boundary. They are the source view's, so they follow its line mode and hand lines at once."""
@@ -520,6 +550,147 @@ def add_hand_line(doc, el, a, b):
     return len(el['sketch']) - 1
 
 
+def _hand_line(el, index):
+    lines = el.get('sketch') or []
+    if not 0 <= int(index) < len(lines):
+        raise ValueError('no hand-drawn explode line %s' % index)
+    return lines[int(index)]
+
+
+def hand_lines_on_sheet(doc, el):
+    """The hand-drawn lines of an exploded view as sheet points, for picking and dragging them; [] while the view has no lines yet."""
+    try:
+        to_view, _geom = _frame(doc, el)
+    except ValueError:
+        return []
+    (u0, v0), (u1, _v) = to_view((0.0, 0.0)), to_view((1.0, 0.0))
+    return [[[round((p[0] - u0) / (u1 - u0), 3), round((p[1] - v0) / (u1 - u0), 3)] for p in sk['pts']] for sk in el.get('sketch') or []]
+
+
+def _meet(p, d, q, e):
+    """Where the line through p along d meets the one through q along e, or None when they run the same way."""
+    cross = d[0] * e[1] - d[1] * e[0]
+    if abs(cross) < 1e-6 * math.hypot(*d) * math.hypot(*e):
+        return None
+    t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / cross
+    return p[0] + t * d[0], p[1] + t * d[1]
+
+
+def _tidied(pts, near):
+    """The points of a line without the pieces shorter than `near`, two pieces that run on as one joined."""
+    out = [pts[0]]
+    for p in pts[1:]:
+        if math.dist(p, out[-1]) >= near:
+            out.append(p)
+    k = 1
+    while k < len(out) - 1:
+        a, b, c = out[k - 1:k + 2]
+        off = abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / max(math.dist(a, c), 1e-9)
+        if off < near:
+            del out[k]
+        else:
+            k += 1
+    return out
+
+
+def move_hand_line(doc, el, index, dx, dy, segment=None, end=None):
+    """Drag a hand-drawn explode line by (dx, dy) sheet mm (ADR-380). segment: only that piece moves and the ones beside it stretch, each along
+    its own model axis. end 0 or -1: that end runs in or out along its piece. Neither: the whole line moves. Every piece keeps its direction, so
+    the line stays along the model axes (ADR-111)."""
+    to_view, _geom = _frame(doc, el)
+    line = _hand_line(el, index)
+    pts = [tuple(map(float, p)) for p in line['pts']]
+    (u0, v0), (u1, v1) = to_view((0.0, 0.0)), to_view((float(dx), float(dy)))
+    by, near = (u1 - u0, v1 - v0), 0.3 * (to_view((1.0, 0.0))[0] - u0)
+    shift = lambda p: (p[0] + by[0], p[1] + by[1])
+    if end is not None:
+        tip, base = (0, 1) if int(end) == 0 else (-1, -2)
+        d = (pts[tip][0] - pts[base][0], pts[tip][1] - pts[base][1])
+        t = 1.0 + (by[0] * d[0] + by[1] * d[1]) / (d[0] ** 2 + d[1] ** 2)
+        if t * math.hypot(*d) < near:
+            raise ValueError('the explode line would be too short; Delete takes it off')
+        pts[tip] = (pts[base][0] + t * d[0], pts[base][1] + t * d[1])
+    elif segment is None or len(pts) == 2:
+        pts = [shift(p) for p in pts]
+    else:
+        k = int(segment)
+        if not 0 <= k < len(pts) - 1:
+            raise ValueError('the explode line has no piece %s' % segment)
+        a, b = pts[k], pts[k + 1]
+        d = (b[0] - a[0], b[1] - a[1])
+        first = _meet(pts[k - 1], (a[0] - pts[k - 1][0], a[1] - pts[k - 1][1]), shift(a), d) if k else None
+        last = _meet(pts[k + 2], (b[0] - pts[k + 2][0], b[1] - pts[k + 2][1]), shift(a), d) if k + 2 < len(pts) else None
+        if first is None and last is None:
+            raise ValueError('this piece cannot move by itself')
+        pts[k] = first or (last[0] - d[0], last[1] - d[1])
+        pts[k + 1] = last or (first[0] + d[0], first[1] + d[1])
+    pts = _tidied(pts, near)
+    if len(pts) < 2:
+        raise ValueError('the explode line would be too short; Delete takes it off')
+    line['pts'] = [[round(p[0], 4), round(p[1], 4)] for p in pts]
+    return line['pts']
+
+
+JOG = 5.0       # sheet mm a new bend stands off its line, and half its width at most
+
+
+def bend_hand_line(doc, el, index, at):
+    """Put a bend in a hand-drawn line at the sheet point `at`, as SOLIDWORKS' jog line: a short piece beside the line, tied to it by two pieces
+    along another model axis. It is then dragged to where it is wanted (ADR-380)."""
+    from .project import basis_of
+    to_view, geom = _frame(doc, el)
+    line = _hand_line(el, index)
+    pts = [tuple(map(float, p)) for p in line['pts']]
+    q, mm = to_view(at), to_view((1.0, 0.0))[0] - to_view((0.0, 0.0))[0]
+
+    def along(k):
+        a, b = pts[k], pts[k + 1]
+        run = math.dist(a, b)
+        d = ((b[0] - a[0]) / run, (b[1] - a[1]) / run)
+        t = min(max((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1], 0.0), run)
+        return math.dist(q, (a[0] + t * d[0], a[1] + t * d[1])), t, run, d
+    k = min(range(len(pts) - 1), key=lambda i: along(i)[0])
+    _off, t, run, d = along(k)
+    half = min(JOG * mm, 0.3 * run)
+    if half < 1.0 * mm:
+        raise ValueError('this piece of the line is too short for a bend')
+    _t, r, u = geom.get('basis') or basis_of(view_name_of(el))
+    axes = [(r[i] / n, u[i] / n) for i in range(3) for n in [math.hypot(r[i], u[i])] if n > 1e-3]
+    side = max(axes, key=lambda e: abs(e[0] * d[1] - e[1] * d[0]))
+    t = min(max(t, half * 1.2), run - half * 1.2)
+    a, b = ((pts[k][0] + s * d[0], pts[k][1] + s * d[1]) for s in (t - half, t + half))
+    out = [(p[0] + side[0] * JOG * mm, p[1] + side[1] * JOG * mm) for p in (a, b)]
+    pts[k + 1:k + 1] = [a, out[0], out[1], b]
+    line['pts'] = [[round(p[0], 4), round(p[1], 4)] for p in pts]
+    return line['pts']
+
+
+def _one_path(lines):
+    """The lines with two that meet at a corner as one line with a bend, so that dragging a piece keeps the corner closed. The planner gives a
+    part that moves two ways a line for each. Lines that run on straight are two parts', and a spot where three meet is no bend."""
+    out = [[tuple(map(float, p)) for p in line] for line in lines]
+    near = lambda p, q: math.dist(p, q) < 1e-3
+
+    def turn(p, a, b):
+        (x0, y0), (x1, y1) = (p[0] - a[0], p[1] - a[1]), (b[0] - p[0], b[1] - p[1])
+        return abs(x0 * y1 - y0 * x1) > 0.01 * math.hypot(x0, y0) * math.hypot(x1, y1)
+
+    def pair():
+        for i, one in enumerate(out):
+            for a in (one, one[::-1]):
+                there = [(j, b) for j, two in enumerate(out) if j != i for b in (two, two[::-1]) if near(a[-1], b[0])]
+                if len(there) == 1 and not near(a[0], a[-1]) and turn(a[-1], a[-2], there[0][1][1]):
+                    return i, there[0][0], a + there[0][1][1:]
+        return None
+    while True:
+        hit = pair()
+        if hit is None:
+            return out
+        i, j, joined = hit
+        out[min(i, j)] = joined
+        del out[max(i, j)]
+
+
 def lines_to_hand(el):
     """Edit the smart lines by hand: copy the lines the view shows now into hand lines and turn the smart lines
     off, so each can be moved or deleted. Returns how many were copied."""
@@ -528,7 +699,7 @@ def lines_to_hand(el):
     if geom is None:
         raise ValueError('%s: draw the exploded view first' % el.get('id'))
     mode = line_mode(el)
-    smart = [] if mode == 'off' else (geom.get('explode_lines') or {}).get(mode) or []
+    smart = _one_path([] if mode == 'off' else (geom.get('explode_lines') or {}).get(mode) or [])
     sketch = el.setdefault('sketch', [])
     for pts in smart:
         sketch.append({'pts': [[round(float(p[0]), 4), round(float(p[1]), 4)] for p in pts]})

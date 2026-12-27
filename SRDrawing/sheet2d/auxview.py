@@ -22,6 +22,7 @@ the scale or the display changes. Plain Python; only `project` needs the model.
 import hashlib
 import math
 
+from . import leads
 from .features import _dot, hole_key, holes_in_view
 
 LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ'     # no I, O, Q: they read as digits
@@ -79,9 +80,8 @@ def directions(features, skip=()):
     out = []
     for d, holes in found:
         up = sum(1 if s['hi'] else -1 for _i, rec in holes if rec['through'] for s in rec['steps']) >= 0
-        told = {h['index'] for h in holes_in_view(features, _any_basis(d)) if h.get('twin')}        # its equal on the near side gives it: BOTH SIDES
         for side in (True, False):
-            mine = {i for i, rec in holes if i not in told and (up if rec['through'] else rec['rims'][1] is not None) == side}
+            mine = {i for i, rec in holes if (up if rec['through'] else rec['rims'][1] is not None) == side}
             if mine:
                 out.append((d if side else tuple(-c for c in d), mine))
     return out
@@ -378,8 +378,8 @@ def rows(view, el):
 
 
 def draw_rows(sh, view, el, mid, s, units, props=None, pick=False):
-    """Draw the hole places of a view with its middle at `mid` on the sheet at scale s, each line from the farthest hole it places
-    (`ordlines`). Returns [(axis, item, text shape)]."""
+    """Draw the hole places of a view with its middle at `mid` on the sheet at scale s, each line to the first hole it places, its
+    number with their count (`ordlines`). Returns [(axis, item, text shape)]."""
     from . import ordlines, ownsize
     from .flatsheet import ORD_H, ORD_OFF, ORD_STEP, spread
     from .font import text_width_mm
@@ -398,11 +398,11 @@ def draw_rows(sh, view, el, mid, s, units, props=None, pick=False):
         at = low[1 - k] - ORD_OFF
         where = [low[k] + i['along'] * s for i in items]
         for item, pos in zip(items, spread(where, ORD_STEP)):
-            text = ' '.join(t for t in reversed(_row_text(item, units, props)) if t)
-            wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
             mine = [h[1 - k] for h in map(turned, el['holes']) if item['value'] > 0 and abs(h[k] - item['at']) < 2 * SAME]
+            text = ordlines.counted(len(mine), ' '.join(t for t in reversed(_row_text(item, units, props)) if t))
+            wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
             ordlines.draw(sh, lambda p, q: on((p - centre[k]) * s, (q - centre[1 - k]) * s), edges, k, item['at'],
-                          max(mine) if mine else min(p[1 - k] for loop in loops for p in loop if abs(p[k] - item['at']) < 2 * SAME),
+                          min(mine) if mine else min(p[1 - k] for loop in loops for p in loop if abs(p[k] - item['at']) < 2 * SAME),
                           (at + 5.0) / s + centre[1 - k], s, bool(mine), [on(pos, at + 1.5), on(pos, at)])
             rot, end = turn + (90 if axis == 'u' else 0), 'right'
             if rot > 90 + 1e-6:
@@ -539,6 +539,7 @@ def _added_sheet(doc, sheet, parent, step, features, job, workers):
     """A sheet of its own for a view that found no room, with a copy of its parent."""
     from .annotate import scale_value
     from .model import sheet_scale
+    from .viewcuts import whole
     from .viewsheet import STD_SCALES, view_geometry
     used = {s.get('id') for s in doc.sheets}
     ident = next(i for i in ['aux'] + ['aux%d' % n for n in range(2, 99)] if i not in used)
@@ -546,12 +547,13 @@ def _added_sheet(doc, sheet, parent, step, features, job, workers):
     at = max(i for i, s in enumerate(doc.sheets) if s is sheet or str(s.get('id')).startswith(('dims', 'aux')))
     doc.sheets.insert(at + 1, made)
     first = scale_value(sheet_scale(doc, sheet)) or 1.0
-    u0, u1, v0, v1 = view_geometry(parent['geom'])['extent']
+    lines = whole(parent['geom'])
+    u0, u1, v0, v1 = view_geometry(lines)['extent']
     for s, label in STD_SCALES:
         w, h = (u1 - u0) * s, (v1 - v0) * s
         if s > first + 1e-9 or w > 200 or h > 150:
             continue
-        el = {'id': '%s_%s' % (ident, str(parent.get('label') or 'view').lower()), 'type': 'view', 'label': parent.get('label'), 'geom': parent['geom'], 'w': round(w, 4), 'h': round(h, 4)}
+        el = {'id': '%s_%s' % (ident, str(parent.get('label') or 'view').lower()), 'type': 'view', 'label': parent.get('label'), 'geom': lines, 'w': round(w, 4), 'h': round(h, 4)}
         el.update({k: parent[k] for k in ('style', 'quality') if k in parent})
         _basis, n, _on = page_basis(job['toward'], _look(doc, parent))
         n = tuple(-c for c in n) if _first_angle(doc) else n
@@ -671,22 +673,28 @@ OFFSETS = {side: sorted((math.hypot(dx, dy) + 10 * (k != side) + 0.3 * abs(dy), 
                         for dy in range(-60, 61, 5)) for side in (1, -1)}
 
 
-def _spot(lines, p, side, full, words, every, under=None):
-    """(cost, place, its box) of the callout of the hole at p: off every shape of `full`, its leader over none of `words` and through no
-    other hole [(middle, radius)] of `every`; or None when nothing costs less than `under`."""
+def _spot(lines, p, rad, side, full, words, every, under=None):
+    """(cost, place, its box) of the callout of the hole of paper radius `rad` at p: off every shape of `full`, its bent leader (`leads`)
+    over none of `words` and through no other hole [(middle, radius)] of `every`; or None when nothing costs less than `under`."""
     from .autodims import _text_box
-    near = [(q[0] - p[0], q[1] - p[1], r) for q, r in every if math.dist(q, p) > 1e-6]
+    near = [(q, r) for q, r in every if math.dist(q, p) > 1e-6]
+    best = None
     for cost, k, dx, dy in OFFSETS[side]:
-        if under is not None and cost >= under:
-            return None
-        spot, run = (p[0] + k * dx, p[1] + dy), math.hypot(dx, dy)
-        e = (k * dx / run, dy / run)
-        if any(-r < x * e[0] + y * e[1] < run + r and abs(y * e[0] - x * e[1]) < r + 1.0 for x, y, r in near):
+        top = min((c for c in (under, best and best[0]) if c is not None), default=None)
+        if top is not None and cost >= top:
+            break
+        spot = (p[0] + k * dx, p[1] + dy)
+        path = leads.bent(p, spot, k, rad)
+        cost += leads.cost(path)
+        if leads.problem(path) or top is not None and cost >= top:
+            continue
+        runs = leads.legs(path)
+        if any(_far(q, a, b) < r + 1.0 for q, r in near for a, b in runs):
             continue
         box = _corners(_text_box(lines, spot[0], spot[1], k > 0), 1.0)
-        if not any(_meet(box, q) for q in full) and not any(_meet([p, spot], q) for q in words):
-            return cost, spot, box
-    return None
+        if not any(_meet(box, q) for q in full) and not any(_meet([a, b], q) for q in words for a, b in runs):
+            best = cost, spot, box
+    return best
 
 
 def _layout(el, dims, shown, lines, s, side, units, props, scale_lines, room=0.0):
@@ -703,7 +711,7 @@ def _layout(el, dims, shown, lines, s, side, units, props, scale_lines, room=0.0
     for i in sorted(range(len(shown)), key=lambda i: -max(h['v'] for h in shown[i][0])):
         best = None
         for h in shown[i][0][:TRY]:
-            got = _spot(lines[i], at(h['u'], h['v']), side, full, words, every, best and best[0])
+            got = _spot(lines[i], at(h['u'], h['v']), (h.get('rmax') or h['r']) * s, side, full, words, every, best and best[0])
             if got:
                 best = (got[0], h) + got[1:]
         if best is None:
@@ -797,10 +805,13 @@ def clear_callouts(doc):
                 lines, others = hole_callout_lines(el, doc.properties), [(q, r) for q, r in every if math.dist(q, p) > 0.05]
                 now = (float(el['x']), float(el['y']))
                 box = _corners(_text_box(lines, now[0], now[1], float(el['ax']) <= now[0]))
-                if not any(_meet(box, q) for q in full) and not any(_meet([p, now], q) for q in words) \
-                        and not any(_far(q, p, now) < r for q, r in others):
+                rad = float(a.get('r') or 0.0) * here['s']
+                path = leads.bent(p, now, 1 if float(el['ax']) <= now[0] else -1, rad)
+                runs = leads.legs(path)
+                if not leads.problem(path) and not any(_meet(box, q) for q in full) and not any(_meet([p1, p2], q) for q in words for p1, p2 in runs) \
+                        and not any(_far(q, p1, p2) < r for q, r in others for p1, p2 in runs):
                     continue
-                got = min((g for g in (_spot(lines, p, side, full, words, others) for side in (1, -1)) if g), default=None, key=lambda g: g[0])
+                got = min((g for g in (_spot(lines, p, rad, side, full, words, others) for side in (1, -1)) if g), default=None, key=lambda g: g[0])
                 if got:
                     el['x'], el['y'] = (round(c, 4) for c in got[1])
                     A._write(el, here, here)

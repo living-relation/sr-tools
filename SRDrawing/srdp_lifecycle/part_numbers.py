@@ -1,6 +1,7 @@
 """Which components get a vault part number, and of which kind (ADR-058, ADR-064).
 
-A component record is a dict: id, name, part_number, description, material, material_soft, is_root, has_children,
+A component record is a dict: id, name, part_number, description, material, material_soft, material_count,
+material_confirmed (ADR-368), is_root, has_children,
 kind_override ('' | PRT | SUB | ASY | CBL | WIR).
 Made or bought is never a choice by hand: the part number alone decides (ADR-232).
 """
@@ -26,8 +27,9 @@ IMPORT_STAMP_RE = re.compile(r'^\d{4}(?:-\d{2}){5}-\d{3}_\d+$')     # one of man
 # off here and flagged by the drawing checks: the vault owns the rev.
 LEGACY_PN = r'[A-Z]{1,5}-\d{2,}[A-Z]?(?!-\d)'          # not the first half of a maker's number, "SDR-120-24" (ADR-291)
 NAME_RE = re.compile(r'^(?P<pn>(?:PRT|SUB|ASY|CBL|WIR)-\d{4,}|' + LEGACY_PN + r')'
-                     r'(?:[ _;-]+(?P<desc>.*?))??(?:[ _;-]+(?i:rev)[ _-]?(?P<rev>[A-Z0-9]{1,3}))?$')
+                     r'(?:[ _;-]+(?P<desc>.*?))??(?:[ _;-]+(?i:rev)[. _-]*(?P<rev>[A-Z0-9]{1,3}(?:\.\d{1,2})?))?$')
 VERSION_RE = re.compile(r'\s+v\d+$')
+REV_RE = re.compile(r'(?<![^\W_])rev[. _-]*(?:[A-Z]{1,2}|\d{1,2})(?:\.\d{1,2})?(?![^\W_])', re.I)     # "Rev B.01": the word and its letter
 # Words an engineer types while a number is still to come: "TBD", "PRT-TBD (vault)", "N/A". They are no number (ADR-291).
 PLACEHOLDER_RE = re.compile(r'(?:^|[^A-Z0-9])TB[DA](?:$|[^A-Z0-9])|^(?:n/?a|none|unknown|x{2,}|[?.\-]+)$', re.I)
 # The shape of a catalogue number: capitals, digits and - . , / + _ with no space, "SGMXJ-08AWA6CA4", "2966171".
@@ -83,6 +85,16 @@ def filled_in(part_number, name):
             or bool(SHAPE_NUMBER_RE.match(value)) or bool(PLACEHOLDER_RE.search(value)))
 
 
+NO_WORDS = {'TBD', 'TBA', 'N/A', 'NA', 'NONE', 'NIL', 'NULL', 'UNKNOWN', 'XXX', 'DESCRIPTION', 'NO DESCRIPTION'}
+
+
+def says_nothing(description, number=''):
+    """True when a description is blank, only signs ("-"), a placeholder such as TBD, or the part number again (handbuilt-cad
+    DRAWING-RULES 102, ADR-351)."""
+    text, number = (' '.join(str(v or '').split()).upper() for v in (description, number))
+    return not re.search(r'[^\W_]', text) or text in NO_WORDS or text == number
+
+
 def parse_name(name):
     """{'pn', 'desc', 'rev'} read from a name like "FH-201_Flange_revA", or None when it does not start with a part
     number. desc and rev are '' when missing. Fusion's " v12" version suffix is ignored."""
@@ -90,7 +102,7 @@ def parse_name(name):
     m = NAME_RE.match(text)
     if not m:
         return None
-    desc = DATE_RE.sub(' ', m.group('desc') or '')
+    desc = REV_RE.sub(' ', DATE_RE.sub(' ', m.group('desc') or ''))
     words = [w for w in re.split(r'[ _;]+', desc) if w and not (REV_WORD_RE.match(w) or REV_LETTER_RE.match(w))]
     desc = ' '.join(words).strip(' -')
     return {'pn': m.group('pn'), 'desc': desc, 'rev': (m.group('rev') or '').upper()}
@@ -267,7 +279,8 @@ def classify(rec):
     name = rec.get('name') or ''
     number = (rec.get('part_number') or '').strip()
     blank = is_blank(number, name) and not rec.get('number_from_name')     # a name that IS the number ("FH-200")
-    source = 'bought' if rec.get('fastener_pn') else ''      # never an item of ours
+    source = 'bought' if rec.get('fastener_pn') or (rec.get('sr_has') or {}).get('level') == 'block' and not is_vault_number(number) else ''
+    # never an item of ours; one that SR Fastener must replace takes no number either (ADR-347)
     if not source:       # no choice by hand: the number decides, so nobody can tick a part bought (ADR-232)
         if not blank and (is_vault_number(number) or rec.get('number_from_name')):
             source = 'made'

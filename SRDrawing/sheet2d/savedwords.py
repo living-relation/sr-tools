@@ -10,7 +10,7 @@ Two kinds are kept: single texts (a size, the material, the tolerance block, the
 or a view's automatic sizes draw by `keep_items`."""
 from .drawingfile import as_saved
 
-DRAWN = ('bolt_circle', 'flat_item', 'part_dims', 'part_tables', 'weld', 'weld_table', 'weld_key')      # drawn as one: kept as one
+DRAWN = ('bolt_circle', 'flat_item', 'part_dims', 'part_tables', 'weld', 'weld_table', 'weld_key', 'gdt')      # drawn as one: kept as one
 
 ORDER = 'parts list order'      # 'bottom to top' (ADR-353); 'down' in a drawing saved under ADR-346; 'up' before that: the list on the title block only
 
@@ -82,6 +82,9 @@ def differences(document, saved):
     just read with its views."""
     if any(el.get('type') == 'bom' for s in document.get('sheets') or [] for el in s.get('elements') or []):
         saved = dict({ORDER: ['up']}, **(saved or {}))
+    from . import leads
+    if leads.used(document.get('sheets')):
+        saved = dict({leads.KEY: ['straight']}, **(saved or {}))
     if not saved:
         return {}
     now = printed(dict(document, words={}))

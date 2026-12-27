@@ -1,0 +1,28 @@
+# STATE (max 30 lines, overwrite only)
+Repo: sr-tools
+Branch: living-relation/project-thread-cy61da
+Last_Verified_SHA: 471bee3e
+Updated: 2026-12-27 -- Claude Code (thread "Copy HB's new view and hole rules")
+
+## Current Goal
+- Objective: handbuilt-cad's drawing template 492dfe5d75de is copied into SR Drawing; then finish list line 5 (explode lines by hand, GD&T symbols, crop, broken and broken-out views), before Daniel's own test.
+- Spec_Ref: docs/DECISIONS.md ADR-351, ADR-355, ADR-357, ADR-359, ADR-360, ADR-362, ADR-365, ADR-367, ADR-370, ADR-377, ADR-378, ADR-364, ADR-379, ADR-361, ADR-369, ADR-372, ADR-373
+
+## Built in pull request 466 and the two after it
+- Scales (357), a dragged parts list (370), threads, faceted edges, labels, words and the gap above the title block (351), engraved text (355), slots (359), holes (360), scans (362), cut list order (365), MATERIAL box (367), location lines that stop at the first feature with a count (377), new tolerance blocks and the kind of a weldment (378), groove angle and root gap on the weld symbol (364), no thread lines on assembly drawings (379), one triangle for a view or list (361), dates and the ECR column (369, 372), bend radii from inside the bend (373), explode lines moved, stretched and bent by hand (380), tolerance frames, datum and surface finish symbols (381), cropped, broken and broken-out views (382).
+- Then the drawing faults of the full run in work Fusion (points L1 to L9 in docs/TEST-VERSION-CHECKS.md): notes added to ADR-295, 357, 358, 359, 370, 379, 380, 381.
+
+## Not built (each waits for handbuilt-cad's merged rule)
+- One slot callout for every part, also with no flat pattern (rest of 359); "not shown" (363); 3D print tolerance rows; callouts off the part with FAR SIDE.
+- Rule 27a, a crossed balloon leader made longer or moved to another view: BACKLOG.md.
+
+## Active Blocker
+- Status: NONE. The date format (369) reaches main only after sparkCAD on the test server knows it (the go-live thread says when).
+
+## Next Single Step
+- [NEXT] Copy handbuilt-cad's next merged rules as they come.
+
+## Pointers
+- Branch_States: none
+- Backlog: BACKLOG.md
+- Latest_ADR: ADR-382, ADR-381, ADR-380

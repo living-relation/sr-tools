@@ -4,7 +4,7 @@ SR BOM makes its table and files from it. Plain Python, no adsk.
 A placement is {'id', 'children': [placements]}, as the model is built; a record is what lifecycle_fusion.component_records
 says about each part.
 """
-from . import flow, hardware, part_numbers, preflight
+from . import flow, hardware, materials, part_numbers, preflight, sr_fasteners
 
 NO_NUMBER, NO_DESCRIPTION = 'NO PART NUMBER', 'NO DESCRIPTION'
 FIELDS = ('part_number', 'description', 'mfr_pn', 'material')
@@ -16,7 +16,7 @@ def cells(rec):
     named = part_numbers.with_name_fields([rec])[0]
     got = part_numbers.bom_cells(named)
     typed = (rec.get('description') or '').strip()
-    if part_numbers.WRITER_TEXT_RE.match(typed):
+    if part_numbers.WRITER_TEXT_RE.match(typed) or part_numbers.says_nothing(typed, rec.get('part_number')):
         typed = ''
     if not typed and not rec.get('fastener_pn') and hardware.read_name(rec.get('name')):
         typed = got['desc']
@@ -152,6 +152,10 @@ def checks(records, twins=()):
     out = ['Part number %s is %s' % (number, text) for number, text, _level in preflight.clashes(part_numbers.with_name_fields(records))]
     out += ['%s has a solid of its own and also holds other parts (%s)' % (r['name'], flow.named(r['holds_parts']))
             for r in flow.mixed(records)]
+    out += sr_fasteners.lines(records) + [n.replace('warning: ', '', 1) for n in sr_fasteners.notes(records)]     # the earliest place an engineer sees them (ADR-347)
+    # ADR-368: the row prints the model's material, so say here when nobody confirmed it or the part's solids have several
+    out += sr_fasteners.remade(records) + [materials.line(r) for r in materials.missing(part_numbers.with_name_fields(records))
+                                           if materials.has(r) or materials.several(r)]
     for ids, off in twins:
         said = []
         for rec in (by_id[i] for i in ids):

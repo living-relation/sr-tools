@@ -4,7 +4,7 @@ import pytest
 from sheet2d import weldment as W
 from sheet2d.annotate import block_text
 from sheet2d.commands import execute
-from sheet2d.model import DrawingDocument, document_warnings, notes_with_auto, resolved_title
+from sheet2d.model import DrawingDocument, document_warnings, notes_with_auto, props_with_process, resolved_title
 
 IN = 25.4
 CUTS = {'UPRIGHT': {'length': 304.8, 'angles': [0.0, 45.0], 'shape': 'square_tube', 'dims': [38.1, 38.1, 3.048]},
@@ -45,10 +45,27 @@ def test_the_cut_list_comes_from_the_model_and_replaces_the_bom_columns():
     assert W.table(_assembly()['properties']) is None
 
 
-def test_the_tolerance_block_follows_the_drawing_units():
-    inch, mm = block_text(_weldment()['properties']), block_text(_weldment('mm')['properties'])
-    assert inch.split('\n')[2:6] == ['  .X    ±.2', '  .XX   ±.08', '  .XXX  ±.039', '  ANGLES ±1°'] and 'INCHES' in inch
-    assert mm.split('\n')[2:5] == ['  X     ±6', '  X.X   ±2.0', '  X.XX  ±1.00'] and 'MILLIMETERS' in mm and '13920' not in inch + mm
+def _said(doc, words):
+    return props_with_process(DrawingDocument.from_dict(execute(doc, 'set_process', {'text': words, 'confirm': True})['document']))
+
+
+def test_the_tolerance_block_follows_the_kind_of_weldment_and_the_drawing_units():
+    inch, mm = block_text(_said(_weldment(), 'LASER CUT, WELDED SHEET METAL')), block_text(_said(_weldment('mm'), 'LARGE WELDMENT'))
+    assert inch.split('\n')[2:6] == ['  .X    ±.1', '  .XX   ±.06', '  .XXX  ±.030', '  ANGLES ±1°'] and 'INCHES' in inch
+    assert mm.split('\n')[2:5] == ['  X     ±5', '  X.X   ±3.2', '  X.XX  ±1.60'] and 'MILLIMETERS' in mm
+
+
+def test_a_weldment_asks_which_kind_it_is():
+    """ADR-378: welded sheet metal and a large weldment have different blocks; a weldment that says neither has none."""
+    from drawing_editor.session import Session
+    ses = Session(_weldment())
+    asked = ses.scene()['process']
+    assert asked['ask'] and [c[0] for c in asked['choices'][:2]] == ['WELDED SHEET METAL', 'LARGE WELDMENT']
+    assert any('which kind' in t for t in ses.scene()['model_checks'])
+    assert 'PROCESS NOT PICKED' in block_text(props_with_process(DrawingDocument.from_dict(ses.doc)))
+    ses.command('set_process', {'processes': ['WELDED SHEET METAL'], 'confirm': True})
+    assert not ses.scene()['process']['ask'] and not any('which kind' in t for t in ses.scene()['model_checks'])
+    assert Session(_assembly()).scene()['process'] is None
 
 
 def test_marking_places_notes_and_key_on_free_paper_and_unmarking_takes_them_back():
@@ -130,7 +147,7 @@ def test_the_checks_tab_lists_what_the_weldment_leaves_open():
     from drawing_editor.session import Session
 
     def said(doc):
-        return [t for t in Session(doc).scene()['model_checks'] if 'weld' in t]
+        return [t for t in Session(doc).scene()['model_checks'] if 'weld' in t and 'which kind' not in t]
     assert said(_weldment()) == ['This weldment has no weld symbol yet']
     assert said(execute(_weldment(), 'place_weld', dict(SYMBOL, size=0.125))['document']) == []
     assert said(_assembly()) == []
@@ -240,8 +257,8 @@ def test_the_weld_table_numbers_the_welds_and_equal_welds_share_a_row():
     doc = execute(doc, 'weldment', {'weld_table': True})['document']
     d = DrawingDocument.from_dict(doc)
     assert W.weld_numbers(d) == {ids[0]: 'W1', ids[1]: 'W1', ids[2]: 'W2'}
-    assert W.weld_rows(d) == [['W1', 'FILLET', 'ARROW SIDE', 'z.125', 'FULL', '3', '-', '-', '-'],
-                              ['W2', 'FILLET', 'BOTH SIDES', 'z.250', '3 x 1 (2)', '1', '-', '-', '-']]
+    assert W.weld_rows(d) == [['W1', 'FILLET', 'ARROW SIDE', 'z.125', 'FULL', '3', '-'],
+                              ['W2', 'FILLET', 'BOTH SIDES', 'z.250', '3 x 1 (2)', '1', '-']]
     assert W.weld_rows(DrawingDocument.from_dict(execute(doc, 'weldment', {'process': '135'})['document']))[0][6] == '135'
     assert W.texts(el, W.props_of(d))[3] == 'W1'                  # the number stands for the process in the tail
     tables = [(s['id'], e) for s in doc['sheets'] for e in s['elements'] if e['type'] == 'weld_table']
@@ -257,18 +274,102 @@ def test_the_weld_table_numbers_the_welds_and_equal_welds_share_a_row():
     assert not [e for s in doc['sheets'] for e in s['elements'] if e['type'] in ('weld', 'weld_table')]
 
 
-def test_a_groove_angle_or_root_gap_prints_in_the_weld_table_and_brings_it():
-    """handbuilt-cad DRAWING-RULES 103 (ADR-223): ANGLE and ROOT GAP are table columns, never on the symbol."""
+def _drawn(doc, wid):
+    """(line segments, texts with their boxes) one weld symbol draws."""
+    from sheet2d.canvas import Sheet
+    from sheet2d.font import text_width_mm
+    d = DrawingDocument.from_dict(doc)
+    el = next(e for s in d.sheets for e in s['elements'] if e['id'] == wid)
+    lines, words = [], []
+
+    class Pen(Sheet):
+        def line(self, a, b, *_a, **_k):
+            lines.append((tuple(a), tuple(b)))
+
+        def pl(self, pts, *_a, **k):
+            pts = [tuple(p) for p in pts] + ([tuple(pts[0])] if k.get('closed') else [])
+            lines.extend(zip(pts, pts[1:]))
+
+        def txt(self, x, y, s, h=2.3, ha='center', **_k):
+            w = text_width_mm(s, h)
+            x0 = x - {'left': 0, 'right': w}.get(ha, w / 2)
+            words.append((s, (x0, y - h / 2, x0 + w, y + h / 2)))
+    W.draw_symbol(Pen(), dict(el, ax=None, ay=None), W.props_of(d))
+    return el, lines, words, W.box(el, W.props_of(d))
+
+
+def _near(line, rect):
+    (x0, y0), (x1, y1) = line
+    return min(max(max(rect[0] - x, x - rect[2], 0), max(rect[1] - y, y - rect[3], 0))
+               for x, y in ((x0 + (x1 - x0) * i / 200, y0 + (y1 - y0) * i / 200) for i in range(201)))
+
+
+@pytest.mark.parametrize('units, gap, printed', [('in', 0.0625, '.063'), ('mm', 2, '2.0')])
+@pytest.mark.parametrize('side', ['arrow', 'other', 'both'])
+@pytest.mark.parametrize('kind', ['square', 'V', 'bevel'])
+@pytest.mark.parametrize('more', [{}, {'flat': True, 'field': True, 'length': 1}])
+def test_groove_angle_and_root_gap_print_on_the_symbol_clear_of_its_lines(units, gap, printed, side, kind, more):
+    """ADR-364, handbuilt-cad DRAWING-RULES 90a: the gap once inside the symbol, the angle beyond its open end on each welded side."""
+    angle = {} if kind == 'square' else {'angle': 60}
+    out = execute(_weldment(units), 'place_weld', dict(SYMBOL, kind=kind, side=side, size=0.25, root_gap=gap, **angle, **more))
+    doc = out['document']
+    assert W.summary(DrawingDocument.from_dict(doc))['weld_table'] is False          # no table comes with it any more
+    el, lines, words, box = _drawn(doc, out['result']['id'])
+    said = [t for t, _r in words]
+    assert said.count(printed) == 1 and said.count('60\u00b0') == (0 if kind == 'square' else 2 if side == 'both' else 1)
+    for text, r in words:
+        up = (r[1] + r[3]) / 2 > el['y']
+        if text == printed:
+            assert up == (side != 'arrow')
+        if text in (printed, '60\u00b0'):
+            assert min(_near(line, r) for line in lines) > 0.38, text
+        assert box[0] <= r[0] and box[1] <= r[1] and r[2] <= box[2] and r[3] <= box[3], text
+        for other, q in words:
+            assert q is r or r[2] <= q[0] or q[2] <= r[0] or r[3] <= q[1] or q[3] <= r[1], (text, other)
+
+
+def test_a_symbol_with_neither_number_is_drawn_as_before_and_two_angles_go_on_their_sides():
     doc = _weldment()
-    kind = next(k for k in W.KINDS if k != 'fillet')
-    doc = execute(doc, 'place_weld', dict(SYMBOL, size=0.125))['document']
-    assert W.summary(DrawingDocument.from_dict(doc))['weld_table'] is False
-    out = execute(doc, 'place_weld', dict(SYMBOL, kind=kind, size=0.25, x=140.0, angle=60, root_gap=0.06))
-    d = DrawingDocument.from_dict(out['document'])
-    assert W.summary(d)['weld_table'] is True                     # the table comes with the first angle or gap
-    rows = W.weld_rows(d)
-    assert rows[0][-2:] == ['-', '-'] and rows[1][-2:] == ['60\u00b0', '.060'] and len(W.WELD_HEADS) == len(W.WELD_COLS) == 9
-    same = execute(out['document'], 'place_weld', dict(SYMBOL, kind=kind, size=0.25, x=160.0, angle=45, root_gap=0.06))
-    assert len(W.weld_rows(DrawingDocument.from_dict(same['document']))) == 3       # another angle: another row
+    out = execute(doc, 'place_weld', dict(SYMBOL, kind='V', side='both', size=0.25))
+    _el, lines, _words, _box = _drawn(out['document'], out['result']['id'])
+    y = SYMBOL['y']
+    assert max(abs(p[1] - y) for ln in lines for p in ln) == pytest.approx(W.SYM)
+    out = execute(doc, 'place_weld', dict(SYMBOL, kind='V', side='both', size=0.25, angle=60, other_angle=90))
+    el, _lines, words, _box = _drawn(out['document'], out['result']['id'])
+    at = {t: (r[1] + r[3]) / 2 for t, r in words}
+    assert at['60\u00b0'] < y < at['90\u00b0']
+    row = W.symbols(*(lambda d: (d, d.sheets[0]))(DrawingDocument.from_dict(out['document'])))[0]
+    assert (row['angle'], row['other_angle']) == (60, 90)
+    one = execute(out['document'], 'move_weld', {'id': el['id'], 'kind': 'fillet'})['document']      # a change of kind takes them off
+    el = next(e for s in one['sheets'] for e in s['elements'] if e['id'] == el['id'])
+    assert not el.get('angle') and not el.get('other_angle')
+
+
+@pytest.mark.parametrize('bad', [{'angle': 60}, {'root_gap': 0.06}, {'kind': 'square', 'angle': 60}, {'kind': 'V', 'angle': 60, 'other_angle': 90},
+                                 {'kind': 'V', 'side': 'both', 'other_angle': 90}, {'kind': 'V', 'angle': 200}])
+def test_a_groove_number_a_weld_cannot_have_is_refused(bad):
     with pytest.raises(ValueError):
-        execute(doc, 'place_weld', dict(SYMBOL, angle=200))
+        execute(_weldment(), 'place_weld', dict(SYMBOL, size=0.125, **bad))
+
+
+def test_the_weld_table_has_no_groove_columns_and_another_angle_is_another_number():
+    doc = _weldment()
+    for x, more in ((90.0, {}), (140.0, {'angle': 60}), (160.0, {'angle': 45}), (180.0, {'angle': 45, 'root_gap': 0.06})):
+        doc = execute(doc, 'place_weld', dict(SYMBOL, kind='V', size=0.25, x=x, **more))['document']
+    d = DrawingDocument.from_dict(execute(doc, 'weldment', {'weld_table': True})['document'])
+    assert [r[0] for r in W.weld_rows(d)] == ['W1', 'W2', 'W3', 'W4'] and {len(r) for r in W.weld_rows(d)} == {7}
+    assert W.WELD_HEADS[-1] == 'PROCESS' and len(W.WELD_HEADS) == len(W.WELD_COLS) == 7
+
+
+def test_a_cut_list_reads_bottom_to_top_and_the_engineer_can_turn_it_around():
+    """Dan 2026-12-26: "Bottom to top, can be flipped", on that drawing only; a parts list never flips (ADR-365)."""
+    from sheet2d.model import layout_bom
+    up = lambda doc: [s['up'] for s in layout_bom(DrawingDocument.from_dict(doc))['segments']]
+    doc = _weldment()
+    assert up(doc) == [True] and not W.summary(DrawingDocument.from_dict(doc))['cut_list_down']
+    down = execute(doc, 'weldment', {'cut_list_down': True})['document']
+    assert up(down) == [False] and W.summary(DrawingDocument.from_dict(down))['cut_list_down']
+    assert down['bom'] == doc['bom']
+    assert up(execute(down, 'weldment', {'cut_list_down': False})['document']) == [True]
+    with pytest.raises(ValueError):
+        execute(_assembly(), 'weldment', {'cut_list_down': True})

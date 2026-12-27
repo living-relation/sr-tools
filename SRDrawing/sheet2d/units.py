@@ -68,8 +68,8 @@ class Shown(str):
     _index = None
 
     def typed_places(self, value_mm, kind=None, where=None):
-        """(fewest, most) decimals the engineer typed this size with in Fusion, or None. kind: 'dia', 'depth', 'rad', 'cham', 'width' (a
-        slot's) or None for a distance. where: which feature it is (`at_hole`, `in_view`, `along`); a size typed on another feature does not count
+        """(fewest, most) decimals the engineer typed this size with in Fusion, or None. kind: 'dia', 'depth', 'rad', 'cham' or
+        None for a distance. where: which feature it is (`at_hole`, `in_view`, `along`); a size typed on another feature does not count
         (`typed_for`). A size typed in the other unit keeps its row of the block."""
         if not self.typed:
             return None
@@ -118,12 +118,11 @@ KINDS = {'diameter': 'dia', 'depth': 'depth', 'radius': 'rad', 'chamfer': 'cham'
 def typed_for(rows, kind, where):
     """Of the typed sizes equal to one on the drawing, the ones that are that very size: typed on the same feature. A distance counts
     in no other way: Fusion has many of one size, and most are sums nobody typed. A diameter, a depth, a radius or a chamfer Fusion
-    gives no place for goes by the others of its kind and size, when each of those was typed. A slot's 'width' is
-    typed as a distance or as the diameter of its round end."""
+    gives no place for goes by the others of its kind and size, when each of those was typed."""
     kind = kind or ''
-    meant = {'depth': ('depth', ''), 'width': ('', 'dia')}.get(kind, (kind,))
+    meant = ('depth', '') if kind == 'depth' else (kind,)
     sure = [r for r in rows if where and r[4:] and r[3] in meant and where(r[4])]
-    if sure or kind in ('', 'width'):
+    if sure or not kind:
         return [r for r in sure if r[2] is not None]
     same = [r for r in rows if r[3] == kind]
     return [] if any(r[2] is None for r in same) else same
@@ -274,6 +273,11 @@ def worked(units):
     if not getattr(units, 'own', False):
         return units
     return _shown(units, places=units.places, mm_places=units.mm_places, own=units.own, exact=False)
+
+
+def whole(units, places):
+    """`units` for one size known to print with that many places (`typed_places`)."""
+    return _shown(units, places=places, mm_places=places, own=units.own, exact=False)
 
 
 def degree_places(degrees, close=1e-3):

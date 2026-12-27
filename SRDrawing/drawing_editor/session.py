@@ -13,10 +13,11 @@ import tempfile
 from sheet2d.commands import execute
 from sheet2d.drawingfile import numbered_path
 from sheet2d import family, stampmap
-from sheet2d.model import DrawingDocument, layout_bom, resolved_title
+from sheet2d.model import DrawingDocument, is_assembly, layout_bom, resolved_title
 from sheet2d.partdims import next_issue
 from sheet2d.formats import template_for
 from sheet2d.scene import build_scene
+from sheet2d.threads import turned_on
 from sheet2d.viewsheet import project_display, scale_label, register_view_geometry, view_geometry
 
 from . import agent, arrange, bom_change, docio, explode_panel, exports, first_explode, fusion_link, grown, links, palette_panel, vaultwindow, view_jobs
@@ -25,8 +26,6 @@ from .freeplace import free_centre
 UNDO_DEPTH = 50
 # A view made with no frame yet (a new projected view) is projected for this frame size, sheet mm.
 NEW_VIEW_FRAME = {'w': 120.0, 'h': 90.0}
-# A new split BOM piece hangs under the rev table, right of the top view.
-SPLIT_AT = {'anchor': 'free', 'x1': 412.0, 'ytop': 245.0, 'max_height': 60.0}
 # Accepted detail views: just above the section view, then to its left.
 DETAIL_SLOTS = ((312.0, 176.0, 78.0, 32.0), (220.0, 176.0, 78.0, 32.0))
 MODEL_CHANGED = 'the model changed since this drawing was brought up to date: click Rebuild'
@@ -41,7 +40,7 @@ FROM_FUSION = 'open the design in Fusion, then click Rebuild'
 ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'delete_balloon', 'accept_suggestion',
                 'reset_bom_mfr', 'check_bom_row',
                 'dismiss_suggestion', 'set_view_options',
-                'add_explode_line', 'delete_explode_line', 'explode_lines_to_hand',
+                'add_explode_line', 'delete_explode_line', 'explode_lines_to_hand', 'move_explode_line', 'bend_explode_line',
                 # Smart dimensions tied to the model (ADR-135, Daniel X6a 2026-12-12)
                 'smart_dimension', 'move_annotation', 'set_dimension_units', 'delete_dimension',
                 'delete_hole_callout', 'place_center_mark', 'delete_center_mark',
@@ -52,6 +51,8 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
                 'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
                 'weldment', 'place_weld', 'move_weld', 'delete_weld',   # ADR-161
+                'place_gdt', 'move_gdt', 'delete_gdt',   # tolerance frames, datums, surface finish (ADR-381)
+                'crop_view', 'uncrop_view', 'break_view', 'unbreak_view',   # ADR-382
                 'set_dimension_tol',   # ADR-146
                 'set_dimension_text',   # ADR-190
                 'set_arc_condition',     # ADR-137
@@ -61,7 +62,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
 # What the page and the chat may say in the commands that also take facts about the model. The editor gives those facts
 # itself, from the model it has (ADR-319).
 SAID = {'sheet_metal': ('key', 'value', 'notes', 'note', 'text'),
-        'weldment': ('on', 'weld_table', 'notes', 'note', 'text', 'process', 'quality'),
+        'weldment': ('on', 'weld_table', 'cut_list_down', 'notes', 'note', 'text', 'process', 'quality'),
         'part_dimensions': ('id', 'axis', 'at', 'name', 'hidden', 'added')}
 # Commands that read the drawing and change nothing: no undo step.
 READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks')
@@ -71,6 +72,7 @@ LOOKS = READ_ONLY + ('bom_offer', 'set_sheet', 'select_view', 'select_bom_row', 
 NOTHING_NEW = 'Nothing changed in the model.'
 NOT_SHOWN = 'The model changed, but nothing that this drawing shows.'
 TITLE_WORDS = {'pn': 'part number', 'title': 'description', 'material': 'material'}      # the title block's, from the model
+BY_ROWS = 'The exploded views move each row of the parts list in one piece.'
 NEW_WORDS = 'The words are the ones this SR Tools version writes.'
 SKETCH_NEW = 'The "Cut file" sketch changed.'       # the shape did not (ADR-319)
 AGENT_READS = ('agent_query', 'agent_render', 'agent_check')   # answers only: no new sheet picture (ADR-144)
@@ -347,7 +349,7 @@ class Session(object):
     def catch_up(self):
         """Rebuild without a new read from Fusion: what the last read still has to bring in. Returns what was done, or ''."""
         if self.step is None or not (self.model_changed() or self.model_unknown() or self.left_behind() or self.views_old()
-                                     or self.outside() and self._heals()):
+                                     or self.outside() and self._heals() or self.explode.due(self.doc)):
             return ''
         before, made_from = copy.deepcopy(self.doc), copy.deepcopy(self._made_from())
         self._follow_model()
@@ -376,6 +378,13 @@ class Session(object):
                 raise
         else:
             self.join = False
+            self.explode.redo = True
+            if self.explode.due(self.doc):          # nothing else is new: only the exploded views go by the rows (ADR-348)
+                if self.rebuild_from is not before:
+                    self.rebuild_from = None                # a step of its own
+                if self.explode.planned():
+                    self._replan_exploded()
+                return ' '.join(said + [BY_ROWS])
             said = [NOTHING_NEW] + said if said in ([], [NEW_WORDS]) else said      # not when views are drawn again: new sizes may follow
         return ' '.join(said)
 
@@ -389,7 +398,7 @@ class Session(object):
         self.undo_stack.append(doc)
         self.geom_undo.append(lines or None)
         self.from_undo.append(made_from)
-        self.redo_stack = []
+        self.redo_stack, self.explode.held = [], False
         if not self.in_batch:      # an agent batch (ADR-144) trims once, after it becomes one step
             self.trim_undo()
 
@@ -503,11 +512,11 @@ class Session(object):
         if studs is not None and as_saved(props.get('studs')) != as_saved(studs):      # no view shows them (ADR-319)
             props['studs'] = studs
             self.dirty = True
-        text = read.get('letters')
-        if text is not None and as_saved(props.get('letters') or []) != as_saved(text):      # which faces are letters (ADR-341)
-            props['letters'] = text
-            self.source.pop('model_sha256', None)
-            self.dirty = True
+        for key in ('letters', 'texts'):        # which faces are letters, and what they say (ADR-341, ADR-355)
+            if read.get(key) is not None and as_saved(props.get(key) or []) != as_saved(read[key]):
+                props[key] = read[key]
+                self.source.pop('model_sha256', None)
+                self.dirty = True
         from srdp_lifecycle.shopfiles import own_sketch
         cut = own_sketch((self.read_work or {}).get('shop'))
         if cut is not None and cut != (props.get('cut_sketch') or ''):     # not in the STEP either (ADR-319)
@@ -641,6 +650,7 @@ class Session(object):
         """Make each view's lines match its display (ADR-074). Without the model a view whose
         lines have to change raises ValueError naming the view. Returns the ids redone."""
         from sheet2d.engines import display_of, small_part_pct
+        from sheet2d.brokenout import right as cut_right
         from sheet2d.viewsheet import geometry_pct
         pct = small_part_pct(self._small_pct(doc))
         done = []
@@ -654,11 +664,11 @@ class Session(object):
                     continue  # a section is made from its cut, an exploded view from its plan (_sync_sections)
                 want = display_of(el)
                 have = display_of(geom)
-                if want == have and geometry_pct(geom) == pct:
+                if want == have and geometry_pct(geom) == pct and cut_right(geom, el):
                     continue
                 if self.step is not None:
                     self.views.display(el, geom.get('name'), pct)
-                elif want == have:
+                elif want == have and cut_right(geom, el):
                     raise ValueError('%s: a new small-part cutoff needs new lines from the model. Open the design '
                                      'in Fusion, then click Rebuild.'
                                      % (el.get('label') or el['id']))
@@ -818,7 +828,7 @@ class Session(object):
         w, h = round(float(el['w']) * k, 4), round(float(el['h']) * k, 4)
         out = execute(doc, 'add_detail_view', {'id': el['id'], 'scale': a['scale'], 'scale_mode': 'custom', 'w': w, 'h': h,
                                                'x': round(cx - w / 2.0, 4), 'y': round(cy - h / 2.0, 4)})
-        doc = out['document']
+        doc = grown.scaled_by_hand(out['document'], a['scale'], vid=el['id'])
         self._sync_sections(doc)
         return doc, {'id': el['id'], 'scale': a['scale']}
 
@@ -857,6 +867,9 @@ class Session(object):
         links._resize(doc, sheet, el)
         el['x'] = round(cx - float(el['w']) / 2.0, 4)
         el['y'] = round(cy - float(el['h']) / 2.0, 4)
+        if parent.get('breaks'):
+            from sheet2d.viewcuts import inherit
+            doc = links._together(doc, lambda d: inherit(d, el['id']))
         return doc, {'id': el['id'], 'letter': letter, 'label': el.get('label')}
 
     def _set_section(self, doc, a):
@@ -920,7 +933,11 @@ class Session(object):
 
     def _scaled(self, doc, result, scale, **what):
         """The engineer gave the sheet or one view a scale: a Rebuild leaves it (grown.fit_again), unless it follows the sheet again."""
-        return self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
+        doc, result = self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
+        doc = _reanchored(doc)              # the balloons on their view's new lines first
+        for vid in links.rescaled(self.doc, doc):       # the program's balloons keep their lines bent and apart (ADR-357)
+            doc = grown.with_room(doc, vid, [b['id'] for b in grown._balloons(doc, vid)])
+        return doc, result
 
     def _rescaled(self, doc, result):
         """After a scale change: details are drawn again at their new scale (ADR-165)."""
@@ -951,13 +968,23 @@ class Session(object):
         return links.project_view(doc, vid, side, lambda name, key=None: self.make_geometry(
             name, key, dict(NEW_VIEW_FRAME, **look)))
 
+    def _broken_out(self, name, a):
+        """A broken-out section drawn, changed or taken off (ADR-382): the view is cut again from the model."""
+        if self.step is None:
+            raise ValueError('a broken-out section is cut from the model: open the design in Fusion, then click Rebuild')
+        return self._redrawn(name, a)
+
     def _set_view_display(self, a):
         """One view's display mode and quality, and with it the views that follow it (ADR-209); their lines are
-        made again to match. Undo puts the old lines back."""
+        made again to match."""
+        return self._redrawn('set_view_style', a)
+
+    def _redrawn(self, name, a):
+        """An edit whose views ('redraw') need new lines from the model. Undo puts the old lines back."""
         kept = {}
 
         def change(doc):
-            out = execute(doc, 'set_view_style', a)
+            out = execute(doc, name, a)
             doc = out['document']
             due = out['result']['redraw']
             if due:
@@ -1057,6 +1084,9 @@ class Session(object):
             self._ask_rev(client, flow.released_model(self.work, client))
         except vault_client.VaultError as e:
             return '', 'No new rev: %s. Click New rev again.' % e, []
+        other = self._made_another_way()
+        if other:
+            return '', 'No new rev: %s.' % other, []
         need = self._rev_need()
         if need is None:
             return '', '', []
@@ -1144,6 +1174,25 @@ class Session(object):
                 'letter': rev['drawingLetter'] if theirs else
                 ((rev or {}).get('nextLetter') or next_letter(base_letter(last))) if needed else base_letter(last)}
 
+    def _made_another_way(self):
+        """Why this can't be a rev of the released part, or '': how a part is made sets its files for good, so one made another way is
+        another part (ADR-335). sparkCAD holds that rule and refuses the save; said here before a rev is drawn for nothing."""
+        from sheet2d.model import process_text
+        from srdp_lifecycle import flow, shopfiles
+        there = self.released
+        if self._kind() != 'PRT' or not there or there['drawing'] is None or there['number'] != flow.item_number(self.work):
+            return ''
+        ways = []
+        for doc in (there['drawing'], DrawingDocument.from_dict(self.doc)):
+            text, metal = process_text(doc)[0], bool((doc.properties or {}).get('sheet_metal'))
+            if not (text or metal):
+                return ''           # nobody said it on one of the two
+            ways.append(shopfiles.needs_cut_file(text or '', metal))
+        if ways[0] == ways[1]:
+            return ''
+        return 'Rev %s was made %s and this one is made %s, so it is another part: give it its own part number' % (
+            (there['rev'],) + tuple('from a cut file' if cut else 'without a cut file' for cut in ways))
+
     def _look_at_rev(self):
         """Ask sparkCAD after a Rebuild, so Checks says at once that the change needs a new rev letter."""
         from srdp_lifecycle import flow, vault_client
@@ -1162,6 +1211,9 @@ class Session(object):
     def rev_problem(self):
         """One line when the revision table does not end with the letter this change is, or '' (ADR-318, ADR-319)."""
         from sheet2d.revmarks import open_letter
+        other = self._made_another_way()
+        if other:
+            return other
         need, newest = self._rev_need(), self._newest_letter()
         if need is None or newest in ('', need['letter']):
             return ''
@@ -1343,7 +1395,12 @@ class Session(object):
             self.selected_view = made['id']
             return made
         if name == 'replan_exploded':
+            if self.redo_stack and not self.explode.redo:       # an undone Rebuild stays undone; Redo takes the plan
+                self.explode.held = True
+                return {'updated': [], 'missing': [], 'gone': {}}
             return self._replan_exploded()
+        if name == 'explode_relines':
+            return self._explode_relines(a)
         if name == 'explode_editor_data':
             # The 3D explode window (ADR-129) opens on one exploded view or a saved explode state: read-only.
             return self.explode.editor_data(self.doc, a.get('id'), a.get('state'))
@@ -1412,6 +1469,8 @@ class Session(object):
             if el.get('kind') not in ('detail', 'section'):
                 raise ValueError('Show real threads is for detail and section views')
             return self._edit(lambda d: self._real_threads(d, a['id'], bool(a.get('on'))))
+        if name == 'set_cosmetic_threads':
+            return self._edit(lambda d: links.set_cosmetic_threads(d, a['id'], a.get('on')))
         if name == 'set_view_options' and 'small_part_pct' in a:
             return self._set_view_options(a)
         if name == 'new_rev_info':
@@ -1458,6 +1517,8 @@ class Session(object):
                 self._sync_sections(fitted)
                 return self._rescaled(fitted, out['result'])
             return self._edit(change)
+        if name in ('broken_out', 'remove_broken_out'):
+            return self._broken_out(name, a)
         if name in ENGINE_EDITS:
             return self._engine(name, self._engine_args(name, a))
         if name in READ_ONLY:
@@ -1473,7 +1534,8 @@ class Session(object):
                 return bom_change.offer(self.doc, self.new_list)
             def swap(doc):
                 doc, said = bom_change.take(doc, self.new_list, self.step, self._bubble_spot)
-                return self.explode.by_list(doc), said
+                self.explode.redo = True        # the exploded views go by the new rows
+                return doc, said
             got = self._edit(swap)
             if not self.explode.planned():
                 self.rebuild_from = self.undo_stack[-1]     # the exploded view follows in a moment, in this same step
@@ -1512,6 +1574,7 @@ class Session(object):
             lines = self.geom_undo.pop() or {}
             self.redo_stack.append((self.doc, {k: view_geometry(k) for k in lines} or None, self._made_from()))
             self._go_to(self.undo_stack.pop(), lines, self.from_undo.pop())
+            self.explode.held, self.explode.redo = self.explode.held or self.explode.redo, False    # a plan on its way is for what was undone
             return {'undone': True}
         if name == 'redo':
             if not self.redo_stack:
@@ -1521,6 +1584,10 @@ class Session(object):
             self.geom_undo.append({k: view_geometry(k) for k in lines or {}} or None)
             self.from_undo.append(self._made_from())
             self._go_to(doc, lines, made_from)
+            if self.explode.held and not self.redo_stack:
+                self.explode.held, self.explode.redo = False, True
+                if self.explode.planned():
+                    self._replan_exploded()
             return {'redone': True}
         if name == 'save':
             return self._save(a.get('path') or self.path)
@@ -1749,7 +1816,7 @@ class Session(object):
             raise ValueError('this drawing was not made by SR Drawing from a Fusion design, so it has no model '
                              'to send to the vault; open the design in Fusion, then click Rebuild')
         from .sheetchecks import blank_views, on_blocks, overlap_stops, vault_stops
-        stops = vault_stops(DrawingDocument.from_dict(self.doc))
+        stops = vault_stops(DrawingDocument.from_dict(self.doc)) + self.explode.stops(self.doc)
         if stops:       # Daniel 2026-12-23: no part goes to the vault without a number (ADR-227)
             raise ValueError('Not saved to the vault: %s.' % '; '.join(stops))
         client = self._save_client(a)
@@ -1806,6 +1873,9 @@ class Session(object):
                 self._ask_rev(client, was)
             except vault_client.VaultError as e:
                 raise ValueError('Not saved to the vault: %s. Save again.' % e)
+            other = self._made_another_way()
+            if other:
+                raise ValueError('Not saved to the vault: %s.' % other)
             need = self._rev_need()
             if need and need['ask'] and self._newest_letter() == need['last'].partition('.')[0]:
                 return {'vault': {'uploaded': False, 'ask_words': need['ask'],
@@ -2095,26 +2165,32 @@ class Session(object):
 
     def _process(self):
         """How the part is made, a drawing note (ADR-166): its text now, and what the model suggests while there is none.
-        None for an assembly and a weldment. A sheet metal part answers how it is cut on its own, so here it only adds
+        None for an assembly. A weldment is asked which kind it is (ADR-378). A sheet metal part answers how it is cut on its own, so here it only adds
         what else is done to it, such as milling after the bends (ADR-314)."""
         props = self.doc.get('properties') or {}
         part = self._kind() == 'PRT' if self.work else not self.doc.get('bom')
-        if not part or props.get('weldment'):
+        from sheet2d.weldment import data_of
+        welded = data_of(props) is not None
+        if not part and not welded:
             return None
         from sheet2d.model import process_steps, process_text
-        from sheet2d.processes import kind, split
+        from sheet2d.processes import keys, kind, split
         from srdp_lifecycle import processnote
-        from sheet2d.model import process_open
-        text, own = process_text(DrawingDocument.from_dict(self.doc))
+        from sheet2d.model import process_open, props_with_process
+        drawing = DrawingDocument.from_dict(self.doc)
+        text, own = process_text(drawing)
         # a part's first drawing asks how it is made until the engineer says so (ADR-221)
-        ask = {'ask': process_open(props), 'choices': [list(c) for c in processnote.CHOICES],
-               'steps': process_steps(DrawingDocument.from_dict(self.doc))}
+        ask = {'ask': process_open(props_with_process(drawing)), 'choices': [list(c) for c in processnote.CHOICES],
+               'steps': process_steps(drawing)}
         if props.get('sheet_metal'):
             ask['also'] = True
             ask['choices'] = [c for c in ask['choices'] if kind(c[0]) == 'machined']
+        if welded or kind(text) == 'welded':
+            ask['choices'] = [list(c) for c in processnote.WELD_CHOICES] + ask['choices']
+            ask['steps'] = [s for s in ask['steps'] if keys(s) != ['weldment']]      # the kind takes the place of plain "welded"
         if text:
             return dict({'text': text, 'own': own, 'suggested': '', 'why': ''}, **ask)
-        if props.get('sheet_metal'):
+        if props.get('sheet_metal') or welded:
             return dict({'text': '', 'own': False, 'suggested': '', 'why': ''}, **ask)
         box = self._features.get(self.step)          # read in the background; never waited for here
         found = processnote.suggest(self._model_record(), ((box and box['value']) or {}).get('flat')) or {}
@@ -2130,11 +2206,12 @@ class Session(object):
         from srdp_lifecycle import flow, package, part_numbers, processnote
         ptype, types, process = self._part_type(), self._part_types(), self._process()
         printed = bool(process and kind(process['text'] or process['suggested']) == 'printed')
-        from .sheetchecks import listed_parts, overlap_stops, vault_stops
+        from .sheetchecks import fastener_rows, listed_parts, overlap_stops, vault_stops
         doc = DrawingDocument.from_dict(self.doc)
-        model = flow.vault_blockers(self.work)
+        own = vaultwindow.own_material_line(self) if getattr(self, '_confirm', None) else ''      # confirmed in the window itself (ADR-368)
+        model = [line for line in flow.vault_blockers(self.work) if line != own]
         return {'confirm': getattr(self, '_confirm', None),
-                'blocked': model + [t for t in [getattr(self, '_twin', '')] if t] + vault_stops(doc) + overlap_stops(over),      # shown when the window opens, not after pressing
+                'blocked': model + [t for t in [getattr(self, '_twin', '')] if t] + vault_stops(doc, fastener_rows(self.work.get('records'))[0]) + self.explode.stops(self.doc) + overlap_stops(over),      # shown when the window opens, not after pressing
                 'fix_in_fusion': bool(model),       # the rest is put right on the drawing
                 'rename': flow.fix_note(self.work),
                 'material_warning': processnote.material_warning(self._model_record(), printed),
@@ -2270,16 +2347,19 @@ class Session(object):
         """What a part's own sheets leave open, for the Checks tab (ADR-160, ADR-221): holes with no callout, the process
         question, everything the sheet metal checks (ADR-269) and the weldment checks say (ADR-161). They only tell: a save is
         stopped elsewhere. A colon would read as a part's name in the Checks list. A face with no size is in sheet_checks, with the view a click selects (ADR-234)."""
-        from sheet2d.model import PROCESS_OPEN, process_open
+        from sheet2d.model import process_problem
         from sheet2d.partdims import warnings as part_warnings
         from sheet2d.sheetmetal import warnings as metal_warnings
+        from sheet2d.gdt import warnings as gdt_warnings
+        from sheet2d.brokenout import warnings as out_warnings
+        from sheet2d.viewcuts import warnings as cut_warnings
         from sheet2d.weldment import warnings as weld_warnings
         drawing = DrawingDocument.from_dict(self.doc)
         from sheet2d.modelrule import outside_threads
         from srdp_lifecycle.shopfiles import blockers
         shop = [t + '. Save to vault waits for it' for t in blockers(self._shop())] if not self.view_only() else []
-        said = (([PROCESS_OPEN] if process_open(drawing.properties) else shop) + metal_warnings(drawing.properties, drawing) +
-                weld_warnings(drawing) + part_warnings(drawing, faces=False) +
+        said = (([process_problem(drawing)] if process_problem(drawing) else shop) + metal_warnings(drawing.properties, drawing) +
+                weld_warnings(drawing) + gdt_warnings(drawing) + cut_warnings(drawing) + out_warnings(drawing) + part_warnings(drawing, faces=False) +
                 outside_threads(drawing))
         said += [t for t in [self.rev_problem()] if t]
         return [t[:1].upper() + t[1:].replace(': ', '; ') for t in said]
@@ -2289,6 +2369,9 @@ class Session(object):
         One undo step, the old lines included."""
         if self.step is None:
             raise ValueError('open the drawing with its model to update the views')
+        if not self.doc.get('bom'):
+            from vieweng.scanbody import refuse
+            refuse(self.step)               # the model became a scan or a mesh (ADR-362)
         if self.views.on():
             self.views.update()
             return {'started': True}
@@ -2355,6 +2438,7 @@ class Session(object):
         self.join, self.rebuild_from = False, self.undo_stack[-1]
         self.rescaled = links.rescaled(self.rebuild_from, self.doc)
         self._drawn_from_model(result)
+        self.explode.redo = True
         if self.explode.planned() and not self.in_batch:        # Rebuild after an undo: the page has planned this model already
             self._replan_exploded()
 
@@ -2378,6 +2462,18 @@ class Session(object):
             agent.one_step(self, len(self.undo_stack) - 2)
         return result
 
+    def _explode_relines(self, a):
+        """The smart lines of a view that kept the engineer's steps in a new plan, worked out by the page a moment later. They
+        belong to the step that planned it again: no step to undo of their own, or each Undo would bring them back."""
+        doc = copy.deepcopy(self.doc)
+        self.old_lines = {}
+        if not self.explode.take_lines(doc, a):
+            return {'taken': False}         # undone, changed or deleted meanwhile
+        self.doc, self.dirty = _reanchored(doc), True
+        if self.undo_stack and self.old_lines:
+            self.geom_undo[-1] = dict(self.old_lines, **(self.geom_undo[-1] or {}))
+        return {'taken': True}
+
     def _drawn_from_model(self, result):
         from sheet2d.drawingfile import model_fingerprint
         still = {'outside': True} if self.outside() and not self._heals() else {}       # its title, BOM and threads are not read again
@@ -2396,18 +2492,17 @@ class Session(object):
                 a['features'] = self.model_features(wait=(name == 'smart_dimension'))
         if name == 'weldment' and a.get('on') and self.step is not None:
             a = dict(a, step=self.step)
-        if name in ('place_text_note', 'place_rev_mark', 'place_weld', 'add_note', 'place_note_flag') and not a.get('sheet'):
+        if name in ('place_text_note', 'place_rev_mark', 'place_weld', 'place_gdt', 'add_note', 'place_note_flag') and not a.get('sheet'):
             a = dict(a, sheet=self.sheet_id)
-        if name == 'move_bom' and not a.get('max_height'):
-            layout = layout_bom(DrawingDocument.from_dict(self.doc))
-            seg = next((s for s in layout['segments'] if s.get('id') == a.get('id')), None)
-            if seg is not None and float(seg['ytop']) - float(seg['bottom']) > 0:
-                a['max_height'] = round(float(seg['ytop']) - float(seg['bottom']), 3)
+        if name == 'move_bom' and not a.get('max_height') and a.get('ybase') is None:
+            from sheet2d.bomplace import dropped
+            a = dropped(self.doc, a)         # a drag: lines up near the border and the title block, grows with new rows (ADR-370)
         elif name == 'split_table':
-            for key, value in SPLIT_AT.items():
-                a.setdefault(key, value)
             if 'row' not in a and self.selected_row:
                 a['row'] = self.selected_row
+            if 'x1' not in a:
+                from sheet2d.bomplace import split_off
+                a = split_off(self.doc, a)
         elif name == 'accept_suggestion':
             n = sum(1 for s in self.doc['sheets'] for el in s.get('elements') or []
                     if el.get('type') == 'view' and el.get('kind') == 'detail')
@@ -2426,8 +2521,11 @@ class Session(object):
         scene = build_scene(self.doc, self.sheet_id, self.selected_row, look=lambda doc, drawn: printed.extend(on_blocks(doc, drawn)))
         sheet = next(s for s in self.doc['sheets'] if s['id'] == self.sheet_id)
         from sheet2d.engines import QUALITIES, VIEW_STYLES, display_of, mode_label
+        from sheet2d.exploded import hand_lines_on_sheet
         frames = []
         projection = links.projection(self.doc)
+        model = DrawingDocument.from_dict(self.doc)
+        assembly = is_assembly(model)
         for el in links.views(sheet):
             style, quality = display_of(el)
             frames.append({
@@ -2437,8 +2535,10 @@ class Session(object):
                 'sides': links.projectable_sides(el, projection),
                 'style': style, 'quality': quality,
                 'real_threads': bool(el.get('real_threads')),
+                'cosmetic_threads': turned_on(model, el) if assembly else None,      # a part always shows them (ADR-379)
                 'explode_lines': el.get('explode_lines') or 'simple' if el.get('kind') == 'exploded' else None,
                 'hand_lines': len(el.get('sketch') or []),
+                'hand_pts': hand_lines_on_sheet(model, el) if el.get('sketch') else [],
                 'direction': el.get('view') if el.get('kind') == 'exploded' else None,
                 'section': _section_info(el) if el.get('kind') == 'section' else None,
                 'detail': {'letter': el.get('letter') or '', 'scale': scale_label(links._shown_scale(self.doc, sheet, el))}
@@ -2520,7 +2620,9 @@ def _section_info(el):
 def _reanchored(doc):
     """The drawing with every annotation tied to a view put where its view now shows it (ADR-135)."""
     from sheet2d.anchors import reanchor
+    from sheet2d.viewcuts import settle
     drawing = DrawingDocument.from_dict(doc)
+    settle(drawing)
     reanchor(drawing)
     return drawing.to_dict()
 

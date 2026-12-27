@@ -14,13 +14,15 @@ only in the file name leaves the Description property blank, and that stops Save
 """
 import re
 
-from . import hardware
-from .materials import missing
+from . import hardware, sr_fasteners
+from .materials import lacks, missing, says_another, where
 from .part_numbers import (PLACEHOLDER_RE, REV_WORD_RE, VERSION_RE, bom_cells, classify, default_kind, is_shop_hardware, named_hardware,
-                           is_vault_number, parse_name, reads_as_catalogue, revision_words)
+                           is_vault_number, parse_name, reads_as_catalogue, revision_words, says_nothing)
 
 BLOCK = 'block'
 WARN = 'warn'
+OLDER_LINK = ('this design holds an older version of this part, and the drawing shows that one. To take the newest: right-click '
+              'it in Fusion\'s browser, Get Latest, then Rebuild')
 NO_NUMBER = ('no part number', 'no maker number', 'no customer number')
 
 
@@ -28,11 +30,11 @@ NO_DESCRIPTION = 'no description'
 
 
 def no_description(rec):
-    """True when Fusion's Description property is blank, whatever the file name says (ADR-296). Hardware whose name is its
-    type, size and material says it all (ADR-201)."""
+    """True when Fusion's Description property is blank or says nothing (a placeholder, the part number again), whatever the file
+    name says (ADR-296, ADR-351). Hardware whose name is its type, size and material says it all (ADR-201)."""
     if classify(rec)['source'] == 'bought' and hardware.read_name(rec.get('name')):
         return False
-    return not (rec.get('description') or '').strip() or bool(rec.get('description_from_name'))
+    return says_nothing(rec.get('description'), rec.get('part_number')) or bool(rec.get('description_from_name'))
 
 
 def _file(rec):
@@ -64,8 +66,9 @@ def bought_files(records):
 
 
 def check(records):
-    """[{'component', 'id', 'problem', 'level'}] in tree order. Empty when nothing is missing."""
-    out = []
+    """[{'component', 'id', 'problem', 'level'}] in tree order. Empty when nothing is missing. A fastener SR Fastener must replace
+    has a line of its own (sr_fasteners.lines), so what it lacks is not asked for (ADR-347)."""
+    out, records = [], [r for r in records if not sr_fasteners.stopped(r)]
 
     def add(rec, problem, level=BLOCK):
         out.append({'component': rec.get('name') or '', 'id': rec.get('id'), 'problem': problem, 'level': level})
@@ -92,7 +95,13 @@ def check(records):
         if no_description(rec):
             add(rec, NO_DESCRIPTION)
         if id(rec) in bare:
-            add(rec, 'no material')
+            add(rec, lacks(rec) + where(rec))
+        elif says_another(rec):                 # a question, never a stop (ADR-368)
+            add(rec, says_another(rec), WARN)
+        if sr_fasteners.remade_line(rec):       # an SR Fastener is what its number says (ADR-368)
+            add(rec, sr_fasteners.remade_line(rec))
+        if rec.get('link_older'):               # allowed, but the drawing and the BOM show the older part
+            add(rec, OLDER_LINK, WARN)
         if rec.get('vault_material'):           # changed on sparkCAD's Data Card (ADR-224, ADR-260)
             add(rec, _card_line('material', rec['vault_material'], rec), WARN)
         if rec.get('vault_material_note'):      # a name Fusion's libraries do not have cannot be set

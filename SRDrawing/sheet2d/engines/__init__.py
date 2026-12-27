@@ -68,10 +68,6 @@ def _xq():
     return XqEngine()
 
 
-def _fusion():
-    from vieweng.fusion import FusionEngine
-    return FusionEngine()
-
 # The drawing-wide View quality (ADR-077): the quality every new view starts at; a view's own quality
 # overrides it. Same words as a view's quality. Both are XQ: draft is Quick Look, high is Exact Lines
 # (ADR-052). The old mesh line engine is not a choice.
@@ -111,7 +107,7 @@ _ENGINES = None
 def _registry():
     global _ENGINES
     if _ENGINES is None:
-        _ENGINES = {'xq': _xq(), 'fusion': _fusion()}
+        _ENGINES = {'xq': _xq()}       # our engine only (ADR-072)
     return _ENGINES
 
 
@@ -130,7 +126,7 @@ def get_engine(name):
 def engine_for_preset(preset):
     """(engine, mode, note). note is set when that engine cannot run.
 
-    There is no mesh fallback. Lines come from exact edges, or from Fusion.
+    There is no fallback. Lines come from exact edges.
     """
     name, mode = PRESETS[check_preset(preset or 'draft')]
     chosen = get_engine(name)

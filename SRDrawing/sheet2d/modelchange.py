@@ -13,6 +13,7 @@ import json
 import math
 
 from . import anchors as A
+from . import viewcuts
 
 
 def _frames(doc):
@@ -40,8 +41,9 @@ def update_views(doc, step, workers=None, features=None):
     from .project import is_view_name
     from .section import project_section, section_plane
     from .partpick import balloon_tip, put_back, rejoin
-    from .viewsheet import mark_view_stale, register_view_geometry, view_geometry
+    from .viewsheet import mark_view_stale, project_display, register_view_geometry, view_geometry
     take_new_words(doc)
+    cut = viewcuts.opened(doc)          # every view whole while it is drawn and its sizes find their places again (ADR-382)
     pct = small_part_pct(doc.properties.get('small_part_pct'))
     frames = _frames(doc)
     old_sizes, old_idx = {}, {}
@@ -51,7 +53,7 @@ def update_views(doc, step, workers=None, features=None):
         for el in sheet.get('elements') or []:
             if el.get('type') == 'balloon' and el.get('link'):
                 el['ax'], el['ay'] = (round(c, 4) for c in balloon_tip(doc, el))      # its bubble keeps this distance (partpick.rejoin)
-    todo = {}
+    todo, alone = {}, []
     for vid, (sheet, el) in frames.items():
         geom = view_geometry(el.get('geom'))
         old_sizes[vid] = _size(geom)
@@ -62,7 +64,10 @@ def update_views(doc, step, workers=None, features=None):
         name = (geom or {}).get('name') or str(el['geom']).rsplit(':', 1)[-1]
         if not is_view_name(name):
             continue
-        todo.setdefault(el['geom'], (name, display_of(el), []))[2].append(vid)
+        if el.get('breakout'):          # cut for its own view (ADR-382)
+            alone.append((vid, name, el))
+        else:
+            todo.setdefault(el['geom'], (name, display_of(el), []))[2].append(vid)
     batches = []
     for key, (name, display, vids) in todo.items():
         for batch in batches:
@@ -72,6 +77,10 @@ def update_views(doc, step, workers=None, features=None):
         else:
             batches.append({name: (key, display, vids)})
     redrawn = []
+    for vid, name, el in alone:
+        mark_view_stale(el['geom'], 'model changed')
+        register_view_geometry(el['geom'], project_display(step, name, el, pct))
+        redrawn.append(vid)
     for batch in batches:
         for key, _d, _v in batch.values():
             mark_view_stale(key, 'model changed')
@@ -133,6 +142,8 @@ def update_views(doc, step, workers=None, features=None):
         weldment.mark(doc, True, cuts_of(step))
     from .ownsize import lost as lost_sizes
     report['lost'] += ['%s (%s)' % (el.get('id'), typed) for _sheet, el, typed in lost_sizes(doc)]      # typed on a size that went (ADR-295)
+    viewcuts.closed(doc, cut)
+    A.reanchor(doc)
     report['step_sha256'] = step_fingerprint(step)
     return report
 
@@ -151,6 +162,7 @@ def _read(doc, step, features=None):
 def refresh_hole_notes(doc, step, features=None):
     """Smart hole callouts read the changed model again: size, depth, counterbore, thread and the count of
     matching holes come from the new holes. A callout whose hole is no longer a hole there is flagged lost.
+    Two holes that became the same size are counted together on one callout (`_one_for_each_size`).
     Returns the ids whose note changed."""
     from . import formedpart
     from .auxview import shared_count
@@ -159,6 +171,7 @@ def refresh_hole_notes(doc, step, features=None):
     changed = []
     views = A.views_of(doc)
     for sheet in doc.sheets:
+        sizes = {}
         for el in sheet.get('elements') or []:
             a = (el.get('anchors') or {}).get('a')
             if el.get('type') != 'hole' or not el.get('feature') or not a or a.get('lost') or el.get('along'):      # `cutview` keeps those
@@ -180,7 +193,25 @@ def refresh_hole_notes(doc, step, features=None):
             if not same or int(count) != int(el.get('count') or 1):
                 el['feature'], el['count'], el['dia'] = rec, int(count), round(rec['dia'], 4)
                 changed.append(el.get('id'))
+            if count > 1:
+                told = formedpart.is_told(doc, hole['rec'])
+                sizes.setdefault((hit[1]['id'], hole['key'], told), []).append((el, same))
+        _one_for_each_size(doc, sheet, sizes.values())
     return changed
+
+
+def _one_for_each_size(doc, sheet, sizes):
+    """Two callouts that each count the same holes read as twice as many holes (seen in work Fusion 2026-12-27: both holes of a
+    plate became 8 mm and got a 2X each). The callout whose hole took another size goes; the one that had the size stays.
+    One the engineer typed a tolerance or words on is never taken off. sizes: [[(callout, had this size before)]]."""
+    from .annotate import hole_callout_lines
+    for group in sizes:
+        left = len(group)
+        for el, same in sorted(group, key=lambda e: e[1]):
+            plain = hole_callout_lines({k: el[k] for k in ('feature', 'count', 'dia')}, doc.properties)
+            if left > 1 and not same and hole_callout_lines(el, doc.properties) == plain:
+                sheet['elements'].remove(el)
+                left -= 1
 
 
 def _refit(doc, vids):
@@ -196,7 +227,7 @@ def _refit(doc, vids):
             continue
         shown = resolved_view(doc, sheet, el)
         s = scale_value(shown.get('scale') or sheet_scale(doc, sheet)) or 1.0
-        u0, u1, v0, v1 = geom['extent']
+        u0, u1, v0, v1 = viewcuts.paper_extent(geom)
         cx = float(el['x']) + float(el['w']) / 2.0
         cy = float(el['y']) + float(el['h']) / 2.0
         el['w'], el['h'] = round((u1 - u0) * s, 4), round((v1 - v0) * s, 4)

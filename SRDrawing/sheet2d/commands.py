@@ -11,6 +11,7 @@ string, which is what an agent sends.
 Inside Fusion, call SRDrawing.editor_api() and use that module. Do not
 put the add-in folder on sys.path yourself.
 """
+import copy
 import json
 import math
 import re
@@ -84,7 +85,7 @@ COMMAND_DOCS = {
     'bom_from_components': 'Build the BOM from the assembly component list (one row per part, qty summed) and place it. Anchor bottom_left, or above_title. continue_sheets: stop above the views on this sheet and add sheets for the rows that do not fit.',
     'auto_balloons': 'Balloons with leaders on one view (trimetric unless view is set). Item numbers match the BOM. Layout follows SOLIDWORKS Auto Balloon.',
     'place_bom': 'Place or move a BOM region. Rows flow into regions and continue when one fills.',
-    'move_bom': 'Move a BOM region. Same fields as place_bom; id is required.',
+    'move_bom': 'Move a BOM region. Same fields as place_bom; id is required. x1 with ybase: the header stands there and the table grows upward.',
     'remove_bom': 'Remove a BOM region. Missing id is a no-op. Rows stay on the drawing.',
     'layout_bom': 'Which rows land in each region, and which do not fit.',
     'place_balloon': 'Place or move an item balloon. It stores a BOM key, not a frozen number.',
@@ -107,6 +108,8 @@ COMMAND_DOCS = {
     'move_view': 'Move or change a view frame. id is required.',
     'add_explode_line': 'Draw one explode line on an exploded view (ADR-123): from a to b, sheet mm. It is bent to the nearest model axis and kept when the view redraws.',
     'delete_explode_line': 'Delete one hand-drawn explode line of an exploded view by its index.',
+    'move_explode_line': 'Drag a hand-drawn explode line of an exploded view by dx, dy (sheet mm): the whole line; with segment (0 is the first) only that piece, the ones beside it stretch; with end 0 or -1 that end runs in or out. Every piece keeps its model axis (ADR-380).',
+    'bend_explode_line': 'Put a bend in a hand-drawn explode line at the sheet point at [x, y]; move_explode_line then drags it into place (ADR-380).',
     'explode_lines_to_hand': 'Edit an exploded view\'s smart explode lines by hand: copy the lines it shows into hand-drawn lines and turn the smart lines off.',
     'delete_view': 'Delete a view frame. Its projected children become free views. Missing id is a no-op.',
     'view_caption': 'The caption lines a view will print (empty at the sheet scale).',
@@ -168,7 +171,7 @@ COMMAND_DOCS['accept_limit'] = (
 
 COMMAND_DOCS['weldment'] = (
     'Weldment (ADR-161). on true marks the assembly as welded (step: the model, read for the cut list), false takes it '
-    'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; notes true with note and text rewords '
+    'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; cut_list_down true turns the cut list around, headings on top (ADR-365); notes true with note and text rewords '
     'a generated note as sheet_metal does. Returns the cut list and the settings.')
 COMMAND_DOCS['place_weld'] = (
     'Place or change a weld symbol on a weldment drawing, ISO 2553 system B (ADR-161): x, y where the reference line '
@@ -176,6 +179,27 @@ COMMAND_DOCS['place_weld'] = (
     'other_size, length, count, gap, places (drawing units), all_around, field, flat, process (ISO 4063 number).')
 COMMAND_DOCS['move_weld'] = 'Move or change a weld symbol. id is required.'
 COMMAND_DOCS['delete_weld'] = 'Delete a weld symbol. Missing id is a no-op.'
+COMMAND_DOCS['place_gdt'] = (
+    'Place or change a tolerance frame, a datum symbol or a surface finish symbol (ADR-381), all of it as the engineer gives it. what: frame, datum or '
+    'finish; x, y the frame\'s near end, the datum box\'s middle or the point of the finish V; ax, ay the edge it is about (a frame without one has no '
+    'leader; view ties it to a view; under: the dimension or hole callout it stands under and goes with). frame: rows of char, tol, dia, mod, datums [{letter, mod}], free, tangent, projected, unequal; composite, above, '
+    'below, around. datum: letter. finish: finish, ra, ra_min, method, sampling, lay, allowance, around.')
+COMMAND_DOCS['move_gdt'] = 'Move or change such a symbol. id is required; fields as place_gdt.'
+COMMAND_DOCS['delete_gdt'] = 'Delete such a symbol. Missing id is a no-op.'
+COMMAND_DOCS['crop_view'] = (
+    'Show only what is inside a boundary on a view (ADR-382). id; cx, cy, r (a circle, sheet mm) or points [[x, y], ...] (smooth: a closed curve '
+    'through them); outline: false hides its edge. What points at something left out is kept off the sheet until it shows again.')
+COMMAND_DOCS['uncrop_view'] = 'Show all of a cropped view again. id.'
+COMMAND_DOCS['break_view'] = (
+    'Take a length out of a long part and close the gap (ADR-382); every size stays the true one. id; axis u (across) or v (up); from, to (sheet mm '
+    'along it); in_line (true): the views in line break there too; set: change that break (or move its two lines: from_by, to_by, sheet mm); gap (sheet mm, 5) and line (zigzag, curve, straight) of '
+    'the view\'s breaks.')
+COMMAND_DOCS['unbreak_view'] = 'Take a break off a view and the views it goes through. id; set (without it: every break).'
+COMMAND_DOCS['broken_out'] = (
+    'Cut a view open inside a drawn shape, down to a depth, with the cut faces hatched (ADR-382). id; cx, cy, r (a circle, sheet mm) or points '
+    '(smooth: a closed curve through them); depth (mm behind the front of the part) or to {view, x, y}: a point in another view that shows it; '
+    'out: change that one. Its lines come from the model: refresh_views draws them.')
+COMMAND_DOCS['remove_broken_out'] = 'Take a broken-out section off a view. id; out (without it: every one).'
 COMMAND_DOCS['part_dimensions'] = (
     'Dimensions sheet of a part drawing (ADR-160). step: make or refresh it from the model (ordinates, hole callouts, '
     'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), name (null restores '
@@ -201,11 +225,15 @@ def execute(document, command, args=None):
     doc = DrawingDocument.from_dict(document)
     result = COMMANDS[command](doc, args)
     _process_said(doc, command)
+    from . import viewcuts
+    viewcuts.settle(doc)      # cropped and broken views show what they should at the scale they have now (ADR-382)
     # Annotations tied to a view follow it after any change (ADR-135).
     from .anchors import reanchor
     reanchor(doc)
     from .modelrule import settle
     settle(doc)               # nothing typed stands in for the model's own number (ADR-319)
+    from .gdt import follow
+    follow(doc)               # a tolerance frame under a callout goes with it (ADR-381)
     _follow_rev_marks(doc)    # rev markers follow what they mark (ADR-148)
     return {'document': doc.to_dict(), 'result': result}
 
@@ -387,7 +415,7 @@ def _cmd_add_revision(doc, args):
         raise ValueError('by is required (initials of the person who asked for the change)')
     by = check_initials(by)
     letter, _clerical = parse_rev(args.get('rev'))
-    doc.revlog = release_entries(doc.revlog, args.get('rev'), args.get('desc') or '', by, args.get('date'))
+    doc.revlog = release_entries(doc.revlog, args.get('rev'), args.get('desc') or '', by, args.get('date'), args.get('ecr'))
     current = doc.properties.get('rev') or ''
     try:
         current_letter = parse_rev(current)[0] if current else ''
@@ -647,9 +675,16 @@ def _bom_fields(args, existing):
         if args['anchor'] not in BOM_ANCHORS:
             raise ValueError('anchor must be one of %s' % ', '.join(BOM_ANCHORS))
         fields['anchor'] = args['anchor']
-    for key in ('x1', 'ytop', 'max_height', 'text_h'):
+    for key in ('x1', 'ytop', 'ybase', 'max_height', 'text_h'):
         if key in args and args[key] is not None:
             fields[key] = float(args[key])
+    if 'ybase' in fields:       # where the header stands; the table grows upward from there (ADR-370)
+        if 'ytop' in fields or 'max_height' in fields:
+            raise ValueError('give ybase, or ytop and max_height, not both')
+        if 'x1' not in fields and (existing is None or existing.get('x1') is None):
+            raise ValueError('x1 is required with ybase')
+        fields['anchor'] = 'free'
+        return fields
     if 'colw' in args and args['colw'] is not None:
         from .canvas import BOM_HEADS
         fields['colw'] = [float(c) for c in args['colw']]
@@ -677,7 +712,10 @@ def _cmd_place_bom(doc, args):
     sheet_id = args.get('sheet') or (existing_sheet.get('id') if existing_sheet else None)
     if not sheet_id:
         raise ValueError('sheet is required')
-    el = _upsert(doc, sheet_id, 'bom', args.get('id'), _bom_fields(args, existing), ())
+    fields = _bom_fields(args, existing)
+    el = _upsert(doc, sheet_id, 'bom', args.get('id'), fields, ())
+    for gone in (('ytop', 'max_height') if 'ybase' in fields else ('ybase',) if set(fields) & {'ytop', 'max_height', 'anchor'} else ()):
+        el.pop(gone, None)          # one way to say where a table stands
     layout = bom_layout(doc)
     segment = next(seg for seg in layout['segments'] if seg['id'] == el['id'])
     return {'id': el['id'], 'segment': segment, 'overflow': layout['overflow']}
@@ -805,6 +843,8 @@ def take_new_words(doc):
     """This version's words from here on (`savedwords`). A parts list that takes more room by it goes on on another sheet."""
     fitted = not bom_layout(doc)['overflow']
     doc.words = {}
+    from .anchors import points_at_middle
+    points_at_middle(doc)
     if fitted:
         _continue_bom_sheets(doc)
 
@@ -925,22 +965,30 @@ def _settled(doc, sheet, view, placements, radius, own, only=None):
 
 
 def make_room(doc, view_id, ids):
-    """The program's balloons `ids` of a view that are on another balloon or its line, because no spot was free for them: each gets
-    a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
-    from .callouts import _through, crosses
+    """The program's balloons `ids` of a view that are on another balloon or its line, or on the view's caption, because no spot was free for
+    them, or that a new scale put on a table or over the border: each gets a clean place, and its neighbors move for it (ADR-345). The engineer's
+    stay. doc: a DrawingDocument."""
+    from .callouts import FAR_SIDE, _free, bends, inside, on_box, path_of, tangled
     from .canvas import balloon_radius
+    from .layoutcheck import caption_box
     from .partpick import balloon_tip
     sheet, view = find_element(doc, view_id)
+    caption = caption_box(doc, sheet, view)
     all_ = [b for b in sheet.get('elements') or [] if b.get('type') == 'balloon' and b.get('view') == view_id and not b.get('off')]
     ours = [b for b in all_ if b.get('auto') and not b.get('by_hand')]
     own = [b for b in all_ if b not in ours]
     at = {b['id']: (float(b['x']), float(b['y'])) + tuple(balloon_tip(doc, b)) for b in all_}
     size = {b['id']: balloon_radius(item_of(doc, b.get('bom_key')) or '') for b in all_}
 
+    spec = size_of(doc, sheet.get('size') or 'B')
+    frame = tuple(float(view[k]) for k in 'xywh')
+    frame = frame[:2] + (frame[0] + frame[2], frame[1] + frame[3])
+    outline = _view_outline(doc, sheet, view)
+    around = [box for box in _balloon_blockers(doc, sheet, view) if tuple(box) != frame]
+
     def bad(b):
         p, r = at[b['id']], size[b['id']]
-        return any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or _through(p, q, size[k]) or _through(q, p, r) or crosses(p[:2], p[2:], q[:2], q[2:])
-                   for k, q in at.items() if k != b['id'])
+        return bool(outline) and inside(path_of(p), outline) > FAR_SIDE or not _free(p[0], p[1], around, (), float(spec['width']), float(spec['height']), r) or not bends(p, r) or bool(caption and on_box(p, r, caption)) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
     only = [i for i, b in enumerate(ours) if b['id'] in ids and bad(b)]
     if only:
         for b, p in zip(ours, _settled(doc, sheet, view, [at[b['id']] for b in ours], max(size.values()), own, only)):
@@ -1331,6 +1379,21 @@ def _cmd_delete_explode_line(doc, args):
     return {'id': el['id'], 'count': len(sketch)}
 
 
+def _cmd_move_explode_line(doc, args):
+    from .exploded import move_hand_line
+    el = _exploded_view(doc, args)
+    pts = move_hand_line(doc, el, args.get('index', -1), args.get('dx') or 0, args.get('dy') or 0, args.get('segment'), args.get('end'))
+    return {'id': el['id'], 'index': int(args['index']), 'bends': len(pts) - 2}
+
+
+def _cmd_bend_explode_line(doc, args):
+    from .exploded import bend_hand_line
+    el = _exploded_view(doc, args)
+    if not args.get('at'):
+        raise ValueError('at (sheet mm) is required')
+    return {'id': el['id'], 'index': int(args.get('index', -1)), 'bends': len(bend_hand_line(doc, el, args.get('index', -1), args['at'])) - 2}
+
+
 def _cmd_explode_lines_to_hand(doc, args):
     from .exploded import lines_to_hand
     el = _exploded_view(doc, args)
@@ -1430,13 +1493,12 @@ def _cmd_view_caption(doc, args):
 
 def _scale_text(value):
     from .annotate import scale_value
-    from .viewsheet import scale_label
+    from .viewsheet import scale_text
     if value in (None, '', 'sheet', 'SHEET'):
         return None
-    v = scale_value(value)
-    if v is None:
+    if scale_value(value) is None or not any(sign in str(value) for sign in ':/'):
         raise ValueError('scale must be a ratio like 1:30 or 2:1, got %r' % (value,))
-    return scale_label(v)
+    return scale_text(value)
 
 
 def _cmd_set_view_scale(doc, args):
@@ -1808,11 +1870,11 @@ def _cmd_split_table(doc, args):
     if anchor not in BOM_ANCHORS:
         raise ValueError('anchor must be one of %s' % ', '.join(BOM_ANCHORS))
     piece['anchor'] = anchor
-    for k in ('x1', 'ytop', 'max_height'):
+    for k in ('x1', 'ytop', 'max_height', 'ybase'):
         if args.get(k) is not None:
             piece[k] = float(args[k])
-    if anchor == 'free' and not all(k in piece for k in ('x1', 'ytop', 'max_height')):
-        raise ValueError('a free piece needs x1, ytop and max_height')
+    if anchor == 'free' and not (piece.get('x1') is not None and (piece.get('ybase') is not None or 'ytop' in piece and 'max_height' in piece)):
+        raise ValueError('a free piece needs x1 and ybase, or x1, ytop and max_height')
     elements = sheet['elements']
     if source in elements:
         elements.insert(elements.index(source) + 1, piece)
@@ -1834,6 +1896,19 @@ def _cmd_merge_tables(doc, args):
     return {'removed': el['id'], 'segments': layout['segments'], 'overflow': layout['overflow']}
 
 
+def _joins(doc, drawn, at, key):
+    """{'above', 'below'}: the split piece that joins the table again when the row at its cut is picked, None where the table is not cut."""
+    out = {'above': None, 'below': None}
+    if at is not None:
+        cut = {el['id'] for _s, el in bom_regions(doc) if el.get('start_key')}
+        first, last = ('below', 'above') if drawn[at]['up'] else ('above', 'below')
+        if key == drawn[at]['rows'][0] and drawn[at]['id'] in cut and at:
+            out[first] = drawn[at]['id']
+        if key == drawn[at]['rows'][-1] and at + 1 < len(drawn) and drawn[at + 1]['id'] in cut:
+            out[last] = drawn[at + 1]['id']
+    return out
+
+
 def _cmd_select_row(doc, args):
     key = args.get('key')
     row = next((r for r in doc.bom if r.get('key') == key), None)
@@ -1848,13 +1923,15 @@ def _cmd_select_row(doc, args):
                 comps = el.get('components') or []
                 if key in comps or (row.get('component') and row['component'] in comps):
                     highlight.append({'sheet': sheet['id'], 'element': el['id'], 'type': 'view'})
-    piece = next((s['id'] for s in bom_layout(doc)['segments'] if key in s['rows']), None)
+    drawn = [s for s in bom_layout(doc)['segments'] if s['rows']]
+    at = next((i for i, s in enumerate(drawn) if key in s['rows']), None)
+    piece = drawn[at]['id'] if at is not None else None
     from .bomlink import linked_mfr
     return {'key': key, 'item': row.get('item'), 'pn': row.get('pn') or '', 'table_piece': piece,
             'thumbnail': row.get('thumbnail'), 'component': row.get('component'), 'highlight': highlight,
             'desc': row.get('desc') or '', 'qty': row.get('qty'), 'mat': row.get('mat') or '',
             'mfr': row.get('mfr') or '', 'mfr_edited': bool(row.get('mfr_edited')), 'mfr_linked': linked_mfr(row),
-            'review': row.get('review')}
+            'review': row.get('review'), 'join': _joins(doc, drawn, at, key)}
 
 
 def _cmd_marks(doc, args):
@@ -2011,6 +2088,10 @@ def _cmd_weldment(doc, args):
         weldment.set_process(doc, args['process'])
     if 'quality' in args:
         weldment.set_quality(doc, args['quality'])
+    if 'cut_list_down' in args:
+        weldment.set_reading(doc, bool(args['cut_list_down']))
+        if any(e.get('type') == 'bom' for s in doc.sheets for e in s.get('elements') or []):
+            _continue_bom_sheets(doc)       # the line that names the next sheet takes room
     if 'weld_table' in args:        # W1, W2 in the symbols' tails and one row per weld (ADR-221)
         weldment.set_table(doc, bool(args['weld_table']), lambda: _cmd_add_sheet(doc, {'name': 'Weld table'})['id'])
     if args.get('notes'):
@@ -2029,6 +2110,7 @@ def _cmd_place_weld(doc, args):
     fields = _num_fields(args, ('x', 'y', 'ax', 'ay'))
     fields.update(weldment.clean_symbol(args, doc.properties))
     merged = dict(existing or {}, **fields)
+    weldment.check_groove(merged, fields)
     if (merged.get('kind') or 'fillet') == 'fillet' and not merged.get('size'):
         raise ValueError('a fillet weld needs a size')
     if merged.get('count') and not merged.get('length'):
@@ -2036,9 +2118,6 @@ def _cmd_place_weld(doc, args):
     el = _upsert(doc, sheet_id, 'weld', args.get('id'), fields, ('x', 'y', 'ax', 'ay'))
     owner, _el = find_element(doc, el['id'])
     _bind_points(doc, owner, el, args, ('a', 'ax', 'ay'))
-    if (el.get('angle') or el.get('root_gap')) and not weldment.table_on(doc.properties):
-        # a groove angle or root gap prints in the weld table only, so the table comes with it (handbuilt-cad rule 103)
-        weldment.set_table(doc, True, lambda: _cmd_add_sheet(doc, {'name': 'Weld table'})['id'])
     return {'id': el['id'], 'tied': bool(el.get('anchors'))}
 
 
@@ -2046,6 +2125,64 @@ def _cmd_move_weld(doc, args):
     if not args.get('id'):
         raise ValueError('id is required')
     return _cmd_place_weld(doc, args)
+
+
+def _cmd_place_gdt(doc, args):
+    from . import gdt
+    owner, existing = find_element(doc, args.get('id')) if args.get('id') else (None, None)
+    sheet_id = args.get('sheet') or (owner.get('id') if owner else None)
+    if not sheet_id:
+        raise ValueError('sheet is required')
+    old = copy.deepcopy(existing) if existing else None
+    fields = _num_fields(args, ('x', 'y', 'ax', 'ay'))
+    fields.update(gdt.clean(args, doc.properties, old))
+    new = dict(old or {}, **fields)
+    if new['what'] == 'frame' and not new.get('rows'):
+        raise ValueError('a tolerance frame needs its tolerance')
+    if new['what'] == 'datum' and not new.get('letter'):
+        raise ValueError('a datum symbol needs its letter')
+    if new['what'] == 'datum' and new.get('ax') is None:
+        raise ValueError('click the edge the datum is on')
+    el = _upsert(doc, sheet_id, 'gdt', args.get('id'), fields, ('x', 'y'))
+    owner, _el = find_element(doc, el['id'])
+    if old and new['what'] == 'finish' and 'ax' not in args and ('x' in args or 'y' in args) and old.get('ax') is not None:
+        as_was = copy.deepcopy(el)
+        el['ax'], el['ay'] = gdt.on_edge(doc, el) or (el['x'], el['y'])
+        _bind_points(doc, owner, el, {'ax': el['x'], 'ay': el['y'], 'view': (el.get('bind') or {}).get('view')}, ('a', 'ax', 'ay'))
+        if not gdt.slides(el, old):
+            el.clear()
+            el.update(as_was)
+    _bind_points(doc, owner, el, args, ('a', 'ax', 'ay'))
+    gdt.settle(el, doc.properties, old)
+    if new['what'] == 'frame' and (args.get('under') or el.get('under')):
+        gdt.put_under(doc, el, args.get('under'))
+    if el.get('bind'):
+        _bind_points(doc, owner, el, {'view': el['bind'].get('view')}, ('a', 'ax', 'ay'))      # the leader again, from where it now stands
+    return {'id': el['id'], 'tied': bool(el.get('anchors'))}
+
+
+def _cmd_move_gdt(doc, args):
+    if not args.get('id'):
+        raise ValueError('id is required')
+    return _cmd_place_gdt(doc, args)
+
+
+def _cmd_view_cut(name):
+    def run(doc, args):
+        from . import viewcuts
+        return getattr(viewcuts, name)(doc, args)
+    return run
+
+
+def _cmd_broken_out(name):
+    def run(doc, args):
+        from . import brokenout
+        return getattr(brokenout, name)(doc, args)
+    return run
+
+
+def _cmd_delete_gdt(doc, args):
+    return _delete_element(doc, args.get('id'), 'gdt')
 
 
 def _cmd_delete_weld(doc, args):
@@ -2085,6 +2222,15 @@ COMMANDS = {
     'place_weld': _cmd_place_weld,
     'move_weld': _cmd_move_weld,
     'delete_weld': _cmd_delete_weld,
+    'place_gdt': _cmd_place_gdt,
+    'crop_view': _cmd_view_cut('crop'),
+    'uncrop_view': _cmd_view_cut('uncrop'),
+    'break_view': _cmd_view_cut('break_view'),
+    'unbreak_view': _cmd_view_cut('unbreak'),
+    'broken_out': _cmd_broken_out('broken_out'),
+    'remove_broken_out': _cmd_broken_out('remove_broken_out'),
+    'move_gdt': _cmd_move_gdt,
+    'delete_gdt': _cmd_delete_gdt,
     'add_sheet': _cmd_add_sheet,
     'remove_sheet': _cmd_remove_sheet,
     'reorder_sheets': _cmd_reorder,
@@ -2129,6 +2275,8 @@ COMMANDS = {
     'place_view': _cmd_place_view,
     'add_explode_line': _cmd_add_explode_line,
     'delete_explode_line': _cmd_delete_explode_line,
+    'move_explode_line': _cmd_move_explode_line,
+    'bend_explode_line': _cmd_bend_explode_line,
     'explode_lines_to_hand': _cmd_explode_lines_to_hand,
     'set_view_scale': _cmd_set_view_scale,
     'set_sheet_scale': _cmd_set_sheet_scale,
@@ -2235,6 +2383,8 @@ delete_text_note = _bind('delete_text_note')
 place_view = _bind('place_view')
 add_explode_line = _bind('add_explode_line')
 delete_explode_line = _bind('delete_explode_line')
+move_explode_line = _bind('move_explode_line')
+bend_explode_line = _bind('bend_explode_line')
 explode_lines_to_hand = _bind('explode_lines_to_hand')
 move_view = _bind('move_view')
 delete_view = _bind('delete_view')

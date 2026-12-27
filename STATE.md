@@ -1,30 +1,28 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: af937a2
-Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); the parts list always reads bottom to top (353, replaces 346)
+Last_Verified_SHA: 471bee3e
+Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); the editor's last tools are in (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
 
 ## Current Goal
-- Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
-  BOM per ADR-088, proven on the ADR-080 set. One engine, add-in and editor here (ADR-104); the IAP vault is the only vault
-  (ADR-102, ADR-107) and runs a pinned engine release (ADR-103), v0.2.2 on staging since 2026-12-23 (a server refuses v0.2.1, ADR-242).
-- On main: sheet metal, part Dimensions and weldment drawings from the HB template (ADR-158, 160, 161), SR Tools updates itself
-  when Fusion closes (ADR-159), Save to vault browses for files (ADR-162), the new editor screen (ADR-163), one template with HB (ADR-164).
-- Also on main: sharp details, one universal Part, approval (ADR-165 to 169); a click opens the existing drawing (ADR-173);
-  arranging to made parts inside a file (ADR-177 to 185); own text, drawing-only revs (ADR-190, 191); a full first assembly sheet, check-out first (ADR-201 to 203); logo lock, balloons, numbers, tolerances (ADR-204 to 208); every decision in the file up to ADR-317 but ADR-311.
-- Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts of the list: docs/DECISIONS-ARCHIVE.md, one entry at a time); newest: ADR-353 (the parts list reads bottom to top)
+- Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
+- Everything Daniel asked for is built and on the test server before Daniel's one test; then the test server's state is pushed to production.
+- The one to-do list is the finish list: BACKLOG.md "Finish list" (this repo's part), the platform repo's FINISH-LIST.md (all of it). Add no work that is not on it.
+- Order: the workflow from Fusion to the vault in the real screens first, drawing standards second. Say "test version", never "release N".
+- Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts: docs/DECISIONS-ARCHIVE.md, one entry at a time); docs/SPEC.md
 
 ## Active Blocker
 - Status: NONE
-- Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
+- Detail: none
 
 ## Next Single Step
-- [NEXT] ADR-353 goes to main alone, ahead of PRs 452, 458, 457 and 456: look in work Fusion at the parts list on two sheets, then the release pull request. After it those four, in that order; the copy of HB's template waits for HB's corrected one.
+- [NEXT] Finish list: one pull request to main with batches 4 and 5, once sparkCAD on the test server takes the new date format; then the one full run (line 6).
 
 ## Pointers
-- Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
+- Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
+- Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-353 (the parts list reads bottom to top, replaces 346), ADR-345 (balloons make room), ADR-344 (a typed number that another file has)
-- Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
-- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
+- Latest_ADR: ADR-382 (cropped and broken-out views), ADR-381 (tolerance frames and finish symbols), ADR-375 (one test version and the finish list)
+- Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
+- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

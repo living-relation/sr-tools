@@ -26,14 +26,17 @@ import time
 from .canvas import PH, PW, VIEW_CAPTION_H, caption_height, draw_center_mark, revlog_rect
 from .model import DrawingDocument, find_element
 from .project import is_view_name
+from .viewcuts import paper_extent
 
-# Largest first. handbuilt-cad dwg.STD_SCALES, plus 1:20 to 1:200 for machines and lines of them.
+# Largest first. handbuilt-cad's (rule 44a, ADR-357) plus 1:30; past 1:200 it goes on in 1-2-5 steps, so an assembly of any size has one.
 STD_SCALES = (
     (10.0, '10:1'), (8.0, '8:1'), (5.0, '5:1'), (4.0, '4:1'), (3.0, '3:1'), (2.0, '2:1'),
     (1.5, '1.5:1'), (1.0, '1:1'), (2.0 / 3.0, '1:1.5'), (0.5, '1:2'), (0.4, '1:2.5'),
     (1.0 / 3.0, '1:3'), (0.25, '1:4'), (0.2, '1:5'), (0.1, '1:10'), (0.05, '1:20'),
     (1.0 / 30.0, '1:30'), (0.02, '1:50'), (0.01, '1:100'), (0.005, '1:200'),
-)
+) + tuple((1.0 / n, '1:%d' % n) for n in (k * 10 ** e for e in range(2, 9) for k in (5, 10, 20)))
+NO_ROOM = (0.005, '1:200')        # where nothing fits because the room itself is gone: drawn all the same, and Checks says what it lies on
+PICKED = STD_SCALES[:[label for _v, label in STD_SCALES].index('1:10000') + 1]      # the ones to pick from; any other is typed
 VIEW_NAMES = ('front', 'top', 'right', 'trimetric')
 MIN_LINE_MM = 0.3       # a line smaller than this across on paper is not drawn
 SMALL_FEATURE_MM = 3.0  # a feature smaller than this on paper keeps only its outline
@@ -76,6 +79,10 @@ def register_view_geometry(key, view):
     Also kept: the display the lines were made with (style, quality; sheet2d.engines, ADR-074) and,
     for a shaded view, its shaded picture ('shade', sheet2d.picture).
     """
+    before = _GEOM.get(key)
+    if before and before.get('cut') and not view.get('cut'):       # new lines for a cropped or broken view (ADR-382)
+        from .viewcuts import shaped
+        view = shaped(view, before['cut'])
     buf = view.get('buf')
     px = view.get('px_per_model_mm')
     _GEOM[key] = {'lines': view['lines'], 'extent': tuple(view['extent']), 'name': view.get('name'),
@@ -93,7 +100,12 @@ def register_view_geometry(key, view):
                   'explode_lines': view.get('explode_lines'),  # exploded views (ADR-123)
                   'explode_sig': view.get('explode_sig'),
                   'clip': view.get('clip'),  # a detail view's boundary (ADR-165): its hatch is cut to it too
-                  'detail_sig': view.get('detail_sig')}
+                  'detail_sig': view.get('detail_sig'),
+                  'breakout_sig': view.get('breakout_sig'),    # its broken-out sections (ADR-382) and how deep each stands
+                  'breakouts': view.get('breakouts')}
+    for field in ('cut', 'whole', 'breaks'):    # a cropped or broken view: what of it shows, and all of it (viewcuts, ADR-382)
+        if view.get(field):
+            _GEOM[key][field] = view[field]
     if view.get('basis'):
         _GEOM[key]['basis'] = tuple(tuple(v) for v in view['basis'])
     if view.get('section'):
@@ -133,6 +145,11 @@ def project_display(step, name, el, small_pct=None):
     file's fingerprint, so only the view itself is drawn again."""
     from .engines import display_of, get_engine
     style, quality = display_of(el)
+    if el.get('breakout'):
+        from .brokenout import project
+        from .engines import small_part_pct
+        from .project import basis_of
+        return dict(project(step, basis_of(name), el, small_pct=small_part_pct(small_pct), style=style, quality=quality), name=name)
     views, _timing = get_engine('xq').project_views((name,), step=step, styles={name: style},
                                                     qualities={name: quality}, small_pct=small_pct)
     view = dict(views[name])
@@ -282,7 +299,8 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
     Small features are thinned first (thin_small_features). Returns the number
     of lines left out."""
     x, y, w, h = float(el['x']), float(el['y']), float(el['w']), float(el['h'])
-    u0, u1, v0, v1 = geom['extent']
+    from . import viewcuts
+    u0, u1, v0, v1 = viewcuts.paper_extent(geom)
     s = float(scale or 1.0)
     cx, cy = x + w / 2.0, y + h / 2.0
     uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
@@ -290,7 +308,8 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
     cache = geom.setdefault('_thinned', {})
     if key not in cache:
         cache.clear()
-        kept, left_out = thin_small_features(geom['lines'], s, min_mm, small_mm)
+        from .threads import on_paper
+        kept, left_out = thin_small_features(on_paper(geom['lines'], geom.get('threads'), s), s, min_mm, small_mm)
         cache[key] = merge_tangent_lines(kept, s), left_out
     lines, dropped = cache[key]
     plain = el.get('style') == 'shaded_plain'      # Shaded: the picture and no lines at all (ADR-164)
@@ -307,8 +326,10 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
                 cache[hkey] = [dict(line, hatch=True) for line in clip_lines(cache[hkey], geom['clip'])]
         lines = list(cache[hkey]) + list(lines)
     if extra and not plain:
-        lines = list(lines) + list(extra)
+        from .threads import without_chamfers
+        lines = without_chamfers(list(lines), [line['end'] for line in extra if line.get('end')]) + list(extra)
     from sheet2d.engines.curves import arc_points, segments_for
+    lines = viewcuts.folded(lines, viewcuts.breaks_of(geom))
     for line in lines:
         if line['style'] == 'bend':
             continue        # a flat pattern's bend line is drawn with its overrun and tag (sheet2d.flatsheet)
@@ -325,9 +346,11 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
         else:
             pts = line['pts']
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], sty)
-    if el.get('center_marks', True) and geom.get('name') in ORTHO_VIEWS + ('flat',) and not geom.get('hatch'):
-        for (mu, mv), r, _arc in center_marks(lines, s) + [(tuple(c), r, True) for c, r in geom.get('marks') or []]:
+    if el.get('center_marks', True) and geom.get('name') in ORTHO_VIEWS + ('flat',) and (not geom.get('hatch') or geom.get('breakouts')):
+        for (mu, mv), r, _arc in center_marks(lines, s) + [(viewcuts.fold(viewcuts.breaks_of(geom), *c), r, True) for c, r in geom.get('marks') or []]:
             draw_center_mark(sh, cx + (mu - uc) * s, cy + (mv - vc) * s, r * s)
+    for pts in viewcuts.marks(el, geom, s) if geom.get('cut') else ():     # its break lines and the crop's edge (ADR-382)
+        sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], 'thin')
     for pts in trails:      # explode lines (ADR-123): thin chain
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], 'expl')
     yy = y - 2.0 - float(el.get('caption_drop') or 0.0)      # below its balloons, on a first exploded view (ADR-205)
@@ -348,10 +371,13 @@ def center_marks(lines, scale):
     seen end-on in an orthographic view (handbuilt-cad DRAWING-RULES 15, `dwg.circle_marks` / `centermark`; credit:
     handbuilt-cad, read-only, ADR-009). Circles sharing a centre (a counterbore) get one mark, sized to the smallest."""
     import math
-    marks = []
-    for line in lines:
-        if line.get('style') not in ('vis', 'thin'):
-            continue
+    from .partdims import _joined
+    marks, bits = [], {}
+    lines = [ln for ln in lines if ln.get('style') in ('vis', 'thin')]
+    for ln in lines:        # the model can cut one round end into pieces: they are one arc, so the end of a slot has its mark (ADR-377)
+        if ln['kind'] == 'arc' and ln.get('mark', True) and abs(ln['a1'] - ln['a0']) < math.radians(MARK_ARC_SWEEP) - 1e-6:
+            bits.setdefault((round(ln['c'][0], 2), round(ln['c'][1], 2), round(ln['r'], 2)), []).append(ln)
+    for line in lines + [arc for some in bits.values() if len(some) > 1 for arc in _joined(some)]:
         if line['kind'] == 'circle':
             arc = False
         elif line['kind'] == 'arc' and line.get('mark', True) and abs(line['a1'] - line['a0']) >= math.radians(MARK_ARC_SWEEP) - 1e-6:
@@ -398,6 +424,13 @@ def scale_label(value):
     if value >= 1:
         return ('%g:1' % round(value, 4))
     return ('1:%g' % round(1.0 / value, 4))
+
+
+def scale_text(text):
+    """A scale as it prints: a ratio just as it was typed, 3:4 or 1:12.5; anything else by its value."""
+    from .annotate import scale_value
+    tidy = str(text).upper().replace('SCALE', '').replace(' ', '').replace('/', ':')
+    return tidy if ':' in tidy and scale_value(tidy) else scale_label(scale_value(text))
 
 
 def _overlap(a, b):
@@ -578,25 +611,36 @@ def _spread(frames, region, part):
 STAMP_MM = 60.0         # a 3D view smaller than this on paper shows nothing
 
 
+def _small(s):
+    """A scale under this is no place for a view beside others at s: too small to show anything."""
+    return min(NO_ROOM[0], s / 5.0) - 1e-15
+
+
+def pictorial_scale(extents, s, rev_rect, region=REGION, gap=GAP, projection='third', keep=None):
+    """The largest (scale, label) the 3D view has a place at, beside flat views at s; None without one."""
+    for s2, label2 in STD_SCALES if 'trimetric' in extents else ():
+        if s2 < _small(s):
+            break
+        scales = {'front': s, 'top': s, 'right': s, 'trimetric': s2}
+        if not arrange(extents, scales, s, rev_rect, region, gap, projection, keep)['problems']:
+            return s2, label2
+    return None
+
+
 def auto_scales(extents, rev_rect, region=REGION, gap=GAP, projection='third', keep=None):
     """(sheet scale, trimetric scale) as (value, label): the default before anyone picks. The largest the flat views fit
     at; one or two steps less when the 3D view is a stamp beside them and that at least doubles it (ADR-252)."""
     std = [n for n in ('front', 'top', 'right')]
 
     def pictorial(s):
-        """The largest scale the 3D view has a place at, beside flat views at s."""
-        for s2, label2 in STD_SCALES if 'trimetric' in extents else ():
-            scales = dict({n: s for n in std}, trimetric=s2)
-            if not arrange(extents, scales, s, rev_rect, region, gap, projection, keep)['problems']:
-                return s2, label2
-        return None
+        return pictorial_scale(extents, s, rev_rect, region, gap, projection, keep)
     fits = [(s, label) for s, label in STD_SCALES if not arrange(
         {n: extents[n] for n in std}, {n: s for n in std}, s, rev_rect, region, gap, projection, keep)['problems']]
     if not fits:
         raise ValueError('the views do not fit on one size B sheet at any standard scale')
     best, tri = fits[0], pictorial(fits[0][0])
     if 'trimetric' in extents and not tri:      # no place at all beside the flat views (a long parts list): they give way (ADR-292)
-        best, tri = next(((f, p) for f, p in ((f, pictorial(f[0])) for f in fits[1:]) if p), (best, tri))
+        best, tri = next(((f, p) for f, p in ((f, pictorial(f[0])) for f in fits[1:] if f[0] >= _small(fits[0][0])) if p), (best, tri))
     if tri and max(_size(extents['trimetric'])) * tri[0] < STAMP_MM and tri[0] < best[0]:
         for less in [f for f in fits if f[0] < best[0]][:2]:
             bigger = pictorial(less[0])
@@ -685,8 +729,8 @@ def sheet_room(doc, sheet):
 
 def fit_sheet(doc, sheet_id=None):
     """Lay out a sheet's generated views again after its size changed. When they no longer fit at their scales, the
-    sheet takes the largest standard scale at which they do, every view moving the same number of steps (ADR-209).
-    Returns the problems left."""
+    sheet takes the largest standard scale at which they do, every view moving the same number of steps (ADR-209),
+    unless the engineer gave the scale (ADR-357). Returns the problems left."""
     from . import family
     from .annotate import scale_value
     from .model import projection_of, sheet_scale
@@ -698,20 +742,54 @@ def fit_sheet(doc, sheet_id=None):
     for el in sheet.get('elements') or []:
         geom = view_geometry(el.get('geom')) if el.get('type') == 'view' else None
         if geom and geom.get('name') in VIEW_NAMES:
-            views[geom['name']] = (el, geom['extent'])
+            views[geom['name']] = (el, paper_extent(geom))
     if not all(n in views for n in ('front', 'top', 'right')):
         return problems
     region, rev = sheet_room(doc, sheet)
-    try:
-        (value, label), tri = auto_scales({n: v[1] for n, v in views.items()}, rev, region,
-                                          projection=projection_of(doc), keep=parts_list_rect(doc, sheet))
-    except ValueError:
-        return problems
-    if value < (scale_value(sheet_scale(doc, sheet)) or 1.0) - 1e-12:
-        family.set_sheet_scale(doc, sheet, label)
-    if tri and 'trimetric' in views:            # the pictorial view takes the largest scale that still has a place
-        views['trimetric'][0]['scale'] = None if abs(tri[0] - value) < 1e-12 else tri[1]
+    extents, how = {n: v[1] for n, v in views.items()}, {'projection': projection_of(doc), 'keep': parts_list_rect(doc, sheet)}
+    pictorial, value = views['trimetric'][0] if 'trimetric' in views else None, scale_value(sheet_scale(doc, sheet)) or 1.0
+    typed = pictorial and pictorial.get('own_scale') and (pictorial.get('scale') or sheet_scale(doc, sheet))
+    # a scale the engineer gave is never swapped for another, the sheet's or the 3D view's: Checks says what has room (ADR-357)
+    if any(views[n][0].get('own_scale') for n in ('front', 'top', 'right')):
+        tri = pictorial_scale(extents, value, rev, region, **how)
+    else:
+        try:
+            (best, label), tri = auto_scales(extents, rev, region, **how)
+        except ValueError:
+            return problems
+        if best < value - 1e-12:
+            family.set_sheet_scale(doc, sheet, label)
+        value = best
+    if typed:
+        pictorial['scale'] = None if abs(scale_value(typed) - value) < 1e-12 else typed
+    elif tri and pictorial:                     # the pictorial view takes the largest scale that still has a place
+        pictorial['scale'] = None if abs(tri[0] - value) < 1e-12 else tri[1]
     return relayout(doc, sheet.get('id'))
+
+
+def largest_scale(doc, sheet, el):
+    """The label of the largest standard scale view `el` has room for on its sheet; None when there is none (ADR-357)."""
+    from .annotate import scale_value
+    from .model import projection_of, sheet_scale
+    geom = view_geometry(el.get('geom'))
+    views = {}
+    for other in sheet.get('elements') or []:
+        g = view_geometry(other.get('geom')) if other.get('type') == 'view' else None
+        if g and g.get('name') in VIEW_NAMES:
+            views[g['name']] = (other, paper_extent(g))
+    region, rev = sheet_room(doc, sheet)
+    if any(el is v[0] for v in views.values()) and all(n in views for n in ('front', 'top', 'right')):
+        extents, how = {n: v[1] for n, v in views.items()}, {'projection': projection_of(doc), 'keep': parts_list_rect(doc, sheet)}
+        if el is views.get('trimetric', (None,))[0]:
+            found = pictorial_scale(extents, scale_value(sheet_scale(doc, sheet)) or 1.0, rev, region, **how)
+        else:
+            try:
+                found = auto_scales({n: extents[n] for n in ('front', 'top', 'right')}, rev, region, **how)[0]
+            except ValueError:
+                found = None
+        return found and found[1]
+    w, h = _size(paper_extent(geom))
+    return next((label for s, label in STD_SCALES if w * s <= region[2] - region[0] and h * s <= region[3] - region[1] - CAPTION_ROOM), None)
 
 
 def clear_parts_list(doc):
@@ -724,7 +802,7 @@ def clear_parts_list(doc):
             fit_sheet(doc, sheet.get('id'))
 
 
-CARRIED = ('text_note', 'notes', 'weld_table', 'weld_key', 'balloon', 'note_flag', 'rev_mark', 'weld')
+CARRIED = ('text_note', 'notes', 'weld_table', 'weld_key', 'balloon', 'note_flag', 'rev_mark', 'weld', 'gdt')
 
 
 def _free_box(doc, el):
@@ -740,7 +818,7 @@ def _free_box(doc, el):
             return (x, y, x + float(el.get('width') or 136), y)
         if kind == 'bom':
             from .canvas import BOM_COLS
-            x1, ytop = float(el['x1']), float(el['ytop'])
+            x1, ytop = float(el['x1']), float(el['ybase'] if el.get('ytop') is None else el['ytop'])
             return (x1 - sum(BOM_COLS), ytop, x1, ytop)
         return element_box(doc, el)
     except (KeyError, TypeError, ValueError):
@@ -808,10 +886,10 @@ def carry_free(doc, sheet, old_wh, before):
         shift(views[vid], dx, dy, (('x', 'y'),))
     for el in elements:
         kind = el.get('type')
-        if kind == 'bom' and bom_anchor(el) == 'free' and el.get('x1') is not None and el.get('ytop') is not None:
+        if kind == 'bom' and bom_anchor(el) == 'free' and el.get('x1') is not None and (el.get('ytop') is not None or el.get('ybase') is not None):
             box = _free_box(doc, el)
             if box:
-                shift(el, *corner(box), keys=(('x1', 'ytop'),))
+                shift(el, *corner(box), keys=(('x1', 'ybase' if el.get('ytop') is None else 'ytop'),))
         elif kind in CARRIED and not el.get('bind'):
             box = _free_box(doc, el)
             if box:
@@ -840,7 +918,7 @@ def relayout(doc, sheet_id=None):
         if name not in VIEW_NAMES:
             continue
         els[name] = el
-        extents[name] = geom['extent']
+        extents[name] = paper_extent(geom)
         scales[name] = scale_value(el.get('scale')) or sheet_value
     if not all(n in els for n in ('front', 'top', 'right')):
         return []
@@ -851,6 +929,8 @@ def relayout(doc, sheet_id=None):
     for name, (x, y, w, h) in plan['frames'].items():
         el = els[name]
         el['x'], el['y'], el['w'], el['h'] = round(x, 4), round(y, 4), round(w, 4), round(h, 4)
+    from .viewcuts import line_up
+    line_up(doc)
     return plan['problems']
 
 
@@ -1006,7 +1086,8 @@ def refresh_views(doc, step, workers=None):
     if isinstance(doc, dict):
         doc = DrawingDocument.from_dict(doc)
     pct = small_part_pct(doc.properties.get('small_part_pct'))
-    todo = []
+    from .brokenout import right as cut_right
+    todo, alone = [], []
     for sheet in doc.sheets:
         for el in sheet.get('elements') or []:
             if el.get('type') != 'view' or el.get('kind') in ('detail', 'exploded') or not el.get('geom'):
@@ -1016,10 +1097,15 @@ def refresh_views(doc, step, workers=None):
             name = (geom or {}).get('name') or str(el['geom']).rsplit(':', 1)[-1]
             if not is_view_name(name):
                 continue
-            if geom is None or display_of(geom) != want or geometry_pct(geom) != pct:
-                todo.append((el, name, want))
+            if geom is None or display_of(geom) != want or geometry_pct(geom) != pct or not cut_right(geom, el):
+                (alone if el.get('breakout') else todo).append((el, name, want))
+    done = []
+    for el, name, _want in alone:       # a broken-out section is cut for its own view (ADR-382)
+        mark_view_stale(el['geom'])
+        register_view_geometry(el['geom'], project_display(step, name, el, pct))
+        done.append(el['id'])
     if not todo:
-        return refresh_linked(doc, step, workers)
+        return done + refresh_linked(doc, step, workers)
     names = tuple(dict.fromkeys(name for _el, name, _w in todo))
     styles = {name: want[0] for _el, name, want in todo}
     qualities = {name: want[1] for _el, name, want in todo}
@@ -1027,7 +1113,6 @@ def refresh_views(doc, step, workers=None):
         mark_view_stale(el['geom'])
     views, _timing = get_engine('xq').project_views(names, step=step, styles=styles,
                                                     qualities=qualities, workers=workers, small_pct=pct)
-    done = []
     for el, name, _want in todo:
         view = dict(views[name])
         view['name'] = name

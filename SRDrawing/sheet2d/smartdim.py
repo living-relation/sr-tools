@@ -639,7 +639,9 @@ def text_box(doc, sheet, el):
         tx, ty = float(el.get('tx', 0.0)), float(el.get('ty', 0.0))
         ax = float(el.get('x1', tx))
         right = (tx >= ax) if m == 'chamfer' else (tx - ax >= 0)
-        return (tx, ty, tx + w + 2.0, ty + tall) if right else (tx - w - 2.0, ty, tx, ty + tall)
+        from .canvas import side_box
+        from .leads import style
+        return side_box(tx, ty, text, 1 if right else -1, style(doc))
     from .canvas import dimension_text_box
     return dimension_text_box(el, text, pad=1.0)
 

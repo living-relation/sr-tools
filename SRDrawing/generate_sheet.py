@@ -223,6 +223,9 @@ def build_drawing(out_dir, wait=None):
     if step:
         try:
             from sheet2d.viewsheet import build_step_sheet, list_goes_on, parts_list_room
+            if part:
+                from vieweng.scanbody import refuse
+                refuse(step, title)         # a scan or a mesh gets no drawing (ADR-362)
             # an assembly's parts list sits on top of the title block: the views are laid out clear of it (ADR-221)
             keep = None if part else parts_list_room(rows)
             # one that goes on on BOM sheets anyway gives up rows here when that makes the views much larger (ADR-292)
@@ -262,6 +265,7 @@ def build_drawing(out_dir, wait=None):
         doc.setdefault('properties', {})['studs'] = studs       # none read is not the same as none there (ADR-319)
     if part and occurrences.get('letters'):
         doc.setdefault('properties', {})['letters'] = occurrences['letters']     # ADR-341
+        doc['properties']['texts'] = occurrences.get('texts') or []             # ADR-355
     if part and occurrences.get('typed_sizes'):
         from sheet2d.units import typed_rows
         doc.setdefault('properties', {})['typed_sizes'] = typed_rows(occurrences['typed_sizes'])     # ADR-295
@@ -710,7 +714,8 @@ def main(argv):
     try:
         generate(argv[1], open_editor=True, wait=wait)
     except Exception as e:
-        wait.fail('The drawing could not be made. Click SR Drawing in Fusion again.\n%s' % (e or type(e).__name__))
+        from vieweng.scanbody import ScanPart
+        wait.fail(str(e) if isinstance(e, ScanPart) else 'The drawing could not be made. Click SR Drawing in Fusion again.\n%s' % (e or type(e).__name__))
         raise
     wait.finish()
     return 0

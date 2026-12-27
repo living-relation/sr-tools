@@ -96,10 +96,11 @@ Help text goes in a tooltip, not a paragraph.
   for sparkCAD's explode planner in the background (`/api/explode/copy.glb`, cached by fingerprint); the page runs the
   planner script (`/explode-planner.js`: the copy in `static/`, built by `tools/explode_bundle/build.sh`, or
   `SRDP_EXPLODE_PLANNER`) in a Web Worker and sends
-  its answer (`explode_plan`). Cards: Exploded, Exploded every part, one per subassembly. Drag or double-click places
+  its answer (`explode_plan`). The planner gets each row of the parts list as one part (`pieces`, ADR-348). Cards: Exploded; Exploded every item and one per group when the file has groups the list does not name. Drag or double-click places
   one (`place_exploded_view`), drawn from the model with the parts moved. A selected exploded view has Explode lines
-  (Simple / All / Off), Looks from, Draw explode line (two clicks, bent onto a model axis), Edit lines by hand, Delete
-  last hand line. A model change leaves it "Out of date" until the new plan comes in (`replan_exploded`).
+  (Simple / All / Off), Looks from, Draw explode line (two clicks, bent onto a model axis), Edit lines by hand (drag a piece, an end or, with Shift, the whole line; double-click adds a bend; ADR-380), Delete
+  last hand line. A model change leaves it "Out of date" until the new plan comes in (`replan_exploded`). The smart lines
+  of a view that kept the engineer's steps follow in the same step to undo (`explode_relines`).
   `explode_panel.py`; drawing in `sheet2d/exploded.py`, `vieweng.xq.render_exploded`, copy in `vieweng/explode_copy.py`.
 - **3D explode window** (ADR-129): **Edit explode in 3D…** on a selected exploded view opens sparkCAD's own 3D scene
   (`/explode-editor.js`, `static/explode-editor.js`, built by `tools/explode_bundle/build.sh`) over the editor with the
@@ -120,14 +121,20 @@ Help text goes in a tooltip, not a paragraph.
   section goes (third angle: the arrows point away from it; F flips them), click to place it in line with the parent
   (Ctrl: anywhere). A selected section has Arrows (look either way), Letter, Arrow size, Letter height, Cut line style
   and Edit cut line. Commands `add_section_view`, `set_section`.
+- **Crop, Break** (ADR-382): select a view, then draw round what it shows, or click where the length left out starts and ends. Click the crop's
+  edge or a break line to drag it, Delete takes it off. Shape, edge, gap, break line and "Views in line too" are in Properties.
+- **Broken-out** (ADR-382): draw a shape on a view, then click in another view how deep to cut (the middle of a hole), or type the depth in Properties.
+  Click its edge to drag it, change the depth or delete it.
+- **Tolerance, Datum, Surface finish** (ADR-381): three buttons under Annotate. Click the edge, surface or size it belongs to, then the place
+  for the box; its window takes the symbol, value, modifiers and datums. Drag moves it, a double-click edits it, Delete takes it away.
 - **Notes** (ADR-141): Note, click the note's place, then an edge for its leader (Enter: no leader). Bold, italic,
   underline, superscript, subscript, bullets, size and symbol buttons (diameter, plus-minus, degree, counterbore,
   countersink, depth). The leader is tied to the model and follows the view. Double-click to edit, drag to move,
   Delete removes. The PDF prints notes exactly as shown.
-- **Revisions** (ADR-098, ADR-148): **New Rev…** adds the next rev-log row (your initials, a description you can edit
-  any time, today's date as a draft until sparkCAD stamps the approval date) and turns on **Rev marker**. Click beside
-  each thing that changed (a balloon, BOM row, note or a spot on a view): the triangle goes in the nearest free spot
-  and follows that thing. Drag to move, Delete removes. Every rev after A needs a marker; old ones stay; Save to vault
+- **Revisions** (ADR-098, ADR-148): **New Rev…** adds the next rev-log row (your initials, a description and an ECR number you can edit
+  any time, today's date as a draft until sparkCAD stamps the approval date) and turns on **Rev marker**. Click
+  each view that changed, and the parts list or the notes if they did: one triangle each (ADR-361), in the nearest free
+  spot beside it, and it follows that view or table. Drag to move, Delete removes. Every rev after A needs a marker; old ones stay; Save to vault
   refuses a drawing with one missing. New Rev waits until the newest rev is approved.
 - Scale: sheet scale and each view's own scale. Views keep their positions when a scale changes (ADR-037).
 - BOM rows, split / move tables, balloons, detail suggestions, view quality and small-line settings.

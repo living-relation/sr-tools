@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import traceback
+import types
 
 import adsk
 import adsk.core
@@ -137,7 +138,7 @@ class _Side(object):
         import fusion_read
         import model_stamp
         self.design = design
-        self.reader = fusion_read
+        self.reader = types.SimpleNamespace(list_step=lambda out_dir: fusion_read.list_step(out_dir, design))
         self.steady = model_stamp.Steady(lambda: model_stamp.stamp(design), lambda: model_stamp.stamp(design, inside=True))
         self.note = note        # why the vault is not used (no sign-in, sign-in failed, engine blocked)
         self.known = {}         # part numbers and descriptions read so far (each read asks the cloud)
@@ -189,6 +190,10 @@ class _Side(object):
     def solids_out(self, cid):
         from lifecycle_fusion import solids_out
         return solids_out(self.design, cid)
+
+    def as_assembly(self):
+        from lifecycle_fusion import as_assembly
+        return as_assembly(self.design)
 
     def split_order(self, ids):
         from lifecycle_fusion import split_order
@@ -263,9 +268,9 @@ class _Side(object):
         from lifecycle_fusion import has_material
         return has_material(self.design, name)
 
-    def write_material(self, cid, name, replace=False):
+    def write_material(self, cid, name):
         from lifecycle_fusion import write_material
-        return write_material(self.design, cid, name, replace)
+        return write_material(self.design, cid, name)
 
     def export_step(self, path):
         from lifecycle_fusion import export_step
@@ -320,7 +325,9 @@ def begin(note='', info=''):
         if _untouched(design):          # the empty Untitled Fusion shows when no model is open
             _from_vault('')
             return None
-        _message('There is nothing to draw yet: this design has no bodies. Open or model a part, then click SR Drawing '
+        from lifecycle_fusion import only_mesh
+        from vieweng.scanbody import MESH_ONLY
+        _message(MESH_ONLY if only_mesh(design) else 'There is nothing to draw yet: this design has no bodies. Open or model a part, then click SR Drawing '
                  'again.')
         return None
     if _lock:
@@ -415,7 +422,9 @@ def _asked(what, body):
         return {'problem': 'A command is open in Fusion. Finish or cancel it there, then click Rebuild.'}, None
     from lifecycle_fusion import has_bodies
     if not has_bodies(design):
-        return {'problem': 'The design in Fusion has no bodies now, so there is nothing to draw.'}, None
+        from lifecycle_fusion import only_mesh
+        from vieweng.scanbody import MESH_ONLY
+        return {'problem': MESH_ONLY if only_mesh(design) else 'The design in Fusion has no bodies now, so there is nothing to draw.'}, None
     _door.begin(body.get('id'), 'reading the model')
     return {'started': True}, lambda: _rebuild(design, body)
 
@@ -451,12 +460,23 @@ def _open_model(body):
     import vault_open
     _opening = True
     try:
-        _door.tell('done', vault_open.open_model(adsk.core.Application.get(), _lock, body))
+        _door.tell('done', vault_open.open_model(adsk.core.Application.get(), _lock, body, adsk.doEvents))
     except ValueError as e:
         _door.tell('failed', str(e))
     except Exception as e:
         adsk.core.Application.get().log('SR Drawing, Open from vault:\n' + traceback.format_exc())
         _door.tell('failed', 'Fusion could not open the model (%s).' % (str(e).strip().splitlines() or [type(e).__name__])[0])
+    finally:
+        _opening = False
+
+
+def _put_right(wanted):
+    """The strip started a change (ADR-303): the model it starts from is the vault's."""
+    global _opening
+    import vault_open
+    _opening = True
+    try:
+        return vault_open.put_right(adsk.core.Application.get(), _lock, wanted, adsk.doEvents)
     finally:
         _opening = False
 
@@ -709,7 +729,7 @@ class _Step(adsk.core.CustomEventHandler):
                     return
                 _busy()
                 if side is _rebuilding:
-                    _door.tell('asking', 'Fusion asks about part names or materials. Answer it there')
+                    _door.tell('asking', 'Fusion asks about part numbers, descriptions or materials. Answer it there')
                 import rename_dialog
 
                 def named(found):
@@ -774,7 +794,8 @@ def _settings():
     try:
         if _settings_watch is None:
             from srdp_lifecycle import fusion_settings
-            _settings_watch = fusion_settings.Watch(lambda: adsk.core.Application.get().preferences)
+            _settings_watch = fusion_settings.Watch(lambda: adsk.core.Application.get().preferences,
+                                                    lambda text: adsk.core.Application.get().executeTextCommand(text))
         _settings_watch.check()
         return _settings_watch.missing()
     except Exception as e:
@@ -871,7 +892,7 @@ def _start_strip(app, ui):
     _strip = vault_strip.Strip(app, ui, _lock, _token, lambda: _vault_config()[1], _ask_sign_in,
                                lambda doc: adsk.fusion.Design.cast(doc.products.itemByProductType('DesignProductType')),
                                pathlib.Path(os.path.join(_HERE, 'strip_page', 'strip.html')).as_uri(), wire, dock,
-                               changed=lambda: _lock.signed_in() if _lock else None)
+                               changed=lambda: _lock.signed_in() if _lock else None, put_right=_put_right)
     _watch(app.registerCustomEvent(vault_strip.EVENT), adsk.core.CustomEventHandler,
            lambda args: _strip.answered(json.loads(args.additionalInfo)))
     _watch(app.documentActivated, adsk.core.DocumentEventHandler, lambda args: _strip.came_up())

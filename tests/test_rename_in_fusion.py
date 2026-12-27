@@ -24,6 +24,20 @@ def test_a_name_becomes_a_generic_to_specific_description_or_nothing(name, descr
     assert naming.describe(name) == description
 
 
+@pytest.mark.parametrize('typed, description', [
+    ('BAR, 80 X 20 X 10', 'BAR, 80 X 20 X 10'), ('SPACER, 12 X 1.6', 'SPACER, 12 X 1.6'), ('FRAME, 347 CHECK, SCRATCH', 'FRAME, 347 CHECK, SCRATCH'),
+    ('spacer 12 x 2', 'SPACER, 12X2'), ('Lug 01', 'LUG, 01'),
+])
+def test_a_size_typed_in_the_description_stays(typed, description):
+    """Seen in work Fusion 2026-12-26: the names window offered "BAR, X X" for a part described as BAR, 80 X 20 X 10."""
+    assert naming.describe(typed, typed=True) == description
+    assert naming.suggest_description(_rec(description=typed, name='Component1'))[0] == description
+
+
+def test_a_size_in_a_file_name_stays_and_fusions_count_does_not():
+    assert naming.describe('bar 80 x 20 x 10') == 'BAR, 80X20X10' and naming.describe('bracket 2') == 'BRACKET' and naming.describe('Body12') == ''
+
+
 def _rec(**kw):
     return dict(dict(id='a', name='poop', part_number='PRT-0034', description='', material='Steel', is_root=True,
                      has_children=False), **kw)
@@ -41,6 +55,27 @@ def test_only_names_that_can_be_fixed_here_are_offered():
             _rec(id='c', is_linked=True), _rec(id='d', part_number=''), _rec(id='e', name='Valve rev B', part_number='9452K12')]
     assert [(r['id'], r['old'], r['number'], r['description']) for r in naming.proposals(recs)] == \
         [('a', 'poop', 'PRT-0034', '')]
+
+
+@pytest.mark.parametrize('name', ['PRT-0711 PLATE, MOTOR Rev B.01', 'PRT-0711 PLATE, MOTOR Rev B.01 (1)', 'Motor plate Rev B', 'Motor plate_revB.01',
+                                  'Motor plate Rev. AA.12 v3'])
+def test_a_rev_in_the_file_name_is_no_part_of_the_description(name):
+    assert naming.describe(name) == 'PLATE, MOTOR'
+
+
+def test_parts_told_apart_only_by_a_number_keep_it():
+    def offered(*names, **kw):
+        recs = [_rec(id=str(i), name=n, part_number='PRT-%04d' % (40 + i), **kw) for i, n in enumerate(names)]
+        rows = naming.proposals(recs)
+        assert all(naming.problem(r['number'], r['description'], r['old']) == '' for r in rows)
+        return [r['description'] for r in rows]
+    assert offered(*['LUG %02d' % n for n in range(1, 11)]) == ['LUG, %02d' % n for n in range(1, 11)]
+    assert offered('SCRATCH ER LUG 01', 'SCRATCH ER LUG 02') == ['LUG, ER, SCRATCH, 01', 'LUG, ER, SCRATCH, 02']
+    assert offered('Side plate', 'side plate 2') == ['PLATE, SIDE', 'PLATE, SIDE, 2']
+    assert offered('side plate 2') == ['PLATE, SIDE']                               # nothing to tell apart
+    assert offered('side plate 2', 'motor bracket 2') == ['PLATE, SIDE', 'BRACKET, MOTOR']
+    assert offered('side plate (1)', 'side plate (2)') == ['PLATE, SIDE'] * 2       # Fusion's own count of one name
+    assert offered('a', 'b', description='Side plate 3') == ['PLATE, SIDE, 3'] * 2  # the engineer's one description for both, as typed
 
 
 @pytest.mark.parametrize('typed, ok', [

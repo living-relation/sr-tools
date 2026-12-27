@@ -13,7 +13,7 @@ def classify(solid, p, tol):
 RAYS = tuple(tuple(c / math.sqrt(1.0 + 0.11 ** 2 + 0.07 ** 2) for c in ray) for ray in (
     (1.0, 0.11, 0.07), (-1.0, 0.07, 0.11), (0.07, 1.0, 0.11), (0.11, -1.0, 0.07), (0.11, 0.07, 1.0), (0.07, 0.11, -1.0)))
 RAY_NEAR_MM = 0.05      # a face this close to the point: the solid classifier decides
-FILM_MM = 0.001         # thinner than this is no metal: two faces of a real flange lie 0.00015 mm apart across its tapped hole (2026-12-24)
+FILM_MM = 1e-5          # the CAD kernel's own noise; metal thicker than this is metal: THRU means all the way through (ADR-360)
 RAY_GRAZE = 0.02        # a ray this nearly along a face (cosine to its normal) has no clear crossing
 
 

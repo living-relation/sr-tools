@@ -24,7 +24,7 @@ import shutil
 import tempfile
 
 from . import handover as ho
-from . import checkout, existing, looks, materials, naming, one_name, package, part_numbers, preflight, stepcopy, twins, vault_client
+from . import checkout, existing, looks, materials, naming, one_name, package, part_numbers, preflight, sr_fasteners, stepcopy, twins, vault_client
 from .vault_client import VaultError, VaultUnavailable, sha256_file
 
 NOT_GIVEN = 'this sparkCAD never gave out %s; '
@@ -257,7 +257,8 @@ def flags(work, listed=()):
         checks = [p for p in checks if p['problem'] != preflight.NO_DESCRIPTION]
     out += ['%s: %s%s' % (p['component'], 'warning: ' if p.get('level') == preflight.WARN else '', p['problem'])
            for p in checks if not (p['problem'] in preflight.NO_NUMBER and p.get('id') in listed)]
-    out += [n for n in [bought_file_note(records)] if n]
+    out += sr_fasteners.lines(records) + sr_fasteners.notes(records)
+    out += [n for n in [bought_file_note([r for r in records if not sr_fasteners.stopped(r)])] if n]
     out += [p if isinstance(p, str) else '%s: %s' % tuple(p) for p in work.get('number_problems') or []]
     out += [n for n in [work.get('vault_note')] if n]
     out += list(work.get('capture_problems') or [])
@@ -326,7 +327,7 @@ def bought_file_note(records):
 def _same_as_name(rec):
     """Why a part with something typed in Part Number is still on the list: it is the file's name again (ADR-291)."""
     number = (rec.get('part_number') or '').strip()
-    return ' (its Part Number only repeats its name; if that is the maker\'s number, add what the part is to the name)' \
+    return ' (its Part Number only repeats its file name; if that is the maker\'s number, add a description to the file name)' \
         if re.search(r'\d', number) and part_numbers.same_as_name(number, rec.get('fusion_name') or rec.get('name')) else ''
 
 
@@ -377,10 +378,11 @@ def built_blockers(records):
     if root.get('configured'):
         out.append('%s: this file has configurations. The vault takes one design per file: save each configuration '
                    'as a Fusion file of its own' % (root.get('name') or ''))
-    if root.get('design_type') == HYBRID and root.get('has_children'):
-        out.append('%s: this is a Hybrid design that holds components. Change it to an Assembly design in Fusion and '
-                   'link each part in from its own file' % (root.get('name') or ''))
     inside = [r for r in records[1:] if r.get('in_file') and not r.get('fastener_pn')]
+    if root.get('design_type') == HYBRID and root.get('has_children'):
+        out.append('%s: this is a Hybrid design that holds components. Change it to an Assembly design in Fusion%s'
+                   % (root.get('name') or '', ' and link each part in from its own file' if inside else
+                      ': Document Settings in the browser, the pencil next to Hybrid Design. Its parts are linked already'))
     if inside:
         names = [r.get('name') or r.get('fusion_name') or '' for r in inside]
         out.append('%d part%s only inside this file: %s. Every part and sub-assembly must be a Fusion file of its '
@@ -391,16 +393,19 @@ def built_blockers(records):
 
 def vault_blockers(work):
     """What in the Fusion model stops Save to vault, one line each; [] when it can go: how the file is built
-    (built_blockers, ADR-213), a blank Description (ADR-296), file names (ADR-090), made parts with no material (ADR-201), a part number Fusion would
-    not take (ADR-216), one of our numbers on two parts (ADR-310) and a model without its F3D (ADR-260). What was typed on sparkCAD's Data Card never stops it: the
+    (built_blockers, ADR-213), a blank Description (ADR-296), file names (ADR-090), made parts whose material nobody confirmed (ADR-201, ADR-368), an SR Fastener with another material than its number says (ADR-368), a part number Fusion would
+    not take (ADR-216), a fastener SR Fastener has that came from elsewhere (ADR-347), one of our numbers on two parts (ADR-310) and a model without its F3D (ADR-260). What was typed on sparkCAD's Data Card never stops it: the
     file's own values win."""
     records = part_numbers.with_name_fields(work.get('records') or [])
+    outside = sr_fasteners.lines(records)       # they have to go, so nothing else about them is asked (ADR-347)
+    if records and sr_fasteners.stopped(records[0]):
+        return outside
+    records = [r for r in records if not sr_fasteners.stopped(r)]
     bare = part_numbers.unnumbered(records)
     listed = {r.get('id') for r in bare}        # named once, in the one line about numbers
-    return built_blockers(records) + no_number_blockers(bare) + no_description_blockers(records) + \
+    return outside + built_blockers(records) + no_number_blockers(bare) + no_description_blockers(records) + \
         ['%s: %s' % (p['component'], p['problem']) for p in preflight.name_blockers(records) if p['id'] not in listed] + \
-        ['%s: no material%s' % (r.get('name') or '', '; set it in its own design' if r.get('is_linked') else '')
-         for r in materials.missing(records)] + \
+        [materials.line(r) for r in materials.missing(records)] + sr_fasteners.remade(records) + \
         ['%s: %s' % note for note in part_numbers.shared_notes(records)] + list(work.get('not_kept') or []) + \
         ['%s: %s' % (number, text) for number, text, level in preflight.clashes(records) if level == preflight.BLOCK] + \
         f3d_blockers(work) + no_file_blockers(records)
@@ -432,9 +437,11 @@ def fix_note(work):
     if not rows:
         return ''
     names, bare = any(r['rename'] for r in rows), any(r['needs_material'] for r in rows)
+    if bare and not names and all(r.get('is_root') for r in rows):      # the Save to vault window confirms it too (ADR-368)
+        return 'Confirm the material in Save to vault, or click SR Drawing in Fusion again and confirm it in the window that opens'
     return 'Click SR Drawing in Fusion again and %s in the window that opens' % (
-        'approve the file names and pick the materials' if names and bare else
-        'approve the new file names' if any(r.get('misnamed') for r in rows) else 'approve the descriptions' if names else 'pick the material' if bare else 'approve sparkCAD\'s material')
+        'approve the file names and confirm the materials' if names and bare else
+        'approve the new file names' if any(r.get('misnamed') for r in rows) else 'approve the descriptions' if names else 'confirm the material' if bare else 'approve sparkCAD\'s material')
 
 
 def handover_record(work, finished=True):
@@ -504,7 +511,7 @@ def ask_vault(client, part_number):
         raise VaultUnavailable('no vault is set up (SR Drawing settings, vault.json)')
     held = checkout_problem(client, number, 'open it again')
     if not held:
-        return dict(client.open_item(number), number=number, view_only={})
+        return dict(client.open_item(number), number=number, view_only={}, checked_out_at=_since(client, number))
     answer = client.view_item(number) if hasattr(client, 'view_item') else None
     if answer is None:                          # a sparkCAD that cannot show an item without a check-out yet
         raise vault_client.NotCheckedOut(held)
@@ -513,16 +520,27 @@ def ask_vault(client, part_number):
     return dict(answer, number=number, view_only=seen)
 
 
+def _since(client, number):
+    """When the item was checked out, in seconds since 1970; None when sparkCAD does not say."""
+    try:
+        stamp = (client.cards([number]).get(number) or {}).get('checked_out_at')
+        at = datetime.datetime.fromisoformat(str(stamp).replace('Z', '+00:00'))
+    except (AttributeError, ValueError, VaultError):
+        return None
+    return (at if at.tzinfo else at.replace(tzinfo=datetime.timezone.utc)).timestamp()
+
+
 def model_wanted(answer):
     """What Fusion must open for this item: {'number', 'file': Fusion's file id, 'version', 'unsaved', 'view_only': '' or
-    why it is only for looking at}. The model is the engineers' own Fusion file, at the version the vault's copy was read
-    from; the vault's F3D of an assembly with linked parts cannot be opened again (ADR-303)."""
+    why it is only for looking at, 'since': when it was checked out, if known}. The model is the engineers' own Fusion file,
+    at the version the vault's copy was read from; the vault's F3D of an assembly with linked parts cannot be opened again (ADR-303)."""
     record, number = answer['handover'], answer['number']
     if not record.get('fusion_file'):
         raise VaultError('sparkCAD does not know which Fusion file %s was saved from, so the model cannot be opened from '
                          'here. Open it from Fusion\'s own file panel' % number)
     seen = answer['view_only']
-    return {'number': number, 'file': record['fusion_file'], 'version': record.get('fusion_version') or 0,
+    since = {'since': answer['checked_out_at']} if answer.get('checked_out_at') else {}
+    return {**since, 'number': number, 'file': record['fusion_file'], 'version': record.get('fusion_version') or 0,
             'unsaved': bool(record.get('fusion_unsaved')), 'view_only': checkout.look_only(seen) if seen else ''}
 
 

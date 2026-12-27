@@ -299,7 +299,9 @@ def test_editor_panel_places_an_exploded_view_and_replans_after_a_model_change(b
     assert result == {'updated': [made['id']], 'missing': [], 'gone': {}} and ses.scene()['explode']['stale'] == []
     ses.command('undo', {})
     assert ses.scene()['explode']['stale'] == [made['id']]
-    ses.command('replan_exploded', {})
+    assert ses.command('replan_exploded', {})['updated'] == [] and ses.can_undo()      # undone stays undone, and Redo is there
+    ses.command('redo', {})
+    assert ses.scene()['explode']['stale'] == []
     # The editor ships a newer sparkCAD planner (W4a): views planned by the old one are offered for re-planning.
     _s, el = links.find_view(ses.doc, made['id'])
     el['explode']['planner'] = 0
@@ -438,7 +440,7 @@ def test_a_detail_of_an_exploded_view_shows_the_explode_lines_inside_its_circle(
     assert _expl(doc) == []
 
 
-# ---- sub-assemblies in one piece (ADR-317) ----
+# ---- each row of the parts list in one piece (ADR-317, ADR-348) ----
 
 def _box(*b):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
@@ -454,15 +456,17 @@ def _frame(dx=0.0):
 COVER, KNOB = ('Cover', (50, 10, 10, 95, 50, 16)), ('Knob', (60, 12, 16, 66, 18, 30))
 
 
-def _planned(tmp_path, tree, subs):
-    """(what the page's planner answers for a STEP with this assembly tree, the sub-assemblies it was told of)."""
-    from drawing_editor.explode_panel import one_piece, planner_path
+def _planned(tmp_path, tree, subs, *rows):
+    """(what the page's planner answers for a STEP with this assembly tree, the pieces it was told of). subs: the names of the
+    sub-assemblies that are one row; rows: other rows of the parts list."""
+    from drawing_editor.explode_panel import planner_path
+    from sheet2d.bompieces import pieces
     from thread_parts import write_tree
     from vieweng.explode_copy import read_tree, write_view_copy
     step, glb, out, none, ones = (str(tmp_path / n) for n in ('m.step', 'm.glb', 'plan.json', 'none.json', 'ones.json'))
     write_tree(step, tree)
     write_view_copy(step, glb)
-    whole = one_piece(read_tree(step), subs)
+    whole = pieces([{'names': [s], 'sub': True} for s in subs] + list(rows), read_tree(step))
     for path, what in ((none, []), (ones, whole)):
         with open(path, 'w', encoding='utf-8') as handle:
             json.dump(what, handle)
@@ -486,16 +490,16 @@ def test_one_linked_sub_assembly_beside_loose_parts_stays_in_one_piece(tmp_path)
     steps = _steps(plan['all'])
     assert steps['p0'] == steps['p1'] == steps['p2'] and steps['p3'] != steps['p0'] and steps['p4'] != steps['p3']
     assert [b['partIds'] for b in plan['all']['blocks']] == [['p0', 'p1', 'p2']]
-    assert len(plan['all']['lines']['all']) < len(plan['parts']['lines']['all'])        # none inside the frame
-    apart = _steps(plan['parts'])
-    assert apart['p1'] != apart['p0'] and apart['p2'] != apart['p1']                    # still there to pick
+    assert list(plan) == ['all']                                    # no view takes the frame apart: that is on its own drawing
     # a parts list with every part: as sparkCAD explodes it
-    plan, whole = _planned(tmp_path, tree, set())
-    assert whole == [] and list(plan) == ['all'] and _steps(plan['all']) == apart
+    apart, whole = _planned(tmp_path, tree, set())
+    steps = _steps(apart['all'])
+    assert whole == [] and list(apart) == ['all'] and steps['p1'] != steps['p0'] and steps['p2'] != steps['p1']
+    assert len(plan['all']['lines']['all']) < len(apart['all']['lines']['all'])        # none inside the frame
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='needs Node')
-def test_two_of_a_sub_assembly_are_two_pieces_and_one_inside_another_stays_whole_in_its_view(tmp_path):
+def test_two_of_a_sub_assembly_are_two_pieces_also_inside_a_group_the_list_does_not_name(tmp_path):
     pytest.importorskip('OCP')
     table = [('Frame', _frame()), (COVER[0], _box(*COVER[1])), (KNOB[0], _box(*KNOB[1]))]
     tree = [('Table', table), ('Frame', _frame(150)), ('Bridge', _box(80, 10, 30, 170, 50, 40))]
@@ -503,13 +507,60 @@ def test_two_of_a_sub_assembly_are_two_pieces_and_one_inside_another_stays_whole
     assert [w['parts'] for w in whole] == [['p0', 'p1', 'p2'], ['p5', 'p6', 'p7']] and len({w['id'] for w in whole}) == 2
     steps = _steps(plan['all'])
     assert steps['p5'] == steps['p6'] == steps['p7'] and steps['p0'] == steps['p1'] == steps['p2']
-    own = next(v for v in plan.values() if v['label'].startswith('Exploded: Table'))
-    steps = _steps(own)
-    assert steps['p0'] == steps['p1'] == steps['p2'] and steps['p3'] != steps['p0']
+    assert list(plan) == ['all']                                    # the list has no table, so its rows each go their own way
+    assert len({json.dumps(steps[p]) for p in ('p0', 'p3', 'p4', 'p5', 'p8')}) == 5
 
 
-def test_the_outermost_sub_assembly_of_the_list_is_the_piece():
-    from drawing_editor.explode_panel import one_piece
-    frame, rail, second = ['a', 'Frame v3:1'], ['b', 'Rail set:1'], ['c', 'Frame:2']
-    tree = [[frame], [frame, rail], [], [['g', 'Group:1'], second], [['g', 'Group:1']]]
-    assert one_piece(tree, {'frame', 'rail set'}) == [{'id': 'one:a', 'parts': ['p0', 'p1']}, {'id': 'one:c', 'parts': ['p3']}]
+def test_a_row_inside_an_open_frame_stands_clear_of_it_on_the_paper(tmp_path):
+    # Daniel 2026-12-26: on the machine's exploded view the drives stood in the middle of the frame (ADR-348)
+    pytest.importorskip('OCP')
+    from sheet2d.project import basis_of
+    rails = [('Rail 1', _box(0, 0, 0, 40, 600, 40)), ('Rail 2', _box(360, 0, 0, 400, 600, 40)), ('Bar 1', _box(40, 0, 0, 360, 40, 40)),
+             ('Bar 2', _box(40, 560, 0, 360, 600, 40)), ('Shelf', _box(40, 280, 0, 360, 320, 40))]
+    drive = [('Plate', _box(180, 285, 40, 220, 315, 46)), ('Motor', _box(190, 290, 46, 210, 310, 90))]
+    plan, whole = _planned(tmp_path, [('Frame', rails), ('Drive', drive)], {'frame', 'drive'})
+    assert len(whole) == 2
+    steps = _steps(plan['all'])
+    still, gone = ('p0', 'p5') if not steps['p0'] else ('p5', 'p0')
+    assert not steps[still] and steps[gone]
+    _toward, right, up = basis_of('trimetric')
+    move = [sum(s[k] for s in steps[gone]) * (1 if gone == 'p5' else -1) for k in range(3)]       # the drive's, seen from the frame
+    flat = lambda q: (sum(a * b for a, b in zip(q, right)), sum(a * b for a, b in zip(q, up)))
+    corners = [flat(q) for q in ((0, 0, 40), (400, 0, 40), (400, 600, 40), (0, 600, 40))]
+    for x in (180, 220):
+        for y in (285, 315):
+            for z in (40, 90):
+                u, v = flat((x + move[0], y + move[1], z + move[2]))
+                turns = [(b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) for a, b in zip(corners, corners[1:] + corners[:1])]
+                assert min(turns) < 0 < max(turns), (x, y, z)       # outside the frame's outline
+
+
+def test_the_outermost_row_of_the_list_is_the_piece():
+    from sheet2d.bompieces import pieces
+    frame, rail, second, group = ['a', 'Frame v3:1'], ['b', 'Rail set:1'], ['c', 'Frame:2'], ['g', 'Group:1']
+    tree = [[frame, ['d', 'Leg:1']], [frame, rail, ['e', 'Rail:1']], [], [group, second, ['f', 'Leg:1']], [group, second, ['h', 'Leg:2']],
+            [group, ['i', 'Cover:1']], [group, ['i', 'Cover:1']], [['j', 'Plate:1']]]
+    rows = [{'names': ['Frame', 'Leg'], 'sub': True, 'item': 1, 'desc': 'Welded frame'}, {'names': ['Rail set'], 'sub': True}, {'name': 'Plate'}]
+    got = pieces(rows, tree)
+    assert [(p['id'], p['name'], p['parts']) for p in got] == [
+        ('p0', 'Welded frame', ['p0', 'p1']), ('p3', 'Welded frame', ['p3', 'p4']), ('p5', 'Cover', ['p5', 'p6'])]
+
+
+def test_equal_screws_in_one_component_are_pieces_of_their_own_only_when_the_list_counts_each():
+    from sheet2d.bompieces import pieces
+    tree = [[['a', 'Screw M5:1']]] * 2 + [[['b', 'Duct:1']]] * 2
+    rows = [{'names': ['Screw M5'], 'qty': 2}, {'names': ['Duct'], 'qty': 2}]
+    assert [p['parts'] for p in pieces(rows, tree)] == [['p2', 'p3']]          # a duct and its cover: one part
+    assert [p['parts'] for p in pieces([dict(rows[0], qty=1), rows[1]], tree)] == [['p0', 'p1'], ['p2', 'p3']]
+
+
+
+def test_explode_lines_on_top_of_each_other_print_as_one():
+    """Two dotted lines on one place fill each other's gaps and read as a solid line (handbuilt-cad DRAWING-RULES 25b, ADR-351)."""
+    from sheet2d.exploded import as_one
+    alone, corner = [(0, 5), (10, 5)], [(20, 0), (20, 8), (30, 8)]
+    assert as_one([alone, corner], 0.3) == [alone, corner]
+    got = as_one([[(0, 0), (10, 0)], alone, [(25, 0.1), (5, 0.1)]], 0.3)
+    assert got[0] == alone and len(got) == 2
+    assert [tuple(round(c, 1) for c in p) for p in got[1]] == [(0.0, 0.0), (25.0, 0.0)]
+    assert len(as_one([[(0, 0), (10, 0)], [(0, 1), (10, 1)], [(0, 0), (0, 9)]], 0.3)) == 3

@@ -32,12 +32,11 @@ def _open_ends(rec):
 
 
 def _shown(features, place, basis):
-    """The model's holes this view shows whole, with an equal one behind that the callout also gives."""
+    """The model's holes this view shows whole."""
     holes = holes_in_view(features, basis)
     wide = lambda h: not h['rec'].get('angled') and _drawn_circle(place['geom'], (h['u'], h['v']), [h['r'], h['rmax'] or h['r']] + rims(h['rec']), 0.05)
     seen = [h for h in holes if not h.get('far') and (auxview.rim(place, h) or wide(h))]
-    both = [(h['u'], h['v']) for h in seen if h['rec'].get('both')]
-    return {h['index'] for h in seen} | {h['index'] for h in holes if h.get('twin') and any(math.dist((h['u'], h['v']), p) < 0.05 for p in both)}
+    return {h['index'] for h in seen}
 
 
 def hidden(doc, step, features, angled=()):
@@ -67,7 +66,7 @@ def hidden(doc, step, features, angled=()):
         toward = A.view_basis({'geom': {'name': name}})[0]
         if tuple(round(c) for c in toward) in done or not any(_dot(w, toward) > 0.9999 for i in left if holes[i]['axis'] for w in _open_ends(holes[i])):
             continue
-        geom = view_geometry(register_view_geometry(PROBE + name, project_display(step, name, front, small_part_pct(doc.properties.get('small_part_pct')))))
+        geom = view_geometry(register_view_geometry(PROBE + name, project_display(step, name, dict(front, breakout=None), small_part_pct(doc.properties.get('small_part_pct')))))
         left -= _shown(features, {'geom': geom}, A.view_basis({'geom': geom}))
     clear_view_geometry(PROBE)
     return left
@@ -216,18 +215,20 @@ def _make(doc, step, features, ids, key, workers=None):
     from .layoutcheck import keepouts
     from .model import FRAME_MARGIN, _sheet_wh, alloc_id, projection_of, sheet_scale
     from .section import project_section
+    from .viewcuts import whole
     from .viewsheet import STD_SCALES, view_geometry
     rec = features['holes'][ids[0]]
     choice, letter = _choice(rec['dir']), auxview._letter(doc)
     src = choice and next((e for e in doc.sheets[0]['elements'] if e.get('id') == 'v_' + choice[0]), None)
-    geom = view_geometry(src.get('geom')) if src else None
+    lines = whole(src.get('geom')) if src else None        # the view it cuts shows all of the part (ADR-382)
+    geom = view_geometry(lines)
     if geom is None or letter is None:
         return False
     used = {s.get('id') for s in doc.sheets}
     ident = next(i for i in ['cut'] + ['cut%d' % n for n in range(2, 99)] if i not in used)
     at = max(i for i, s in enumerate(doc.sheets) if i == 0 or str(s.get('id')).startswith(('dims', 'aux', 'cut')))
     sheet = {'id': ident, 'name': 'Section %s-%s' % (letter, letter), 'size': doc.sheets[0].get('size') or 'B', 'elements': []}
-    parent = {'id': 'v_' + ident, 'type': 'view', 'label': choice[0].upper(), 'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0, 'geom': src['geom']}
+    parent = {'id': 'v_' + ident, 'type': 'view', 'label': choice[0].upper(), 'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0, 'geom': lines}
     el = {'id': 'sec_' + letter.lower(), 'type': 'view', 'kind': 'section', 'letter': letter, 'parent': parent['id'], 'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0,
           'geom': 'section:sec_' + letter.lower(), 'along': {'key': list(key)}}
     for e in (parent, el):

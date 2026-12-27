@@ -6,26 +6,27 @@ Port of handbuilt-cad `drawing/feat.py` `analyze` and the text rules of `drawing
 - A hole is a set of coaxial, inward-facing (concave) full cylinders and cones on an X, Y or Z axis.
 - Through when both ends are open: an exact line inside the smallest bore meets no metal past either end, else blind. Holes on one line
   with solid metal between them are separate holes (ADR-288).
-- The smallest bore is the hole; a larger bore that opens on an outside face is a counterbore, a cone of 60 to 120 deg
-  there a countersink, each kept with the face it is cut from (`steps`). Which face is near depends on the view a callout
+- The smallest bore is the hole; a larger bore that opens on an outside face is a counterbore, a cone
+  there a countersink, whatever its angle, each kept with the face it is cut from (`steps`). Which face is near depends on the view a callout
   stands on (sheet2d.features); what is found and cannot be printed is listed (`unread_steps`; DRAWING-RULES 21b, ADR-280).
 - Through holes are THRU with no depth; blind holes give the depth from the entry face. Threads are never guessed:
   a plain hole prints its drilled size (rule 21a: never invent a thread or a depth).
 """
 import math
 
-from .inside import Inside
+from .inside import FILM_MM, Inside
 
 COAXIAL_MM = 0.1  # bores this close are one hole (handbuilt-cad uses 0.01; the FH-201 STEP drifts 0.05)
 # Which end of each axis the drawing's view of it looks from: top from +Z, right from +X, front from -Y.
 VIEWER_HI = {'X': True, 'Y': False, 'Z': True}
 AXES = {'X': (1.0, 0.0, 0.0), 'Y': (0.0, 1.0, 0.0), 'Z': (0.0, 0.0, 1.0)}
 
-SINK_DEG = (59.0, 121.0)        # full angle: countersinks are 60, 82, 90, 100, 110 or 120 degrees; a narrower cone is a taper
 DRILL_DEG = (116.0, 142.0)      # drill points, also where a drill steps to a wider bore: never called out
 BROKEN_EDGE = 'a broken edge'
 CHORD_MM = 0.005         # a curved edge of a face drawn as short lines stays this near it
 NOT_SQUARE = 'its mouth is not square to the hole, so it differs round the rim'
+THIN_MM = 0.01                  # a floor thinner than this is most likely a slip in the model: Checks tells it, and it still is a floor
+THIN = ' mm of metal closes it'
 SINK_MIN = 0.3                  # mm deep or wide: a cone smaller than this both ways is a broken edge
 
 
@@ -193,11 +194,7 @@ def _air(h, faces, inside):
     """(offset off the middle, t along it) of a point in the air of the hole's smallest bore: on it `_open` starts. Half way out is clear of a
     drill's point; close to the wall when a core stands in the middle, however thin the groove round it (handbuilt-cad PR 234). None: metal all through, faces buried in the solid and no hole."""
     d, r = h['d'], min(h['segs'])
-    seed = (1.0, 0.0, 0.0) if abs(d[0]) < 0.9 else (0.0, 1.0, 0.0)
-    e = (d[1] * seed[2] - d[2] * seed[1], d[2] * seed[0] - d[0] * seed[2], d[0] * seed[1] - d[1] * seed[0])
-    n = math.sqrt(_dot(e, e))
-    e = tuple(c / n for c in e)
-    g = (d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0])
+    e, g = _across(d)
     at = [sum(h['segs'][r]) / 2.0] + [(f['t0'] + f['t1']) / 2.0 for f in faces if f['kind'] == 'cyl' and abs(f['r'] - r) < 1e-3]
     for out in (0.5, 0.97, 0.999):
         off = tuple(out * r * (0.8 * e[i] + 0.6 * g[i]) for i in range(3))        # clear of any seam
@@ -273,6 +270,9 @@ def analyze(solid, tilted=False):
         h['open_lo'], h['open_hi'] = _open(h, False, inside, air), _open(h, True, inside, air)
         h['through'] = h['open_lo'] and h['open_hi']
         h['dia'] = 2 * rmin
+        h['walls'] = _walls(h, sinks, inside)
+        h['past'] = [h['open_lo'] and _past(h, False, inside, air), h['open_hi'] and _past(h, True, inside, air)]
+        h['thin'] = min((t for t in (None if h['open_' + end] else _floor(h, end == 'hi', inside, air) for end in ('lo', 'hi')) if t), default=None)
         if tilted:
             _mouths(h, inward)
         holes.append(h)
@@ -281,6 +281,81 @@ def analyze(solid, tilted=False):
         for h in holes:
             h['face'] = [_face_of(h, end, flats) if ok else None for end, ok in zip(('lo', 'hi'), h['square'])]
     return holes
+
+
+def _walls(h, sinks, inside):
+    """[(low end, high end)] of each wall the hole goes through: its stretches of bore, parted where it crosses open space (between the wings of
+    a U-bracket, a slot, a cross bore), which has air beside the bore all the way out (handbuilt-cad `feat._walls`, DRAWING-RULES 21a)."""
+    d, runs = h['d'], sorted([q for rows in h['runs'].values() for q in rows] + [(c['t0'], c['t1']) for c in sinks])
+    e, g = _across(d)
+    out, wide = [list(runs[0])], max(h['segs'])
+    for a, b in runs[1:]:
+        top = out[-1][1]
+        out_at = wide + a - top
+        ring = (tuple(h['base'][i] + (top + a) / 2.0 * d[i] + out_at * (math.cos(t) * e[i] + math.sin(t) * g[i]) for i in range(3))
+                for t in (k * math.pi / 6 for k in range(12)))
+        if a > top + 0.05 and any(not inside(p) for p in ring):
+            out.append([a, b])
+        else:
+            out[-1][1] = max(top, b)
+    return [tuple(q) for q in out]
+
+
+def _across(d):
+    """Two directions square to d and to each other."""
+    seed = (1.0, 0.0, 0.0) if abs(d[0]) < 0.9 else (0.0, 1.0, 0.0)
+    e = (d[1] * seed[2] - d[2] * seed[1], d[2] * seed[0] - d[0] * seed[2], d[0] * seed[1] - d[1] * seed[0])
+    n = math.sqrt(_dot(e, e))
+    e = tuple(c / n for c in e)
+    return e, (d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0])
+
+
+def _past(h, high, inside, air):
+    """True when more of the part is in line with the hole beyond its open end: a wall it does not go through. Looked for on three lines
+    along the hole (handbuilt-cad `feat._past`)."""
+    sign, end = (1.0, h['hi']) if high else (-1.0, h['lo'])
+    d, low, top = tuple(sign * c for c in h['d']), inside.low.min(axis=0), inside.high.max(axis=0)
+    k = 'XYZ'.find(h['axis'] or '?')
+    if k >= 0 and (end > top[k] - 0.01 if high else end < low[k] + 0.01):
+        return False
+    w, t0 = air[0], sign * end + 1e-5
+    v = (d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0])
+    far = t0 + math.dist(low, top) + 1.0
+    for a in (0.0, 2 * math.pi / 3, 4 * math.pi / 3):
+        p = tuple(h['base'][i] + math.cos(a) * w[i] + math.sin(a) * v[i] for i in range(3))
+        if inside.cuts(p, d, t0, far) and inside.metal(p, d, t0, far):
+            return True
+    return False
+
+
+def _floor(h, high, inside, air):
+    """How thick (mm) the metal is that closes this end of the hole, when it is under THIN_MM, else None (handbuilt-cad `feat._floor`)."""
+    sign, end = (1.0, h['hi']) if high else (-1.0, -h['lo'])
+    d, p = tuple(sign * c for c in h['d']), tuple(h['base'][i] + air[0][i] for i in range(3))
+    last = end + 0.35 * min(h['segs']) + 0.1 + THIN_MM
+    at, thick = [sign * air[1]] + [t for t, _face in inside.cuts(p, d, sign * air[1], last)] + [last], 0.0
+    for a, b in zip(at, at[1:]):
+        if b - a <= FILM_MM:
+            continue
+        if inside(tuple(p[i] + (a + b) / 2.0 * d[i] for i in range(3))):
+            thick += b - a
+        elif thick:
+            return thick if thick < THIN_MM else None
+    return None
+
+
+def two_bores(h):
+    """[[diameter, its wall is the one at the high end]]: a hole through two walls with one plain bore in each, of two sizes (a wide one in one
+    wing of a U-bracket, a small one in the other): no counterbore as deep as the wall. Else None (handbuilt-cad `part.wall_bores`)."""
+    if not h['through'] or len(h['walls']) != 2 or len(h['segs']) != 2 or h['sinks']:
+        return None
+    out = []
+    for a, b in h['walls']:
+        r = [k for k, (t0, t1) in h['segs'].items() if t0 > a - 0.05 and t1 < b + 0.05]
+        if len(r) != 1:
+            return None
+        out.append([round(2 * r[0], 5), a + b > h['lo'] + h['hi']])
+    return out if out[0][0] != out[1][0] else None
 
 
 def _runs(faces):
@@ -597,7 +672,7 @@ def steps(h):
         big, small, mouth = (c['r1'], c['r0'], c['t1']) if hi else (c['r0'], c['r1'], c['t0'])
         if small < r0 - 0.05:
             continue            # the point of a blind hole
-        angle, what = c['angle'], '\u2300%s X %s\u00b0 cone' % (_fmt(2 * big, 1), _fmt(c['angle'], 0))
+        angle, what = c['angle'], '\u2300%s X %s\u00b0 cone' % (_fmt(2 * big, 1), _fmt(c['angle'], 1))
         meets = [k for k, seg in h['segs'].items() for a, b in (h.get('runs') or {}).get(k) or [seg] if abs((a if hi else b) - mouth) < 0.05 and k > big - 0.02]
         if any(k < big + 0.02 for k in meets):
             if not DRILL_DEG[0] <= angle <= DRILL_DEG[1]:
@@ -606,12 +681,10 @@ def steps(h):
             unread.append((what, 'it opens inside the part, not on an outside face'))
         elif max(c['t1'] - c['t0'], big - small) <= SINK_MIN:
             unread.append((what, BROKEN_EDGE))
-        elif not SINK_DEG[0] <= angle <= SINK_DEG[1]:
-            unread.append((what, 'a taper' if angle < SINK_DEG[0] else 'wider than any countersink'))
         elif c['span'] < math.pi:
             unread.append((what, 'less than half of it is there'))
         else:
-            sinks.append({'kind': 'csk', 'hi': bool(hi), 'dia': round(2 * big, 5), 'value': round(angle)})
+            sinks.append({'kind': 'csk', 'hi': bool(hi), 'dia': round(2 * big, 5), 'value': round(angle, 5)})
     return bores + sinks, unread
 
 

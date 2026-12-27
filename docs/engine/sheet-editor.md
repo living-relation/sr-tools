@@ -64,8 +64,8 @@ Pass an `id` or `key` when you create something. Sending the same command again 
 | `load_bom_components` | A list of records with `part_number`, `description`, `material`, `qty` |
 | `bom_from_components` | Roll the assembly component list up to one row per part and place the table (`anchor`: `bottom_left` default, or `above_title`) |
 | `place_bom` / `move_bom` / `remove_bom` | A BOM table piece: `sheet`, `anchor` (`bottom_left` default, `above_title`, `free`); a free piece also takes `x1`, `ytop`, `max_height` (mm) |
-| `split_table` | Split a BOM piece `above` or `below` a `row`. The new piece keeps its header; `anchor` or `x1`/`ytop`/`max_height` place it |
-| `merge_tables` | Merge a split piece back into the piece before it |
+| `split_table` | Split a BOM piece `above` or `below` a `row`. The new piece keeps its header; `anchor`, `x1`/`ybase` or `x1`/`ytop`/`max_height` place it. The editor picks the nearest free paper, and reads above and below as they are on the sheet |
+| `merge_tables` | Merge a split piece back into the piece before it. In the editor the Split button says Join when the picked row is beside a cut |
 | `select_bom_row` | A row's `thumbnail`, and the balloons and views to highlight for it |
 | `layout_bom` | Which rows fit in each region |
 | `place_balloon` / `move_balloon` / `delete_balloon` | An item balloon. Stores `bom_key`, not a frozen number. Dragging keeps `ax` and `ay` |
@@ -164,20 +164,25 @@ handbuilt-cad DRAWING-RULES 58): the unit, `TOLERANCES:`, a row per number of de
 Until the engineer picks a new part's process the box prints `TOLERANCES: NOT SET`, `PROCESS NOT PICKED`, and Save to vault stops (ADR-301).
 The values follow how the part is made (the process note); a note that names several ways takes the loosest of each row.
 
-| Made by | Read from | `X` (inch `.X`) | `X.X` (inch `.XX`) | `X.XX` (inch `.XXX`) |
+| Made by | Rows | `X` (inch `.X`) | `X.X` (inch `.XX`) | `X.XX` (inch `.XXX`) |
 | --- | --- | --- | --- | --- |
-| nothing named, assembly, milled, turned, routed, laser, CO2 laser, punched, circuit board | ISO 2768-m | ±2 (.1) | ±0.3 (.01) | ±0.20 (.008) |
-| waterjet; press brake; MJF, SLS, SLA or other print; machined plastic or wood | ISO 2768-c | ±4 (.2) | ±0.8 (.03) | ±0.50 (.020) |
-| FDM / FFF print; plasma | ISO 2768-v | ±8 (.3) | ±1.5 (.06) | ±1.00 (.039) |
-| welded | ISO 13920-B | ±6 (.2) | ±2.0 (.08) | ±1.00 (.039) |
+| nothing named, assembly, milled, turned, routed, laser or CO2 laser under 1/4 in, punched up to .13 in | `CAD` | ±2 (.1) | ±0.3 (.01) | ±0.13 (.005) |
+| circuit board | `PCB` | ±2 (.1) | ±0.3 (.01) | ±0.20 (.008) |
+| laser or CO2 laser 1/4 in and thicker; waterjet; machined plastic or wood | `CUT .010` | ±2 (.1) | ±0.5 (.02) | ±0.25 (.010) |
+| punched over .13 in | `PUNCH .015` | ±2 (.1) | ±0.5 (.02) | ±0.38 (.015) |
+| press brake | `BENT` | ±2 (.1) | ±0.8 (.03) | ±0.50 (.020) |
+| welded sheet metal; plasma; sawn | `ROUGH` | ±2 (.1) | ±1.5 (.06) | ±0.76 (.030) |
+| large weldment | `LARGE WELDMENT` | ±5 (.2) | ±3.2 (.13) | ±1.60 (.063) |
+| MJF, SLS, SLA or other print | ISO 2768-c | ±4 (.2) | ±0.8 (.03) | ±0.50 (.020) |
+| FDM / FFF print | ISO 2768-v | ±8 (.3) | ±1.5 (.06) | ±1.00 (.039) |
 
-As of handbuilt-cad 0108 (ADR-222): every row is a value from the standard's own table, in mm (`X.XX`: over 6 up to 30 mm,
-`X.X`: over 30 up to 120 mm, `X`: over 2000 up to 4000 mm); the inch block prints them converted. The values are locked: they
-change only in handbuilt-cad, and only to follow a different standard. The block is the loose, general tolerance; a tighter
+The values are the ones people normally use, from shops' and makers' own pages that handbuilt-cad names (ADR-378). A note or a weldment that
+says welded and not which kind has no rows until it is said. The mm rows are kept; the inch block prints them converted. The values are locked: they
+change only in handbuilt-cad, with a named source and the owner's yes. The block is the loose, general tolerance; a tighter
 one is written beside the dimension that needs it (own tolerance on a dimension, ADR-190), never in the block. The block
 names no standard. The handbuilt-cad template id this copy matches is in `hb-drawing-template.json` in this folder.
 
-Metal cut over .13 thick takes the ISO 2768-c row at least; a bend longer than 24 in makes the angles ±2°. A harness has length rows
+A bend longer than 24 in makes the angles ±2°. A harness has length rows
 of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the first row
 unless it is a harness or a circuit board. With no unit read the block has no length rows and the drawing check says so. The
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first.
@@ -308,11 +313,21 @@ The drawing editor (`SRDrawing/drawing_editor/`) draws that highlight and the th
 
 The tolerance box does not add an edge-break line. Put that text in the `tol` field only when you want it on that drawing. A `tol` line wider than the box wraps inside it. Lines that already fit are kept as written, so aligned columns keep their spaces.
 
-Sheet rules that this package draws are in `SRDrawing/sheet2d/SHEET-RULES.md`.
+The drawing rules are in `.claude/rules/drawing-style.md`, one line each.
 
 ## Part dimensions (ADR-160)
 
 `part_dimensions` with `step` (or `features` and `rounds`) makes the sheet `dims`, or brings it up to date with a changed model. Each view there has a `part_dims` element that holds what the model knows about that view (holes, round faces) and the engineer's `edits`; the ordinates, slots, bosses and radii are worked out at each render. Hole callouts are ordinary `hole` elements. `part_tables` draws the hole tables and the note. With `id`, `axis` (`u` across, `v` up) and `at` (the distance in mm) it edits one ordinate: `name` (null restores ours) and `hidden`.
+
+## Cropped and broken views (ADR-382)
+
+`crop_view`, `uncrop_view`, `break_view` and `unbreak_view` keep `crop`, `breaks`, `break_gap` and `break_line` on the view (`sheet2d/viewcuts.py`), in true model units. Only the step from model to sheet closes the gap (`fold`), and the way back opens it (`unfold`): anchors, sizes, picks and sections never see it. `settle` runs after every command and gives the view the lines it should show at its scale now; its lines record carries the whole view as `whole`, so both can be changed or taken off with no model open. What points at something left out waits in the view's `away`. Rebuild draws the whole views and then cuts them again (`opened`, `closed`). The page's part is `static/cuts.js`.
+
+`broken_out` and `remove_broken_out` keep `breakout` on the view (`sheet2d/brokenout.py`): the shape in model units and where the cut stops, `at` (clicked in another view) or `depth` (typed). `project_display` sends such a view to `vieweng.xq.render_broken_out`, which cuts the solids with a prism and hatches the faces where the removed piece ended. The lines record says what it was made for (`breakout_sig`), so a changed one is drawn again like a changed display mode, and how deep each stands (`breakouts`). Lines on the drawn shape are thin, marked `breakout`, and take no size.
+
+## Tolerance frames, datums and surface finish (ADR-381)
+
+`place_gdt`, `move_gdt` and `delete_gdt` keep one element, `gdt`, whose `what` is `frame`, `datum` or `finish` (`sheet2d/gdt.py`). Numbers are kept as typed, with the units they were typed in. `box` is measured from what draws, so the editor's click box and the layout checks never differ from the print.
 
 ## Weldments (ADR-161)
 

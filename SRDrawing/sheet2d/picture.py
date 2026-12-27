@@ -93,13 +93,62 @@ def _decode(blob):
     return _decode_png(blob)
 
 
-def frame_box(pic, frame, extent, scale):
+def frame_box(pic, frame, extent, scale, moved=(0.0, 0.0)):
     """(x, y, w, h) on the sheet for the picture of a view drawn in `frame` (the view element) at `scale`,
-    whose lines span `extent`: the same placement the view's lines get."""
+    whose lines span `extent`: the same placement the view's lines get. moved: how far a break brings it (model mm)."""
     x, y, w, h = float(frame['x']), float(frame['y']), float(frame['w']), float(frame['h'])
     u0, u1, v0, v1 = extent
-    pu0, pu1, pv0, pv1 = pic['extent']
+    pu0, pu1 = (c + moved[0] for c in pic['extent'][:2])
+    pv0, pv1 = (c + moved[1] for c in pic['extent'][2:])
     s = float(scale or 1.0)
     cx, cy = x + w / 2.0, y + h / 2.0
     uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
     return cx + (pu0 - uc) * s, cy + (pv0 - vc) * s, (pu1 - pu0) * s, (pv1 - pv0) * s
+
+
+def _pixels(pic):
+    if 'rgb' in pic:
+        return pic['w'], pic['h'], pic['rgb'], pic.get('alpha') or b'\xff' * (pic['w'] * pic['h'])
+    return _decode(base64.b64decode(pic['_png']))
+
+
+def trimmed(pic, box):
+    """The part of a picture inside box (u0, u1, v0, v1), model mm; None when nothing of it is."""
+    w, h, rgb, alpha = _pixels(pic)
+    u0, u1, v0, v1 = pic['extent']
+    du, dv = (u1 - u0) / w, (v1 - v0) / h
+    c0, c1 = max(0, round((max(box[0], u0) - u0) / du)), min(w, round((min(box[1], u1) - u0) / du))
+    r0, r1 = max(0, round((v1 - min(box[3], v1)) / dv)), min(h, round((v1 - max(box[2], v0)) / dv))
+    if c0 >= c1 or r0 >= r1:
+        return None
+    return {'w': c1 - c0, 'h': r1 - r0, 'rgb': b''.join(rgb[3 * (w * r + c0):3 * (w * r + c1)] for r in range(r0, r1)),
+            'alpha': b''.join(alpha[w * r + c0:w * r + c1] for r in range(r0, r1)),
+            'extent': (u0 + c0 * du, u0 + c1 * du, v1 - r1 * dv, v1 - r0 * dv)}
+
+
+def cropped(pic, clip):
+    """A picture with everything outside a boundary (sheet2d.detail) clear, no larger than the boundary; None when nothing is left."""
+    if clip['boundary'] == 'circle':
+        (cu, cv), r = clip['center'], clip['r']
+        pts = [(cu - r, cv - r), (cu + r, cv + r)]
+    else:
+        pts = clip['points']
+    us, vs = zip(*pts)
+    out = trimmed(pic, (min(us), max(us), min(vs), max(vs)))
+    if out is None:
+        return None
+    w, h, (u0, u1, v0, v1) = out['w'], out['h'], out['extent']
+    alpha = bytearray(w * h)
+    for row in range(h):
+        v = v1 - (row + 0.5) * (v1 - v0) / h
+        if clip['boundary'] == 'circle':
+            half = r * r - (v - cv) ** 2
+            hits = [cu - half ** 0.5, cu + half ** 0.5] if half > 0 else []
+        else:
+            hits = sorted(a[0] + (v - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+                          for a, b in zip(pts, list(pts[1:]) + [pts[0]]) if (a[1] > v) != (b[1] > v))
+        for a, b in zip(hits[::2], hits[1::2]):
+            c0, c1 = (min(w, max(0, round((x - u0) * w / (u1 - u0)))) for x in (a, b))
+            alpha[row * w + c0:row * w + c1] = out['alpha'][row * w + c0:row * w + c1]
+    out['alpha'] = bytes(alpha)
+    return out

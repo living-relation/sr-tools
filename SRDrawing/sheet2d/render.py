@@ -12,8 +12,8 @@ from .model import (
 from .engines import SHADED
 from .pdf import write_pdf
 from .section import draw_section_mark, section_out_of_date
-from .exploded import exploded_out_of_date, view_trails
-from . import auxview, ordlines
+from .exploded import as_one, exploded_out_of_date, view_trails
+from . import auxview, ordlines, threads
 from .detailview import detail_out_of_date
 from .viewsheet import draw_view_lines, geometry_pct, min_line_mm, small_feature_mm, view_geometry, view_stale
 
@@ -42,9 +42,12 @@ def render_sheets(doc):
             break
     n = len(doc.sheets)
     out = []
+    from . import leads
+    shape = leads.style(doc) if leads.used(doc.sheets) else 'bent'
     for index, sheet in enumerate(doc.sheets, 1):
         spec = size_of(doc, sheet.get('size') or 'B')
         canvas = Sheet()
+        canvas.leads = shape
         canvas.page_size = (float(spec['width']), float(spec['height']))
         info = resolved_title(doc, sheet, index, n)
         from .formats import template_for
@@ -71,7 +74,7 @@ def render_sheets(doc):
                 if old:
                     draw_out_of_date(canvas, shown, caption, old)
                     continue
-                geom = view_geometry(el.get('geom'))
+                geom = threads.for_view(doc, el, view_geometry(el.get('geom')))     # none on an assembly (ADR-379)
                 if geom is not None and el.get('kind') == 'detail':
                     from .detailview import lines_to_draw   # drawn sharp at its own scale (ADR-165)
                     lines = lines_to_draw(el, geom)
@@ -81,11 +84,13 @@ def render_sheets(doc):
                     vscale = scale_value(shown.get('scale') or sheet_scale(doc, sheet))
                     if geom.get('shade') and el.get('style') in SHADED:
                         from .picture import frame_box
-                        canvas.shade(*frame_box(geom['shade'], shown, geom['extent'], vscale), geom['shade'])
+                        from .viewcuts import paper_extent, shades
+                        for pic, moved in shades(geom):         # more than one piece on a broken view (ADR-382)
+                            canvas.shade(*frame_box(pic, shown, paper_extent(geom), vscale, moved), pic)
                     from .tapsymbol import for_view     # threads only marked in Fusion (ADR-235)
                     draw_view_lines(canvas, shown, geom, vscale, caption,
                                     min_line_mm(doc.properties), small_feature_mm(doc.properties),
-                                    extra=for_view(doc, el, geom, vscale or 1.0), trails=view_trails(doc, el, geom))
+                                    extra=for_view(doc, el, geom, vscale or 1.0), trails=as_one(view_trails(doc, el, geom), 0.3 / (vscale or 1.0)))
                 else:
                     draw_view_box(canvas, shown, caption)
                 if el.get('kind') == 'detail' and el.get('detail'):
@@ -101,6 +106,9 @@ def render_sheets(doc):
             elif kind == 'weld':
                 from .weldment import draw_symbol, props_of
                 draw_symbol(canvas, el, props_of(doc))
+            elif kind == 'gdt':
+                from .gdt import draw as draw_gdt      # tolerance frames, datums, surface finish (ADR-381)
+                draw_gdt(canvas, el, doc.properties)
             elif kind == 'weld_table':
                 from .weldment import draw_weld_table
                 draw_weld_table(canvas, el, doc)
@@ -138,11 +146,11 @@ def render_sheets(doc):
             elif kind == 'rev_mark':
                 from .revmarks import draw_rev_mark, mark_xy   # ADR-148: follows what it marks
                 mx, my = mark_xy(doc, sheet, el)
-                draw_rev_mark(canvas, mx, my, el.get('rev') or '')
+                draw_rev_mark(canvas, mx, my, el.get('rev') or '', bool(el.get('small')))
             elif kind == 'note_flag':
                 number = note_number(doc, el.get('note_key'))
                 if number is not None:
-                    draw_note_flag(canvas, float(el['x']), float(el['y']), float(el['ax']), float(el['ay']), number)
+                    draw_note_flag(canvas, float(el['x']), float(el['y']), float(el['ax']), float(el['ay']), number, dict((id(e), p) for e, p in leads.of_sheet(doc, {'elements': [el]})).get(id(el)))
             keep_items(doc, canvas, el, *start)
             canvas.table_of += [el] * (len(canvas.tables) - len(canvas.table_of))
         canvas.drawn.append((len(canvas.items), None))
@@ -219,7 +227,8 @@ def linked_out_of_date(doc, el):
     pgeom = view_geometry(key)
     if pgeom is None:
         return False  # never drawn: the empty frame, as before
-    return display_of(pgeom) != display_of(parent) or \
+    from .brokenout import right
+    return display_of(pgeom) != display_of(parent) or not right(pgeom, parent) or \
         geometry_pct(pgeom) != small_part_pct(doc.properties.get('small_part_pct'))
 
 
@@ -366,6 +375,7 @@ def _paper_scale(doc, sheet, el):
 
 
 def export_pdf(doc, path, info=None):
-    sheets = render_sheets(doc)
+    from .revmarks import shown_copy
+    sheets = render_sheets(shown_copy(doc))
     missing = write_pdf(sheets, path, info)
     return len(sheets), missing

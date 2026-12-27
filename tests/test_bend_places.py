@@ -4,7 +4,6 @@ import math
 import pytest
 
 from sheet2d import bendplaces as BP
-from sheet2d import cutouts
 from sheet2d.features import num
 from sheet2d.units import shown_units, worked
 
@@ -65,12 +64,6 @@ def test_a_hole_on_the_bend_line_and_a_tab_cut_free_inside():
     slit = [(30, 10), (31, 10), (31, 29), (59, 29), (59, 10), (60, 10), (60, 30), (30, 30)]     # a U; its tab is bent where the U is open
     st = blank([(0, 0), (100, 0), (100, 60), (0, 60)], [((31, 10), (59, 10))], [slit])
     assert BP.worked_out(st, (45, 25), 1) and not BP.worked_out(st, (45, 50), 1) and not BP.worked_out(st, (80, 25), 1)
-
-
-def test_a_slots_ends():
-    poly = [(10 + 3 * math.cos(a), (20 if math.sin(a) > 0 else 10) + 3 * math.sin(a)) for a in (math.pi * i / 18 for i in range(36))]
-    p, q = cutouts.long_ends({'c': (10, 15), 'poly': poly})
-    assert {round(p[1]), round(q[1])} == {7, 23}
 
 
 pytest.importorskip('OCP')

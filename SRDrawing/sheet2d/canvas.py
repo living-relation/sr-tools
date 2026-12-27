@@ -5,6 +5,10 @@ Text width for wrapping uses the same 0.82*height estimate as the drawings this
 matches. The PDF writer centres text with real Helvetica widths.
 """
 import math
+import re
+
+from . import leads
+from .revs import to_mmddyyyy
 
 PW, PH = 431.8, 279.4
 TH = 3.0
@@ -78,7 +82,10 @@ def tol_max_lines():
     return int((TOL_TOP - _cap_mm(TOL_H, False) - 1.0) // (TOL_H * 1.6)) + 1
 
 
-REVLOG_COLS = (9, 66, 18, 15)
+# ECR, REV, DESCRIPTION, BY, DATE: 108 mm. The short ones are their longest text and 1 mm on each side: ECR-999999, the head
+# REV, three initials, MM/DD/YYYY; DESCRIPTION has the rest (handbuilt-cad DRAWING-RULES 8, ADR-372).
+REVLOG_COLS = (17, 8, 58, 9, 16)
+REVLOG_DESC = 2       # DESCRIPTION: left-aligned, its own text height
 REVLOG_RH = 4.2
 REVLOG_H = (1.8, 1.7)
 REVLOG_HMIN = 1.3
@@ -110,6 +117,7 @@ class Sheet:
         self.table_of = []      # the sheet element that drew each of `tables`
         self.drawn = []         # (index of its first item, sheet element) in drawing order; None: what comes after them
         self.page_size = (PW, PH)
+        self.leads = 'bent'     # or 'straight': a saved drawing's leaders until its Rebuild (leads.style, ADR-354)
 
     def pl(self, pts, sty='thin', closed=False):
         self.items.append(('pl', [tuple(float(a) for a in p) for p in pts], sty, closed))
@@ -193,7 +201,8 @@ def _edges(x0, cols):
 def revlog_layout(rows, max_h=REVLOG_MAX_H):
     """Wrapped cell lines and row heights for the rev log.
 
-    Returns (cells, heights, (hd, ho), total_height).
+    Returns (cells, heights, (hd, ho), total_height). A drawing no save has signed yet shows the row its first save
+    fills in: A, Initial (ADR-352, the row shows the letter all the time).
     """
     if isinstance(rows, int):
         rows = [None] * rows
@@ -202,11 +211,13 @@ def revlog_layout(rows, max_h=REVLOG_MAX_H):
         cells = []
         hts = []
         for e in (rows or [None]):
-            c = ('-', '(NO REV LOG)', '', '') if e is None else (e.rev, e.desc, e.by, e.date)
+            c = ('', 'A', 'Initial', '', '') if e is None else (e.ecr, e.rev, e.desc, e.by, to_mmddyyyy(e.date))
             ls = []
             for k, x in enumerate(c):
-                if k in (1, 2):
-                    ls.append(_wrap(x, REVLOG_COLS[k], hd if k == 1 else ho))
+                if k == 0:
+                    ls.append([t for t in re.split(r'[,;\s]+', str(x).strip()) if t] or [''])        # several numbers: one on a line
+                elif k in (REVLOG_DESC, REVLOG_DESC + 1):
+                    ls.append(_wrap(x, REVLOG_COLS[k], hd if k == REVLOG_DESC else ho))
                 else:
                     ls.append([str(x)])
             n = max(len(line) for line in ls)
@@ -225,7 +236,7 @@ def revlog_rect(rows, x1=PW - 10, y1=PH - 10):
 
 
 def revlog_table(sh, rows, x1=PW - 10, y1=PH - 10):
-    """Rev | Description | By | Date in the top-right corner. Returns the rect."""
+    """ECR | Rev | Description | By | Date in the top-right corner. Returns the rect."""
     cells, hts, (hd, ho), tot = revlog_layout(rows)
     x0, y0 = x1 - sum(REVLOG_COLS), y1 - tot
     rh = REVLOG_RH
@@ -234,21 +245,21 @@ def revlog_table(sh, rows, x1=PW - 10, y1=PH - 10):
     sh.line((x0, y1 - rh), (x1, y1 - rh), 'thin')
     sh.items.append(('tx', (x0 + x1) / 2, y1 - rh / 2, 'REVISIONS', 2.2, 'center', 'center', 0, True, False, 'TEXT'))
     yt = y1 - rh
-    for k, hdr in enumerate(('REV', 'DESCRIPTION', 'BY', 'DATE')):
+    for k, hdr in enumerate(('ECR', 'REV', 'DESCRIPTION', 'BY', 'DATE')):
         sh.items.append(('tx', (xs[k] + xs[k + 1]) / 2, yt - rh / 2, hdr, 1.8, 'center', 'center', 0, True, False, 'TEXT'))
     yt -= rh
     sh.line((x0, yt), (x1, yt), 'thin')
     for ls, r in zip(cells, hts):
         for k, lines in enumerate(ls):
-            h = hd if k == 1 else ho
+            h = hd if k == REVLOG_DESC else ho
             lp = max(hd, ho) * REVLOG_LP
             ytop = yt - r / 2 + (len(lines) - 1) * lp / 2
             for i, t in enumerate(lines):
                 y = ytop - i * lp
-                if k == 1:
+                if k == REVLOG_DESC:
                     sh.items.append(('tx', xs[k] + 1, y, t, h, 'left', 'center', 0, False, False, 'TEXT'))
                 else:
-                    sh.items.append(('tx', (xs[k] + xs[k + 1]) / 2, y, t, h, 'center', 'center', 0, k == 0, False, 'TEXT'))
+                    sh.items.append(('tx', (xs[k] + xs[k + 1]) / 2, y, t, h, 'center', 'center', 0, k == REVLOG_DESC - 1, False, 'TEXT'))
         yt -= r
         if yt > y0 + 1e-6:
             sh.line((x0, yt), (x1, yt), 'thin')
@@ -463,7 +474,7 @@ def balloon_radius(number):
 
 
 def draw_balloon(sh, x, y, ax, ay, number, r=None):
-    """Circled item number; its leader ends in the one arrowhead on the part."""
+    """Circled item number; its leader ends in the one arrowhead on the part and comes level into the circle's side."""
     label = str(number)
     h = BALLOON_TEXT_H
     if r is None:
@@ -472,7 +483,9 @@ def draw_balloon(sh, x, y, ax, ay, number, r=None):
     sh.txt(x, y, label, h=h, bold=True)
     dx, dy = ax - x, ay - y
     dist = math.hypot(dx, dy)
-    if dist > r:
+    if dist > r and sh.leads == 'bent':
+        leader(sh, leads.balloon(x, y, ax, ay, r))
+    elif dist > r:
         leader(sh, [(ax, ay), (x + dx / dist * r, y + dy / dist * r)])
 
 
@@ -502,16 +515,16 @@ def note_flag_box(x, y, number, ax=None):
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def draw_note_flag(sh, x, y, ax, ay, number):
+def draw_note_flag(sh, x, y, ax, ay, number, path=None):
     pts, tip, centre = note_flag_shape(x, y, number, ax)
     sh.pl(pts, 'tb', closed=True)
     sh.txt(centre[0], centre[1] - 0.2, str(number), h=NOTE_FLAG_TEXT_H, bold=True)
     if math.hypot(ax - tip[0], ay - tip[1]) > 0.5 and not (min(p[0] for p in pts) <= ax <= max(p[0] for p in pts)
                                                              and min(p[1] for p in pts) <= ay <= max(p[1] for p in pts)):
-        leader(sh, [(ax, ay), tip])
+        leader(sh, (path or leads.bent((ax, ay), tip, 1 if tip[0] < x else -1)) if sh.leads == 'bent' else [(ax, ay), tip])
 
 
-VIEW_CAPTION_H = 3.4
+VIEW_CAPTION_H = 3.5
 VIEW_SUB_H = 2.6
 CAPTION_WIDE = 110.0    # a view title wider than this goes on: half an A sheet inside its border
 
@@ -703,8 +716,13 @@ def _boxed_part(text, value):
 
 
 def draw_hole_callout(sh, el, lines):
-    """Hole callout text with a leader that ends in an arrow on the hole."""
+    """Hole callout text with a leader that ends in an arrow on the hole. el: x, y (where the leader meets the text), ax, ay, and
+    `round`, or `path` when the leader was worked out with its place."""
     x, y = float(el['x']), float(el['y'])
+    if sh.leads == 'bent':
+        side = 1 if float(el['ax']) <= x else -1
+        leader(sh, el.get('path') or leads.on_round(el, (x, y), side))
+        return side_text(sh, x, y, '\n'.join(lines), side)
     ax, ay = float(el['ax']), float(el['ay'])
     from .font import text_width_mm
     from .symbols import draw_lines, has_symbols, line_width
@@ -725,15 +743,53 @@ def draw_hole_callout(sh, el, lines):
         leader(sh, [(ax, ay), (x, y)])
 
 
+def text_width(text):
+    """(width of its longest line, how many lines) of a callout's text."""
+    from .font import text_width_mm
+    from .symbols import has_symbols, line_width
+    lines = str(text).split('\n')
+    return max(line_width(t, DIM_TEXT_H) if has_symbols(t) else text_width_mm(t, DIM_TEXT_H) for t in lines), len(lines)
+
+
+def side_box(x, y, text, side, style='bent'):
+    """(x0, y0, x1, y1) of the text of a leader that ends at (x, y): beside it, its middle level with it (ADR-354). style 'straight', a
+    saved drawing before its Rebuild: on a shelf that starts there."""
+    w, n = text_width(text)
+    tall = DIM_TEXT_H * 1.6 * n + (0.0 if style == 'bent' else 0.6)
+    low = y - tall / 2.0 if style == 'bent' else y
+    return (x, low, x + w + 2.0, low + tall) if side > 0 else (x - w - 2.0, low, x, low + tall)
+
+
+def side_text(sh, x, y, text, side):
+    """The text of a leader that ends at (x, y), beside its level part."""
+    from .symbols import draw_lines, has_symbols
+    lines, at, ha = str(text).split('\n'), x + side * 1.0, 'left' if side > 0 else 'right'
+    if any(has_symbols(t) for t in lines):      # counterbore and countersink symbols are drawn as lines: the font has no glyph for them
+        draw_lines(sh, at, y - DIM_TEXT_H * (0.5 + 0.8 * (len(lines) - 1)), lines, DIM_TEXT_H, ha=ha)
+    else:
+        sh.txt(at, y, '\n'.join(lines), h=DIM_TEXT_H, ha=ha, va='center')
+
+
 def draw_radial_dimension(sh, el, text, basic=None):
-    """A diameter or radius dimension (ADR-135): a leader from the text through the centre side of the circle,
-    the arrow on the rim, the text on a short shelf. el: x1, y1 (centre), r (sheet mm), tx, ty (text)."""
+    """A diameter or radius dimension (ADR-135): a leader from the text to the rim, pointing at the centre.
+    el: x1, y1 (centre), r (sheet mm), tx, ty (text)."""
     cx, cy, r = float(el['x1']), float(el['y1']), float(el.get('r') or 0.0)
     tx, ty = float(el.get('tx', cx + r + 8.0)), float(el.get('ty', cy + r + 8.0))
     dx, dy = tx - cx, ty - cy
     d = math.hypot(dx, dy) or 1.0
     ux, uy = dx / d, dy / d
     rim = (cx + ux * r, cy + uy * r)
+    if sh.leads == 'bent':
+        side = 1 if ux >= 0 else -1
+        leader(sh, leads.bent((cx, cy), (tx, ty), side, r))
+        side_text(sh, tx, ty, text, side)
+        if basic:
+            x0, x1, w = _boxed_part(text, basic)
+            base = tx + 1.0 if side > 0 else tx - 1.0 - w
+            mid = ty + DIM_TEXT_H * 0.8 * text.count('\n')
+            sh.pl([(base + x0, mid - DIM_TEXT_H / 2 - 0.8), (base + x1, mid - DIM_TEXT_H / 2 - 0.8), (base + x1, mid + DIM_TEXT_H / 2 + 0.8),
+                   (base + x0, mid + DIM_TEXT_H / 2 + 0.8)], 'thin', closed=True)
+        return
     if el.get('measure') == 'radius':
         # ISO 129-1: the line comes from the centre, the arrow touches the arc from inside.
         sh.line((cx, cy), (tx, ty), 'dim')
@@ -827,6 +883,10 @@ def draw_leader_note(sh, el, text):
     tx, ty = float(el.get('tx', ax + 8.0)), float(el.get('ty', ay + 8.0))
     dx, dy = ax - tx, ay - ty
     d = math.hypot(dx, dy)
+    if sh.leads == 'bent':
+        side = 1 if tx >= ax else -1
+        leader(sh, leads.bent((ax, ay), (tx, ty), side))
+        return side_text(sh, tx, ty, text, side)
     if d > 0.5:
         leader(sh, [(ax, ay), (tx, ty)])
     _shelf_text(sh, tx, ty, text, tx >= ax)

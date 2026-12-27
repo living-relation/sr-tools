@@ -31,7 +31,7 @@ function post(command, args) {
 }
 
 function run(command, args, after, failed) {
-  if (['explode_plan', 'replan_exploded', 'bom_offer'].indexOf(command) < 0) rb.keep = null;    // not the engineer's doing
+  if (['explode_plan', 'replan_exploded', 'explode_relines', 'bom_offer'].indexOf(command) < 0) rb.keep = null;    // not the engineer's doing
   queue = queue.then(function () {
     return post(command, args).then(function (next) {
       load(next);
@@ -70,6 +70,9 @@ function pickOnly(kind, id) {
   selDim = kind === 'dim' ? id : null;
   selNote = kind === 'note' ? id : null;
   selWeld = kind === 'weld' ? id : null;
+  selGdt = kind === 'gdt' ? id : null;
+  selHand = null;
+  selCut = null;
   selRev = kind === 'rev' ? id : null;
   selFlag = kind === 'flag' ? id : null;
   balSel = kind === 'balloon' ? id : null;
@@ -101,7 +104,8 @@ function load(next, quiet) {      // quiet: views came in by themselves, so a re
 
 // A tool ends when the sheet its clicks were made on is no longer shown, or its view is gone (undo, delete).
 function toolsLetGo(moved) {
-  var was = [sec, det, sd, bc, noteTool, exDraw].some(Boolean);
+  var was = [sec, det, sd, bc, noteTool, exDraw, cutTool].some(Boolean);
+  if (cutTool && (moved || !frameById(cutTool.view))) cutStop();
   if (sec && (moved || !frameById(sec.parent))) secStop();
   if (det && (moved || !frameById(det.parent))) detStop();
   if (moved) {
@@ -110,7 +114,7 @@ function toolsLetGo(moved) {
     if (noteTool && noteTool.tip) noteStop();
     if (exDraw) exStopDraw();
   }
-  if (was && ![sec, det, sd, bc, noteTool, exDraw].some(Boolean)) say('');
+  if (was && ![sec, det, sd, bc, noteTool, exDraw, cutTool].some(Boolean)) say('');
 }
 
 // ---- sign-in (ADR-128, ADR-130): only sparkCAD Engineers get past the card; the server decides who is one.
@@ -182,13 +186,18 @@ function draw() {
   if (sd) { svg.classList.add('sd-on'); sdDraw(); }
   if (sec) { svg.classList.add('sec-on'); secDraw(); }
   if (det) { svg.classList.add('sec-on'); detDraw(); }
+  if (cutTool) { svg.classList.add('sec-on'); cutDraw(); }
   noteOverlay(svg);
   weldOverlay(svg);
+  gdtOverlay(svg);
+  handOverlay(svg);
+  cutOverlay(svg);
   if (noteTool) { svg.classList.add('note-on'); noteDraw(); }
   revOverlay(svg);
   if (revTool) svg.classList.add('revmark-on');
   svg.addEventListener('dblclick', function (e) {
     if (sec) { e.preventDefault(); secFinish(); }
+    else if (cutTool) { e.preventDefault(); cutFinish(); }
     else if (bc) { e.preventDefault(); bcFinish(); }
   });
   if (bc) { svg.classList.add('sd-on'); bcDraw(); }
@@ -215,6 +224,7 @@ function draw() {
   dimPanel();
   notePanel();
   weldmentPanel();
+  gdtPanel();
   revPanel();
   rtFill();
   part();
@@ -369,6 +379,7 @@ function onDown(e) {
   if (exDraw) { exClick(svg, e); e.preventDefault(); return; }
   if (sec) { secClick(svg, e); e.preventDefault(); return; }
   if (det) { detClick(svg, e); e.preventDefault(); return; }
+  if (cutTool) { cutClick(svg, e); e.preventDefault(); return; }
   if (noteTool) { noteClick(svg, e); e.preventDefault(); return; }
   var revHit = e.target.closest('[data-revmark]');
   if (revTool && !revHit) { revClick(svg, e); e.preventDefault(); return; }
@@ -384,6 +395,9 @@ function onDown(e) {
   var dimHit = e.target.closest('[data-dim]');
   var noteHit = e.target.closest('[data-note]');
   var weldHit = e.target.closest('[data-weld-id]');
+  var gdtHit = e.target.closest('[data-gdt-id]');
+  var handHit = e.target.closest('[data-hand]');
+  var cutHit = e.target.closest('[data-cut]');
   var view = e.target.closest('[data-view]');
   var head = e.target.closest('[data-drag]');
   var balloon = e.target.closest('[data-balloon]');
@@ -395,7 +409,9 @@ function onDown(e) {
     drag = {mode: 'rev', id: m0.id, x: m0.x, y: m0.y, start: start, last: start, moved: false};
   } else if (head) {
     drag = {mode: 'bom', id: head.getAttribute('data-drag'), x1: parseFloat(head.getAttribute('data-x1')),
-            ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false};
+            ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false,
+            box: (head.getAttribute('data-box') || '').split(' ').map(parseFloat),
+            lines: JSON.parse(head.getAttribute('data-lines') || '{}')};
   } else if (balloon) {
     drag = {mode: 'balloon', id: balloon.getAttribute('data-balloon'),
             x: parseFloat(balloon.getAttribute('data-x')), y: parseFloat(balloon.getAttribute('data-y')),
@@ -406,8 +422,14 @@ function onDown(e) {
     var key = row.getAttribute('data-key'), under = viewUnder(sheetPt(svg, e));
     if (!under) { drag = {mode: 'row', key: key, start: start}; return; }
     drag = {mode: 'view', frame: under, ids: followers(under.id), key: key, start: start, last: start, moved: false};
+  } else if (cutHit && !revTool) {
+    drag = cutDown(cutHit, start);
+  } else if (handHit && !revTool) {
+    drag = handDown(handHit, start, e.shiftKey);
   } else if (weldHit) {
     drag = {mode: 'weld', id: weldHit.getAttribute('data-weld-id'), el: weldHit, start: start, last: start, moved: false};
+  } else if (gdtHit) {
+    drag = {mode: 'gdt', id: gdtHit.getAttribute('data-gdt-id'), el: gdtHit, start: start, last: start, moved: false};
   } else if (noteHit) {
     drag = {mode: 'note', id: noteHit.getAttribute('data-note'), el: noteHit, start: start, last: start, moved: false};
   } else if (dimHit) {
@@ -420,6 +442,30 @@ function onDown(e) {
   }
   svg.setPointerCapture(e.pointerId);
   e.preventDefault();
+}
+
+// A dragged parts list shows where it will land (ADR-370): a dashed box, pulled onto the border or the title block when
+// it comes within the engine's snap distance of them (the lines come with the table, sheet2d/bomplace.py). Alt: no pull.
+// The engine decides again when the list is let go; this only shows it coming.
+function bomGhost(svg, d, e) {
+  clearGuides();
+  if (d.box.length !== 4 || d.box.some(isNaN)) return;
+  var H = scene.sheet.height, W = scene.sheet.width, to = d.lines || {}, near = e.altKey ? -1 : (to.snap || 0);
+  var dx = d.last.x - d.start.x, dy = -(d.last.y - d.start.y);
+  function pull(pairs) {
+    var best = null;
+    pairs.forEach(function (p) {
+      var off = p[1] - p[0];
+      if (Math.abs(off) <= near && (!best || Math.abs(off) < Math.abs(best.off))) best = {off: off, at: p[1]};
+    });
+    return best;
+  }
+  function pairs(edge, list) { return (list || []).map(function (t) { return [edge, t]; }); }
+  var x0 = d.box[0] + dx, y0 = d.box[1] + dy, x1 = d.box[2] + dx, y1 = d.box[3] + dy;
+  var h = pull(pairs(x1, to.right).concat(pairs(x0, to.left))), v = pull(pairs(y0, to.base).concat(pairs(y1, to.top)));
+  if (h) { x0 += h.off; x1 += h.off; guide(svg, h.at, 0, h.at, H); }
+  if (v) { y0 += v.off; y1 += v.off; guide(svg, 0, H - v.at, W, H - v.at); }
+  secSvg('rect', {'class': 'guide rubber bom-ghost', x: x0, y: H - y1, width: x1 - x0, height: y1 - y0}, svg);
 }
 
 function viewDelta(svg, d, e) {
@@ -439,6 +485,7 @@ function onMove(e) {
   if (bc) { bcHover(e.currentTarget, e); return; }
   if (sec) { secMove(e.currentTarget, e); return; }
   if (det) { detMove(e.currentTarget, e); return; }
+  if (cutTool) { cutMove(e.currentTarget, e); return; }
   if (noteTool) { noteMove(e.currentTarget, e); return; }
   if (!drag || !drag.last) return;
   var p = point(e.currentTarget, e);
@@ -446,14 +493,17 @@ function onMove(e) {
   drag.last = p;
   arrangeMove(e.currentTarget, e);
   notesMove(e.currentTarget, e);
-  if ((drag.mode === 'note' || drag.mode === 'weld') && drag.moved) {
+  if ((drag.mode === 'note' || drag.mode === 'weld' || drag.mode === 'gdt') && drag.moved) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
+  if (drag.mode === 'hand' && drag.moved) handGhost(drag, p);
+  if (drag.mode === 'cut' && drag.moved) cutGhost(drag, p);
   if (drag.mode === 'dim' && drag.moved) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
+  if (drag.mode === 'bom' && drag.moved) bomGhost(e.currentTarget, drag, e);
   if (drag.mode === 'view' && drag.moved) {
     var d = viewDelta(e.currentTarget, drag, e);
     overTab(e);
@@ -499,6 +549,9 @@ function onUp(e) {
     return;
   }
   if (done.mode === 'weld') { weldUp(done, p); return; }
+  if (done.mode === 'gdt') { gdtUp(done, p); return; }
+  if (done.mode === 'hand') { handUp(done, p); return; }
+  if (done.mode === 'cut') { cutUp(done, p); return; }
   if (done.mode === 'note') {
     pickOnly('note', done.id);
     if (!done.moved) {
@@ -544,7 +597,8 @@ function onUp(e) {
   if (done.mode === 'balloon') {
     run('move_balloon', {id: done.id, x: done.x + dx, y: done.y + dy, ax: done.ax, ay: done.ay});
   } else {
-    run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy});
+    clearGuides();
+    run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy, free: e.altKey});      // Alt: no line-up, as for views
   }
 }
 
@@ -587,7 +641,7 @@ function toUpdate() { return !!(scene.model_changed || scene.views_old); }
 
 function sidebar() {
   $('delete-view').disabled = !(picks.length || singlePick());
-  var picked = ['view-tools', 'dim-tools', 'note-tools', 'weld-tools', 'rev-mark-tools', 'many-tools'].some(function (id) { return !$(id).hidden; });
+  var picked = ['view-tools', 'dim-tools', 'note-tools', 'weld-tools', 'gdt-tools', 'rev-mark-tools', 'many-tools'].some(function (id) { return !$(id).hidden; });
   $('props-none').hidden = picked;
   if (side.picked && !picked && side.tab === 'props') tabBack();
   side.picked = picked;
@@ -964,6 +1018,96 @@ function exClick(svg, e) {
   run('add_explode_line', {id: id, a: a, b: at});
 }
 
+// ---- explode lines drawn by hand (ADR-380): click one to pick it, drag a piece of it sideways, an end in or out, Shift+drag for the
+// whole line, double-click for a bend, Delete takes it off. The engine keeps every piece along its model axis. ----
+var selHand = null;       // {view, index}
+var handClickAt = null;
+
+function handPts(view, index) {
+  var f = frameById(view);
+  return (f && f.hand_pts || [])[index] || null;
+}
+
+function handOverlay(svg) {
+  var H = scene.sheet.height, g = svg.querySelector('#overlay') || svg;
+  if (selHand && !handPts(selHand.view, selHand.index)) selHand = null;
+  (scene.frames || []).forEach(function (f) {
+    (f.hand_pts || []).forEach(function (pts, i) {
+      var on = selHand && selHand.view === f.id && selHand.index === i;
+      function mark(el, part) {
+        el.setAttribute('data-hand', f.id);
+        el.setAttribute('data-index', i);
+        el.setAttribute('data-part', part);
+        return el;
+      }
+      for (var k = 0; k + 1 < pts.length; k++) {
+        var at = {x1: pts[k][0], y1: H - pts[k][1], x2: pts[k + 1][0], y2: H - pts[k + 1][1]};
+        if (on) secSvg('line', Object.assign({'class': 'handline'}, at), g);
+        var hit = mark(secSvg('line', Object.assign({'class': 'handhit'}, at), g), k);
+        var t = document.createElementNS(NS, 'title');
+        t.textContent = 'Explode line: drag to move, Shift+drag for the whole line, double-click for a bend';
+        hit.appendChild(t);
+      }
+      if (on) [0, pts.length - 1].forEach(function (k) {
+        mark(secSvg('circle', {'class': 'handend', cx: pts[k][0], cy: H - pts[k][1], r: dotR(5)}, g), k ? 'end' : 'start');
+      });
+    });
+  });
+}
+
+function handDown(el, start, whole) {
+  var part = el.getAttribute('data-part');
+  var a = {id: el.getAttribute('data-hand'), index: +el.getAttribute('data-index')};
+  if (part === 'start') a.end = 0; else if (part === 'end') a.end = -1; else if (!whole) a.segment = +part;
+  return {mode: 'hand', args: a, start: start, last: start, moved: false};
+}
+
+function handGhost(d, p) {
+  document.querySelectorAll('.handghost').forEach(function (x) { x.remove(); });
+  var svg = $('sheet').querySelector('svg'), H = scene.sheet.height, a = d.args;
+  var pts = handPts(a.id, a.index).map(function (q) { return [q[0], H - q[1]]; }), dx = p.x - d.start.x, dy = p.y - d.start.y;
+  if (a.end !== undefined) { var k = a.end ? pts.length - 1 : 0; pts = [pts[k ? k - 1 : 1], [pts[k][0] + dx, pts[k][1] + dy]]; }
+  else {
+    if (a.segment !== undefined && pts.length > 2) pts = pts.slice(a.segment, a.segment + 2);
+    pts = pts.map(function (q) { return [q[0] + dx, q[1] + dy]; });
+  }
+  secSvg('polyline', {'class': 'handghost', points: pts.map(function (q) { return q.join(','); }).join(' ')}, svg);
+}
+
+function handUp(done, p) {
+  document.querySelectorAll('.handghost').forEach(function (x) { x.remove(); });
+  var a = done.args, now = Date.now();
+  function pick(said) {
+    pickOnly('view');
+    function mine() { selHand = {view: a.id, index: a.index}; draw(); if (said) say(said); }
+    if (scene.selected_view === a.id) mine(); else run('select_view', {id: a.id}, mine);
+    showTab('props', true);
+  }
+  if (done.moved) {
+    pick();
+    run('move_explode_line', Object.assign({dx: round4(p.x - done.start.x), dy: round4(done.start.y - p.y)}, a));
+    return;
+  }
+  var again = handClickAt && handClickAt.id === a.id && handClickAt.index === a.index && now - handClickAt.t < 450;
+  handClickAt = {id: a.id, index: a.index, t: again ? 0 : now};
+  if (again) {
+    pick();
+    run('bend_explode_line', {id: a.id, index: a.index, at: [round4(p.x), round4(scene.sheet.height - p.y)]},
+        function () { say('Bend added. Drag it to where you want it; dragged back onto the line it goes away.'); });
+  } else pick('Drag a piece to move it, an end to make it longer or shorter, Shift+drag for the whole line. Double-click adds a bend, Delete removes the line.');
+}
+
+document.addEventListener('keydown', function (e) {
+  if (!selHand || x3d || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') { selHand = null; draw(); e.stopImmediatePropagation(); return; }
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+  var h = selHand;
+  selHand = null;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  run('delete_explode_line', {id: h.view, index: h.index}, function () { say('Explode line removed. Undo puts it back.'); });
+}, true);
+
 // ---- balloons on parts (ADR-131, ADR-100): click a part on any view, its BOM item fills the balloon ----
 var balMode = false;   // "Add balloons" is on
 var balSel = null;     // the balloon last clicked, for Delete
@@ -1080,7 +1224,7 @@ function x3dOpen(id, sid) {
     $('x3d-angle').lastElementChild.textContent = 'Use this angle';
     $('x3d-angle').disabled = !id;
     x3d.ed = lib.open($('x3d-host'), {copy: got[2], fileName: 'model.glb', paths: data.paths, planned: data.planned,
-                                      shown: data.shown, holds: data.holds, blocks: data.blocks, picks: data.picks,
+                                      shown: data.shown, holds: data.holds, blocks: data.blocks, rows: data.rows, picks: data.picks,
                                       edited: data.edited, hidden: data.hidden, lineMode: $('x3d-lines').value}, x3dState);
     x3dParts();
     x3dState(x3d.ed.state());
@@ -1125,7 +1269,7 @@ function x3dParts() {
     li.addEventListener('click', function (e) {
       x3d.ed.select([p.solid], (e.ctrlKey || e.metaKey || e.shiftKey) ? 'toggle' : 'set');
     });
-    li.addEventListener('dblclick', function () { x3d.ed.select([p.solid], 'set'); x3d.ed.scene.focusParts(['p' + p.solid]); });
+    li.addEventListener('dblclick', function () { x3d.ed.select([p.solid], 'set'); x3d.ed.focus(p.solid); });
     ul.appendChild(li);
   });
 }
@@ -1229,15 +1373,13 @@ function x3dDone(newState) {
 // After a model change, views that kept hand-edited steps or line picks get their smart lines worked out again here.
 var exReline = false;
 function exRelines(ids) {
-  if (exReline || !ids.length) return;
+  if (exReline || !ids.length || scene.drawing && scene.drawing.updating) return;
   exReline = true;
   var id = ids[0];
   Promise.all([post('explode_editor_data', {id: id}), x3dLoad(), x3dCopy()]).then(function (got) {
     var d = got[0].result;
     var lines = got[1].linesFor(got[2], 'model.glb', d.paths, d.shown, d.holds, d.blocks, d.picks, d.hidden || []);
-    run('set_explode_steps', {id: id, paths: d.paths, picks: d.picks, pick_names: d.pick_names || {}, edited: d.edited,
-                              hidden: d.hidden || [], hidden_names: d.hidden_names || {}, lines: lines},
-        function () { exReline = false; });
+    run('explode_relines', {id: id, paths: d.paths, lines: lines}, function () { exReline = false; }, function () { exReline = false; });
   }).catch(function (err) { exReline = false; showError(err); });
 }
 
@@ -1257,6 +1399,7 @@ function viewPanel() {
   $('break-link').disabled = !f || !f.follows;
   secTools(f);
   detTools(f);
+  cutTools(f);
   if (!f) return;
   // A child view shows what its parent shows until Break link (ADR-209); its parent may be on another sheet.
   var p = f.follows ? frameById(f.follows) : null;
@@ -1286,6 +1429,12 @@ function viewPanel() {
   var real = $('view-real-threads');
   real.checked = !!f.real_threads;
   real.disabled = !(detail || f.kind === 'section');
+  var cosmetic = $('view-cosmetic-threads');       // an assembly's views only (ADR-379)
+  $('view-cosmetic-row').hidden = f.cosmetic_threads === null;
+  cosmetic.checked = !!f.cosmetic_threads;
+  cosmetic.disabled = !!f.follows;
+  $('view-cosmetic-row').title = f.follows ? 'Set on ' + from + ', or Break link' :
+    'An assembly drawing shows no thread lines until you turn them on for a view. Threads under 3.2 mm across on paper get no arc, and a 3D view shows none';
   exTools(f);
 }
 
@@ -1391,8 +1540,13 @@ function part() {
   var text = $('part');
   var sel = scene.selection;
   var on = !!(sel && sel.key);
-  $('split-above').disabled = !on;
-  $('split-below').disabled = !on;
+  ['above', 'below'].forEach(function (where) {       // beside the cut of a split table the same button joins it again
+    var b = $('split-' + where), join = on && sel.join && sel.join[where];
+    b.disabled = !on;
+    b.lastElementChild.textContent = (join ? 'Join ' : 'Split ') + where;
+    b.title = (join ? 'Join the table again with the piece ' + where + ' this row' : 'Split the table ' + where + ' this row') +
+      ". Drag a table's top band to move that piece";
+  });
   if (sel && sel.thumbnail) {
     img.src = sel.thumbnail;
     img.alt = (sel.pn || sel.key) + ' thumbnail';
@@ -1618,7 +1772,7 @@ function vaultPanel() {
   flags.forEach(function (text) {
     var m = /^(.{1,80}?): (.+)$/.exec(text);
     var name = m ? m[1] : '';
-    if (!name) { parts.push({name: '', problems: [text]}); return; }
+    if (!name || name === 'warning') { parts.push({name: '', problems: [text]}); return; }      // a note about several parts is a line of its own
     if (!byName[name]) parts.push(byName[name] = {name: name, problems: []});
     byName[name].problems.push(m[2]);
   });
@@ -1663,7 +1817,7 @@ function checkButton(li, icon, text, title, act) {
 }
 
 // Select the thing a check is about, on its sheet. The Checks tab stays open, so the next one is a click away.
-var GO_KIND = {dim: 'dim', hole: 'dim', text_note: 'note', weld: 'weld', rev_mark: 'rev', note_flag: 'flag', balloon: 'balloon'};
+var GO_KIND = {dim: 'dim', hole: 'dim', text_note: 'note', weld: 'weld', gdt: 'gdt', rev_mark: 'rev', note_flag: 'flag', balloon: 'balloon'};
 function goTo(c) {
   function pick() {
     if (c.kind === 'view') { if (c.id) run('select_view', {id: c.id}); return; }
@@ -1713,6 +1867,7 @@ function processRows() {
   var p = scene.process;
   $('vault-material').textContent = scene.vault ? scene.vault.material_warning : '';
   if (scene.vault) vaultShop();        // the note decides if there is one
+  vaultStopsAgain();                   // the note is one of the things a save waits for
   Array.prototype.forEach.call(document.querySelectorAll('.process-row'), function (row) {
     row.hidden = !p;
     if (!p) return;
@@ -1803,6 +1958,20 @@ function partTypeChanged() {
   run('set_part_type', {part_type: $('vault-part-type').value});
 }
 
+var vaultWaits = '';     // what the window said it waits for: gone or shorter as soon as the engineer put it right in this window
+
+function vaultStops(v) {
+  return v.checkout.text ? v.checkout.text : v.blocked.length ? 'This cannot be saved to the vault yet. ' + (v.rename ? v.rename + '.' :
+    v.fix_in_fusion ? 'Fix it in Fusion, save the design, then click Rebuild.' : '') + '\n' + v.blocked.slice(0, 5).join('\n') +
+    (v.blocked.length > 5 ? '\nThe rest is in the Checks tab' : '') : '';
+}
+
+function vaultStopsAgain() {              // any other message in the window stays
+  if (!$('vault-dialog').open || !scene.vault || !vaultWaits || $('vault-msg').textContent !== vaultWaits) return;
+  vaultWaits = vaultStops(scene.vault);
+  vaultMessage(vaultWaits, true);
+}
+
 function openVault() {
   if (!scene.vault) return;
   // sparkCAD's list is read again first, so the window never shows an old one (ADR-162).
@@ -1817,9 +1986,8 @@ function openVault() {
     vaultConfirm(v.confirm);
     vaultShop();
     vaultBought();
-    vaultMessage(v.checkout.text ? v.checkout.text : v.blocked.length ? 'This cannot be saved to the vault yet. ' + (v.rename ? v.rename + '.' :
-      v.fix_in_fusion ? 'Fix it in Fusion, save the design, then click Rebuild.' : '') + '\n' + v.blocked.slice(0, 5).join('\n') +
-      (v.blocked.length > 5 ? '\nThe rest is in the Checks tab' : '') : '', true);
+    vaultWaits = vaultStops(v);
+    vaultMessage(vaultWaits, true);
     vaultBusy(false, !!v.checkout.text);       // not checked out: the window says so and offers no save
     vaultOpen(v.checkout.url);
     if (!$('vault-dialog').open) $('vault-dialog').showModal();
@@ -1838,8 +2006,20 @@ function vaultConfirm(c) {
   $('vault-number-kept').textContent = c.number_open ? '' : c.number;
   $('vault-description').value = c.description;
   $('vault-rev').textContent = c.rev;
+  var m = c.material;                                   // a made part's material is confirmed here too (ADR-368)
+  $('vault-material-label').hidden = $('vault-material-cell').hidden = !m;
+  $('vault-material-name').value = m ? m.name : '';
+  $('vault-material-names').innerHTML = (m ? m.names : []).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+  vaultMaterialNote();
   vaultRenamed();
 }
+
+function vaultMaterialNote() {
+  var m = scene.vault && scene.vault.confirm && scene.vault.confirm.material, typed = $('vault-material-name').value.trim();
+  $('vault-material-note').textContent = !m ? '' : typed && typed !== m.name ?
+    'Save to vault sets the material in the Fusion model to "' + typed + '", then every file is made new from it.' : m.note;
+}
+$('vault-material-name').addEventListener('input', function () { vaultMaterialNote(); vaultMessage(''); });
 
 function vaultRenamed() {
   var c = scene.vault && scene.vault.confirm;
@@ -1869,7 +2049,7 @@ function vaultMessage(text, bad) {
 }
 
 function vaultBusy(busy, done) {
-  $('vault-go').disabled = $('vault-number').disabled = $('vault-description').disabled = busy;
+  $('vault-go').disabled = $('vault-number').disabled = $('vault-description').disabled = $('vault-material-name').disabled = busy;
   $('vault-go').hidden = !!done;
   $('vault-form').hidden = !!done;       // saved: only the answer and the way on are left
   $('vault-close').textContent = done ? 'Close' : 'Cancel';
@@ -1893,7 +2073,7 @@ function vaultWords(vault) {              // the save waits for what the changed
 
 function saveToVault() {
   vaultSend({confirm: scene.vault && scene.vault.confirm &&
-    {number: $('vault-number').value, description: $('vault-description').value}});
+    {number: $('vault-number').value, description: $('vault-description').value, material: $('vault-material-name').value}});
 }
 
 function vaultSend(a) {
@@ -2236,7 +2416,7 @@ function status() {
   var bar = scene.status_bar || {open: 0, indicator: null};
   $('bang').hidden = !bar.indicator;
   vaultPanel();
-  if (sd || bc || sec || det || noteTool || exDraw || balMode || revTool || rtState) return;   // keep the tool's prompt
+  if (sd || bc || sec || det || cutTool || noteTool || exDraw || balMode || revTool || rtState) return;   // keep the tool's prompt
   if (scene.result && (scene.result.path || scene.result.paths || scene.result.vault)) return;   // keep the message
   if (quietly && $('status').classList.contains('bad')) return;
   if (rb.keep) { rebuildTells(rb.keep.html, rb.keep.bad); return; }
@@ -2326,6 +2506,7 @@ $('ex-direction').addEventListener('change', function () {
 });
 $('ex-draw').addEventListener('click', function () {
   if (exDraw) { exStopDraw(); say(''); return; }
+  if (cutTool) cutStop();
   exDraw = {id: scene.selected_view, a: null};
   $('sheet').querySelector('svg').classList.add('ex-drawing');
   $('ex-draw').classList.add('on');
@@ -2337,6 +2518,7 @@ document.addEventListener('keydown', function (e) {
 $('view-balloon').addEventListener('click', function () {
   if (balMode) { balStop(); say(''); return; }
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (sd) sdStop();
   if (sec) secStop();
   if (det) detStop();
@@ -2402,6 +2584,12 @@ $('ex-undo-line').addEventListener('click', function () {
 $('view-real-threads').addEventListener('change', function () {
   run('set_real_threads', {id: scene.selected_view, on: $('view-real-threads').checked});
 });
+$('view-cosmetic-threads').addEventListener('change', function () {
+  run('set_cosmetic_threads', {id: scene.selected_view, on: $('view-cosmetic-threads').checked}, function (res) {
+    var n = res.too_small;
+    if (n) say(n + (n > 1 ? ' threads get' : ' thread gets') + ' no arc here: under 3.2 mm across on paper there is no room for it. A larger scale or a detail view shows it.');
+  });
+});
 // Delete on the ribbon is the Delete key: whatever is selected, one thing or several (ADR-190).
 $('delete-view').addEventListener('click', function () {
   document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true}));
@@ -2411,11 +2599,16 @@ $('apply-lines').addEventListener('click', function () {
   if (String(scene.views.small_part_pct) !== $('small-part').value) opts.small_part_pct = $('small-part').value;
   run('set_view_options', opts);
 });
+function splitOrJoin(where) {
+  var sel = scene.selection, join = sel.join && sel.join[where];
+  if (join) run('merge_tables', {id: join});
+  else run('split_table', {row: sel.key, where: where});
+}
 $('split-above').addEventListener('click', function () {
-  run('split_table', {row: scene.selection.key, where: 'above'});
+  splitOrJoin('above');
 });
 $('split-below').addEventListener('click', function () {
-  run('split_table', {row: scene.selection.key, where: 'below'});
+  splitOrJoin('below');
 });
 $('bang').addEventListener('click', function () { showTab('checks'); });
 
@@ -2605,6 +2798,7 @@ function sdStart() {
   if (det) detStop();
   if (noteTool) noteStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   sd = {picks: [], hover: null, asking: false, want: null, lock: null, lockAt: null, prev: null, pAsking: false, pWant: null};
   selDim = null;
@@ -2955,6 +3149,7 @@ var det = null;   // {parent, c, r, at, phase 'circle' | 'place'}
 function detStart() {
   if (sd) sdStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   if (sec) secStop();
   if (noteTool) noteStop();
@@ -3049,6 +3244,7 @@ var SEC_RUN = 4.0;  // the cut runs this far past the parent view's frame (sheet
 function secStart(mode, parentId, editId) {
   if (sd) sdStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   if (det) detStop();
   if (!scene.model) { showError(new Error('A section is cut from the model: open the design in Fusion, then click Rebuild.')); return; }
@@ -3430,7 +3626,7 @@ function noteOverlay(svg) {
 }
 
 function notePanel() {
-  $('note-tool').classList.toggle('on', !!noteTool && !noteTool.weld && !noteTool.flag);
+  $('note-tool').classList.toggle('on', !!noteTool && !noteTool.weld && !noteTool.flag && !noteTool.gdt);
   $('weld-tool').classList.toggle('on', !!noteTool && !!noteTool.weld);
   var n = noteById(selNote);
   if (!n) { selNote = null; $('note-tools').hidden = true; return; }
@@ -3447,6 +3643,7 @@ function noteStart() {
   if (sec) secStop();
   if (det) detStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   noteTool = {tip: null, phase: 'tip', snap: null, hover: null};
   selNote = null;
@@ -3464,6 +3661,7 @@ function noteStop() {
   if (g) g.parentNode.removeChild(g);
   $('note-tool').classList.remove('on');
   $('weld-tool').classList.remove('on');
+  gdtButtons();
 }
 
 function noteDraw() {
@@ -3500,6 +3698,7 @@ function noteMove(svg, e) {
 function noteClick(svg, e) {
   var at = sheetPt(svg, e);
   if (noteTool.phase === 'tip') {
+    if (noteTool.gdt === 'frame' && gdtUnder(e)) return;
     var hit = noteTool.snap;
     if (hit && Math.hypot(hit.x - at.x, hit.y - at.y) < 4 && hit.kind !== 'circle' && hit.kind !== 'arc') {
       noteTool.tip = {x: hit.x, y: hit.y};
@@ -3511,18 +3710,21 @@ function noteClick(svg, e) {
       var f = (scene.frames || []).filter(function (fr) { return at.x >= fr.x && at.x <= fr.x + fr.w && at.y >= fr.y && at.y <= fr.y + fr.h; })[0];
       if (f) { noteTool.tip = at; }      // on a view, not on a line: the leader ends on a face (a dot)
       else if (noteTool.weld) { say('Weld symbol: click the joint on a view.'); return; }
+      else if (noteTool.gdt === 'frame') { noteStop(); gdtOpen('frame', null, at, null); return; }
+      else if (noteTool.gdt) { say('Click an edge on a view.'); return; }
       else if (noteTool.flag) { say('Click something on a view.'); return; }
       else { var p = at; noteStop(); rtOpen(null, p.x, p.y, null); return; }
     }
     noteTool.phase = 'text';
-    say(noteTool.weld ? 'Now click where the symbol goes.' : noteTool.flag ? 'Now click where the flag goes.' : 'Now click where the note text goes.');
+    say(noteTool.weld || noteTool.gdt ? 'Now click where the symbol goes.' : noteTool.flag ? 'Now click where the flag goes.' : 'Now click where the note text goes.');
     noteDraw();
     return;
   }
-  var tip = noteTool.tip, weld = noteTool.weld, flag = noteTool.flag;
+  var tip = noteTool.tip, weld = noteTool.weld, flag = noteTool.flag, gdt = noteTool.gdt;
   noteStop();
   if (flag) { flagPlace(flag, at, tip); return; }
   if (weld) { weldOpen(null, at, tip); return; }
+  if (gdt) { gdtOpen(gdt, null, at, tip); return; }
   rtOpen(null, at.x, at.y + 3, tip);
 }
 
@@ -3728,6 +3930,7 @@ function weldmentPanel() {
   $('wm-on').checked = w.on;
   $('wm-set').hidden = !w.on;
   $('wm-table').checked = !!w.weld_table;
+  $('wm-down').checked = !!w.cut_list_down;
   $('wm-why').hidden = w.on || !w.suggested;
   $('wm-why').textContent = w.suggested ? 'Looks welded: ' + w.suggested + '. Tick the box if it is.' : '';
   if (!w.on) return;
@@ -3748,6 +3951,7 @@ $('wm-on').addEventListener('change', function (e) {
 $('wm-process').addEventListener('change', function (e) { run('weldment', {process: e.target.value}); });
 $('wm-quality').addEventListener('change', function (e) { run('weldment', {quality: e.target.value}); });
 $('wm-table').addEventListener('change', function (e) { run('weldment', {weld_table: e.target.checked}); });
+$('wm-down').addEventListener('change', function (e) { run('weldment', {cut_list_down: e.target.checked}); });
 $('wm-notes').addEventListener('change', function (e) {
   var key = e.target.getAttribute('data-wmn'), text = e.target.value.trim();
   if (!key && !text) return;
@@ -3801,7 +4005,7 @@ function weldDelete() {
 }
 
 var WELD_NUMBERS = {'weld-size': 'size', 'weld-other': 'other_size', 'weld-length': 'length', 'weld-count': 'count',
-                    'weld-gap': 'gap', 'weld-places': 'places', 'weld-angle': 'angle', 'weld-root': 'root_gap'};
+                    'weld-gap': 'gap', 'weld-places': 'places', 'weld-angle': 'angle', 'weld-angle2': 'other_angle', 'weld-root': 'root_gap'};
 var WELD_CHECKS = {'weld-around': 'all_around', 'weld-field': 'field', 'weld-flat': 'flat'};
 
 function weldOpen(id, at, tip) {
@@ -3826,22 +4030,24 @@ function weldOpen(id, at, tip) {
 
 function weldBoth() {
   var both = $('weld-side').value === 'both';
-  document.querySelectorAll('[data-weld=both]').forEach(function (el) { el.hidden = !both; });
+  var butt = $('weld-kind').value !== 'fillet', angle = butt && $('weld-kind').value !== 'square';
+  var on = {both: both, angle: angle, angle2: angle && both, root: butt};        // only what this weld can have
+  document.querySelectorAll('[data-weld]').forEach(function (el) { el.hidden = !on[el.getAttribute('data-weld')]; });
 }
 
 $('weld-side').addEventListener('change', weldBoth);
-$('weld-kind').addEventListener('change', function () { $('weld-letter').value = $('weld-kind').value === 'fillet' ? 'z' : 's'; });
+$('weld-kind').addEventListener('change', function () { $('weld-letter').value = $('weld-kind').value === 'fillet' ? 'z' : 's'; weldBoth(); });
 function weldSave() {
   var a = {kind: $('weld-kind').value, side: $('weld-side').value, letter: $('weld-letter').value}, bad = '';
   Object.keys(WELD_NUMBERS).forEach(function (k) {
     if (!$(k).checkValidity()) bad = 'Check the numbers.';
-    a[WELD_NUMBERS[k]] = $(k).value === '' ? null : parseFloat($(k).value);
+    a[WELD_NUMBERS[k]] = $(k).value === '' || $(k).hidden ? null : parseFloat($(k).value);
   });
   Object.keys(WELD_CHECKS).forEach(function (k) { a[WELD_CHECKS[k]] = $(k).checked; });
-  if (a.side !== 'both') a.other_size = null;
   a.process = $('weld-process').value.trim() === scene.weldment.process ? '' : $('weld-process').value;
   if (a.kind === 'fillet' && !a.size) bad = 'A fillet weld needs a size.';
   if ((a.count || a.gap) && !a.length) bad = 'Intermittent welds need a length.';
+  if (a.other_angle && !a.angle) bad = 'Give the groove angle of the arrow side too.';
   $('weld-bad').hidden = !bad;
   $('weld-bad').textContent = bad;
   if (bad) return;
@@ -3861,6 +4067,211 @@ document.addEventListener('keydown', function (e) {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
   if ((e.key === 'Delete' || e.key === 'Backspace') && selWeld && !document.querySelector('dialog[open]')) {
     e.preventDefault(); e.stopImmediatePropagation(); weldDelete();
+  }
+}, true);
+
+// ---- Tolerance frames, datum and surface finish symbols (ADR-381) ----
+// The same two clicks as a note: the edge, then where the symbol goes. Everything in the box is the engineer's.
+var selGdt = null, gdtClickAt = null, gdtState = null;       // gdtState: {what, id | null, at, tip, view}
+var GDT_NAMES = {frame: 'Geometric tolerance', datum: 'Datum symbol', finish: 'Surface finish'};
+
+function gdtById(id) { return (scene.gdt || []).filter(function (g) { return g.id === id; })[0] || null; }
+
+function gdtButtons() {
+  document.querySelectorAll('[data-gdt]').forEach(function (b) {
+    b.classList.toggle('on', !!noteTool && noteTool.gdt === b.getAttribute('data-gdt'));
+  });
+}
+
+function gdtPanel() {
+  var g = gdtById(selGdt);
+  if (!g) selGdt = null;
+  $('gdt-tools').hidden = !g;
+  if (g) $('gdt-name').textContent = g.name;
+  gdtButtons();
+}
+
+function gdtOverlay(svg) {
+  var H = scene.sheet.height, layer = svg.querySelector('#overlay') || svg;
+  (scene.gdt || []).forEach(function (g) {
+    var b = g.box;
+    var r = secSvg('rect', {'class': 'notehit' + (g.id === selGdt ? ' sel' : '') + (g.lost ? ' lost' : ''), x: b[0], y: H - b[3],
+                            width: b[2] - b[0], height: b[3] - b[1], 'data-gdt-id': g.id}, layer);
+    var t = document.createElementNS(NS, 'title');
+    t.textContent = g.name + (g.lost ? ' (it lost its model edge: delete it and place it again)' : '');
+    r.appendChild(t);
+  });
+}
+
+function gdtStart(what) {
+  noteStart();
+  noteTool.gdt = what;
+  $('note-tool').classList.remove('on');
+  gdtButtons();
+  say(what === 'frame' ? 'Tolerance: click an edge or hole for a leader, a dimension to go under it, or empty sheet. Esc stops.' :
+      GDT_NAMES[what] + ': click the edge. Esc stops.');
+}
+
+// A click on a dimension or hole callout puts the frame right under its text, with no leader: it is about that size.
+function gdtUnder(e) {
+  var hit = e.target.closest('[data-dim]');
+  if (!hit) return false;
+  var id = hit.getAttribute('data-dim');
+  var d = (scene.dimensions || []).concat(scene.callouts || []).filter(function (r) { return r.id === id; })[0];
+  if (!d || !d.box) return false;
+  noteStop();
+  gdtOpen('frame', null, {x: d.box[0], y: d.box[1] - 3.1}, null, d.view, id);
+  return true;
+}
+
+function gdtUp(done, p) {
+  pickOnly('gdt', done.id);
+  if (done.moved) {
+    var g = gdtById(done.id);
+    run('move_gdt', {id: done.id, x: round4(g.x + (p.x - done.start.x)), y: round4(g.y - (p.y - done.start.y))});
+    return;
+  }
+  var now = Date.now(), again = gdtClickAt && gdtClickAt.id === done.id && now - gdtClickAt.t < 450;
+  gdtClickAt = {id: done.id, t: now};
+  draw();
+  showTab('props', true);
+  if (again) gdtOpen(null, done.id);
+}
+
+function gdtDelete() {
+  var id = selGdt, g = gdtById(id);
+  selGdt = null;
+  run('delete_gdt', {id: id}, function () { say(esc(g ? g.name : 'Symbol') + ' removed. Undo puts it back.'); });
+}
+
+function gdtOptions(rows, value) {
+  return rows.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (r[0] === (value || '') ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join('');
+}
+
+var GDT_MODS = [['', '-'], ['M', 'M'], ['L', 'L']];
+function gdtRowHtml(i, r) {
+  function text(f, label, title, cls) {
+    return '<label data-f="' + f + '" title="' + title + '">' + label + '</label><input type="text" data-f="' + f + '" class="' + (cls || '') + '" aria-label="' + label + '" value="' + esc(r[f] || '') + '">';
+  }
+  function tick(f, label, title) {
+    return '<label data-f="' + f + '" title="' + title + '"><input type="checkbox" data-f="' + f + '"' + (r[f] ? ' checked' : '') + '> ' + label + '</label>';
+  }
+  var datums = [0, 1, 2].map(function (k) {
+    var d = (r.datums || [])[k] || {};
+    return '<input type="text" class="tiny" maxlength="5" data-datum="' + k + '" aria-label="Datum ' + (k + 1) + '" value="' + esc(d.letter || '') + '">' +
+      '<select data-dmod="' + k + '" aria-label="M or L of datum ' + (k + 1) + '">' + gdtOptions(GDT_MODS, d.mod) + '</select> ';
+  }).join('');
+  return '<fieldset data-row="' + i + '"><div class="gdt-form"><label>Tolerance</label><select data-f="char" aria-label="Kind of tolerance">' + gdtOptions(scene.gdt_choices.chars, r.char) + '</select>' +
+    '<label title="As it prints">Value</label><span>' + '<label data-f="dia" title="The zone is round"><input type="checkbox" data-f="dia"' + (r.dia ? ' checked' : '') + '> Ø</label> ' +
+    '<input type="text" class="short" data-f="tol" aria-label="Tolerance value" value="' + esc(r.tol || '') + '"> ' +
+    '<select data-f="mod" title="M: most material. L: least material" aria-label="M or L">' + gdtOptions(GDT_MODS, r.mod) + '</select></span>' +
+    '<label data-f="datums" title="In their order. A-B for two datums used as one">Datums</label><span data-f="datums">' + datums + '</span>' +
+    text('projected', 'Projected height', 'How far the zone stands out of the hole') + text('unequal', 'Unequal, outside', 'How much of a profile zone lies outside the part') +
+    tick('tangent', 'Tangent plane', 'Prints T in a circle') + tick('free', 'Free state', 'Prints F in a circle') + '</div></fieldset>';
+}
+
+function gdtRows() {
+  return Array.prototype.map.call($('gdt-rows').children, function (box) {
+    function val(f) { var el = box.querySelector('input[data-f=' + f + '],select[data-f=' + f + ']'); return el.hidden ? '' : el.type === 'checkbox' ? el.checked : el.value.trim(); }
+    var r = {char: val('char'), tol: val('tol'), dia: val('dia') || false, mod: val('mod'), projected: val('projected'), unequal: val('unequal'),
+             tangent: val('tangent') || false, free: val('free') || false, datums: []};
+    if (!box.querySelector('span[data-f=datums]').hidden) [0, 1, 2].forEach(function (k) {
+      var letter = box.querySelector('[data-datum="' + k + '"]').value.trim().toUpperCase();
+      if (letter) r.datums.push({letter: letter, mod: box.querySelector('[data-dmod="' + k + '"]').value});
+    });
+    return r;
+  });
+}
+
+// Only what this kind of tolerance can have.
+function gdtFit() {
+  var c = scene.gdt_choices, two = $('gdt-two').checked, boxes = $('gdt-rows').children;
+  if (two && boxes.length < 2) {
+    var r = gdtRows()[0];
+    boxes[0].insertAdjacentHTML('afterend', gdtRowHtml(1, {char: r.char, dia: r.dia, mod: r.mod, datums: r.datums.slice(0, 1)}));
+  } else if (!two && boxes.length > 1) boxes[1].remove();
+  Array.prototype.forEach.call(boxes, function (box) {
+    var k = box.querySelector('select[data-f=char]').value;
+    var on = {dia: c.round_zone.indexOf(k) >= 0, mod: c.sized.indexOf(k) >= 0, datums: c.form.indexOf(k) < 0, projected: c.projected.indexOf(k) >= 0, unequal: c.profile.indexOf(k) >= 0};
+    Object.keys(on).forEach(function (f) { box.querySelectorAll('[data-f=' + f + ']').forEach(function (el) { el.hidden = !on[f]; }); });
+  });
+  var kinds = gdtRows().map(function (r) { return r.char; });
+  var both = two && kinds[0] === kinds[1] && (kinds[0] === 'position' || c.profile.indexOf(kinds[0]) >= 0);
+  $('gdt-composite-row').hidden = !both;
+  if (!both) $('gdt-composite').checked = false;
+}
+
+var GDT_TEXTS = {'gdt-ra': 'ra', 'gdt-ra-min': 'ra_min', 'gdt-method': 'method', 'gdt-sampling': 'sampling', 'gdt-allowance': 'allowance'};
+function gdtOpen(what, id, at, tip, view, under) {
+  var c = scene.gdt_choices, g = (id && gdtById(id)) || {};
+  what = what || g.what;
+  gdtState = {what: what, id: id || null, at: at, tip: tip, view: view, under: under};
+  $('gdt-title').textContent = GDT_NAMES[what];
+  document.querySelectorAll('[data-gdt-of]').forEach(function (el) { el.hidden = el.getAttribute('data-gdt-of').split(' ').indexOf(what) < 0; });
+  $('gdt-around').innerHTML = gdtOptions([['', 'This feature']].concat(c.around.slice(1)), g.around);
+  $('gdt-bad').hidden = true;
+  if (what === 'frame') {
+    var rows = g.rows || [{char: 'position'}];
+    $('gdt-rows').innerHTML = rows.map(function (r, i) { return gdtRowHtml(i, r); }).join('');
+    $('gdt-two').checked = rows.length > 1;
+    $('gdt-composite').checked = !!g.composite;
+    $('gdt-above').value = g.above || '';
+    $('gdt-below').value = g.below || '';
+    gdtFit();
+  } else if (what === 'datum') $('gdt-letter').value = g.letter || c.next_letter;
+  else {
+    $('gdt-finish-kind').innerHTML = gdtOptions(c.finishes, g.finish || c.finishes[0][0]);
+    $('gdt-lay').innerHTML = gdtOptions(c.lays, g.lay);
+    Object.keys(GDT_TEXTS).forEach(function (k) { $(k).value = g[GDT_TEXTS[k]] || ''; });
+  }
+  $('gdt-dialog').showModal();
+  var first = what === 'frame' ? $('gdt-rows').querySelector('input[data-f=tol]') : what === 'datum' ? $('gdt-letter') : $('gdt-ra');
+  first.focus();
+  first.select();
+}
+
+function gdtSave() {
+  var s = gdtState, a = {what: s.what};
+  if (s.what === 'frame') {
+    a.rows = gdtRows(); a.composite = $('gdt-composite').checked; a.above = $('gdt-above').value; a.below = $('gdt-below').value;
+  } else if (s.what === 'datum') a.letter = $('gdt-letter').value;
+  else {
+    a.finish = $('gdt-finish-kind').value; a.lay = $('gdt-lay').value;
+    Object.keys(GDT_TEXTS).forEach(function (k) { a[GDT_TEXTS[k]] = $(k).value; });
+  }
+  if (s.what !== 'datum') a.around = $('gdt-around').value;
+  if (s.id) a.id = s.id;
+  else {
+    a.x = round4(s.at.x); a.y = round4(s.at.y);
+    if (s.tip) { a.ax = round4(s.tip.x); a.ay = round4(s.tip.y); }
+    if (s.view) a.view = s.view;
+    if (s.under) a.under = s.under;
+  }
+  run(s.id ? 'move_gdt' : 'place_gdt', a, function (r) { $('gdt-dialog').close(); pickOnly('gdt', r.id || s.id); draw(); }, function (err) {
+    var text = err.message || String(err);
+    $('gdt-bad').hidden = false;
+    $('gdt-bad').textContent = text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  });
+}
+$('gdt-ok').addEventListener('click', gdtSave);
+$('gdt-edit').addEventListener('click', function () { gdtOpen(null, selGdt); });
+$('gdt-delete').addEventListener('click', gdtDelete);
+$('gdt-rows').addEventListener('change', gdtFit);
+$('gdt-two').addEventListener('change', gdtFit);
+$('gdt-dialog').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); gdtSave(); }
+});
+document.querySelectorAll('[data-gdt]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var what = b.getAttribute('data-gdt'), same = noteTool && noteTool.gdt === what;
+    if (noteTool) noteStop();
+    if (same) say(''); else gdtStart(what);
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selGdt && !document.querySelector('dialog[open]')) {
+    e.preventDefault(); e.stopImmediatePropagation(); gdtDelete();
   }
 }, true);
 
@@ -3884,6 +4295,7 @@ function bcStart() {
   if (det) detStop();
   if (noteTool) noteStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   bc = {picks: [], hover: null, asking: false, want: null, view: null};
   var svg = $('sheet').querySelector('svg');
@@ -3966,6 +4378,7 @@ function sheetMenu(svg, e) {
   var dimHit = e.target.closest('[data-dim]');
   var noteHit = e.target.closest('[data-note]');
   var weldHit = e.target.closest('[data-weld-id]');
+  var gdtHit = e.target.closest('[data-gdt-id]');
   var viewHit = e.target.closest('[data-view]');
   var items = [], acts = {};
   function add(label, fn, off) {
@@ -3983,6 +4396,11 @@ function sheetMenu(svg, e) {
     items.push('<div class="ctx-head">Weld symbol</div>');
     add('Properties…', function () { weldOpen(wid); });
     add('Delete', function () { selWeld = wid; weldDelete(); });
+  } else if (gdtHit) {
+    var gid = gdtHit.getAttribute('data-gdt-id');
+    items.push('<div class="ctx-head">' + esc(gdtById(gid).name) + '</div>');
+    add('Properties…', function () { gdtOpen(null, gid); });
+    add('Delete', function () { selGdt = gid; gdtDelete(); });
   } else if (noteHit) {
     var nid = noteHit.getAttribute('data-note');
     items.push('<div class="ctx-head">Note</div>');
@@ -4002,6 +4420,9 @@ function sheetMenu(svg, e) {
     (scene.ordinates || []).filter(function (o) { return o.hidden && o.view === vid; }).forEach(function (o) {
       add('Show ' + (o.name ? o.name + ' ' : '') + o.text, function () { run('part_dimensions', {id: o.id, axis: o.axis, at: o.at, hidden: false}); });
     });
+    add('Crop view…', function () { run('select_view', {id: vid}, function () { cutStart('crop'); }); }, !!cutNo(vid, 'crop'));
+    add('Broken-out section…', function () { run('select_view', {id: vid}, function () { cutStart('out'); }); }, !!cutNo(vid, 'out'));
+    add('Break view…', function () { run('select_view', {id: vid}, function () { cutStart('break'); }); }, !!cutNo(vid, 'break'));
     add('Break alignment', function () { run('break_link', {id: vid}); }, !(f.link && f.link.linked));
     scene.sheets.forEach(function (s) {
       if (s.id !== scene.sheet.id) add('Move to ' + (s.name || s.id), function () { toSheet([vid], s.id); });
@@ -4012,6 +4433,9 @@ function sheetMenu(svg, e) {
     add('Smart dimension', function () { sdStart(); });
     add('Note', function () { noteStart(); });
     if (scene.weldment && scene.weldment.on) add('Weld symbol', weldStart);
+    add('Geometric tolerance', function () { gdtStart('frame'); });
+    add('Datum symbol', function () { gdtStart('datum'); });
+    add('Surface finish', function () { gdtStart('finish'); });
     add('Bolt circle centerline', function () { bcStart(); });
     add('Add sheet', function () { run('add_sheet'); });
   }
@@ -4161,6 +4585,16 @@ function revPanel() {
   table.innerHTML = '';
   info.rows.slice().reverse().forEach(function (row) {
     var tr = document.createElement('tr');
+    var c0 = document.createElement('td');
+    var ecr = document.createElement('input');
+    ecr.type = 'text';
+    ecr.className = 'ecr';
+    ecr.value = row.ecr || '';
+    ecr.placeholder = 'ECR';
+    ecr.title = 'The change request this rev comes from, like ECR-12. Blank when there is none';
+    ecr.addEventListener('change', function () { run('edit_rev_desc', {rev: row.rev, ecr: ecr.value}); });
+    c0.appendChild(ecr);
+    tr.appendChild(c0);
     var c1 = document.createElement('td'); c1.innerHTML = '<b>' + esc(row.rev) + '</b>'; tr.appendChild(c1);
     var c2 = document.createElement('td');
     if (row.rev === 'A') {
@@ -4213,13 +4647,14 @@ function revStart() {
   if (sec) secStop();
   if (det) detStop();
   if (exDraw) exStopDraw();
+  if (cutTool) cutStop();
   if (balMode) balStop();
   if (noteTool) noteStop();
   revTool = true;
   var svg = $('sheet').querySelector('svg');
   if (svg) svg.classList.add('revmark-on');
   $('rev-mark-tool').classList.add('on');
-  say('Rev marker: click beside each thing that changed for Rev ' + esc($('rev-mark-letter').value) + '. Esc stops.');
+  say('Rev marker: click each view that changed for Rev ' + esc($('rev-mark-letter').value) + ', and the parts list if it did. Esc stops.');
 }
 
 function revStop() {
@@ -4235,7 +4670,8 @@ function revClick(svg, e) {
   run('place_rev_mark', {x: round4(p.x), y: round4(H - p.y), rev: $('rev-mark-letter').value}, function (r) {
     pickOnly('rev', r.id);
     draw();
-    say('Rev ' + esc(r.rev) + ' marker placed. Click the next thing that changed, or Esc to stop.');
+    say(r.already ? 'Rev ' + esc(r.rev) + ' already has its marker there. One is enough: the description in the revision table says what changed.' :
+      'Rev ' + esc(r.rev) + ' marker placed. Click the next view that changed, or Esc to stop.');
   });
 }
 
@@ -4273,6 +4709,7 @@ function newRevForm() {
   $('new-rev-letter').textContent = info.next;
   $('new-rev-by').value = info.by || '';
   $('new-rev-desc').value = info.next === 'A' ? 'Initial' : '';
+  $('new-rev-ecr').value = '';
   $('new-rev-desc').disabled = info.next === 'A';      // rev A is always "Initial"
   $('new-rev-form').hidden = false;
   showTab('sheet', true);
@@ -4286,13 +4723,13 @@ $('new-rev-ok').addEventListener('click', function () {
     $('new-rev-by').focus();
     return;
   }
-  run('new_rev', {by: $('new-rev-by').value.trim(), desc: $('new-rev-desc').value}, function (r) {
+  run('new_rev', {by: $('new-rev-by').value.trim(), desc: $('new-rev-desc').value, ecr: $('new-rev-ecr').value}, function (r) {
     $('new-rev-form').hidden = true;
     tabBack();
     if (r.needs_marker) {
       $('rev-mark-letter').value = r.rev;
       revStart();
-      say('Rev ' + esc(r.rev) + ' started. Click beside each thing that changed. Esc stops.');
+      say('Rev ' + esc(r.rev) + ' started. Click each view that changed, and the parts list if it did. Esc stops.');
     } else {
       say('Rev ' + esc(r.rev) + ' started.');
     }

@@ -90,10 +90,73 @@ def test_rev_a_needs_no_marker_and_gets_none():
         execute(doc, 'place_rev_mark', {'sheet': 's1', 'x': 100, 'y': 100})
 
 
-def test_a_marker_on_a_balloon_follows_the_balloon():
+def _view(doc, vid):
+    return next(e for e in doc['sheets'][0]['elements'] if e['id'] == vid)
+
+
+def _marks(doc, rev='D'):
+    return [m for m in execute(doc, 'rev_marks', {})['result']['marks'] if m['rev'] == rev]
+
+
+def test_one_marker_for_a_view_however_much_changed_in_it():
+    """Daniel 2026-12-26: "Just put one near but not directly on the view that was changed" (ADR-361)."""
     doc, _ = _run(build_sample(), 'new_rev', by='DG')
-    doc, got = _run(doc, 'place_rev_mark', sheet='s1', x=210, y=155)     # balloon b1
-    assert got['pin'] == {'kind': 'balloon', 'id': 'b1'} and got['rev'] == 'D'
+    doc, got = _run(doc, 'place_rev_mark', sheet='s1', x=210, y=155)     # balloon b1 of view v4
+    v = _view(doc, 'v4')
+    corner = (v['x'] + v['w'], v['y'] + v['h'])
+    assert got['pin'] == {'kind': 'view', 'id': 'v4'} and 'already' not in got
+    box = revmarks.box_of(got['x'], got['y'], 'D')
+    for el in doc['sheets'][0]['elements']:
+        if el['type'] == 'view':
+            assert not _boxes_overlap(box, (el['x'], el['y'], el['x'] + el['w'], el['y'] + el['h']))
+    assert abs(got['x'] - corner[0]) + abs(got['y'] - corner[1]) < 40
+    doc, again = _run(doc, 'place_rev_mark', sheet='s1', x=v['x'] + 2, y=v['y'] + 2)     # another change in the same view
+    assert again['already'] and again['id'] == got['id'] and len(_marks(doc)) == 1
+    doc, other = _run(doc, 'place_rev_mark', sheet='s1', x=160, y=200)                   # another view has its own
+    assert other['pin'] == {'kind': 'view', 'id': 'v2'} and len(_marks(doc)) == 2
+
+
+def test_one_marker_beside_the_parts_list_and_one_for_the_notes():
+    doc, _ = _run(build_sample(), 'new_rev', by='DG')
+    d = DrawingDocument.from_dict(doc)
+    rows = {key: (x0, y0, x1, y1) for key, x0, y0, x1, y1 in revmarks._bom_rows(d, d.sheets[0])}
+    doc, got = _run(doc, 'place_rev_mark', sheet='s1', pin={'kind': 'bom', 'key': 'p11'})
+    doc, again = _run(doc, 'place_rev_mark', sheet='s1', pin={'kind': 'bom', 'key': 'p9'})
+    assert again['already'] and len(_marks(doc)) == 1
+    x0, y0, x1, y1 = rows['p11']
+    a = revmarks.box_of(got['x'], got['y'], 'D')
+    assert a[2] < x0 or a[0] > x1                       # beside the table, level with the row
+    assert abs((a[1] + a[3]) / 2.0 - (y0 + y1) / 2.0) < 1.5
+    doc, _ = _run(doc, 'place_rev_mark', sheet='s1', pin={'kind': 'note', 'key': 'n1'})
+    doc, note = _run(doc, 'place_rev_mark', sheet='s1', pin={'kind': 'note', 'key': 'n1'})
+    assert note['already'] and len(_marks(doc)) == 2
+
+
+def test_a_marker_that_fits_nowhere_at_full_size_is_smaller(monkeypatch):
+    doc, _ = _run(build_sample(), 'new_rev', by='DG')
+    monkeypatch.setattr(revmarks._Grid, 'free', lambda self, r: r[2] - r[0] < 7.0)
+    doc, got = _run(doc, 'place_rev_mark', sheet='s1', x=160, y=200)
+    el = _view(doc, got['id'])
+    assert el['small'] and revmarks.side_of('D', True) == pytest.approx(0.7 * revmarks.side_of('D'))
+
+
+def test_a_marker_stands_further_off_a_dimension_line():
+    doc, _ = _run(build_sample(), 'new_rev', by='DG')
+    doc, got = _run(doc, 'place_rev_mark', sheet='s1', x=160, y=200)
+    d = DrawingDocument.from_dict(doc)
+    from sheet2d.render import render_sheets
+    from sheet2d.autodims import _seg_hits as hits
+    x0, y0, x1, y1 = revmarks.box_of(got['x'], got['y'], 'D')
+    wide = (x0 - 1.0, y0 - 1.0, x1 + 1.0, y1 + 1.0)
+    lines = [it[1] for it in render_sheets(d)[0].items if it[0] == 'pl' and it[2] == 'dim']
+    assert not any(hits(a, b, wide) for pts in lines for a, b in zip(pts, pts[1:]))
+
+
+def test_a_marker_an_older_drawing_put_on_a_balloon_follows_the_balloon():
+    doc, _ = _run(build_sample(), 'new_rev', by='DG')
+    doc, got = _run(doc, 'place_rev_mark', sheet='s1', pin=False, x=215, y=162)
+    b = _view(doc, 'b1')
+    _view(doc, got['id']).update(pin={'kind': 'balloon', 'id': 'b1'}, dx=got['x'] - b['x'], dy=got['y'] - b['y'])
     before = execute(doc, 'rev_marks', {})['result']['marks']
     mark = [m for m in before if m['id'] == got['id']][0]
     doc, _ = _run(doc, 'move_balloon', id='b1', x=230, y=165, ax=190, ay=145)
@@ -113,8 +176,8 @@ def test_a_marker_on_a_view_follows_the_view():
 def test_markers_land_clear_of_each_other_the_blocks_and_the_border():
     from sheet2d.layoutcheck import keepouts
     doc, _ = _run(build_sample(), 'new_rev', by='DG')
-    for _ in range(6):                                  # six markers on the same BOM row: each finds its own spot
-        doc, _ = _run(doc, 'place_rev_mark', sheet='s1', pin={'kind': 'bom', 'key': 'p2'})
+    for _ in range(6):                                  # six markers for one spot on the sheet: each finds its own place
+        doc, _ = _run(doc, 'place_rev_mark', sheet='s1', pin=False, x=200, y=120)
     d = DrawingDocument.from_dict(doc)
     sheet = d.sheets[0]
     boxes = [revmarks.box_of(el['x'], el['y'], el['rev']) for el in sheet['elements'] if el['type'] == 'rev_mark']
@@ -155,7 +218,7 @@ def test_vault_copy_prints_a_draft_date_blank_and_the_stamp_map_names_its_box():
     assert vault['revlog'][-1]['date'] == '' and doc['revlog'][-1]['date']
     assert [r['date'] for r in vault['revlog'][:-1]] == [r['date'] for r in doc['revlog'][:-1]]
     field = stamp_map(DrawingDocument.from_dict(vault))['pages'][0]['fields']['revdate']
-    assert field['blank'] and field['rev'] == 'D' and field['format'] == 'dd/mm/yy'
+    assert field['blank'] and field['rev'] == 'D' and field['format'] == 'mm/dd/yyyy'
     x, y, w, h = field['box']
     assert w > 0 and h > 0 and x + w <= 431.8 * 72 / 25.4 + 0.01
     assert 'revdate' not in stamp_map(DrawingDocument.from_dict(vault))['pages'][1]['fields']

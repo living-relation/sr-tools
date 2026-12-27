@@ -76,6 +76,9 @@ CHOICES = (('CNC MILLED', 'Machined: milled'), ('CNC TURNED', 'Machined: turned'
            ('LASER CUT', 'Cut: laser'), ('WATERJET CUT', 'Cut: waterjet'), ('PLASMA CUT', 'Cut: plasma'),
            ('CNC ROUTED', 'Cut: router'), ('PUNCHED', 'Cut: punch'))
 
+# The two kinds of weldment, asked first where a part is welded: they have different tolerance blocks (ADR-378).
+WELD_CHOICES = (('WELDED SHEET METAL', 'Welded sheet metal: cut, bent and welded'), ('LARGE WELDMENT', 'Large weldment'))
+
 
 def suggest(record, flat=None):
     """{'text', 'why'} for one component record, or None. flat: the plate's thickness in mm, or None."""

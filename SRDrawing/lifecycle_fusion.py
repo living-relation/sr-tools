@@ -7,10 +7,11 @@ import os
 import sys
 import time
 
+import fastener_read
 from srdp_lifecycle.part_ids import ids_in
 
 ATTR_GROUP = 'SRDrawingPack'
-MATERIAL_CHOSEN = 'material_chosen'      # the material an engineer picked in SR Drawing's window (ADR-201)
+MATERIAL_CHOSEN = 'material_chosen'      # the material an engineer confirmed in SR Tools (ADR-201, ADR-368)
 # sr-fastener writes its universal part number and finish here (fastener_place.make_component).
 FASTENER_GROUP = 'srfastener'
 SREXPORT_FILES = ('sidecar_ops.py', 'sidecar_core.py', 'part_ids.py')
@@ -191,12 +192,14 @@ def default_material(design):
 
 
 def _material(comp, default):
-    """(name, True when nobody chose it). Fusion shows a component's material only when all its bodies share one, so
-    mixed bodies are read one by one (seen live 2026-12-22). Fusion's default counts once it was picked here."""
+    """(name, True when it is Fusion's default and nobody chose it, how many materials its solids have, True when an engineer
+    confirmed this very material in SR Tools). Fusion shows a component's material only when all its bodies share one, so mixed
+    bodies are read one by one (seen live 2026-12-22). Fusion cannot say who set a material, so only SR Tools' own record on
+    the part tells a confirmed one from one that came with the file (ADR-368)."""
     own = _safe(lambda: comp.material.name, '') if _safe(lambda: comp.material) else ''
     names = [own] if own else list(dict.fromkeys(n for n in (_safe(lambda: b.material.name, '') for b in _bodies(comp)) if n))
-    chosen = _attr(comp, MATERIAL_CHOSEN)
-    return ' / '.join(names), bool(default and default in names and chosen != default)
+    chosen, name = _attr(comp, MATERIAL_CHOSEN), ' / '.join(names)
+    return name, bool(default and default in names and chosen != default), len(names), bool(name) and chosen == name
 
 
 def _bodies(comp):
@@ -226,7 +229,7 @@ def _record(comp, is_root, default, linked, around=(), known=None, in_file=False
     from fusion_read import pieces
     from srdp_lifecycle.imported import best_name
     known = {} if known is None else known
-    material, unchosen = _material(comp, default)
+    material, unchosen, count, confirmed = _material(comp, default)
     number, description = _part_fields(comp, around, known, part_id)
     name = best_name([comp.name] + [c.name for c in around]) if around else comp.name
     return {
@@ -238,6 +241,8 @@ def _record(comp, is_root, default, linked, around=(), known=None, in_file=False
         'description': description,
         'material': material,
         'material_soft': unchosen,          # Fusion's default material: nobody has chosen one yet (ADR-201)
+        'material_count': count,            # more than one: the solids of this part differ (ADR-368)
+        'material_confirmed': confirmed,    # an engineer confirmed this very material in SR Tools (ADR-368)
         'is_root': is_root,
         'has_children': (_safe(lambda: comp.occurrences.count, 0) or 0) > 0,
         'is_linked': linked,
@@ -410,7 +415,8 @@ def component_records(design, known=None):
              for cid, comp, linked, around in parts]
     found = _whole_units(root, found, part_id)
     held = _held(parts, found, part_id)
-    found = [dict(r, holds_parts=held.get(r['id']) or []) for r in found]
+    older = _older_links(root, part_id)
+    found = [dict(r, holds_parts=held.get(r['id']) or [], **({'link_older': True} if r['id'] in older else {})) for r in found]
     linked = {cid: _linked_design(comp) for cid, comp, is_linked, _around in parts if is_linked}
     for rec in found:
         source = design if rec['is_root'] else linked.get(rec['id'])
@@ -430,6 +436,8 @@ def component_records(design, known=None):
     named = file_name(design)
     if named and named != root.name and (found[0].get('part_number') or '').strip() != root.name:
         found[0]['name'] = named
+    found[0]['fasteners_unread'] = fastener_read.mark(design, found, {cid: comp for cid, comp, _linked, _around in parts}, _solids, part_id,
+                                                      lambda comp: file_name(_linked_design(comp)))
     return found
 
 
@@ -489,6 +497,22 @@ def _from_other_files(root, part_id):
     return away
 
 
+def _older_links(root, part_id):
+    """Ids of the parts this design holds at an older version than the newest of their own file. A part deeper in a linked
+    sub-assembly is that one's to update, so it is not named here."""
+    older, occs = set(), root.allOccurrences
+    for i in range(occs.count):
+        occ = occs.item(i)
+        above, linked = _safe(lambda: occ.assemblyContext), False
+        while above is not None and not linked:
+            linked = bool(_safe(lambda: above.isReferencedComponent, False))
+            above = _safe(lambda: above.assemblyContext)
+        if not linked and _safe(lambda: occ.isReferencedComponent, False) and \
+                _safe(lambda: occ.documentReference.isOutOfDate, False) is True:
+            older.add(part_id(occ.component))
+    return older
+
+
 UPLOAD_DONE, UPLOAD_FAILED = 1, 2       # adsk.core.UploadStates
 ASSEMBLY, HYBRID = 1, 2                 # adsk.fusion.DesignIntentTypes
 WITH_HISTORY = 1                        # adsk.fusion.DesignTypes.ParametricDesignType
@@ -530,6 +554,15 @@ def solids_out(design, cid):
 def _unmoved():
     import adsk.core
     return adsk.core.Matrix3D.create()
+
+
+def as_assembly(design):
+    """After a finished split every part is linked, but an import stays the Hybrid design Fusion made it, which Save to vault
+    refuses (ADR-213): make it the Assembly design it is now. True when it was changed; what Fusion refuses stays as it was."""
+    if _safe(lambda: int(design.designIntent)) != HYBRID:
+        return False
+    _safe(lambda: setattr(design, 'designIntent', ASSEMBLY))
+    return _safe(lambda: int(design.designIntent)) == ASSEMBLY
 
 
 def split_order(design, ids):
@@ -735,6 +768,11 @@ def has_bodies(design):
     return any((_safe(lambda: comp.bRepBodies.count, 1) or 0) > 0 for comp in components_by_id(design).values())
 
 
+def only_mesh(design):
+    """True when the design holds a mesh and no body: a scan, which gets no drawing (ADR-362)."""
+    return not has_bodies(design) and any((_safe(lambda: comp.meshBodies.count, 0) or 0) > 0 for comp in components_by_id(design).values())
+
+
 def components_by_id(design):
     """{part id: component}: the design and every part in it (srdp_lifecycle.part_ids)."""
     root = design.rootComponent
@@ -752,12 +790,19 @@ def _ask_to_save(design):
     _safe(lambda: design.rootComponent.attributes.add(ATTR_GROUP, 'numbers_written', str(int(time.time()))))
 
 
+def _holds(design, is_root, number):
+    """True when the design notes the number as its own, so nobody may be told to give it another one."""
+    return is_root and own_number(design) == number
+
+
 def _note_refused(design, is_root, number, shared=''):
     """Fusion would not take the number (the file may share it with others): the design's own note carries it, so the
     drawing and the vault go on with it. shared: why shared_by held the write back; a number that another file has is
     never noted, or two files would call it their own (ADR-322). Returns what the engineer is told."""
     from srdp_lifecycle.own_record import OWN_FIRST
     from srdp_lifecycle.part_numbers import UNSHARE
+    if shared.endswith(OWN_FIRST) and _holds(design, is_root, number):
+        return '%s The drawing and sparkCAD use %s all the same.' % (shared[:-len(OWN_FIRST)].strip(), number)
     if shared and (not is_root or shared.endswith(OWN_FIRST)):
         return shared
     if shared:
@@ -791,6 +836,7 @@ def other_files(design, records):
 def write_numbers(design, numbers, known=None, anew=False):
     """Write {part id: number} into Fusion's part numbers. anew: the part had another file's number, and with it that file's
     description, which is taken off (ADR-344). Returns [(component name, problem)]."""
+    from srdp_lifecycle.own_record import OWN_FIRST
     comps = components_by_id(design)
     problems = []
     for cid, number in numbers.items():
@@ -801,6 +847,8 @@ def write_numbers(design, numbers, known=None, anew=False):
         shared = shared_by(design, comp, number)
         if shared:
             _forget(known, cid, shared)
+            if _holds(design, cid == design.rootComponent.id, number) and shared.endswith(OWN_FIRST):
+                continue        # the number is this file's: whoever has the item checked out saves from a copy (ADR-337)
             problems.append((comp.name, 'could not write %s. %s' % (
                 number, _note_refused(design, cid == design.rootComponent.id, number, shared))))
             continue
@@ -991,10 +1039,11 @@ def has_material(design, name):
     return _find_material(design, name) is not None
 
 
-def write_material(design, cid, name, replace=False):
-    """Give a part the material the engineer picked (ADR-201): every body that has none or Fusion's default takes it; a
-    body with its own material keeps it. replace: sparkCAD's Data Card names the material (ADR-224), so every body
-    takes it. Returns [(component name, problem)]."""
+def write_material(design, cid, name):
+    """Give a part the material an engineer confirmed (ADR-368): every solid of the part takes it, since one part has one
+    material, and the part keeps the record that it was confirmed. The same material as before only writes the record.
+    A material from sparkCAD's Data Card is set the same way, on the engineer's approval (ADR-224).
+    Returns [(component name, problem)]."""
     comp = components_by_id(design).get(cid)
     if comp is None:
         return [(cid, 'component not found')]
@@ -1006,13 +1055,13 @@ def write_material(design, cid, name, replace=False):
         return [(comp.name, 'the material %s was not written. %s' % (name, shared))]
     try:
         for body in _bodies(comp):
-            if replace or (_safe(lambda: body.material.name, '') or '') in ('', default):
+            if (_safe(lambda: body.material.name, '') or '') != name:
                 body.material = material
         comp.attributes.add(ATTR_GROUP, MATERIAL_CHOSEN, name)
     except Exception as e:
         return [(comp.name, 'could not take the material %s (%s)' % (name, str(e).splitlines()[0] if str(e) else 'error'))]
-    left, unchosen = _material(comp, default)
-    if unchosen or name not in left.split(' / '):
+    left, _unchosen, _count, confirmed = _material(comp, default)
+    if left != name or not confirmed:
         return [(comp.name, 'Fusion did not keep the material %s' % name)]
     return []
 

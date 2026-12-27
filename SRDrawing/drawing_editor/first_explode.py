@@ -8,7 +8,7 @@ alone.
 
 Up to MOST items is one view of every part. A bigger machine is taken apart in steps, as few as keep the balloons readable:
 the whole with its subassemblies in one piece, then each subassembly on its own (two small ones share a sheet), a crowded
-one in neighbouring stretches. A sub-assembly that is one row of the parts list stays in one piece, with one balloon (ADR-317). Items none of them could show get another view of just those, a speck by itself.
+one in neighbouring stretches. What is one row of the parts list stays in one piece, with one balloon (ADR-317, ADR-348). Items none of them could show get another view of just those, a speck by itself.
 """
 import math
 
@@ -52,7 +52,7 @@ def _views(ses):
     doc = DrawingDocument.from_dict(ses.doc)
     found = {v['id']: v for v in (ses.explode.plan or {}).get('variants') or []}
     count = sum(1 for row in doc.bom if row.get('shown', True))
-    apart = count <= MOST and not any(row.get('sub') for row in doc.bom)
+    apart = count <= MOST
     whole = (found.get('parts') if apart else None) or found.get('all') or found.get('parts')
     if whole is None or len(whole.get('paths') or []) < 2:
         return []
@@ -73,10 +73,10 @@ def _views(ses):
         else:
             groups[0][1].update(items)
         had |= items
-    boxes, out = solid_boxes(ses.explode.copy['glb']), []
+    boxes, out, whole_of = solid_boxes(ses.explode.copy['glb']), [], _pieces(ses)
     for v, items in groups:
         inner = _solids(v)
-        stretches = _stretches(v, inner, items, [keys[n] for n in names], boxes)
+        stretches = _stretches(v, inner, items, [keys[n] for n in names], boxes, whole_of)
         name = LABEL if v is whole else _clean_label(v.get('label'))
         for n, (mine, solid) in enumerate(stretches):
             out.append({'variant': v['id'], 'items': sorted(mine), 'hide': sorted(set(inner) - set(solid)), 'half': None,
@@ -113,18 +113,28 @@ def _solids(variant):
     return sorted({solid_index(p) for p in ids})
 
 
-def _stretches(variant, solids, items, key_of, boxes):
+def _pieces(ses):
+    """{solid: every solid of its row's piece}, for the parts that move with others (sheet2d.bompieces)."""
+    from sheet2d.bompieces import solids_of
+    return {i: solids_of(p) for p in ses.explode.pieces() for i in solids_of(p)}
+
+
+def _stretches(variant, solids, items, key_of, boxes, whole_of=None):
     """[(items, solids)]: a view with more than MOST items cut into stretches along its longest side, each with about as
-    many items; an item's balloon goes where its first part is."""
+    many items; an item's balloon goes where its first part is, and a piece stays in one stretch."""
     if len(items) <= MOST:
         return [(items, solids)]
     from sheet2d.exploded import moves_of
     moves = moves_of(variant['paths'])
     at = {i: [(lo + hi) / 2.0 + m for lo, hi, m in zip(*boxes[i], moves.get(i, (0, 0, 0)))] for i in solids}
     side = max(range(3), key=lambda k: max(p[k] for p in at.values()) - min(p[k] for p in at.values()))
+    for piece in {tuple(p) for p in (whole_of or {}).values()}:
+        mine = [i for i in piece if i in at]
+        for i in mine[1:]:
+            at[i] = at[mine[0]]
     each = math.ceil(len(items) / float(math.ceil(len(items) / float(MOST))))
     out, had = [(set(), [])], set()
-    for i in sorted(solids, key=lambda i: -at[i][side]):
+    for i in sorted(solids, key=lambda i: (-at[i][side], (whole_of or {}).get(i, [i])[0], i)):
         key = key_of[i]
         if key in items and key not in had:
             if len(out[-1][0]) >= each:
@@ -194,7 +204,7 @@ def landed(ses, doc, vid, parts):
         key = bom_key_of(drawing, name)
         if key and key not in has:
             left.setdefault(key, i)             # one piece of each, so the view stays close
-    views = _rest(ses.explode.plan, left, solid_boxes(ses.explode.copy['glb']), last + 1)
+    views = _rest(ses.explode.plan, left, solid_boxes(ses.explode.copy['glb']), last + 1, _pieces(ses))
     return _put(ses, doc, views)[0] if views else off_the_assembled_view(doc, ses.step)
 
 
@@ -254,7 +264,7 @@ def _to_the_flat_views(doc, step):
     return doc
 
 
-def _rest(plan, left, boxes, turn=1):
+def _rest(plan, left, boxes, turn=1, whole_of=None):
     """The views of the items `left` {BOM row: solid} that none of the others could show: each group's together, taken from
     its subassembly's own exploded view, a speck by itself. `rest` counts the rounds."""
     out = []
@@ -271,7 +281,7 @@ def _rest(plan, left, boxes, turn=1):
         for keys in [sorted(set(mine) - set(specks))[:MOST]] + [[k] for k in specks]:
             if keys:
                 out.append({'variant': v['id'], 'items': keys, 'half': None, 'rest': turn, 'label': name + ', other parts',
-                            'hide': sorted(set(range(len(boxes))) - {mine[k] for k in keys})})
+                            'hide': sorted(set(range(len(boxes))) - {i for k in keys for i in (whole_of or {}).get(mine[k], [mine[k]])})})
     return _halves(out)
 
 
@@ -284,7 +294,7 @@ def parts_of(step, doc, vid, lines):
 
 def _clear_caption(doc, vid, wish):
     """The drawing with view `vid`'s caption moved below its balloons when one of them, or its leader, is on the words."""
-    from sheet2d.callouts import _cuts
+    from sheet2d.callouts import runs_into
     from sheet2d.canvas import balloon_radius
     from sheet2d.layoutcheck import caption_box
     from sheet2d.model import find_element, item_of
@@ -296,7 +306,7 @@ def _clear_caption(doc, vid, wish):
                 if b.get('type') == 'balloon' and b.get('view') == vid]
         return caption_box(drawing, sheet, el), mine
     box, mine = look(doc)
-    if box is None or not any(_cuts((b['x'], b['y']), (b['ax'], b['ay']), box)
+    if box is None or not any(runs_into((b['x'], b['y'], b['ax'], b['ay']), box)
                               or (box[0] - r < b['x'] < box[2] + r and box[1] - r < b['y'] < box[3] + r) for b, r in mine):
         return doc
     links.find_view(doc, vid)[1]['caption_drop'] = BALLOONS     # out of the way while they are placed
@@ -315,7 +325,7 @@ def finish(doc, vid, parts, near=None):
     from sheet2d.canvas import VIEW_CAPTION_H
     from sheet2d.model import find_element, size_of
     from sheet2d.partpick import leader_tips
-    from sheet2d.viewsheet import CAPTION_ROOM, STD_SCALES
+    from sheet2d.viewsheet import CAPTION_ROOM, NO_ROOM, STD_SCALES
     sheet, el = links.find_view(doc, vid)
     mark = el.pop(MARK)
     half = mark['half']
@@ -333,7 +343,7 @@ def finish(doc, vid, parts, near=None):
     room = (x1 - x0 - 2 * BALLOONS) / max(u1 - u0, 1e-6), (y1 - y0 - 2 * BALLOONS) / max(v1 - v0, 1e-6)
     if near:
         room += (float(el['w']) / max(u1 - u0, 1e-6),)          # never larger than it was
-    el['scale'] = next((name for value, name in STD_SCALES if value <= min(room)), STD_SCALES[-1][1])
+    el['scale'] = next((name for value, name in STD_SCALES if value <= min(room)), NO_ROOM[1])
     if sheet.get('scale') and all(v.get('kind') == 'exploded' for v in links.views(sheet)):
         for v in links.views(sheet):            # the SCALE box goes by the views (ADR-332), not by what the sheet had before
             v['scale'] = v.get('scale') or sheet['scale']
@@ -360,8 +370,11 @@ def finish(doc, vid, parts, near=None):
 
 
 def tie(doc, vid, rows):
-    """The program's balloons of view `vid` on the BOM items of `rows` {BOM row: its leader tip}, each tied to its part."""
+    """The program's balloons of view `vid` on the BOM items of `rows` {BOM row: its leader tip}, each tied to its part. One on a
+    round edge has its arrow on the side of its balloon now: where that leaves the line no room to bend, the balloon moves a little."""
+    from sheet2d.commands import make_room
     from sheet2d.partpick import _frame, link_for
+    from sheet2d.model import find_element
     drawing = DrawingDocument.from_dict(doc)
     sheet, el = links.find_view(doc, vid)
     geom = view_geometry(el['geom'])
@@ -370,3 +383,9 @@ def tie(doc, vid, rows):
         if item.get('type') == 'balloon' and item.get('view') == vid and item.get('auto') and item['bom_key'] in rows:
             u, v = to_view(float(item['ax']), float(item['ay']))
             item['link'] = link_for(drawing, el, geom, rows[item['bom_key']]['solid'], u, v)
+    drawing = DrawingDocument.from_dict(doc)
+    ours = {b['id']: b for b in links.find_view(doc, vid)[0]['elements'] if b.get('type') == 'balloon' and b.get('view') == vid and b.get('auto')}
+    make_room(drawing, vid, list(ours))
+    for item in find_element(drawing, vid)[0]['elements']:
+        if item.get('id') in ours:
+            ours[item['id']].update(x=item['x'], y=item['y'])

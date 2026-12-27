@@ -268,7 +268,7 @@ def test_more_than_twelve_holes_go_to_a_hole_table():
     assert len(FS.ordinate_values(st, with_holes=False)[0]) < len(FS.ordinate_values(st)[0])
 
 
-def test_a_slot_is_called_out_by_width_and_length():
+def test_a_slot_is_called_out_by_its_width_and_between_its_radius_centers():
     f = facts()
     r, x0, x1, y = 2.0, 80.0, 90.0, 30.0
     f['flat']['loops'].append({'outer': False, 'edges': [
@@ -278,7 +278,7 @@ def test_a_slot_is_called_out_by_width_and_length():
         {'kind': 'arc', 'c': [x0, y], 'r': r, 'a0': math.pi / 2, 'a1': 3 * math.pi / 2}]})
     st = SM.state({'units': 'mm', 'sheet_metal': {'facts': f, 'answers': {}}})
     assert [(round(s['w'], 3), round(s['l'], 3)) for s in st['blank']['slots']] == [(4.0, 14.0)]
-    assert any(note == 'SLOT 4.0 X 14.0 THRU' for _l, note, _c in FS.hole_groups(st))
+    assert any(note == 'SLOT 4.0 X 10.0 CENTER TO CENTER THRU' for _l, note, _c in FS.hole_groups(st))
 
 
 def test_crowded_ordinates_keep_their_order_and_a_step_apart():
@@ -306,8 +306,9 @@ def test_a_hole_note_near_the_end_leaves_through_that_end_and_not_through_the_si
     place = {'s': 1.5, 'cx': 140.0, 'cy': 155.5, 'uc': 52.4, 'vc': 7.5}
     x0, x1, y0, y1 = 61.4, 218.6, 144.25, 166.75
     rows = [(x0, y0 - 25.0, x1, y0), (x0, y1, x1, y1 + 30.0)]       # the sizes below, the title and the bend's size above
-    (_text, tip, at, _rec), = FS._callouts(st, place, rows + FS._line_boxes(st, place), (12.0, 64.0, 290.0, 266.0))
-    out = tip[1] + (at[1] - tip[1]) * (x1 - tip[0]) / (at[0] - tip[0])          # where it passes the blank's end
+    (_text, path, at, _rec), = FS._callouts(st, place, rows + FS._line_boxes(st, place), (12.0, 64.0, 290.0, 266.0))
+    (ax, ay), (bx, by) = next(leg for leg in zip(path, path[1:]) if leg[0][0] < x1 <= leg[1][0])
+    out = ay + (by - ay) * (x1 - ax) / (bx - ax)            # where it passes the blank's end
     assert at[0] > x1 and y0 < out < y1
 
 
@@ -550,10 +551,10 @@ def test_page_has_the_panel_and_the_question_box():
 def test_the_tolerance_block_is_the_simple_one_with_the_cut_and_the_press_brake():
     # handbuilt-cad DRAWING-RULES 77 (ADR-218): each row the looser of the cut and the brake; no rows by feature.
     rows = block_text(drawing()['properties']).split('\n')
-    assert rows == ['DIMENSIONS ARE IN INCHES', 'TOLERANCES:', '  .X    \u00b1.2', '  .XX   \u00b1.03', '  .XXX  \u00b1.020',
+    assert rows == ['DIMENSIONS ARE IN INCHES', 'TOLERANCES:', '  .X    \u00b1.1', '  .XX   \u00b1.03', '  .XXX  \u00b1.020',
                     '  ANGLES \u00b11\u00b0', 'INTERPRET PER ASME Y14.5-2018']
-    assert '  .XXX  \u00b1.039' in block_text(drawing(answers={'cut': 'plasma'})['properties'])
-    assert block_text(drawing('mm')['properties']).split('\n')[2:5] == ['  X     \u00b14', '  X.X   \u00b10.8', '  X.XX  \u00b10.50']
+    assert '  .XXX  \u00b1.030' in block_text(drawing(answers={'cut': 'plasma'})['properties'])
+    assert block_text(drawing('mm')['properties']).split('\n')[2:5] == ['  X     \u00b12', '  X.X   \u00b10.8', '  X.XX  \u00b10.50']
     assert 'ANGLES \u00b12\u00b0' in block_text(drawing()['properties'] | {'tol_angle': 2})
 
 
@@ -638,8 +639,8 @@ def test_a_sawn_copper_blank_is_flat_bar_and_prints_its_size_and_bar_spec():
     assert st['problems'] == [] and st['k'] == .44 and st['radius'] == 3.0
     from sheet2d.flatsheet import ordinate_values
     assert ordinate_values(st)[0][-1] == 120.0                      # the round end's real edge, not a point on its arc
-    # sawn and bent: the machined rows and the brake's, the looser of each (ISO 2768-c here), nothing by thickness
-    assert block_text(props).split('\n')[2:5] == ['  X     \u00b14', '  X.X   \u00b10.8', '  X.XX  \u00b10.50']
+    # sawn and bent: the sawn rows and the brake's, the looser of each (the sawn ones here, ADR-378), nothing by thickness
+    assert block_text(props).split('\n')[2:5] == ['  X     \u00b12', '  X.X   \u00b11.5', '  X.XX  \u00b10.76']
 
 
 def test_copper_asks_bar_or_sheet_and_sheet_takes_the_models_thickness():

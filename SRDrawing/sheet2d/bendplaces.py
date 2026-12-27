@@ -123,6 +123,24 @@ def crosses(st, p, q):
     return bool(st.get('bend_places')) and bool(st['bends']) and any(abs(_moved(st, p, k) - _moved(st, q, k)) > MOVES for k in (0, 1))
 
 
+def k_reach(st):
+    """(bends between them, mm for every 1.0 of K) for the two corners of the blank a wrong K factor moves apart the most (ADR-371).
+    A bend's allowance is pi/180 A (R + K t), so each bend between two places adds pi/180 A t for every 1.0 of K."""
+    if not st.get('bends') or not st.get('blank'):
+        return 0, 0.0
+    if '_k_reach' in st:
+        return st['_k_reach']
+    per_k = [math.radians(abs(float(b['angle']))) * st['t_mm'] for b in st['bends']]
+    bends = _bends(st)
+    seen = {}
+    for p in st['blank']['poly']:
+        shares = tuple(round(b.share(p), 3) for b in bends)
+        seen.setdefault(shares, tuple(sum(s * b.n[k] * w for s, b, w in zip(shares, bends, per_k)) for k in (0, 1)))
+    far, (one, two) = max(((math.dist(seen[a], seen[b]), (a, b)) for a in seen for b in seen), key=lambda x: x[0])
+    st['_k_reach'] = sum(abs(a - b) > 0.5 for a, b in zip(one, two)), far
+    return st['_k_reach']
+
+
 def units_at(st, p, k):
     """The drawing's units as the place of blank point p from 0,0 prints them."""
     return worked(st['units']) if worked_out(st, p, k) else st['units']

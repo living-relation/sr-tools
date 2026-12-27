@@ -22,7 +22,7 @@ LINEAR_RATIO = 0.002   # the server's view copy (scad_view_convert.py)
 LINEAR_MIN_MM = 0.01
 ANGULAR_RAD = 0.35
 GENERATOR = 'SR Drawing explode copy 1'
-TREE_TAG = 't1'
+TREE_TAG = 't2'
 _GL_FLOAT, _GL_UINT, _GL_ARRAY, _GL_INDEX = 5126, 5125, 34962, 34963
 
 
@@ -86,7 +86,7 @@ def read_tree(path):
             return
         explorer = TopExp_Explorer(shape.Located(parent), TopAbs_SOLID)
         while explorer.More():
-            paths.append(path[:-1] if path else [])
+            paths.append(path)
             explorer.Next()
 
     free = Sequence_TDF_Label()
@@ -273,7 +273,7 @@ def write_view_copy(step, out, sha=None):
         pos, idx, faces = meshed
         name = names[i] or 'Part %d' % (i + 1)
         rec = {'name': name, 'mesh': glb.mesh(name, pos, idx, faces), 'children': None}
-        parent_of(tree[i])['children'].append(rec)
+        parent_of(tree[i][:-1])['children'].append(rec)
         leaves.append(rec)
 
     def emit(rec):

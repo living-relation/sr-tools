@@ -15,9 +15,10 @@ A thread shorter than its bore is drawn only where the drawing knows where the h
 """
 import math
 
+from .threads import shown, thin_radius
+
 OPEN = 'tapped_open'        # the mouths (model mm) of the blind tapped holes, from the model
 BEHIND = 'tapped_behind'    # the ends (model mm) of tapped holes that a hole of the same size, in line, stands in front of
-MIN_GAP_MM = 0.12           # a symbol closer to the bore than this on paper would only thicken its line
 TOL = 0.05                  # mm in the model
 SWEEP = (0.5 * math.pi, 2.0 * math.pi)      # the open quarter is the upper right one, as on a cut thread
 
@@ -97,11 +98,9 @@ def _rim_spans(lines, c, r):
     return out
 
 
-def _end_symbol(rounds, c, r, major):
-    if any(abs(line['r'] - major) < 0.08 * major and math.dist(line['c'], c) < 0.08 * major for line in rounds):
-        return []           # a chamfer or a counterbore already draws a circle there (as for a cut thread)
+def _end_symbol(rounds, c, r, major, thin):
     spans = [(max(a0, SWEEP[0]), min(a1, SWEEP[1])) for a0, a1 in _rim_spans(rounds, c, r)]
-    return [{'kind': 'arc', 'style': 'thr', 'c': tuple(c), 'r': major, 'a0': a0, 'a1': a1}
+    return [{'kind': 'arc', 'style': 'thr', 'c': tuple(c), 'r': thin, 'a0': a0, 'a1': a1, 'end': (c[0], c[1], r, major)}
             for a0, a1 in spans if a1 - a0 > math.radians(3.0)]
 
 
@@ -191,10 +190,11 @@ def symbols(geom, basis, props, scale=1.0, section=None):
         return []
     toward, right, up = basis
     lines = geom.get('lines') or []
-    cut = bool(geom.get('hatch'))
+    opened = bool(geom.get('breakouts'))        # part of the view is cut open, the rest looks from outside (ADR-382)
+    cut = bool(geom.get('hatch')) and not opened
     marks = [line for line in lines if line['style'] == 'thr']
     rounds = [line for line in lines if line['kind'] in ('circle', 'arc') and line['style'] == 'vis']
-    walls = [line for line in lines if line['kind'] == 'poly' and line['style'] == ('vis' if cut else 'hid')
+    walls = [line for line in lines if line['kind'] == 'poly' and line['style'] in (('vis', 'hid') if opened else ('vis',) if cut else ('hid',))
              and len(line['pts']) > 1 and 'thread' not in line]
     mouths = props.get(OPEN) or []
     out = []
@@ -202,7 +202,8 @@ def symbols(geom, basis, props, scale=1.0, section=None):
         run = [b - a for a, b in zip(tap['a'], tap['b'])]
         bore = math.hypot(*run)
         r, major = tap['dia'] / 2.0, tap['major'] / 2.0
-        if bore < 1e-6 or (major - r) * scale < MIN_GAP_MM:
+        thin = thin_radius(r, major, scale)      # clear of the bore's line on paper
+        if bore < 1e-6 or major - r < 1e-3 or thin is None:
             continue
         if section and not _in_cut(tap, r, toward, section):
             continue
@@ -219,11 +220,11 @@ def symbols(geom, basis, props, scale=1.0, section=None):
             if not cut and any(_near(q, tap['b' if facing > 0 else 'a']) for q in props.get(BEHIND) or []):
                 continue
             if (whole if cut else near) and not _has_symbol(marks, a, None, major):
-                out += _end_symbol(rounds, a, r, major)
+                out += _end_symbol(rounds, a, r, major, thin)
         elif abs(facing) < 1e-6:
             flat = (_dot(d, right), _dot(d, up))
             if not _has_symbol(marks, a, flat, major):
-                out += _side_symbol(walls, a, flat, r, major, *reach, bore)
+                out += _side_symbol(walls, a, flat, r, thin, *reach, bore)
     return out
 
 
@@ -235,7 +236,7 @@ def for_view(doc, el, geom, scale):
     if el.get('kind') == 'detail':
         from .detailview import source_of
         source = source_of(doc, el)[1] or el
-    if not props.get(KEY) or source.get('kind') == 'exploded':
+    if not props.get(KEY) or source.get('kind') == 'exploded' or not shown(doc, el):
         return []
     key = (repr(props[KEY]), repr(props.get(OPEN)), repr(props.get(BEHIND)), id(geom.get('lines')), round(float(scale), 6))
     kept = geom.get('_tapsymbols')
@@ -252,3 +253,17 @@ def for_view(doc, el, geom, scale):
         out = clip_lines(out, geom['clip'])
     geom['_tapsymbols'] = (key, out)
     return out
+
+
+def too_small(doc, sheet, el):
+    """How many threads a view sees from their end that get no arc at its scale (`thin_radius`), for the editor to say so."""
+    from .anchors import view_place
+    place = view_place(doc, sheet, el)
+    if place is None:
+        return 0
+
+    def ends(scale):
+        own = [line for line in place['geom']['lines'] if line.get('thread_part') == 'arc']
+        return {tuple(round(v, 3) for v in line['end']) for line in for_view(doc, el, place['geom'], scale) + own
+                if line.get('end') and thin_radius(*line['end'][2:], scale) is not None}
+    return len(ends(1e6) - ends(place['s']))

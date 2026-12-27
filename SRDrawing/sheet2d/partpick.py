@@ -232,6 +232,7 @@ def leader_tips(doc, el, geom, parts, only=None, outer=False):
     from .annotate import scale_value
     from .autodraft import BAL_MIN_PTS, PointGrid, choose_anchors, line_points, on_line_candidates, view_transform
     from .model import find_element, resolved_view, sheet_scale
+    from .viewcuts import inside
     sheet, _el = find_element(doc, el['id'])
     shown = resolved_view(doc, sheet, el)
     s = float(scale_value(shown.get('scale') or sheet_scale(doc, sheet)) or 1.0)
@@ -245,10 +246,12 @@ def leader_tips(doc, el, geom, parts, only=None, outer=False):
         name = (part.get('name') or '').strip()
         if not name or name in tips or (only is not None and name not in only):
             continue
+        if geom.get('cut') and not inside(geom['cut'], part['u'], part['v']):        # not on a cropped or broken view
+            continue
         x, y = to_sheet(part['u'], part['v'])
         tips[name] = {'x': x, 'y': y, 'solid': part['index']}
         if grid is not None:
-            on_line = on_line_candidates([to_sheet(u, v) for u, v in part.get('edge') or []], grid)
+            on_line = on_line_candidates([to_sheet(u, v) for u, v in part.get('edge') or [] if not geom.get('cut') or inside(geom['cut'], u, v)], grid)
             if len(on_line) >= BAL_MIN_PTS:
                 cands[name] = on_line
     if outer:
@@ -268,12 +271,9 @@ def _frame(doc, el, geom):
     sheet, _el = find_element(doc, el['id'])
     shown = resolved_view(doc, sheet, el)
     s = float(scale_value(shown.get('scale') or sheet_scale(doc, sheet)) or 1.0)   # as the view is drawn
-    u0, u1, v0, v1 = geom['extent']
-    uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
-    fx = float(shown['x']) + float(shown['w']) / 2.0
-    fy = float(shown['y']) + float(shown['h']) / 2.0
-    return ((lambda x, y: (uc + (float(x) - fx) / s, vc + (float(y) - fy) / s)),
-            (lambda u, v: (fx + (float(u) - uc) * s, fy + (float(v) - vc) * s)))
+    from .viewcuts import maps
+    to_sheet, to_view = maps(geom, float(shown['x']) + float(shown['w']) / 2.0, float(shown['y']) + float(shown['h']) / 2.0, s)
+    return to_view, to_sheet
 
 
 def _geom(el):
@@ -327,9 +327,9 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
     balloon (`taken`: their (x, y, radius)), nothing inside a detail's circle and no `blocked` rectangle (title block,
     BOM, rev table, captions), inside `bounds` (x0, y0, x1, y1); its leader crosses no blocked rectangle, balloon or
     leader. Straight out is turned, up to half a circle, when that gives a clearly shorter leader or the way is blocked;
-    14 mm straight out when nothing is free within 60 mm."""
+    beside the tip, out of the middle, when nothing is free within 60 mm. Its leader has room to bend (`leads`)."""
     from vieweng.owners import on_a_part
-    from .callouts import _cuts, _through, crosses
+    from .callouts import bends, runs_into, tangled as clash
     geom = _geom(el)
     to_view, _to_sheet = _frame(doc, el, geom)
     ids, (u0, u1, v0, v1), _n = picture(step, doc, el, geom)
@@ -360,8 +360,7 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
     def tangled(bx, by):
         """True when the leader would cross another balloon or leader, or the bubble would sit on a leader."""
         mine = (bx, by, x, y)
-        return any(_through(mine, o, radius + 1.0) or _through(o, mine, radius + 1.0)
-                   or crosses(mine[:2], mine[2:], o[:2], o[2:]) for o in leaders)
+        return any(clash(mine, o, radius + 1.0) for o in leaders)
 
     marks = [e for sh in doc.sheets for e in sh.get('elements') or []
              if e.get('kind') == 'detail' and e.get('detail') and e.get('parent') == el['id']]
@@ -382,7 +381,7 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
             gap = radius + 1.5
             if any(x0 - gap < bx < x1 + gap and y0 - gap < by < y1 + gap for x0, y0, x1, y1 in blocked):
                 continue
-            if any(_cuts((bx, by), (x, y), box) for box in blocked):    # nor its leader over a caption or a table
+            if not bends((bx, by, x, y), radius) or any(runs_into((bx, by, x, y), box) for box in blocked):    # nor its leader over a caption or a table
                 continue
             if bounds and not (bounds[0] + radius < bx < bounds[2] - radius
                                and bounds[1] + radius < by < bounds[3] - radius):
@@ -391,7 +390,7 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
                 continue
             best = (k + abs(turn) * 0.2, float(bx), float(by))
             break
-    return best[1:] if best else (x + dx * 14.0, y + dy * 14.0)
+    return best[1:] if best else (x + math.copysign(18.0, dx), y + math.copysign(12.0, dy))
 
 
 def bom_key_of(doc, name):
@@ -475,7 +474,7 @@ def rejoin(step, doc, vid, reach_px=6):
     spot only when a part or the edge of the paper is there. In an exploded view a part goes elsewhere with the plan alone: every
     bubble keeps its distance there, the program's until another balloon is in the way too. One whose BOM row is no part of the model is left alone."""
     from vieweng.owners import on_a_part
-    from .callouts import _through, crosses
+    from .callouts import tangled
     from .canvas import balloon_radius
     from .model import find_element, item_of, size_of
     sheet, el = find_element(doc, vid)
@@ -559,8 +558,7 @@ def rejoin(step, doc, vid, reach_px=6):
         out[b['id']] = {'link': link_for(doc, el, geom, solid, u, v), 'by': by}
     for i in moved:
         p, size = lines[i]
-        if any(math.hypot(p[0] - q[0], p[1] - q[1]) < size + r2 + 1.0 or _through(p, q, r2 + 1.0) or _through(q, p, size + 1.0)
-               or crosses(p[:2], p[2:], q[:2], q[2:]) for j, (q, r2) in lines.items() if j != i and j not in bubbles):
+        if any(math.hypot(p[0] - q[0], p[1] - q[1]) < size + r2 + 1.0 or tangled(p, q, max(size, r2) + 1.0) for j, (q, r2) in lines.items() if j != i and j not in bubbles):
             bubbles.append(i)
     if bubbles:
         out[''] = bubbles

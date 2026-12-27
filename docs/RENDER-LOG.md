@@ -2,10 +2,94 @@
 
 Every render run gets one entry: date, model, engine path, every setting, code version, machine, time, result, defects.
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
+A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
+
+## 2026-12-27 · ADR-295, 357, 358, 359, 370, 379, 380, 381 · faults of the full run in work Fusion
+- Folder: `2026-12-27-full-run-faults/`: `exploded-balloons.png` (eight made-up parts), `stand-overall-size.png` (the run's stand, rebuilt), `editor-split-join.png`.
+- Result: no leader runs across the view on five made-up assemblies; the stand's (100) stands above its view, clear of the list; the rest is in tests with the run's own sizes. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-382 · broken-out section views
+- Folder: `2026-12-27-view-cuts/`: `editor-broken-out.png` (a counterbored hole in a made-up plate, cut to its middle from the front).
+- Result: hatched inside the shape only, a thin edge, the rest of the view as before; a view without one draws as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-382 · cropped and broken views
+- Folder: `2026-12-27-view-cuts/`: `broken-dimensions-sheet.png` (two views in line, ordinates true), `editor-break.png`, `editor-crop.png`. Made-up plates and bars.
+- Result: sizes across the gap true, break lines thin and past the part; a view with no crop or break draws as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-381 · tolerance frames, datums and surface finish symbols
+- Folder: `2026-12-27-gdt-symbols/`: `every-symbol.png` (each kind once, made-up values), `on-a-part-in-the-editor.png` (placed by hand on a made-up plate).
+- Result: sizes as in the standard's symbol table; leaders bent; a drawing without such symbols draws as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-380 · explode lines moved and bent by hand
+- No picture kept: the lines are drawn as before, only their points move; tried on the editor page in Chromium (drag, Shift, double-click, Delete, Undo).
+
+## 2026-12-27 · ADR-373 · a bend's own radius from inside the bend
+- Folder: `2026-12-27-hb-template-copy/`: `bend-radius-inside.png` (two made-up strips, each with an R2 and an R5 bend).
+- Result: each callout stands in the open side of its bend, over no line; with one radius for all bends there is none, as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-361, ADR-369, ADR-372 · one triangle for a view or list, and the ECR column
+- Folder: `2026-12-27-hb-template-copy/`: `rev-triangles-and-ecr-table.png` (the editor's sample sheet: Rev D on two views and a parts list with no room beside it; the table with one, two and no ECR numbers).
+- Result: each triangle stands just off its view's upper right corner or above the list; every date and ECR number is on one line. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-379 · no thread lines on an assembly drawing
+- Folder: `2026-12-27-hb-template-copy/`: `assembly-threads-off-and-on.png` (a made-up assembly: a tapped block, a threaded-to-the-head screw, one with a full shank, one with a thin shank; above off, below on).
+- Result: off, each screw is one plain outline and the tapped hole its bore; on, the thread lines are as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-135 · holes that became one size share one callout after Rebuild
+- No picture kept: seen in work Fusion on a plate whose two holes both became 8 mm: two callouts, each "2X ⌀8 THRU", read as four holes. Now one stays, the one that had the size; one with words or a tolerance the engineer typed is never taken off (`tests/test_holes_that_became_one_size.py`).
+
+## 2026-12-27 · ADR-352 · a new drawing's revision table says A, Initial before its first save
+- No picture kept: one row's words changed, from "(NO REV LOG)" to "A Initial" with BY and DATE blank; looked at on the sample sheet. No line, view or size changed (`tests/test_no_letter_before_approval.py`).
+
+## 2026-12-27 · ADR-364 · groove angle and root gap on the weld symbol
+- Folder: `2026-12-27-hb-template-copy/`: `weld-symbols.png` (made-up welds on the editor page in Chromium: V, bevel and square butt with a gap, a plain V, a fillet).
+- Result: the gap stands clear inside each symbol, the angle beyond it; the plain V and the fillet are as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-378 · new tolerance block values, and the kind of a weldment
+- Folder: `2026-12-27-hb-template-copy/`: `weldment-question.png` (the editor page in Chromium on a made-up weldment, asking its kind), `weldment-block.png` (its sheet after `WELDED SHEET METAL`).
+- Result: only the numbers in the tolerance block change; its lines, place and size are the same. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-377 · a location line stops at the first feature, with the count in front
+- Folder: `2026-12-27-hb-template-copy/`: `location-lines-plate.png` (a made-up plate with four holes and a slot), `location-lines-flat-pattern.png` (a made-up bent plate with four holes, a slot and a rectangle).
+- Result: `2X HOLE 15`, `3X HOLE/SLOT 55` and on the flat pattern `2X 10` each stop at the first hole; both ends of the slot have their cross. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-351, ADR-355, ADR-360, ADR-362, ADR-365, ADR-367 · handbuilt-cad's template f8ade9972521 copied
+- Folder: `2026-12-27-hb-template-copy/`: `holes-in-a-u-bracket-top.png`, `holes-in-a-u-bracket-from-below.png` (a made-up U-bracket with a hole through one wing, both, two sizes, a countersink, a counterbore from below, two blind holes that face each other), `text-and-slots.png` (a made-up plate).
+- Result: `THRU ALL`, `THRU NEAR SIDE ONLY` and the two-size hole on two lines read right; the counterbore and the lower blind hole are called out from below with no `FAR SIDE`; the text has its font, size, depth and a line under it with its place. No picture of a scan: it gets no drawing. Cloud; work Fusion next (font, size, line and color come from Fusion's own sketch there).
+
+## 2026-12-26 · ADR-370 · a dragged parts list lines up and grows where it was put
+- Folder: `2026-12-26-parts-list-drag/`: `dragged-list-grows.png` (a made-up list of 9 rows dragged to the middle of the sheet, then 2 more parts in the model), `ghost-lines-up.png` (the real editor page in Chromium, the list dragged back near the title block).
+- Result: before, sheet 1 kept 9 rows and rows 10 and 11 went alone onto a new sheet 2; now the list grows upward where it was put, on one sheet. Let go within 4 mm of the border or the title block it lines up. Cloud; work Fusion next.
+
+## 2026-12-26 · ADR-357 · scales past 1:200 and typed scales
+- Folder: `2026-12-26-scales/`: `giant-and-typed.png` (a made-up frame 100 m long, and a made-up base and block with 3:4 typed for the sheet).
+- Result: the frame gets its drawing at 1:500 with the 3D view at 1:1000 (no drawing before); the SCALE box prints 3:4 as typed (before 1:1.3333). Cloud; work Fusion next.
+
+## 2026-12-26 · ADR-371 · Checks says when the bends between two edges could use up the tolerance block
+- No picture: one new line in the Checks tab; no line, view, size or word on a sheet changed. Tried on made-up strips with one to eight bends and from a bent model with no flat pattern (`tests/test_bend_k_note.py`). Look in work Fusion to come (points K1 to K3).
+
+## 2026-12-26 · ADR-352 · REV in the title block is blank until approval, on the screen and the check print too
+- No picture: one box of the title block is empty on a draft and on a rev not yet approved, as the PDF of Save to vault already had it; no line, view or size changed. The revision table and the triangles keep the letter (`tests/test_no_letter_before_approval.py`). Look in work Fusion to come (points N1 to N4).
+
+## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
+- No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
+
+## 2026-12-26 · ADR-359 · a slot is sized between its radius centers
+- Folder: `2026-12-26-slots/`: `before-after.png` (a made-up angle with three slots, one leaning, and a round-ended notch; a made-up block with three slots).
+- Result: the flat pattern reads `2X SLOT 6 X 14 CENTER TO CENTER THRU` with three crosses in each slot; the block gives `4X R5`, `2X R8` and both centers of every slot; the notch has its center at 15. Cloud; work Fusion next.
+
+## 2026-12-26 · ADR-354 · every leader is bent and ends level
+- Folder: `2026-12-26-bent-leaders/`: `before-after.png` (a made-up plate with two holes, a slot, a boss and a note, and a made-up stack of 8 plates with balloons).
+- Result: hole, diameter, slot, note and balloon leaders all leave at an angle and end level at the side; no line crosses another. Cloud; work Fusion next.
 
 ## 2026-12-26 · ADR-353 · the parts list reads bottom to top on every sheet
 - Folder: `2026-12-26-parts-list-bottom-to-top/`: `both-sheets.png` (a made-up list of 70 rows on two sheets).
 - Result: item 1 stands on the header at the bottom of sheet 1, item 40 on the header of sheet 2, later items upward on both. Cloud; work Fusion next.
+
+## 2026-12-26 · ADR-348 · exploded views by the rows of the parts list
+- Folder: `2026-12-26-explode-by-bom-row/`: `machine-before-after.png` and `enclosure-before-after.png` (a machine of 6 rows and 145 solids, an enclosure of 7 rows and 148 solids; sheet 2, the real editor page), `gantry-own-drawing.png` (one of the machine's sub-assemblies on its own drawing, 16 rows).
+- Result: before, two sub-assemblies stayed on the machine's frame, and the enclosure's wire ducts, filter and covers came apart. Now each row is one piece, off the frame or box and clear of the others on the paper, at the same
+  scale. Planning takes 3 and 12 seconds here (before 6 and 22). FH-200 (12 loose parts) is as before. One balloon line on the enclosure runs over a duct (BACKLOG). Cloud, not tried in Fusion.
 
 ## 2026-12-26 · ADR-341 · letters of a text get no sizes
 - Folder: `2026-12-26-letters/`: `dimensions-sheet.png` (before and after, a made-up plate with PRO 42 engraved, a pocket and four holes).

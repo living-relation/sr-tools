@@ -2,14 +2,16 @@
 sheet. Like links.py, every function takes a drawing dict, never changes it, and returns (new drawing dict, result)."""
 import copy
 
+from sheet2d import gdt
 from sheet2d.commands import execute
+from sheet2d.model import DrawingDocument
 
 from . import links
 
 # What can be moved together with views: these stand at x, y; a tied leader tip stays on its edge.
-MOVES = ('balloon', 'text_note', 'note_flag', 'rev_mark', 'weld', 'notes', 'weld_key', 'weld_table')
+MOVES = ('balloon', 'text_note', 'note_flag', 'rev_mark', 'weld', 'gdt', 'notes', 'weld_key', 'weld_table')
 DELETES = {'balloon': 'delete_balloon', 'text_note': 'delete_text_note', 'dim': 'delete_dimension',
-           'hole': 'delete_hole_callout', 'weld': 'delete_weld', 'rev_mark': 'delete_rev_mark',
+           'hole': 'delete_hole_callout', 'weld': 'delete_weld', 'gdt': 'delete_gdt', 'rev_mark': 'delete_rev_mark',
            'note_flag': 'delete_note_flag'}
 LINE_UP = ('left', 'center', 'right', 'top', 'middle', 'bottom', 'spread_h', 'spread_v')
 GAP = 5.0       # sheet mm kept clear around a view that lands on another sheet
@@ -74,6 +76,12 @@ def move_items(doc, ids, dx, dy):
                 _slide(sheet, el, dx, dy, views)
         elif el.get('type') in MOVES and not ((el.get('bind') or {}).get('view') in carried):
             el['x'], el['y'] = round(float(el['x']) + dx, 4), round(float(el['y']) + dy, 4)
+    drawing = DrawingDocument.from_dict(doc)
+    for _s, el in gdt.all_of(drawing, 'frame'):
+        if el['id'] in ids and el.get('under'):
+            gdt.put_under(drawing, el)          # from where it was put now
+    gdt.follow(drawing)
+    doc = drawing.to_dict()
     for i, x, y in marks:           # a marker pinned to a thing keeps its place beside it (revmarks)
         doc = execute(doc, 'move_rev_mark', {'id': i, 'x': x, 'y': y})['document']
     return doc, {'ids': [el['id'] for _s, el in found]}

@@ -15,8 +15,9 @@ import json
 import threading
 import time
 
+import vault_lock
 from drawing_editor import window
-from srdp_lifecycle import checkout, strip, vault_client
+from srdp_lifecycle import checkout, flow, strip, vault_client
 
 EVENT = 'srDrawingVaultStrip'
 PALETTE_ID = 'srDrawingVaultStripPalette'
@@ -30,16 +31,18 @@ class Strip(object):
     """app, ui: Fusion's. lock: the vault lock (it knows which vault part a design is), or None. sign_in, client,
     ask_sign_in, design_of: as in vault_lock.Lock. page: the page's address. wire(palette): hooks the palette's events to
     from_page and closed. dock(palette): docks it on the right. changed(): a check-out was made here, so the lock must ask
-    sparkCAD again."""
+    sparkCAD again. put_right(wanted): the model a change starts from is the vault's (vault_open.put_right); what it did, or ''."""
 
     def __init__(self, app, ui, lock, sign_in, client, ask_sign_in, design_of, page, wire, dock, changed=lambda: None,
-                 open_url=window.open_web, clock=time.monotonic, now=lambda: time.strftime('%H:%M')):
+                 put_right=lambda wanted: '', open_url=window.open_web, clock=time.monotonic, now=lambda: time.strftime('%H:%M')):
         self.app, self.ui, self.lock, self.sign_in, self.client = app, ui, lock, sign_in, client
         self.ask_sign_in, self.design_of, self.page, self.wire, self.dock = ask_sign_in, design_of, page, wire, dock
         self.open_url, self.clock, self.now, self.changed = open_url, clock, now, changed
+        self.put_right = put_right
         self.engineer = None        # the signed-in user is a sparkCAD Engineer; None until sparkCAD has said
         self.doing = False          # a Start change or Check out is on its way
-        self.said = ''              # why sparkCAD refused the last one
+        self.said = ''              # why sparkCAD refused the last one, or what was done to the model
+        self.said_for = ''          # the part it is about: said for no other
         self.wanted = False         # the strip should be on screen
         self.closed_for = None      # the vault part in front when the engineer closed it
         self.items = {}             # number: {'item': sparkCAD's row or None, 'at': when asked, 'asked': 'HH:MM'}
@@ -123,9 +126,11 @@ class Strip(object):
         rows = {n: e['item'] for n, e in self.items.items() if e['item'] is not None}
         parts = strip.others(rows, self._inside(design), number) if design is not None else None
         out = strip.card(number, known['item'], self.url, what, parts, asked=known['asked'], engineer=bool(self.engineer))
-        out['busy'], out['said'] = self.doing, self.said
+        out['busy'], out['said'] = self.doing, self.said if number == self.said_for else ''
         if number == top and self.lock is not None and design is not None and self.lock.seen(design.parentDocument):
             out['lock']['save'] = strip.VIEW_ONLY
+        elif number == top and design is not None and (known['item'] or {}).get('checked_out_by_me') and vault_lock.behind(design):
+            out['lock']['save'] = strip.OLDER
         if self.problem:
             out['stale'] = 'sparkCAD did not answer. Shown as of %s.' % known['asked']
         return out
@@ -191,6 +196,8 @@ class Strip(object):
             self.doing, self.said = False, what.get('problem') or ''
             if not self.said:
                 _safe(self.changed)
+                if what.get('wanted'):      # a rev was rolled back: Fusion's newest model is not what the vault has (ADR-303)
+                    self.said = _safe(lambda: self.put_right(what['wanted'])) or ''
             self.refresh(ask=True)
             self.show()
             return
@@ -237,7 +244,7 @@ class Strip(object):
             return
         client.adopt(token)
         client.timeout = ASK_TIMEOUT_S
-        self.doing, self.said = True, ''
+        self.doing, self.said, self.said_for = True, '', number
 
         def run():
             try:
@@ -245,7 +252,8 @@ class Strip(object):
                     client.start_change(step['item'])
                 else:
                     client.check_out(step['item'])
-                self.post({'did': do, 'number': number})
+                self.post({'did': do, 'number': number,
+                           'wanted': _safe(lambda: flow.model_wanted(flow.ask_vault(client, number)))})
             except vault_client.VaultError as e:
                 self.post({'did': do, 'number': number, 'problem': str(e)})
             except Exception as e:

@@ -69,6 +69,7 @@
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .grid3 button { justify-content: center; }
   .vframe.ghost { stroke-opacity: 1; stroke-dasharray: 6px 4px; }
+  .bom-ghost { fill: none; stroke: #1f66d1; stroke-width: 1px; stroke-dasharray: 6px 4px; vector-effect: non-scaling-stroke; pointer-events: none; }
   /* Smart dimensions (ADR-135) */
   .dimhit { fill: #000; fill-opacity: 0; stroke: #2a6fdb; stroke-opacity: 0; stroke-width: 0.4; cursor: move; }
   .dimhit.fixed { cursor: pointer; }
@@ -142,6 +143,7 @@
   .rev-rows { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
   .rev-rows td { border-bottom: 1px solid #ddd; padding: 2px 3px; vertical-align: middle; }
   .rev-rows input { width: 100%; font-size: 12px; }
+  .rev-rows input.ecr { width: 5.5em; }
   .rev-rows .draft { color: #8a6d00; }
   .revhit { fill: #000; fill-opacity: 0; stroke: none; cursor: move; }
   .revhit.sel { fill: #f5c400; fill-opacity: 0.25; stroke: #c99a00; stroke-width: 0.3; }
@@ -254,6 +256,11 @@
   #sm-accepted { list-style: none; padding: 0; }
   #sm-accepted li.lost { border-left: 3px solid #c98400; padding-left: 6px; }
   #weld-form { display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; }
+  #gdt-dialog fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 8px; padding: 6px 10px; }
+  .gdt-form { margin-top: 6px; display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; }
+  .gdt-form input[type=text] { width: 110px; }
+  .gdt-form input.tiny { width: 44px; }
+  .gdt-form span { white-space: nowrap; }
   #weld-form input[type=number], #weld-form input[type=text] { width: 80px; }
   #wm-notes textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; margin: 3px 0; }
   #wm-notes textarea.lost { border-color: #c98400; }
@@ -281,6 +288,12 @@
   .ex-card.placed::after { content: " \2713"; color: #2a6a2a; }
   .ex-card .ex-parts { font-weight: 400; color: #777; margin-left: 4px; }
   svg.ex-drawing { cursor: crosshair; }
+  /* Explode lines drawn by hand (ADR-380) */
+  .handhit { stroke: #000; stroke-opacity: 0; stroke-width: 2.4; stroke-linecap: round; cursor: move; }
+  .handhit:hover { stroke: #2a6fdb; stroke-opacity: 0.25; }
+  .handline { stroke: #2a6fdb; stroke-width: 0.6; pointer-events: none; }
+  .handend { fill: #2a6fdb; stroke: #fff; stroke-width: 0.2; cursor: move; }
+  .handghost { fill: none; stroke: #2a6fdb; stroke-width: 0.5; stroke-dasharray: 1.6 1; pointer-events: none; }
   /* Section view tool (ADR-140) */
   svg.sec-on { cursor: crosshair; }
   .sec-cut { fill: none; stroke: #e0360b; stroke-width: 0.6; stroke-dasharray: 6 1.5 1.5 1.5; pointer-events: none; }
@@ -290,6 +303,13 @@
   .sec-ghost { fill: #e0360b; fill-opacity: 0.05; stroke: #e0360b; stroke-width: 0.5; stroke-dasharray: 2 1.5; pointer-events: none; }
   .sec-snap { fill: #e0360b; stroke: none; pointer-events: none; }
   #sec-new[hidden], #sec-tools[hidden] { display: none; }
+  /* Crop and break (ADR-382) */
+  .cut-hit { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 2.4; cursor: move; }
+  .cut-hit.u { cursor: ew-resize; } .cut-hit.v { cursor: ns-resize; }
+  .cut-hit:hover { stroke: #2a6fdb; stroke-opacity: 0.25; }
+  .cut-on { fill: none; stroke: #2a6fdb; stroke-width: 0.6; pointer-events: none; }
+  .cut-dot { fill: #2a6fdb; stroke: #fff; stroke-width: 0.2; cursor: move; }
+  .cut-ghost { fill: #2a6fdb; fill-opacity: 0.08; stroke: #2a6fdb; stroke-width: 0.5; stroke-dasharray: 1.6 1; pointer-events: none; }
   /* Rich-text notes (ADR-141) */
   .notehit { fill: #000; fill-opacity: 0; stroke: #2a6fdb; stroke-opacity: 0; stroke-width: 0.4; cursor: move; }
   .notehit:hover { stroke-opacity: 0.5; }
@@ -377,8 +397,12 @@
   dialog::backdrop { background: rgba(29,33,41,.32); }
   dialog h2, dialog h2:first-child { font-size: 15px; margin: 0 0 10px; }
   dialog .actions { margin-top: 12px; }
-  @media (max-width: 1180px) { #ribbon .group:not(:first-child) button span { display: none; } #ribbon .group:not(:first-child) button { min-width: 36px; } }
-  @media (max-width: 1240px) { .cmds button:not(#rebuild) span { display: none; } #ribbon button { min-width: 46px; padding: 2px 3px; } #ribbon .group { padding: 3px 4px 15px; } #who { max-width: 130px; } }
+  /* Every tool stays on the screen: closer together first, then smaller words, then pictures alone (their names show on hover). */
+  @media (max-width: 1820px) { #ribbon button { min-width: 44px; padding: 2px 3px; } #ribbon .group { padding: 3px 4px 15px; } }
+  @media (max-width: 1570px) { #ribbon button { min-width: 34px; padding: 2px 2px; font-size: 10.5px; letter-spacing: -.2px; } #ribbon .group { padding: 3px 2px 15px; } }
+  @media (max-width: 1410px) { #ribbon .group:not(:first-child) button span { display: none; } }
+  @media (max-width: 1240px) { .cmds button:not(#rebuild) span { display: none; } #who { max-width: 130px; } }
+  @media (max-width: 1180px) { #ribbon button span { display: none; } }
 </style>
 </head>
 <body>
@@ -395,6 +419,9 @@
   <symbol id="i-bolt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-dasharray="4 2"/><circle class="solid" cx="12" cy="4.5" r="2.2"/><circle class="solid" cx="5.5" cy="15.8" r="2.2"/><circle class="solid" cx="18.5" cy="15.8" r="2.2"/><path d="M12 10v4M10 12h4"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M3 21l6-7M3 21l1-4M3 21l4-1.500M9 14h12M12 4h8M16 4v7"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M3 6h12l6 6-6 6H3z"/><path d="M8.5 9.5l1.7-1v7"/></symbol>
+  <symbol id="i-gdt" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM10 8v8M16 8v8M3.500 12h5M6 9.500v5"/><circle cx="6" cy="12" r="1.700"/></symbol>
+  <symbol id="i-datum" viewBox="0 0 24 24"><path d="M7 3h10v9H7zM12 12v5M8 21h8l-4-5zM10 10l2-5 2 5M10.700 8.500h2.600"/></symbol>
+  <symbol id="i-finish" viewBox="0 0 24 24"><path d="M5 12l4.500 8L18 5h4M5 12h9"/></symbol>
   <symbol id="i-weld" viewBox="0 0 24 24"><path d="M3 20l6-8h12M12 12v6l6-6"/></symbol>
   <symbol id="i-balloon" viewBox="0 0 24 24"><circle cx="15" cy="8.5" r="6"/><path d="M10.8 12.8 3 21M13.8 7l1.6-1.300V11.5"/></symbol>
   <symbol id="i-new-rev" viewBox="0 0 24 24"><path d="M10 4 2.5 18h15zM19 3v6M16 6h6"/><path d="M8.5 15h3M8 16l2-6 2 6"/></symbol>
@@ -417,6 +444,9 @@
   <symbol id="i-al-b" viewBox="0 0 24 24"><path d="M3 20h18M6 4h4v12H6zM14 9h4v7h-4z"/></symbol>
   <symbol id="i-sp-h" viewBox="0 0 24 24"><path d="M3 4v16M21 4v16M9.500 7h5v10h-5z"/></symbol>
   <symbol id="i-sp-v" viewBox="0 0 24 24"><path d="M4 3h16M4 21h16M7 9.500h10v5H7z"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 2v15h15M2 7h15v15"/></symbol>
+  <symbol id="i-break" viewBox="0 0 24 24"><path d="M9 7H2v10h7M15 7h7v10h-7"/><path d="M9 4v6l2 1-4 2 2 1v6M15 4v6l2 1-4 2 2 1v6"/></symbol>
+  <symbol id="i-broken-out" viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><path d="M8 8.500c2-2 6-1.500 8 .5s1.500 5-.5 6.500-6 1.500-7.500-.5-1.500-5 0-6.500z"/><path d="M9 14l5-6M11.500 16l4.500-5.500"/></symbol>
   <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M10 7 12 5a4.2 4.2 0 0 1 6 6l-2 2M14 17l-2 2a4.2 4.2 0 0 1-6-6l2-2M4 4l16 16"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
   <symbol id="i-views" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></symbol>
@@ -462,6 +492,9 @@
     <button id="note-tool" type="button" title="Note. Click an edge, corner or hole for the leader (or empty sheet for none), then where the text goes. Double-click a note to edit it"><svg class="ic"><use href="#i-note"/></svg><span>Note</span></button>
     <button id="num-note" type="button" title="Numbered notes of this sheet. The flag beside a note puts its number on a view"><svg class="ic"><use href="#i-flag"/></svg><span>Numbered</span></button>
     <button id="weld-tool" type="button" disabled title="Weld symbol. Click the joint for the arrow, then where the symbol goes. Double-click a symbol to change it. Turn on Welded assembly in the Sheet tab first"><svg class="ic"><use href="#i-weld"/></svg><span>Weld symbol</span></button>
+    <button id="gdt-frame" type="button" data-gdt="frame" title="Geometric tolerance. Click an edge for the leader, then where the frame goes. Click a dimension to put the frame under it, or empty sheet for no leader. Double-click a frame to change it"><svg class="ic"><use href="#i-gdt"/></svg><span>Tolerance</span></button>
+    <button id="gdt-datum" type="button" data-gdt="datum" title="Datum symbol. Click the edge, then where the letter goes. Double-click it to change the letter"><svg class="ic"><use href="#i-datum"/></svg><span>Datum</span></button>
+    <button id="gdt-finish" type="button" data-gdt="finish" title="Surface finish. Click the edge, then the same spot to stand the symbol on it, or another spot for a leader. Double-click it to change it"><svg class="ic"><use href="#i-finish"/></svg><span>Surface finish</span></button>
     <button id="view-balloon" type="button" title="Balloons. Click parts on any view: each click adds a balloon with that part's BOM item number"><svg class="ic"><use href="#i-balloon"/></svg><span>Balloon</span></button>
     <button id="bolt-circle" type="button" title="Bolt circle centerline. Click 3 or more holes of one view, then Enter or double-click. Esc takes the last hole back"><svg class="ic"><use href="#i-bolt"/></svg><span>Bolt circle</span></button>
   </div>
@@ -471,12 +504,15 @@
     <button type="button" data-side="left"><svg class="ic"><use href="#i-left"/></svg><span>Left</span></button>
     <button type="button" data-side="right"><svg class="ic"><use href="#i-right"/></svg><span>Right</span></button>
   </div>
-  <div id="sec-new" class="group" data-name="Section and detail">
+  <div id="sec-new" class="group" data-name="Section, detail, crop, break">
     <button type="button" data-sec="h" title="Horizontal cut across the whole view: click once"><svg class="ic"><use href="#i-sec-h"/></svg><span>Horizontal</span></button>
     <button type="button" data-sec="v" title="Vertical cut across the whole view: click once"><svg class="ic"><use href="#i-sec-v"/></svg><span>Vertical</span></button>
     <button type="button" data-sec="a" title="Cut at any angle: click two points. Shift: 15 degree steps"><svg class="ic"><use href="#i-sec-a"/></svg><span>Auxiliary</span></button>
     <button type="button" data-sec="s" title="Stepped (offset) cut: click its corners. Double-click or Enter ends it"><svg class="ic"><use href="#i-sec-s"/></svg><span>Stepped</span></button>
     <button id="detail-tool" type="button" disabled><svg class="ic"><use href="#i-detail"/></svg><span>Detail</span></button>
+    <button id="crop-tool" type="button" disabled><svg class="ic"><use href="#i-crop"/></svg><span>Crop</span></button>
+    <button id="break-tool" type="button" disabled><svg class="ic"><use href="#i-break"/></svg><span>Break</span></button>
+    <button id="out-tool" type="button" disabled><svg class="ic"><use href="#i-broken-out"/></svg><span>Broken-out</span></button>
   </div>
   <div class="group" data-name="Selected">
     <button id="break-link" type="button" title="Make this view independent: it no longer follows its parent view"><svg class="ic"><use href="#i-unlink"/></svg><span>Break link</span></button>
@@ -484,7 +520,7 @@
   </div>
   <div class="group" data-name="Revisions">
     <button id="new-rev" type="button" title="Start a change: adds the next rev-log row with today's date (a draft date until sparkCAD approves it) and your initials, then turns on the rev marker"><svg class="ic"><use href="#i-new-rev"/></svg><span>New rev</span></button>
-    <button id="rev-mark-tool" type="button" title="Rev marker. Click beside each thing that changed: a balloon, BOM row, note or a spot on a view. Esc stops"><svg class="ic"><use href="#i-rev-mark"/></svg><span>Rev marker</span></button>
+    <button id="rev-mark-tool" type="button" title="Rev marker. Click each view that changed, and the parts list or the notes if they did: one marker each. Esc stops"><svg class="ic"><use href="#i-rev-mark"/></svg><span>Rev marker</span></button>
     <select id="rev-mark-letter" title="Which rev the marker shows" aria-label="Rev the marker shows"></select>
   </div>
 </nav>
@@ -535,6 +571,7 @@
           <label class="row"><span>Mode</span><select id="view-style"></select></label>
           <label class="row"><span>Quality</span><select id="view-quality"></select></label>
           <label class="row" title="Detail and section views: draw modeled threads as real threads instead of the thread symbol"><span>Real threads</span><input id="view-real-threads" type="checkbox"></label>
+          <label class="row" id="view-cosmetic-row" title="An assembly drawing shows no thread lines until you turn them on for a view"><span>Cosmetic threads</span><input id="view-cosmetic-threads" type="checkbox"></label>
         </details>
         <details class="sec" id="sec-tools" hidden open>
           <summary>Section</summary>
@@ -545,6 +582,37 @@
           <label class="row"><span>Cut line</span><select id="sec-line"></select></label>
           <div class="actions"><button id="sec-recut" type="button" title="Draw this section's cut line again on its parent view"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit cut line</span></button></div>
         </details>
+        <details class="sec" id="out-tools" hidden open>
+          <summary>Broken-out section</summary>
+          <label class="row"><span>Shape</span><select id="out-shape"><option value="curve">Curve</option><option value="circle">Circle</option><option value="rect">Rectangle</option><option value="lines">Straight lines</option></select></label>
+          <label class="row" id="out-depth-row" title="How far behind the front of the part the cut stops. Enter applies it"><span>Depth</span><span><input id="out-depth" class="short" type="number" min="0" step="any"> <span id="out-unit">mm</span></span></label>
+          <p id="out-nothing" class="muted" hidden>Cuts nothing at this depth.</p>
+          <div class="actions">
+            <button id="out-draw" type="button" title="Draw a shape around what the cut must show, then click how deep it goes in another view"><svg class="ic"><use href="#i-broken-out"/></svg><span>Draw</span></button>
+            <button id="out-pick" type="button" title="Click how deep the cut goes in another view: the middle of a hole, an edge"><svg class="ic"><use href="#i-pencil"/></svg><span>Pick depth</span></button>
+            <button id="out-remove" type="button"><svg class="ic"><use href="#i-trash"/></svg><span>Remove</span></button>
+          </div>
+        </details>
+        <details class="sec" id="crop-tools" hidden open>
+          <summary>Crop</summary>
+          <label class="row"><span>Shape</span><select id="crop-shape"><option value="circle">Circle</option><option value="rect">Rectangle</option><option value="curve">Curve</option><option value="lines">Straight lines</option></select></label>
+          <label class="row" id="crop-edge-row" title="Draw the edge of the crop on the sheet"><span>Show edge</span><input id="crop-edge" type="checkbox"></label>
+          <div class="actions">
+            <button id="crop-draw" type="button" title="Draw the shape around what this view shows"><svg class="ic"><use href="#i-crop"/></svg><span></span></button>
+            <button id="crop-remove" type="button" title="Show the whole view again"><svg class="ic"><use href="#i-trash"/></svg><span>Remove crop</span></button>
+          </div>
+        </details>
+        <details class="sec" id="break-tools" hidden open>
+          <summary>Break</summary>
+          <label class="row" title="Which way the part runs: the length taken out"><span>Shorten</span><select id="break-axis"><option value="u">Across</option><option value="v">Up and down</option></select></label>
+          <label class="row" title="The views lined up with this one break at the same place"><span>Views in line too</span><input id="break-line-too" type="checkbox" checked></label>
+          <label class="row" id="break-style-row"><span>Break line</span><select id="break-style"><option value="zigzag">Zigzag</option><option value="curve">Curve</option><option value="straight">Straight</option></select></label>
+          <label class="row" id="break-gap-row"><span>Gap</span><span><input id="break-gap" class="short" type="number" min="1" max="50" step="0.5"> mm</span></label>
+          <div class="actions">
+            <button id="break-draw" type="button" title="Click where the break starts and where it ends"><svg class="ic"><use href="#i-break"/></svg><span></span></button>
+            <button id="break-remove" type="button"><svg class="ic"><use href="#i-trash"/></svg><span>Remove break</span></button>
+          </div>
+        </details>
         <details class="sec" id="ex-tools" hidden open>
           <summary>Explode</summary>
           <label class="row" title="Lines from each part's home to where it is exploded. Simple: one line per part. All: every step"><span>Explode lines</span><select id="ex-lines"><option value="simple">Simple</option><option value="all">All</option><option value="off">Off</option></select></label>
@@ -552,7 +620,7 @@
           <div class="actions">
             <button id="ex-3d" type="button" title="Move parts along the model axes, edit their steps and explode lines"><svg class="ic"><use href="#i-cube"/></svg><span>Edit in 3D</span></button>
             <button id="ex-draw" type="button" title="Click the line's start, then its end, on the sheet. It runs along the nearest model axis"><svg class="ic"><use href="#i-line"/></svg><span>Draw line</span></button>
-            <button id="ex-hand" type="button" title="Turn the automatic lines into lines you can delete one by one"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit lines</span></button>
+            <button id="ex-hand" type="button" title="Turn the automatic lines into lines you can move, bend and delete by hand"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit lines</span></button>
             <button id="ex-undo-line" type="button" title="Delete the last hand-drawn line"><svg class="ic"><use href="#i-undo"/></svg><span>Last line</span></button>
           </div>
         </details>
@@ -629,6 +697,13 @@
           <button id="weld-delete" type="button" title="Delete key"><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></button>
         </div>
       </div>
+      <div id="gdt-tools" hidden>
+        <div class="prop-head"><b id="gdt-name"></b></div>
+        <div class="actions">
+          <button id="gdt-edit" type="button" title="Or double-click the symbol"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit</span></button>
+          <button id="gdt-delete" type="button" title="Delete key"><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></button>
+        </div>
+      </div>
       <div id="rev-mark-tools" hidden>
         <div class="prop-head"><b id="rev-mark-text"></b></div>
         <div class="actions"><button id="rev-mark-delete" type="button" title="Delete key"><svg class="ic"><use href="#i-trash"/></svg><span>Delete marker</span></button></div>
@@ -680,6 +755,7 @@
           <label class="row" title="ISO 4063 process number: 135 MAG, 141 TIG. Prints only when typed here"><span>Weld process</span><input id="wm-process" class="short" type="text" maxlength="3" inputmode="numeric"></label>
           <label class="row" title="Such as ISO 5817-C. Prints only when typed here"><span>Weld quality</span><input id="wm-quality" type="text" maxlength="40"></label>
           <label class="row" title="Numbers each weld (W1, W2) in its symbol and lists the welds in a table; equal welds share a row"><span>Weld table</span><input id="wm-table" type="checkbox"></label>
+          <label class="row" title="The cut list reads bottom to top. This turns it around on this drawing, headings on top"><span>Cut list reads down</span><input id="wm-down" type="checkbox"></label>
           <details id="wm-notes-box">
             <summary title="Type over any note. Clear one to drop it">Weld notes</summary>
             <div id="wm-notes"></div>
@@ -704,6 +780,7 @@
           <div class="row"><span>Rev</span><b id="new-rev-letter"></b></div>
           <label class="row" title="Your initials: BY in the rev log"><span>By</span><input id="new-rev-by" class="short" type="text" maxlength="4"></label>
           <label class="row"><span>Description</span><input id="new-rev-desc" type="text"></label>
+          <label class="row" title="The change request this rev comes from, as the ECR app shows it. Blank when there is none"><span>ECR</span><input id="new-rev-ecr" class="short" type="text" placeholder="ECR-12"></label>
           <div class="actions">
             <button id="new-rev-ok" type="button" class="primary">Add rev</button>
             <button id="new-rev-cancel" type="button">Cancel</button>
@@ -789,7 +866,7 @@
   <div id="x3d-view"><div id="x3d-host"></div><div id="x3d-drag" hidden></div></div>
   <div id="x3d-right">
     <h2>Selected</h2>
-    <p id="x3d-sel" title="Ctrl or Shift-click adds parts. A part of a subassembly picks the whole subassembly; Alt-click picks the part alone" class="muted"></p>
+    <p id="x3d-sel" title="A click picks a whole row of the parts list: a sub-assembly moves in one piece. To take it apart, open its own drawing. Ctrl or Shift-click adds rows" class="muted"></p>
     <h2>Steps</h2>
     <ul id="x3d-steps"></ul>
     <div class="actions">
@@ -830,8 +907,10 @@
         <dt>File in Fusion</dt><dd id="vault-file"></dd>
         <dt>Part number</dt><dd><b id="vault-number-kept"></b><input id="vault-number" type="text" aria-label="Part number" autocomplete="off" spellcheck="false"></dd>
         <dt>Description</dt><dd><input id="vault-description" type="text" aria-label="Description" autocomplete="off"></dd>
-        <dt>Revision</dt><dd id="vault-rev"></dd>
+        <dt>Rev once approved</dt><dd id="vault-rev"></dd>
+        <dt id="vault-material-label">Material</dt><dd id="vault-material-cell"><input id="vault-material-name" type="text" list="vault-material-names" aria-label="Material" autocomplete="off" spellcheck="false" placeholder="Choose the material" title="As it is named in Fusion. Another one is set in the Fusion model first, then every file is made new from it"><datalist id="vault-material-names"></datalist></dd>
       </dl>
+      <p id="vault-material-note" class="muted"></p>
       <p id="vault-renamed" class="muted"></p>
     </fieldset>
     <label id="vault-type-row">Part type <select id="vault-part-type" title="Kept with the drawing"></select></label>
@@ -924,6 +1003,38 @@
     </div>
   </form>
 </dialog>
+<dialog id="gdt-dialog">
+  <form method="dialog">
+    <h2 id="gdt-title"></h2>
+    <div data-gdt-of="frame">
+      <div id="gdt-rows"></div>
+      <label title="A second tolerance under the first"><input id="gdt-two" type="checkbox"> Second row</label>
+      <label id="gdt-composite-row" title="Both rows share one symbol box: the second row refines the first"><input id="gdt-composite" type="checkbox"> Composite</label>
+      <div class="gdt-form">
+        <label for="gdt-above">Text above</label><input id="gdt-above" type="text" maxlength="40">
+        <label for="gdt-below">Text below</label><input id="gdt-below" type="text" maxlength="40">
+      </div>
+    </div>
+    <div data-gdt-of="datum" class="gdt-form">
+      <label for="gdt-letter" title="I, O and Q are not used: they read as numbers">Letter</label><input id="gdt-letter" type="text" class="tiny" maxlength="2">
+    </div>
+    <div data-gdt-of="finish" class="gdt-form">
+      <label for="gdt-finish-kind">Symbol</label><select id="gdt-finish-kind"></select>
+      <label for="gdt-ra" title="The largest roughness allowed, as it prints">Roughness</label><input id="gdt-ra" type="text" maxlength="24">
+      <label for="gdt-ra-min" title="Leave blank when only the largest counts">Smallest roughness</label><input id="gdt-ra-min" type="text" maxlength="24">
+      <label for="gdt-method" title="Such as GRIND. It prints on the line of the symbol">Process</label><input id="gdt-method" type="text" maxlength="24">
+      <label for="gdt-lay" title="The direction of the marks the tool leaves">Lay</label><select id="gdt-lay"></select>
+      <label for="gdt-sampling" title="It prints under the line of the symbol">Sampling length</label><input id="gdt-sampling" type="text" maxlength="24">
+      <label for="gdt-allowance" title="How much material the machining takes off">Material to remove</label><input id="gdt-allowance" type="text" maxlength="24">
+    </div>
+    <div data-gdt-of="frame finish" class="gdt-form"><label for="gdt-around" title="All around: the outline of this view. All over: the whole part">Applies to</label><select id="gdt-around"></select></div>
+    <p id="gdt-bad" class="bad" hidden></p>
+    <div class="actions">
+      <button id="gdt-ok" type="button" class="primary">OK</button>
+      <button value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="weld-dialog">
   <form method="dialog">
     <h2>Weld symbol</h2>
@@ -935,8 +1046,9 @@
       <label for="weld-length" title="Leave blank to weld the whole joint">Length</label><input id="weld-length" type="number" min="0" step="any">
       <label for="weld-count" title="Intermittent weld: how many">Number of welds</label><input id="weld-count" type="number" min="1" step="1">
       <label for="weld-gap" title="Intermittent weld: the gap between two welds">Gap</label><input id="weld-gap" type="number" min="0" step="any">
-      <label for="weld-angle" title="Groove angle in degrees. It prints in the weld table only">Groove angle</label><input id="weld-angle" type="number" min="0" max="179" step="any">
-      <label for="weld-root" title="Root gap of a groove weld. It prints in the weld table only">Root gap</label><input id="weld-root" type="number" min="0" step="any">
+      <label for="weld-angle" data-weld="angle" title="In degrees. It prints beyond the open end of the symbol">Groove angle</label><input id="weld-angle" data-weld="angle" type="number" min="0" max="179" step="any">
+      <label for="weld-angle2" data-weld="angle2" title="Leave blank when both sides have the same angle">Other side angle</label><input id="weld-angle2" data-weld="angle2" type="number" min="0" max="179" step="any">
+      <label for="weld-root" data-weld="root" title="It prints inside the symbol">Root gap</label><input id="weld-root" data-weld="root" type="number" min="0" step="any">
       <label for="weld-places" title="The same weld in this many places">Places</label><input id="weld-places" type="number" min="1" step="1">
       <label for="weld-process" title="ISO 4063 process number: 135 MAG, 141 TIG">Process</label><input id="weld-process" type="text" maxlength="3">
     </div>
@@ -978,5 +1090,6 @@
 <script src="/editor.js"></script>
 <script src="/arrange.js"></script>
 <script src="/notes.js"></script>
+<script src="/cuts.js"></script>
 </body>
 </html>

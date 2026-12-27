@@ -78,7 +78,7 @@ def normalize_tiers(tiers):
 def _made(props):
     """(process note, material, thickness of a cut, angle tolerance) the block's values follow, or None when the block
     has no rows: no unit read, a harness, or a sheet metal part drawn as modeled. A sheet metal part names its cut and,
-    when bent, the press brake; a weldment names welding (handbuilt-cad DRAWING-RULES 58, 77, 92)."""
+    when bent, the press brake; a weldment's note names its kind (handbuilt-cad DRAWING-RULES 58, 77, 92)."""
     from .sheetmetal import block_facts
     from .weldment import data_of
     if not props.get('units'):
@@ -94,7 +94,7 @@ def _made(props):
         words = [sheet['cut'] or ''] + (['press_brake'] if sheet['bends'] else []) + [note]
         return ', '.join(w for w in words if w), props.get('material'), sheet['t_mm'], sheet['angle']
     if data_of(props) is not None:
-        return ', '.join(w for w in ('weldment', note) if w), props.get('material'), None, None
+        return note, props.get('material'), None, None
     if P.kind(note) == 'harness':
         return None
     return note, props.get('material'), props.get('thin_mm') if P.is_plate_cut(note) else None, None

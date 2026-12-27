@@ -49,11 +49,12 @@ def test_a_leader_crosses_no_bend_line_and_no_words(tmp_path, part, count):
     assert len(placed) == count
     place = view_place(doc, doc.sheets[at], next(e for e in doc.sheets[at]['elements'] if e['type'] == 'view'))
     folds = [(to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])) for b in SM.state(doc.properties)['bends']]
-    for n, (text, tip, spot, _key) in enumerate(placed):
-        assert not [f for f in folds if _meet(tip, spot, *f)], text
+    for n, (text, path, _spot, _key) in enumerate(placed):
+        runs = list(zip(path, path[1:]))
+        assert not [f for f in folds for p, q in runs if _meet(p, q, *f)], text
         assert not [it[3] for it in canvas.items if it[0] == 'tx' and it[3].strip() and it[3] not in text and not it[9]
-                    and _in_text(tip, spot, _letters(it)) > .5], text
-        assert not [o[0] for o in placed[n + 1:] if _meet(tip, spot, o[1], o[2])], text
+                    and any(_in_text(p, q, _letters(it)) > .5 for p, q in runs)], text
+        assert not [o[0] for o in placed[n + 1:] for a, b in zip(o[1], o[1][1:]) for p, q in runs if _meet(p, q, a, b)], text
 
 
 def test_a_drawing_issued_before_keeps_its_leaders(tmp_path):
@@ -62,5 +63,5 @@ def test_a_drawing_issued_before_keeps_its_leaders(tmp_path):
     del doc['properties'][SM.KEY]['cut_words']
     FS._PLACED.clear()
     render_sheets(D(doc))
-    (text, tip, spot, _key), *_rest = next(iter(FS._PLACED.values()))
+    (text, (tip, *_path), spot, _key), *_rest = next(iter(FS._PLACED.values()))
     assert text == '2X ⌀4.5 THRU' and spot[0] > tip[0] and abs(spot[1] - tip[1]) < 20        # beside the hole, over B2
