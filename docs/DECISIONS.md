@@ -351,6 +351,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
 - ADR-345: A balloon makes room for another one.
 - ADR-349: A rule is done only when a check holds it.
+- ADR-350: SR Drawing says early that a released part made another way is another part.
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
 

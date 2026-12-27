@@ -266,6 +266,7 @@
   "344": {"tests": ["test_typed_number_of_another_file.py"]},
   "345": {"tests": ["test_outline_and_layout.py"]},
   "349": {"tests": ["test_rules_check.py", "test_standing_rules.py"]},
+  "350": {"tests": ["test_rev_letter_rule.py"]},
   "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"}
  },
  "replaced": {

@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: af937a2
-Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345); duplicates (342); typed number of another file (344); the parts list always reads bottom to top (353, replaces 346); rules held by checks (349)
+Last_Verified_SHA: 90a4aa4
+Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342, 344); parts list reads bottom to top (353, replaces 346); LUG 01, 02 keep numbers; made another way is said early (350); rules held by checks (349)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -19,12 +19,12 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] Merge in this order: PRs 452, 458, 457 (after its try in work Fusion), 456; then the copy of HB's newest template (bent leaders, the parts list from the bottom up).
+- [NEXT] Pull requests 458 (exploded views by BOM row), 457 (outside fasteners, after its try in work Fusion) and 456 (rules held by checks), one after another; then a look in work Fusion. The copy of HB's newest template (bent leaders) goes after them.
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
-- Latest_ADR: ADR-353 (the parts list reads bottom to top, replaces 346), ADR-349 (a rule is done only when a check holds it), ADR-345 (balloons make room)
+- Latest_ADR: ADR-353 (the parts list reads bottom to top), ADR-350 (made another way = another part, said early), ADR-349 (a rule is done only when a check holds it)
 - Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
