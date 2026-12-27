@@ -3,14 +3,12 @@
 
 read(edges) -> {
     'kind'      'slot' (round ends) or 'shape' (all else, a rectangle too)
-    'c'         the centre that places a slot, None for a shape
     'w', 'h'    a slot's width and overall length
-    'ends'      a slot's two radius centres: its callout gives the distance between them (ADR-359)
-    'lean'      degrees a slot leans from level, None when it is level or upright
+    'ends'      a slot's two radius centres: they place it, and its end radius is its size (rule 53, ADR-359)
     'at'        [(x | None, y | None)] the points ordinates place it by; None: that place is not needed
     'anchors'   ([(x, y, centre)], [(y, x, centre)]) where the lines of those ordinates meet it, across and up (rule 62a); centre: on a centre mark
-    'radii'     [(radius, a point on the arc)] of a shape
-    'centers'   [(centre, radius)] of a shape's arcs that are no rounded corner
+    'radii'     [(radius, a point on the arc)]
+    'centers'   [(centre, radius)] of the arcs that are no rounded corner
     'sharp'     a rounded corner between angled sides is placed as if sharp
     'meet'      [(point, point)] thin lines that carry its two sides on to that corner
     'odd'       it has a side that is no arc and no straight line, so no size can give it
@@ -118,24 +116,16 @@ def _meet(a, b):
     return (a.p[0] + d[0] * t, a.p[1] + d[1] * t)
 
 
-def lean(d):
-    """Degrees a direction leans from level, 0 to 90; None when it is level or upright."""
-    a = abs(math.degrees(math.atan2(d[1], d[0]))) % 180
-    a = min(a, 180 - a)
-    return None if min(a, 90 - a) < LEVEL else a
-
-
 def read(edges):
     sides = _sides(edges)
     arcs, lines = [s for s in sides if s.kind == 'arc'], [s for s in sides if s.kind == 'line']
-    out = {'kind': 'shape', 'c': None, 'w': None, 'h': None, 'lean': None, 'at': [], 'radii': [], 'centers': [], 'sharp': False, 'meet': [],
+    out = {'kind': 'shape', 'w': None, 'h': None, 'at': [], 'radii': [], 'centers': [], 'sharp': False, 'meet': [],
            'odd': any(s.kind == 'curve' for s in sides), 'poly': [p for s in sides for p in s.points()]}
     if len(sides) == 4 and len(arcs) == len(lines) == 2 and sides[0].kind != sides[1].kind and abs(arcs[0].r - arcs[1].r) < TOL and \
             all(abs(abs(s.sweep) - math.pi) < 1e-3 for s in arcs) and arcs[0].sweep * arcs[1].sweep > 0:
-        a, b = arcs[0].c, arcs[1].c
-        c = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        w = 2 * arcs[0].r
-        return dict(out, kind='slot', c=c, w=w, h=math.dist(a, b) + w, lean=lean(_sub(b, a)), ends=[tuple(a), tuple(b)], at=[c], anchors=([c + (True,)], [c[::-1] + (True,)]))
+        ends, r = [tuple(s.c) for s in arcs], arcs[0].r
+        return dict(out, kind='slot', w=2 * r, h=math.dist(*ends) + 2 * r, ends=ends, at=ends, radii=[(r, s.on(.5)) for s in arcs],
+                    centers=[(c, r) for c in ends], anchors=tuple([(c[k], c[1 - k], True) for c in ends] for k in (0, 1)))
     smooth = lambda a, b: _dot(a.way(1), b.way(0)) > 1 - 1e-5
     corners, fillets = [], []
     for i, s in enumerate(sides):

@@ -16,12 +16,12 @@ lines at each render, so nothing here can go stale. Plain Python; `vieweng.holes
 import math
 import re
 
-from .units import along, either, in_view, shown_units
+from .units import along, either, in_view, mm_places, shown_units
 from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize
 from .anchors import view_basis
 from .viewcuts import whole
 from .annotate import TEXT_FIELDS, units_key, with_own_text
-from .features import DIA, hole_key, hole_note, holes_in_view, num, rims
+from .features import DEPTH, DIA, hole_key, hole_note, holes_in_view, num, rims
 from .font import text_width_mm
 
 SHEET = 'dims'
@@ -65,7 +65,7 @@ def _dot(a, b):
 def view_facts(features, rounds, basis):
     """What the model knows about one view: {'groups': [hole records], 'holes': [[u, v, r, rmax, group]] (and a 1 at the end
     for a blind hole behind another one that opens toward the viewer),
-    'rounds': [[u, v, r, inside, full]], 'sides': [[u...], [v...]]} (model mm in the view's plane). sides: where the
+    'rounds': [[u, v, r, inside, full]] (and [depth, axis, floor] at the end for a slot with a floor that is open toward the viewer), 'sides': [[u...], [v...]]} (model mm in the view's plane). sides: where the
     side of a full cylinder lying across the view shows as a straight line; it is no edge to dimension."""
     toward, right, up = basis
     keys, groups, holes = {}, [], []
@@ -79,6 +79,9 @@ def view_facts(features, rounds, basis):
         if abs(abs(_dot(f['d'], toward)) - 1.0) < 1e-3:
             row = [round(_dot(f['base'], right), 5), round(_dot(f['base'], up), 5), round(f['r'], 5),
                    bool(f['concave']), bool(f['full'])]
+            blind = next((b for b in f.get('blind') or [] if b[0] == (_dot(f['d'], toward) > 0)), None)
+            if blind:
+                row.append([round(blind[1], 5), max(range(3), key=lambda i: abs(f['d'][i])), round(blind[2], 5)])
             if row not in out:
                 out.append(row)
     sides = ([], [])
@@ -212,7 +215,7 @@ def shown(geom, facts, faces=((), ()), join=True):
         if f is not None and f[3]:
             cut.append(s)
             if not flat or not any(abs(s['w'] - w) < NEAR_SIZE and abs(s['l'] - l) < NEAR_SIZE for w, l in flat['slots']):
-                out['slots'].append(s)
+                out['slots'].append(dict(s, blind=f[5]) if len(f) > 5 else s)
     for ln in lines:
         if ln.get('kind') != 'circle' or not _visible(ln):
             continue
@@ -600,12 +603,14 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
         own = ownsize.find(el, k, p)
         out.append((ownsize.worded(own, times + words(own)), pts, r, (k, p, parts)))
     for s in what['slots']:
-        size.setdefault(round(s['r'], 2), []).append(s)
+        size.setdefault((round(s['r'], 2), round(s.get('blind', (0.0,))[0], 2)), []).append(s)
     for _key, rows in sorted(size.items()):     # the end radius; the ordinates to both centres give the distance (rule 53, ADR-359)
-        r = rows[0]['r']                        # the model's own: rounded once, when printed
+        r, deep = rows[0]['r'], rows[0].get('blind', (0.0,))[0]      # the model's own: rounded once, when printed
         tips = [_end_of(s, i) for s in rows for i in (0, 1)]
-        add('slot_end', (r,), tips, 0.0, _times(tips), lambda own: ownsize.sized(
-            own, 'size', r, units, props, 'R', kind='rad', where=either(*[in_view(basis, *c) for s in rows for c in s['ends']])))
+        add('slot_end', (r, deep) if deep else (r,), tips, 0.0, _times(tips), lambda own: ownsize.sized(
+            own, 'size', r, units, props, 'R', kind='rad', where=either(*[in_view(basis, *c) for s in rows for c in s['ends']])) + (
+            ' %s %s' % (DEPTH, ownsize.sized(own, 'depth', deep, units, props, decimals=_deep(units), kind='depth')) if deep else ''),
+            (('size', 'Size', False),) + ((('depth', 'Depth', False),) if deep else ()))
     size = {}
     for b in what['bosses']:
         size.setdefault(round(b['r'], 2), []).append(b)
@@ -626,6 +631,11 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
         lines = ['TEXT "%s" %s %s' % (t['text'], ownsize.sized(own, 'size', t['depth'], units, props, kind='depth'), 'HIGH' if t['raised'] else 'DEEP')]
         out.append(('\n'.join(with_own_text(own, lines + ([', '.join(said)] if said else []))), t['at'], 0.0, (k, p, TEXT_PARTS)))
     return out
+
+
+def _deep(units):
+    """The most decimals of a depth, as in `features.hole_note`: a drawing's own places, else one."""
+    return None if getattr(units, 'own', False) or mm_places(units) is not None else 1
 
 
 def _font_size(mm, units):
@@ -1522,6 +1532,9 @@ def missing_sizes(doc, parts=None):
                 cover[ax[0]] += [r['at'] if ax[1] else -r['at'] for r in lines.get((el['id'], 'uv'[k]), []) if not r['hidden']]
                 cover[ax[0]] += [(s['c'][k] + side * s['r']) * (1 if ax[1] else -1) for s in what['slots'] for side in (-1, 1)
                                  if abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3]      # a slot's end radius gives both its walls
+        for s in what['slots']:
+            if s.get('blind'):
+                cover[s['blind'][1]].append(s['blind'][2])          # and its depth the floor
     for sh in doc.sheets:
         views = {e.get('id'): e for e in sh.get('elements') or [] if e.get('type') == 'view'}
         for el in sh.get('elements') or []:

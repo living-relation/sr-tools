@@ -570,13 +570,15 @@ def slopes(solid):
 
 def round_faces_of(step):
     """[{'d', 'base', 'r', 'concave', 'full'}]: every cylinder of a part on an X, Y or Z axis (faces of one cylinder
-    joined): concave for a hole, slot end or inside corner, full when it goes all the way round."""
+    joined): concave for a hole, slot end or inside corner, full when it goes all the way round. The round end of a slot with a floor
+    has 'blind' too: [[open toward d, depth, where the floor is along d]]."""
+    from .slots import blind_slots
     from .xq import _hash, _solid_list, _solids, load_shape
     shape, _s, _f, _names = load_shape(step, _hash(step))
     out = []
     for solid in _solid_list(_solids(shape)) or [shape]:
-        rows = []
-        for f in _round_faces(solid):
+        rows, faces = [], _round_faces(solid)
+        for f in faces:
             if f['kind'] != 'cyl':
                 continue
             same = next((g for g in rows if g['axis'] == f['axis'] and g['concave'] == f['concave']
@@ -591,6 +593,10 @@ def round_faces_of(step):
                 around[(a, b)] = around.get((a, b), 0.0) + span
             out.append({'d': g['d'], 'base': [float(c) for c in g['base']], 'r': float(g['r']),
                         'concave': bool(g['concave']), 'full': max(around.values()) > 2 * math.pi - 0.05})
+        for s in blind_slots(solid, faces):
+            for g in out[len(out) - len(rows):]:
+                if g['d'] == s['d'] and g['concave'] and abs(g['r'] - s['r']) < 1e-3 and any(math.dist(g['base'], e) < 1e-2 for e in s['ends']):
+                    g.setdefault('blind', []).append([bool(s['up']), float(s['depth']), float(s['floor'])])
     return out
 
 

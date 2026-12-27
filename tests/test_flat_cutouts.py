@@ -44,13 +44,13 @@ def rect(w, h, r=0.0):
     return poly([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], r)
 
 
-@pytest.mark.parametrize('deg, lean', [(0, None), (90, None), (150, 30)])
-def test_a_slot_is_its_size_and_its_centre(deg, lean):
+@pytest.mark.parametrize('deg, ends', [(0, [(24, 17), (38, 17)]), (90, [(31, 10), (31, 24)]), (150, [(24.9378, 20.5), (37.0622, 13.5)])])
+def test_a_slot_is_its_end_radius_and_its_two_radius_centres(deg, ends):
     q = C.read(turned(slot(6, 20), deg))
-    assert q['kind'] == 'slot' and (q['w'], q['h']) == pytest.approx((6, 20)) and not q['radii'] and not q['odd']
-    assert (q['lean'] is None) == (lean is None) and (lean is None or q['lean'] == pytest.approx(lean))
-    assert q['at'] == [q['c']] and q['c'] == pytest.approx((31.0, 17.0)) and math.dist(*q['ends']) == pytest.approx(14)
-    assert [a[0] for a in q['anchors']] == [q['c'] + (True,), q['c'][::-1] + (True,)]
+    assert q['kind'] == 'slot' and (q['w'], q['h']) == pytest.approx((6, 20)) and [r for r, _p in q['radii']] == pytest.approx([3, 3]) and not q['odd']
+    assert q['at'] == q['ends'] and [p == pytest.approx(e, abs=1e-3) for p, e in zip(sorted(q['at']), ends)] == [True, True]
+    assert all(math.dist(p, c) == pytest.approx(3) and math.dist(p, (31, 17)) == pytest.approx(10) for (_r, p), c in zip(q['radii'], q['ends']))      # on the round ends
+    assert q['anchors'] == ([c + (True,) for c in q['ends']], [c[::-1] + (True,) for c in q['ends']])
 
 
 def places(q):
@@ -61,7 +61,7 @@ def places(q):
 def test_a_rectangle_is_its_four_sides_and_one_radius(r):
     """The owner on HB's sample, 2026-12-24: dimension lines for all four sides and one radius for the corners."""
     q = C.read(rect(12, 30, r))
-    assert q['kind'] == 'shape' and q['c'] is None and places(q) == [[-6, 6], [-15, 15]] and not q['centers'] and not q['meet']
+    assert q['kind'] == 'shape' and 'ends' not in q and places(q) == [[-6, 6], [-15, 15]] and not q['centers'] and not q['meet']
     assert [a[0] for a in q['radii']] == ([r] * 4 if r else [])
     assert {(round(v, 6), abs(round(w, 6)), c) for v, w, c in q['anchors'][0]} == {(x, 15 - r, False) for x in (-6, 6)}      # on the sides themselves
 
@@ -139,12 +139,12 @@ def part(*tools):
 
 def test_they_are_on_the_flat_pattern_only(tmp_path):
     doc, _s = drawn(tmp_path, part(*slot_at(22, 16, 6, 20), *slot_at(22, 54, 6, 20), B.box(50, 12, -5, 12, 30, 20), B.drill(8, 35, 2.5)))
-    assert on_flat(doc) == {'⌀5 THRU': 1, 'SLOT 6 X 14 CENTER TO CENTER THRU': 2}
+    assert on_flat(doc) == {'⌀5 THRU': 1}
     text = _flat_sheet(doc)
-    assert '2X SLOT 6 X 14 CENTER TO CENTER THRU' in text and 'HOLES AND CUTOUTS ARE SIZED AND PLACED HERE, BEFORE BENDING.' in text and 'SLOTS ARE LOCATED BY THEIR CENTERS.' in text and 'WIDE' not in text
+    assert '4X R3' in text and 'SLOT' not in text and 'HOLES AND CUTOUTS ARE SIZED AND PLACED HERE, BEFORE BENDING.' in text
     st = SM.state(D(doc).properties)
     xs, ys = FS.ordinate_values(st)
-    assert xs == pytest.approx([0, 8, 22, 50, 62, st['blank']['w']]) and ys == pytest.approx([0, 12, 16, 35, 42, 54, 70])
+    assert xs == pytest.approx([0, 8, 15, 29, 50, 62, st['blank']['w']]) and ys == pytest.approx([0, 12, 16, 35, 42, 54, 70])
     assert [s['id'] for s in doc['sheets']] == ['s1', 'flat']           # the overall sizes on sheet 1 are all that bending makes here
     assert ('k', 'HOLE AND CUTOUT SIZES AND LOCATIONS, FLAT PATTERN AND BEND TABLE ON THE FLAT PATTERN SHEET. K = .40.') \
         in SM._generated(st, 'part', D(doc))
@@ -169,8 +169,9 @@ def test_a_curved_side_is_noted_and_listed(tmp_path):
 
 def test_the_engineers_words_and_tolerance_on_a_slot(tmp_path):
     doc = _drawing(tmp_path, part(*slot_at(22, 16, 6, 20)))
-    row, = [r for r in ownsize.readouts(D(doc), D(doc).sheets[-1]) if 'SLOT' in r['text']]
-    assert [p['name'] for p in row['parts']] == ['Width', 'Between radius centers']
+    row, = [r for r in ownsize.readouts(D(doc), D(doc).sheets[-1]) if r['text'] == '2X R3']
+    doc = execute(doc, 'set_dimension_tol', {'id': row['id'], 'tol': {'kind': 'pm', 'value': .1}})['document']
+    assert '2X R3 ±0.1' in _flat_sheet(doc)
 
 
 def test_an_older_drawing_never_gives_an_overall_length_either(tmp_path):
@@ -182,7 +183,6 @@ def test_an_older_drawing_never_gives_an_overall_length_either(tmp_path):
 def test_words_typed_on_a_slot_of_a_formed_view_move(tmp_path):
     doc, _s = drawn(tmp_path, B.cut(B.strip([90, 90, 30, 90, 40], 70), *slot_at(22, 16, 6, 20)))
     pd = next(e for s in doc['sheets'] for e in s['elements'] if e['type'] == 'part_dims')
-    pd['own'] = [{'k': 'slot', 'p': [6.0, 20.0], 'tol': {'kind': 'dev', 'plus': .2, 'minus': 0}}]
+    pd['own'] = [{'k': 'slot_end', 'p': [3.0], 'tol': {'kind': 'dev', 'plus': .2, 'minus': 0}}]
     doc = execute(doc, 'sheet_metal', {})['document']
-    (text, n), = on_flat(doc).items()
-    assert n == 1 and '+0.2' in text and text.startswith('SLOT 6 ') and not any(e.get('own') for s in doc['sheets'] for e in s['elements'] if e['type'] == 'part_dims')
+    assert 'R3 +0.2' in _flat_sheet(doc).replace('\n', ' ') and not any(e.get('own') for s in doc['sheets'] for e in s['elements'] if e['type'] == 'part_dims')
