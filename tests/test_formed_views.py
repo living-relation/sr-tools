@@ -91,7 +91,7 @@ def test_a_part_with_no_bend_has_no_second_set_of_sizes(tmp_path):
     slot = (B.box(30, 25, -5, 14, 6, 20), B.drill(30, 28, 3.0), B.drill(44, 28, 3.0))
     doc, _s = drawn(tmp_path, B.cut(B.plate([(0, 0), (80, 0), (80, 40), (0, 40)]), B.drill(12, 12, 2.5), *slot))
     assert [s['id'] for s in doc['sheets']] == ['s1', 'flat'] and callouts(doc) == []
-    assert on_flat(doc) == {'⌀5 THRU': 1, 'SLOT 6 X 14 CENTER TO CENTER THRU': 1}
+    assert on_flat(doc) == {'⌀5 THRU': 1}
 
 
 def test_a_slot_whose_round_ends_come_in_pieces_is_a_slot():

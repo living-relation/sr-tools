@@ -4,6 +4,11 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-359, ADR-384 · slots by their radius centers, callouts off the part
+- Folder: `2026-12-27-slots-and-callouts/`: `before-after.png` (a made-up flat pattern and a made-up plate with a through slot and one with a floor).
+  `four-ways-plate.png`, `four-ways-flat.png`, `editor.png`: the four ways an engineer can pick.
+- Result: both sheets size a slot the same way; no words on the blank; the depth stands beside the radius. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-358 · a crossed balloon goes to another view
 - Folder: `2026-12-27-balloons-another-view/`: `before-after.png` (a made-up plate with 39 small parts: exploded view and top view).
 - Result: 16 crossed balloons before, none after; seven items are called out on the top view, all 40 once. Cloud; work Fusion next.

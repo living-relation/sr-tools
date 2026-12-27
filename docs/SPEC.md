@@ -136,8 +136,8 @@ and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the
 - One sheet metal body in the design: MATERIAL prints the gauge line, the tolerance box holds the sheet metal rows, and
   a FLAT PATTERN sheet is added (ordinates, bend lines, callouts or hole table, bend table; a grain arrow only when the engineer sets a direction).
 - Holes, slots and cutouts are sized and placed on the FLAT PATTERN sheet only, with thread, counterbore, countersink and the engineer's own tolerance. The formed views give
-  every size bending makes: how far each flange reaches and where it stands. An angled flange gets what fixes its length and place, none twice (ADR-320). A slot is one callout, its width and the distance between its two radius centers (`SLOT 6 X 14 CENTER TO CENTER THRU`), placed by its middle, with a cross on each
-  radius center (ADR-359); on a part with no flat pattern it is its end radius and both radius centers; a
+  every size bending makes: how far each flange reaches and where it stands. An angled flange gets what fixes its length and place, none twice (ADR-320). A slot is its end radius (`2X R3`, with a floor `2X R3 ↧ 6`) and a place
+  and a cross for each radius center, on every part; the engineer can pick another way for a drawing (Sheet tab, `Slots`; ADR-359). Callout words stand beside the part, never on it (ADR-384); a
   rectangle its four sides and one radius; another shape its corners, arc centres and radii (ADR-308, ADR-324). Every location line runs to its feature (ADR-324). A bent part that cannot be laid flat keeps its hole callouts on the formed views (ADR-304).
 - The editor asks what the model leaves open: material, thickness, cut process, and bar or sheet when it can be either (ADR-239).
   A standard size is taken only when its printed tolerance holds the model's thickness; Checks lists every sheet metal check (ADR-269).

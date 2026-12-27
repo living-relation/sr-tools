@@ -49,6 +49,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     from .ownsize import readouts as size_readouts     # ADR-295
     from .weldment import summary as weldment_summary, symbols as weld_symbols     # ADR-161
     from .gdt import choices as gdt_choices, symbols as gdt_symbols     # ADR-381
+    from .slotstyle import summary as slots_summary
     return {
         'ordinates': ordinate_readouts(doc, sheet),
         'sizes': size_readouts(doc, sheet),
@@ -68,6 +69,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
         'numbered_notes': _numbered_notes(doc, sheet),
         'welds': weld_symbols(doc, sheet),
         'weldment': weldment_summary(doc),
+        'slots': slots_summary(doc),
         'gdt': gdt_symbols(doc, sheet),
         'gdt_choices': gdt_choices(doc),
         'views': _views(doc, sheet),

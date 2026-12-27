@@ -1501,7 +1501,30 @@ $('sheet-size').addEventListener('change', function (e) {
   run('set_sheet_size', {size: e.target.value});
 });
 
+[['slot-style', 'slot_style'], ['slot-marks', 'slot_marks']].forEach(function (s) {
+  $(s[0]).addEventListener('change', function (e) {
+    var args = {};
+    args[s[1]] = e.target.value;
+    e.target.blur();
+    run('set_slots', args);
+  });
+});
+
+// How the slots of a part are sized (ADR-359). The crosses are a choice only where the drawing places a slot by its middle.
+function slotRows() {
+  var s = scene.slots;
+  $('slots-row').hidden = !s;
+  $('slot-marks-row').hidden = !s || s.style === 'radius';
+  if (!s) return;
+  [['slot-style', s.styles, s.style], ['slot-marks', s.ways, s.marks]].forEach(function (r) {
+    $(r[0]).innerHTML = r[1].map(function (w) {
+      return '<option value="' + esc(w[0]) + '"' + (w[0] === r[2] ? ' selected' : '') + '>' + esc(w[1]) + '</option>';
+    }).join('');
+  });
+}
+
 function scales() {
+  slotRows();
   var host = $('scales');
   host.innerHTML = '';
   $('sheet-size').innerHTML = (scene.sheet_sizes || []).map(function (s) {

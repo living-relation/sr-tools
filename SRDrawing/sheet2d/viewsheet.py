@@ -292,9 +292,10 @@ def merge_tangent_lines(lines, scale):
 
 
 def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small_mm=SMALL_FEATURE_MM, extra=(),
-                    trails=()):
+                    trails=(), slots=()):
     """The view's visible lines, centred in its frame at `scale`, then its caption. extra: lines added as they are
-    (sheet2d.tapsymbol). trails: explode lines (sheet2d.exploded.view_trails).
+    (sheet2d.tapsymbol). trails: explode lines (sheet2d.exploded.view_trails). slots:
+    slots marked another way than at their round ends (sheet2d.slotstyle.view_marks).
 
     Small features are thinned first (thin_small_features). Returns the number
     of lines left out."""
@@ -347,7 +348,10 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
             pts = line['pts']
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], sty)
     if el.get('center_marks', True) and geom.get('name') in ORTHO_VIEWS + ('flat',) and (not geom.get('hatch') or geom.get('breakouts')):
-        for (mu, mv), r, _arc in center_marks(lines, s) + [(viewcuts.fold(viewcuts.breaks_of(geom), *c), r, True) for c, r in geom.get('marks') or []]:
+        ends = [e for pair, _marks in slots for e in pair]
+        round_ones = [m for m in center_marks(lines, s) if not any(math.dist(m[0], e) < 0.05 for e in ends)]
+        round_ones += [(viewcuts.fold(viewcuts.breaks_of(geom), *c), r, True) for _pair, marks in slots for c, r in marks]
+        for (mu, mv), r, _arc in round_ones + [(viewcuts.fold(viewcuts.breaks_of(geom), *c), r, True) for c, r in geom.get('marks') or []]:
             draw_center_mark(sh, cx + (mu - uc) * s, cy + (mv - vc) * s, r * s)
     for pts in viewcuts.marks(el, geom, s) if geom.get('cut') else ():     # its break lines and the crop's edge (ADR-382)
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], 'thin')

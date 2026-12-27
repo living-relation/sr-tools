@@ -82,9 +82,9 @@ def flat(tmp_path, *tools, size=(200, 100)):
 def test_every_line_on_the_flat_pattern_starts_on_its_feature(tmp_path):
     _doc, st = flat(tmp_path, B.drill(10, 10, 2.5), B.drill(10, 90, 2.5), *slot_at(40, 70, 7, 24), B.box(72, 40, -5, 36, 40, 20))
     across, up = ({round(r['v'], 1): r for r in rows if not r['name']} for rows in FS.ordinate_rows(st, 1.0))
-    assert {10.0, 40.0, 72.0, 108.0} < set(across) and {10.0, 40.0, 70.0, 80.0, 90.0} < set(up)
+    assert {10.0, 31.5, 48.5, 72.0, 108.0} < set(across) and 40.0 not in across and {10.0, 40.0, 70.0, 80.0, 90.0} < set(up)
     for v, r in list(across.items())[1:-1]:
-        assert r['centre'] == (v in (10.0, 40.0)) and r['q'] == pytest.approx({10.0: 10, 40.0: 70}.get(v, 80 if r['far'] else 40)) and r['n'] == (2 if v == 10.0 else 1)
+        assert r['centre'] == (v in (10.0, 31.5, 48.5)) and r['q'] == pytest.approx({10.0: 10, 31.5: 70, 48.5: 70}.get(v, 80 if r['far'] else 40)) and r['n'] == (2 if v == 10.0 else 1)
     assert [up[v]['centre'] for v in (10.0, 40.0, 70.0, 80.0, 90.0)] == [True, False, True, False, True]
 
 

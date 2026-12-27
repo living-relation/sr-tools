@@ -39,8 +39,9 @@ def _meet(a, b, p, q):
     return _side(a, b, p) * _side(a, b, q) < 0 and _side(p, q, a) * _side(p, q, b) < 0
 
 
-@pytest.mark.parametrize('part, count', ((_bracket, 3), (_narrow, 2), (B.tray, 1)))
-def test_a_leader_crosses_no_bend_line_and_no_words(tmp_path, part, count):
+@pytest.mark.parametrize('part, count, over', ((_bracket, 3, 0), (_narrow, 2, 0), (B.tray, 1, 1)))
+def test_a_leader_crosses_no_bend_line_and_no_words(tmp_path, part, count, over):
+    """over: the holes of the tray lie between its four bends, so the leader to words beside the blank has to cross one (ADR-384)."""
     doc = D(drawn(tmp_path, part())[0])
     FS._PLACED.clear()
     at = next(i for i, s in enumerate(doc.sheets) if s['id'] == FS.SHEET)
@@ -51,7 +52,7 @@ def test_a_leader_crosses_no_bend_line_and_no_words(tmp_path, part, count):
     folds = [(to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])) for b in SM.state(doc.properties)['bends']]
     for n, (text, path, _spot, _key) in enumerate(placed):
         runs = list(zip(path, path[1:]))
-        assert not [f for f in folds for p, q in runs if _meet(p, q, *f)], text
+        assert len([f for f in folds for p, q in runs if _meet(p, q, *f)]) == over, text
         assert not [it[3] for it in canvas.items if it[0] == 'tx' and it[3].strip() and it[3] not in text and not it[9]
                     and any(_in_text(p, q, _letters(it)) > .5 for p, q in runs)], text
         assert not [o[0] for o in placed[n + 1:] for a, b in zip(o[1], o[1][1:]) for p, q in runs if _meet(p, q, a, b)], text

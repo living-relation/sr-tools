@@ -16,12 +16,12 @@ lines at each render, so nothing here can go stale. Plain Python; `vieweng.holes
 import math
 import re
 
-from .units import along, either, in_view, shown_units
-from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize
+from .units import along, either, in_view, mm_places, shown_units
+from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize, slotstyle
 from .anchors import view_basis
 from .viewcuts import whole
 from .annotate import TEXT_FIELDS, units_key, with_own_text
-from .features import DIA, hole_key, hole_note, holes_in_view, num, rims
+from .features import DEPTH, DIA, hole_key, hole_note, holes_in_view, num, rims
 from .font import text_width_mm
 
 SHEET = 'dims'
@@ -65,7 +65,7 @@ def _dot(a, b):
 def view_facts(features, rounds, basis):
     """What the model knows about one view: {'groups': [hole records], 'holes': [[u, v, r, rmax, group]] (and a 1 at the end
     for a blind hole behind another one that opens toward the viewer),
-    'rounds': [[u, v, r, inside, full]], 'sides': [[u...], [v...]]} (model mm in the view's plane). sides: where the
+    'rounds': [[u, v, r, inside, full]] (and [depth, axis, floor] at the end for a slot with a floor that is open toward the viewer), 'sides': [[u...], [v...]]} (model mm in the view's plane). sides: where the
     side of a full cylinder lying across the view shows as a straight line; it is no edge to dimension."""
     toward, right, up = basis
     keys, groups, holes = {}, [], []
@@ -79,6 +79,9 @@ def view_facts(features, rounds, basis):
         if abs(abs(_dot(f['d'], toward)) - 1.0) < 1e-3:
             row = [round(_dot(f['base'], right), 5), round(_dot(f['base'], up), 5), round(f['r'], 5),
                    bool(f['concave']), bool(f['full'])]
+            blind = next((b for b in f.get('blind') or [] if b[0] == (_dot(f['d'], toward) > 0)), None)
+            if blind:
+                row.append([round(blind[1], 5), max(range(3), key=lambda i: abs(f['d'][i])), round(blind[2], 5)])
             if row not in out:
                 out.append(row)
     sides = ([], [])
@@ -212,7 +215,7 @@ def shown(geom, facts, faces=((), ()), join=True):
         if f is not None and f[3]:
             cut.append(s)
             if not flat or not any(abs(s['w'] - w) < NEAR_SIZE and abs(s['l'] - l) < NEAR_SIZE for w, l in flat['slots']):
-                out['slots'].append(s)
+                out['slots'].append(dict(s, blind=f[5]) if len(f) > 5 else s)
     for ln in lines:
         if ln.get('kind') != 'circle' or not _visible(ln):
             continue
@@ -316,6 +319,8 @@ def _sheet_parts(doc, sheet):
         place = view_place(doc, sheet, view) if view is not None and not view.get('aux') else None      # `auxview` has its own hole places
         if place is not None:
             what = shown(place['geom'], el, face_places(doc, place['geom']), beside(doc))
+            if slotstyle.by_middle(doc.properties):
+                what['slots'] = [dict(s, at=[s['c']]) for s in what['slots']]
             out.append((el, view, place, what))
     return out
 
@@ -430,7 +435,7 @@ def ordinates(parts):
             rows = [(h['c'][k], 'HOLE') for h in what['holes'] if h['g'] not in skip]
             wide = min(ext[1] - ext[0], ext[3] - ext[2])
             rows += [(b['c'][k], 'BOSS' if 2 * b['r'] < 0.98 * wide else 'CENTER') for b in what['bosses']]
-            rows += [(c[k], 'SLOT') for s in what['slots'] for c in s['ends']]
+            rows += [(c[k], 'SLOT') for s in what['slots'] for c in slot_places(s)]
             rows += [(p[k], 'TEXT') for p in _text_places(what)]
             rows += [(c[k], 'CENTER') for c in what['centers'] if all(abs(c[k] - at) >= SAME * 2 for at, _n in rows)]
             edges = []
@@ -528,7 +533,7 @@ def _starts(place, what, el, k):
 
     def start(item):
         at, end = item['at'], item.get('end')
-        slots = [] if end else [q for q in (here(s['ends'], at) for s in what['slots']) if q]
+        slots = [] if end else [q for q in (here(slot_places(s), at) for s in what['slots']) if q]
         ones = [] if end else _apart(here(round_ones, at), tol)
         mid = ones + [min(q) for q in slots] or ([] if end else here(_text_places(what), at))
         edge = [] if mid else here(sharp, at) or edges.ends(k, at, tol)
@@ -599,13 +604,22 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
     def add(k, p, pts, r, times, words, parts=(('size', 'Size', False),)):
         own = ownsize.find(el, k, p)
         out.append((ownsize.worded(own, times + words(own)), pts, r, (k, p, parts)))
-    for s in what['slots']:
-        size.setdefault(round(s['r'], 2), []).append(s)
+    for s in what['slots'] if not slotstyle.by_middle(props) else ():
+        size.setdefault((round(s['r'], 2), round(s.get('blind', (0.0,))[0], 2)), []).append(s)
     for _key, rows in sorted(size.items()):     # the end radius; the ordinates to both centres give the distance (rule 53, ADR-359)
-        r = rows[0]['r']                        # the model's own: rounded once, when printed
+        r, deep = rows[0]['r'], rows[0].get('blind', (0.0,))[0]      # the model's own: rounded once, when printed
         tips = [_end_of(s, i) for s in rows for i in (0, 1)]
-        add('slot_end', (r,), tips, 0.0, _times(tips), lambda own: ownsize.sized(
-            own, 'size', r, units, props, 'R', kind='rad', where=either(*[in_view(basis, *c) for s in rows for c in s['ends']])))
+        add('slot_end', (r, deep) if deep else (r,), tips, 0.0, _times(tips), lambda own: ownsize.sized(
+            own, 'size', r, units, props, 'R', kind='rad', where=either(*[in_view(basis, *c) for s in rows for c in s['ends']])) + (
+            ' %s %s' % (DEPTH, ownsize.sized(own, 'depth', deep, units, props, decimals=_deep(units), kind='depth')) if deep else ''),
+            (('size', 'Size', False),) + ((('depth', 'Depth', False),) if deep else ()))
+    size = {}
+    for s in what['slots'] if slotstyle.by_middle(props) else ():       # another way, picked by the engineer (rule 53a)
+        if not slotstyle.in_pair(s['ends'], props):
+            size.setdefault(tuple(round(v, 2) for v in slotstyle.size_of(s['ends'], s['r'], s.get('blind', (0.0,))[0])), []).append(s)
+    for _key, rows in sorted(size.items()):
+        text, key = slotstyle.callout(el, rows[0]['ends'], rows[0]['r'], rows[0].get('blind', (0.0,))[0], units, props, count=_times(rows))
+        out.append((text, [_end_of(s, i) for s in rows for i in (0, 1)], 0.0, key))
     size = {}
     for b in what['bosses']:
         size.setdefault(round(b['r'], 2), []).append(b)
@@ -628,6 +642,11 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
     return out
 
 
+def _deep(units):
+    """The most decimals of a depth, as in `features.hole_note`: a drawing's own places, else one."""
+    return None if getattr(units, 'own', False) or mm_places(units) is not None else 1
+
+
 def _font_size(mm, units):
     """A font's size as its sketch has it, in the drawing's units. It is a name, not a size to hold, so it takes no added zeros."""
     inch = units_key(units) == 'in'
@@ -636,6 +655,11 @@ def _font_size(mm, units):
 
 
 TEXT_PARTS = (('size', 'Depth', False),)
+
+
+def slot_places(slot):
+    """The points the ordinates place a slot by: its two radius centers, or its middle when the engineer picked another way (`slotstyle`)."""
+    return slot.get('at') or slot['ends']
 
 
 def _end_of(slot, i):
@@ -784,7 +808,22 @@ def _note_at(doc):
     return 14.0, 22.0 + (7.0 if doc.draft else 0.0)
 
 
-def blocked(doc, sheet, parts=None):
+def _slot_pairs(doc, sheet, parts):
+    """{part_dims id: what `slotstyle.lay` gives} for the slots with two dimensions."""
+    from .anchors import to_sheet
+    jobs = [(el, place, [s for s in what['slots'] if slotstyle.in_pair(s['ends'], doc.properties)]) for el, _v, place, what in parts]
+    if not any(rows for _e, _p, rows in jobs):
+        return {}
+    units, out = shown_units(doc.properties), {}
+    taken, light, bounds = blocked(doc, sheet, parts, pairs=False)
+    for el, place, rows in jobs:
+        out[el['id']] = slotstyle.lay([(tuple(to_sheet(place, *c) for c in s['ends']) + (s['r'] * place['s'],), slotstyle.pair(
+            el, s['ends'], s['r'], s.get('blind', (0.0,))[0], units, doc.properties)) for s in rows], taken, {r for near in light.cells.values() for r in near}, bounds, _view_box(place))
+        taken = taken + slotstyle.boxes(out[el['id']])
+    return out
+
+
+def blocked(doc, sheet, parts=None, pairs=True):
     """(rectangles that callout text and leaders keep off, Grid of view lines, bounds): the first are ordinates, tables, the
     strip and every placed callout; a leader may cross a view line where it must, text never sits on one."""
     from .autodims import Grid
@@ -823,6 +862,8 @@ def blocked(doc, sheet, parts=None):
                 out += _path_boxes(leads.on_round(el, (float(el['x']), float(el['y'])), 1 if float(el['ax']) <= float(el['x']) else -1))
         elif auxview.is_aux(el):
             out += auxview.boxes(doc, sheet, el)
+    for laid in _slot_pairs(doc, sheet, parts).values() if pairs else ():
+        out += slotstyle.boxes(laid)
     m = FRAME_MARGIN + 1.0
     return out, Grid(light, _view_boxes(doc, sheet) if beside(doc) else ()), (m, m, width - m, height - m)
 
@@ -840,7 +881,7 @@ def _callouts(doc, sheet, parts):
         return {}
     holes = [(e.get('id'), e.get('x'), e.get('y'), len(e.get('extra') or ()), e.get('count')) for e in sheet['elements']
              if e.get('type') not in ('part_dims', 'part_tables', 'view')]
-    key = repr((doc.properties.get('units'), doc.properties.get('typed_sizes'), [el.get('own') for el, _v, _p, _w in parts], beside(doc), to_features(doc), doc.properties.get('radius_in_bend'), doc.draft, holes, [(el, place['cx'], place['cy'], place['s'], id(place['geom']))
+    key = repr((doc.properties.get('units'), doc.properties.get('typed_sizes'), [el.get('own') for el, _v, _p, _w in parts], beside(doc), to_features(doc), doc.properties.get('radius_in_bend'), slotstyle.style(doc.properties), doc.draft, holes, [(el, place['cx'], place['cy'], place['s'], id(place['geom']))
                                                                 for el, _v, place, _w in parts]))
     if key in _PLACED:
         return _PLACED[key]
@@ -1030,6 +1071,7 @@ def draw_item(sh, doc, sheet, el):
             a, b = (to_sheet(place, *p) for p in t['line'])
             f = 1.0 + 1.0 / max(math.dist(a, b), 1e-6)
             sh.line(a, (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), 'dim')
+    slotstyle.draw(sh, el, _slot_pairs(doc, sheet, parts).get(el['id'], []))
     from .autodims import _text_box
     for text, path, (x, y), (k, p, numbers) in _callouts(doc, sheet, parts).get(el['id'], []):
         ownsize.hit(sh, el, k, p, text, _text_box(text.split('\n'), x, y, path[1][0] <= x), numbers)
@@ -1522,6 +1564,9 @@ def missing_sizes(doc, parts=None):
                 cover[ax[0]] += [r['at'] if ax[1] else -r['at'] for r in lines.get((el['id'], 'uv'[k]), []) if not r['hidden']]
                 cover[ax[0]] += [(s['c'][k] + side * s['r']) * (1 if ax[1] else -1) for s in what['slots'] for side in (-1, 1)
                                  if abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3]      # a slot's end radius gives both its walls
+        for s in what['slots']:
+            if s.get('blind'):
+                cover[s['blind'][1]].append(s['blind'][2])          # and its depth the floor
     for sh in doc.sheets:
         views = {e.get('id'): e for e in sh.get('elements') or [] if e.get('type') == 'view'}
         for el in sh.get('elements') or []:

@@ -5823,7 +5823,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_parts_list_place.py`.
 - Reopen if: Daniel says so in words.
 
-## ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length (2026-12-26, Daniel in words; follows handbuilt-cad e0a5d78fa4e1, rules 53, 65, 81a, its PR 269; changes ADR-160, ADR-308)
+## ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length (2026-12-26, Daniel in words; follows handbuilt-cad e0a5d78fa4e1, rules 53, 65, 81a, its PR 269; changes ADR-160, ADR-308)
 - Context: Daniel, in handbuilt-cad's project, on `SLOT 6.0 X 20.0 OVERALL THRU`: "you're normally supposed to dimension slots by their width and the distance between their radius centers. Or you can call out the radius and
   the distance between the radius centers. Look up how solid works does it. But it should always be on the flat pattern". SOLIDWORKS measures a slot's length `Center to Center` or as `Overall Length`; handbuilt-cad's rule 53 has its sources.
 - Decision:
@@ -5837,7 +5837,16 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - A saved drawing keeps the words it was saved with until Rebuild or Update views (ADR-330).
 - HB: rule 53, rule 65, rule 81a, the same.
 - Added 2026-12-27 (full run in Fusion): a slot cut right through shows from both sides; the view that sizes it does so alone, and the opposite view gives its long edges no size. A hole level with such an edge keeps its own.
-- Tests: `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
+- Changed 2026-12-27 (handbuilt-cad 7f93d066dbcb, its PR 279, rules 53, 65, 81a): the same on every part, a flat pattern too. Daniel, 2026-12-26, on a picture with both ways: "The circle the slot one is the correct one for
+  locating a slot", and "The way that slots are dimensions doesn't change based on the way the part is made." So a flat pattern reads `2X R3` with a place and a cross for each radius center, none for the middle, no `CENTER TO CENTER`
+  callout, no note that slots are placed by their centers and no row in the hole table. A slot with a floor gives its depth beside the radius, `2X R5 ↧ 6` (Daniel's pick in handbuilt-cad: "Beside the radius"), and the depth gives the
+  floor its size; a through slot says nothing more. A slot in the floor of a wider one is a second callout. Slot ends are counted apart from corners of the same radius. What the engineer typed on a width or a distance stays and
+  Checks names it; a tolerance on an end radius moves along to the flat pattern.
+- Another way, picked by the engineer (2026-12-27, handbuilt-cad rule 53a; Daniel, 2026-12-26: "You can allow multiple ways to detail slots because there is more than one way. Look at how SolidWorks allows it"): the list
+  `Slots` on the Sheet tab, one way for the whole drawing, flat pattern included, never set by how the part is made: `End radius` (default), `Center to center` (`SLOT 10 X 26 CENTER TO CENTER THRU`), `Overall length`
+  (`SLOT 10 X 36 OVERALL THRU`), `Two dimensions` (`10 THRU` and `26` on the slot; one that leans keeps the callout with its angle). The last three place the slot by its middle; `Slot crosses` picks which centers get a cross: all
+  three (default), the radius centers or the middle. A slot with a floor gives its depth in place of THRU. A drawing nobody changed keeps nothing of it.
+- Tests: `tests/test_slot_styles.py`, `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
 - Reopen if: Daniel says so in words.
 
 ## ADR-351: handbuilt-cad's template of 2026-12-26 copied: threads, faceted edges, labels, words, the gap above the title block (2026-12-27, follows handbuilt-cad f8ade9972521; changes ADR-164, ADR-353)
@@ -6150,3 +6159,16 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 16f, the same rule for which parts show. Differences: `docs/engine/hb-drawing-template.json`.
 - Tests: `tests/test_circuit_boards.py`.
 - Reopen if: a board's main part goes missing from a real drawing, or Daniel says so in words.
+
+## ADR-384: The words of a callout never stand on the part (2026-12-27, Daniel in words; follows handbuilt-cad 7f93d066dbcb, rule 108b; continues ADR-263)
+- Context: Daniel, 2026-12-26, in handbuilt-cad's project, on a flat pattern with `6.0 THRU` and a slot callout written on the blank: "you can't put your dimension annotation right smack in the middle of the body or the part in
+  the view it has to be off of the part off to the side." On the picture of the new places he picked "Yes, as pictured". The full run in work Fusion found a leader exactly through the corner of a plain plate.
+- Decision:
+  - Hole, slot and radius callouts go off the outline of their view, on a machined part and on a flat pattern. On a flat pattern the words take the nearest clear side of the four, from any hole of that size; a bend line or a location
+    line on the way counts as 20 mm more leader, a place among the location values as 10 mm more. They keep off values, tags, tables, the title and the notes; a leader never runs over another hole, cut-out or leader.
+  - A callout that already stands beside the blank stays there. A bend's inside radius stays in its bend (ADR-373).
+  - Where no side has room the words stay on the part and Checks says so. It stops no save.
+  - No leader of these callouts runs through a corner of a view, or along an edge up to it: it reads as a line of the part. Of 5,703 made-up plates with two holes, 103 had one; now none.
+- HB: rule 108b, the same. The corner is ours; handbuilt-cad has no words for it yet.
+- Tests: `tests/test_callouts_off_part.py`, `tests/test_flat_leaders.py`.
+- Reopen if: Daniel says so in words.
