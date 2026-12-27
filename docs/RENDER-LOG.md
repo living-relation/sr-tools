@@ -5,7 +5,7 @@ Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
 ## 2026-12-26 · ADR-370 · a dragged parts list lines up and grows where it was put
-- Folder: `2026-12-26-parts-list-drag/`: `dragged-list-grows.png` (a made-up list of 9 rows dragged to the middle of the sheet, then 2 more parts in the model).
+- Folder: `2026-12-26-parts-list-drag/`: `dragged-list-grows.png` (a made-up list of 9 rows dragged to the middle of the sheet, then 2 more parts in the model), `ghost-lines-up.png` (the real editor page in Chromium, the list dragged back near the title block).
 - Result: before, sheet 1 kept 9 rows and rows 10 and 11 went alone onto a new sheet 2; now the list grows upward where it was put, on one sheet. Let go within 4 mm of the border or the title block it lines up. Cloud; work Fusion next.
 
 ## 2026-12-26 · ADR-357 · scales past 1:200 and typed scales

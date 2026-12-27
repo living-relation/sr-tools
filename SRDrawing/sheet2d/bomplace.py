@@ -17,6 +17,17 @@ def _pull(pairs):
     return min(moves, key=abs) if moves else 0.0
 
 
+def lines(doc, sheet):
+    """The lines a dragged table lines up with on this sheet, by the edge of the table that goes on them. The first of
+    'right' and of 'base' are where the program puts the list. The page draws its ghost from the same lists."""
+    width, height = _sheet_wh(doc, sheet)
+    right = width - FRAME_MARGIN
+    blocks = right - TITLE_W - (TOL_W if doc.sheets and doc.sheets[0] is sheet else 0.0)       # the left end of the blocks
+    return {'right': [right, blocks], 'left': [FRAME_MARGIN, right - TITLE_W],
+            'base': [FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0), FRAME_MARGIN],
+            'top': [height - FRAME_MARGIN], 'snap': SNAP}
+
+
 def dropped(doc_dict, args):
     """The move_bom of a drag, as the engine takes it. args: id, x1 and ytop of the table's top right corner where it was
     let go, free (Alt held: no line-up)."""
@@ -32,12 +43,11 @@ def dropped(doc_dict, args):
     from .scene import piece_geometry
     piece = next((p for p in piece_geometry(doc_dict, sheet.get('id')) if p.get('id') == el.get('id')), None)
     wide = float(piece['x1'] - piece['x0']) if piece else 0.0
-    width, height = _sheet_wh(doc, sheet)
-    right, on_title = width - FRAME_MARGIN, FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0)
+    to = lines(doc, sheet)
+    right, on_title = to['right'][0], to['base'][0]
     if not args.get('free'):
-        blocks = right - TITLE_W - (TOL_W if doc.sheets and doc.sheets[0] is sheet else 0.0)       # the left end of the blocks
-        x1 += _pull([(x1, right), (x1, blocks), (x1 - wide, FRAME_MARGIN), (x1 - wide, right - TITLE_W)])
-        base += _pull([(base, on_title), (base, FRAME_MARGIN), (base + high, height - FRAME_MARGIN)])
+        x1 += _pull([(x1, t) for t in to['right']] + [(x1 - wide, t) for t in to['left']])
+        base += _pull([(base, t) for t in to['base']] + [(base + high, t) for t in to['top']])
     out = {k: v for k, v in args.items() if k not in ('x1', 'ytop', 'free')}
     own = float(el.get('max_height') or 0) > 0 and bool(el.get('start_key') or _split_after(doc, el))
     if own:         # a piece of a split table keeps the height the engineer gave it

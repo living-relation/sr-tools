@@ -395,7 +395,9 @@ function onDown(e) {
     drag = {mode: 'rev', id: m0.id, x: m0.x, y: m0.y, start: start, last: start, moved: false};
   } else if (head) {
     drag = {mode: 'bom', id: head.getAttribute('data-drag'), x1: parseFloat(head.getAttribute('data-x1')),
-            ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false};
+            ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false,
+            box: (head.getAttribute('data-box') || '').split(' ').map(parseFloat),
+            lines: JSON.parse(head.getAttribute('data-lines') || '{}')};
   } else if (balloon) {
     drag = {mode: 'balloon', id: balloon.getAttribute('data-balloon'),
             x: parseFloat(balloon.getAttribute('data-x')), y: parseFloat(balloon.getAttribute('data-y')),
@@ -420,6 +422,30 @@ function onDown(e) {
   }
   svg.setPointerCapture(e.pointerId);
   e.preventDefault();
+}
+
+// A dragged parts list shows where it will land (ADR-370): a dashed box, pulled onto the border or the title block when
+// it comes within the engine's snap distance of them (the lines come with the table, sheet2d/bomplace.py). Alt: no pull.
+// The engine decides again when the list is let go; this only shows it coming.
+function bomGhost(svg, d, e) {
+  clearGuides();
+  if (d.box.length !== 4 || d.box.some(isNaN)) return;
+  var H = scene.sheet.height, W = scene.sheet.width, to = d.lines || {}, near = e.altKey ? -1 : (to.snap || 0);
+  var dx = d.last.x - d.start.x, dy = -(d.last.y - d.start.y);
+  function pull(pairs) {
+    var best = null;
+    pairs.forEach(function (p) {
+      var off = p[1] - p[0];
+      if (Math.abs(off) <= near && (!best || Math.abs(off) < Math.abs(best.off))) best = {off: off, at: p[1]};
+    });
+    return best;
+  }
+  function pairs(edge, list) { return (list || []).map(function (t) { return [edge, t]; }); }
+  var x0 = d.box[0] + dx, y0 = d.box[1] + dy, x1 = d.box[2] + dx, y1 = d.box[3] + dy;
+  var h = pull(pairs(x1, to.right).concat(pairs(x0, to.left))), v = pull(pairs(y0, to.base).concat(pairs(y1, to.top)));
+  if (h) { x0 += h.off; x1 += h.off; guide(svg, h.at, 0, h.at, H); }
+  if (v) { y0 += v.off; y1 += v.off; guide(svg, 0, H - v.at, W, H - v.at); }
+  secSvg('rect', {'class': 'guide rubber bom-ghost', x: x0, y: H - y1, width: x1 - x0, height: y1 - y0}, svg);
 }
 
 function viewDelta(svg, d, e) {
@@ -454,6 +480,7 @@ function onMove(e) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
+  if (drag.mode === 'bom' && drag.moved) bomGhost(e.currentTarget, drag, e);
   if (drag.mode === 'view' && drag.moved) {
     var d = viewDelta(e.currentTarget, drag, e);
     overTab(e);
@@ -544,6 +571,7 @@ function onUp(e) {
   if (done.mode === 'balloon') {
     run('move_balloon', {id: done.id, x: done.x + dx, y: done.y + dy, ax: done.ax, ay: done.ay});
   } else {
+    clearGuides();
     run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy, free: e.altKey});      // Alt: no line-up, as for views
   }
 }

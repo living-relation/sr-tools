@@ -5783,6 +5783,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Decision:
   - The engineer drags the parts list anywhere on the sheet. Let go within 4 mm of the border or of the title block (its top line, its left end, the left end of the tolerance block), it lines up with that line.
     Alt held while letting go: no line-up, as for views.
+  - While it is dragged a dashed box shows where it will land, and a line shows what it lines up with. The page draws that from the engine's own lines (`sheet2d/bomplace.py`); the engine decides again when it is let go.
   - Set down where the program puts it (on the title block, against the right border), it is the program's list again.
   - Anywhere else its header stays where it was put and the list grows upward with new rows, up to the border, or to the room under the rev log where it stands below it. Rows that do not fit go on as before.
   - A piece cut off with Split keeps the height the engineer gave it. A table saved with a top and a height stays as it is.

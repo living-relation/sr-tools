@@ -7,6 +7,7 @@ page is right side up in a browser.
 Every primitive is drawn. Centerlines and hidden lines are not dropped and
 are not turned into something else.
 """
+import json
 import math
 
 from .canvas import BALLOON_R, STY, bom_header_height, bom_row_cells, bom_row_height
@@ -139,6 +140,9 @@ def piece_geometry(doc, sheet_id):
         break
     rows = {r.get('key'): r for r in doc.bom}
     out = []
+    from .bomplace import lines
+    here = next((s for s in doc.sheets if s.get('id') == sheet_id), None)
+    snap_to = lines(doc, here) if here is not None else {}
     from .weldment import table as cut_table
     cut = cut_table(doc.properties)
     for seg in layout['segments']:
@@ -186,6 +190,7 @@ def piece_geometry(doc, sheet_id):
             'header': {'x0': x0, 'y0': head_y0, 'x1': x1, 'y1': head_y0 + (band if up else header)},
             'up': up,
             'rows': boxes,
+            'lines': snap_to,
         })
     return out
 
@@ -233,6 +238,8 @@ def render_svg(items, width, height, pieces=None, marks=None, balloons=None):
             'data-drag': piece['id'],
             'data-x1': '%.4f' % piece['x1_edge'],
             'data-ytop': '%.4f' % piece['ytop'],
+            'data-box': '%.4f %.4f %.4f %.4f' % (piece['x0'], piece['y0'], piece['x1'], piece['y1']),       # for the ghost of a drag (ADR-370)
+            'data-lines': json.dumps(piece.get('lines') or {}, separators=(',', ':')),
         }))
         for row in piece['rows']:
             parts.extend(_row_marks(row, height))

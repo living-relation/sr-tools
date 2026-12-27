@@ -115,6 +115,26 @@ def test_the_editor_takes_a_drag_this_way():
     assert "run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy, free: e.altKey})" in page
 
 
+def test_the_page_gets_what_it_needs_to_show_where_the_list_will_land():
+    """The ghost of a drag is drawn from the table's own box and the engine's lines, so page and engine line up alike."""
+    import json
+    import re
+    from sheet2d.bomplace import lines
+    from sheet2d.scene import piece_geometry, render_svg
+    doc = _list()
+    piece = piece_geometry(doc, 's1')[0]
+    model = DrawingDocument.from_dict(doc)
+    assert piece['lines'] == lines(model, model.sheets[0]) and piece['lines']['snap'] == SNAP
+    x1, bottom, top, _rows = _seg(doc)
+    assert piece['lines']['right'][0] == x1 and piece['lines']['base'][0] == bottom                 # where the program puts it
+    svg = render_svg([], 431.8, 279.4, [piece])
+    box = [float(v) for v in re.search(r'data-box="([^"]+)"', svg).group(1).split()]
+    assert [round(v, 2) for v in box] == [round(piece['x0'], 2), bottom, x1, top]
+    assert json.loads(re.search(r'data-lines="([^"]+)"', svg).group(1).replace('&quot;', '"')) == piece['lines']
+    page = open(os.path.join(os.path.dirname(__file__), '..', 'SRDrawing', 'drawing_editor', 'static', 'editor.js'), encoding='utf-8').read()
+    assert "if (drag.mode === 'bom' && drag.moved) bomGhost(e.currentTarget, drag, e);" in page and 'e.altKey ? -1 : (to.snap || 0)' in page
+
+
 def test_a_table_saved_with_a_top_and_a_height_stays_as_it_is():
     doc = _list()
     old = execute(doc, 'move_bom', {'id': 'bom', 'x1': 200.0, 'ytop': 180.0, 'max_height': 120.0})['document']
