@@ -5,7 +5,7 @@ Last_Verified_SHA: c8471f7e
 Updated: 2026-12-27 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal
-- Objective: handbuilt-cad's drawing template c187e4b8b7ab is copied into SR Drawing (finish list line 2), before Daniel's own test.
+- Objective: handbuilt-cad's drawing template bb735b89ceef is copied into SR Drawing (finish list line 2), before Daniel's own test.
 - Spec_Ref: docs/DECISIONS.md ADR-351, ADR-355, ADR-357, ADR-359, ADR-360, ADR-362, ADR-365, ADR-367, ADR-370, ADR-377, ADR-378, ADR-364, ADR-379, ADR-361, ADR-369, ADR-372, ADR-373, ADR-384, ADR-385
 
 ## Built in pull request 466 and the two after it
