@@ -31,7 +31,6 @@ made and what the server installs. Every tag waits for Daniel's yes to that vers
    `sr-drawing-engine-vX.Y.Z.tar.gz`, `server-wheels.txt` and `SHA256SUMS`.
 7. Hand the tag to the IAP thread (their pin file `infra/server-setup/scad-drawing-engine.txt`). They run
    `scripts/deploy_scad_drawing_worker.sh --check` before the pin is committed.
-   The platform side can do its pin with `tools/release/pin-engine.sh vX.Y.Z`, run inside a platform checkout.
 
 ## What the server installs (IAP's worker does this)
 - The .deb files and wheels listed in `server-wheels.txt` (`<file> <sha256> <url>` per line), with no internet:
