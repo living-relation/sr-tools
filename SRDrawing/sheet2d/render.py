@@ -84,7 +84,9 @@ def render_sheets(doc):
                     vscale = scale_value(shown.get('scale') or sheet_scale(doc, sheet))
                     if geom.get('shade') and el.get('style') in SHADED:
                         from .picture import frame_box
-                        canvas.shade(*frame_box(geom['shade'], shown, geom['extent'], vscale), geom['shade'])
+                        from .viewcuts import paper_extent, shades
+                        for pic, moved in shades(geom):         # more than one piece on a broken view (ADR-382)
+                            canvas.shade(*frame_box(pic, shown, paper_extent(geom), vscale, moved), pic)
                     from .tapsymbol import for_view     # threads only marked in Fusion (ADR-235)
                     draw_view_lines(canvas, shown, geom, vscale, caption,
                                     min_line_mm(doc.properties), small_feature_mm(doc.properties),

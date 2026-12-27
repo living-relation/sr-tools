@@ -19,6 +19,7 @@ import re
 from .units import along, either, in_view, shown_units
 from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize
 from .anchors import view_basis
+from .viewcuts import whole
 from .annotate import TEXT_FIELDS, units_key, with_own_text
 from .features import DIA, hole_key, hole_note, holes_in_view, num, rims
 from .font import text_width_mm
@@ -550,6 +551,7 @@ def _draw_row(sh, doc, axis, place, items, what, units, el, pick=True):
     """One view's ordinates along one axis, below (u) or left (v) of it. Returns [(item, text box)]. pick: the editor can pick them."""
     from .flatsheet import spread
     k = 'uv'.index(axis)
+    from .anchors import to_sheet
     box, s, ext = _view_box(place), place['s'], place['geom']['extent']
     at = box[1 - k] - ORD_OFF
     items = [i for i in items if not i['hidden']]
@@ -558,8 +560,8 @@ def _draw_row(sh, doc, axis, place, items, what, units, el, pick=True):
     else:                           # as it was issued: from the view's own box
         edges, start = ordlines.Edges((), 1.0), lambda _item: (ext[2 * (1 - k)], False, 1)
     turn = lambda a, b: (a, b) if k == 0 else (b, a)
-    on = lambda a, b: turn(box[k] + (a - ext[2 * k]) * s, box[1 - k] + (b - ext[2 * (1 - k)]) * s)
-    where = [box[k] + i['along'] * s for i in items]
+    on = lambda a, b: to_sheet(place, *turn(a, b))
+    where = [to_sheet(place, *turn(ext[2 * k] + i['along'], ext[2 * (1 - k)]))[k] for i in items]
     hits = []
     for item, pos in zip(items, spread(where, ORD_STEP)):
         q, centre, n = start(item)
@@ -1142,7 +1144,7 @@ def _sheet_facts(doc, features, rounds):
     facts, geoms = {}, {}
     for name, _ident in VIEWS:
         src = next((e for e in doc.sheets[0].get('elements') or [] if e.get('id') == 'v_' + name), None)
-        geom = view_geometry(src.get('geom')) if src else None
+        geom = view_geometry(whole(src.get('geom'))) if src else None
         basis = view_basis({'geom': geom}) if geom else None
         if basis:
             facts[name], geoms[name] = _facts(doc, features, rounds, basis), geom
@@ -1181,7 +1183,7 @@ def _count_unseen(doc, features, rounds, have):
     n = 0
     for name, ident in VIEWS:
         src = next((e for e in doc.sheets[0].get('elements') or [] if e.get('id') == 'v_' + name), None)
-        geom = view_geometry(src.get('geom')) if src and ident not in have else None
+        geom = view_geometry(whole(src.get('geom'))) if src and ident not in have else None
         basis = view_basis({'geom': geom}) if geom else None
         if basis:
             what = shown(geom, _facts(doc, features, rounds, basis))
@@ -1351,7 +1353,7 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
             x, y, w, h = (round(v, 4) for v in frames[name])
             src = chosen[name][1]
             view = {'id': front if name == 'front' else chosen[name][0], 'type': 'view', 'label': name.upper(),
-                    'x': x, 'y': y, 'w': w, 'h': h, 'geom': src['geom']}
+                    'x': x, 'y': y, 'w': w, 'h': h, 'geom': whole(src['geom'])}
             view.update({k: src[k] for k in ('style', 'quality') if k in src})
             link = projected_link(name, projection, front) if 'front' in names else None
             if link:
@@ -1446,6 +1448,17 @@ def size_for(doc, axis, at, parts=None):
                     zero, _far = zero_end(view['id'], 'uv'[k], place['geom']['extent'])
                     best = (long, {'id': el['id'], 'axis': 'uv'[k], 'at': round(abs(pos - zero), 4)})
     return best[1] if best else None
+
+
+def places_in(doc, vid, k):
+    """Where along axis k (0 across, 1 up) of view `vid` its sizes start or its holes are, in the view's own coordinates."""
+    parts = [p for p in _all_parts(doc) if p[1].get('id') == vid]
+    out = []
+    lines = ordinates(parts)
+    for el, _view, _place, what in parts:
+        out += [r['at'] for r in lines.get((el['id'], 'uv'[k]), []) if not r['hidden']]
+        out += [h['c'][k] for h in what['holes']] + [s['c'][k] for s in what['slots']] + [b['c'][k] for b in what['bosses']]
+    return sorted(out)
 
 
 def edit(doc, args):

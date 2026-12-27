@@ -54,6 +54,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
                 'weldment', 'place_weld', 'move_weld', 'delete_weld',   # ADR-161
                 'place_gdt', 'move_gdt', 'delete_gdt',   # tolerance frames, datums, surface finish (ADR-381)
+                'crop_view', 'uncrop_view', 'break_view', 'unbreak_view',   # ADR-382
                 'set_dimension_tol',   # ADR-146
                 'set_dimension_text',   # ADR-190
                 'set_arc_condition',     # ADR-137
@@ -867,6 +868,9 @@ class Session(object):
         links._resize(doc, sheet, el)
         el['x'] = round(cx - float(el['w']) / 2.0, 4)
         el['y'] = round(cy - float(el['h']) / 2.0, 4)
+        if parent.get('breaks'):
+            from sheet2d.viewcuts import inherit
+            doc = links._together(doc, lambda d: inherit(d, el['id']))
         return doc, {'id': el['id'], 'letter': letter, 'label': el.get('label')}
 
     def _set_section(self, doc, a):
@@ -2336,13 +2340,14 @@ class Session(object):
         from sheet2d.partdims import warnings as part_warnings
         from sheet2d.sheetmetal import warnings as metal_warnings
         from sheet2d.gdt import warnings as gdt_warnings
+        from sheet2d.viewcuts import warnings as cut_warnings
         from sheet2d.weldment import warnings as weld_warnings
         drawing = DrawingDocument.from_dict(self.doc)
         from sheet2d.modelrule import outside_threads
         from srdp_lifecycle.shopfiles import blockers
         shop = [t + '. Save to vault waits for it' for t in blockers(self._shop())] if not self.view_only() else []
         said = (([process_problem(drawing)] if process_problem(drawing) else shop) + metal_warnings(drawing.properties, drawing) +
-                weld_warnings(drawing) + gdt_warnings(drawing) + part_warnings(drawing, faces=False) +
+                weld_warnings(drawing) + gdt_warnings(drawing) + cut_warnings(drawing) + part_warnings(drawing, faces=False) +
                 outside_threads(drawing))
         said += [t for t in [self.rev_problem()] if t]
         return [t[:1].upper() + t[1:].replace(': ', '; ') for t in said]
@@ -2602,7 +2607,9 @@ def _section_info(el):
 def _reanchored(doc):
     """The drawing with every annotation tied to a view put where its view now shows it (ADR-135)."""
     from sheet2d.anchors import reanchor
+    from sheet2d.viewcuts import settle
     drawing = DrawingDocument.from_dict(doc)
+    settle(drawing)
     reanchor(drawing)
     return drawing.to_dict()
 

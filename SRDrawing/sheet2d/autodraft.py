@@ -16,15 +16,8 @@ SAMPLE_MM = 0.25    # paper spacing of the points sampled along the view's lines
 
 def view_transform(el, geom, scale):
     """(model (u, v) -> sheet (x, y)) for a placed view: the lines are centred in the frame at `scale`."""
-    u0, u1, v0, v1 = geom['extent']
-    cx = float(el['x']) + float(el['w']) / 2.0
-    cy = float(el['y']) + float(el['h']) / 2.0
-    uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
-    s = float(scale)
-
-    def to_sheet(u, v):
-        return cx + (u - uc) * s, cy + (v - vc) * s
-    return to_sheet
+    from .viewcuts import maps
+    return maps(geom, float(el['x']) + float(el['w']) / 2.0, float(el['y']) + float(el['h']) / 2.0, float(scale))[0]
 
 
 def line_points(geom, scale, step_mm=SAMPLE_MM):

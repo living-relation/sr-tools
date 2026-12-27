@@ -215,18 +215,20 @@ def _make(doc, step, features, ids, key, workers=None):
     from .layoutcheck import keepouts
     from .model import FRAME_MARGIN, _sheet_wh, alloc_id, projection_of, sheet_scale
     from .section import project_section
+    from .viewcuts import whole
     from .viewsheet import STD_SCALES, view_geometry
     rec = features['holes'][ids[0]]
     choice, letter = _choice(rec['dir']), auxview._letter(doc)
     src = choice and next((e for e in doc.sheets[0]['elements'] if e.get('id') == 'v_' + choice[0]), None)
-    geom = view_geometry(src.get('geom')) if src else None
+    lines = whole(src.get('geom')) if src else None        # the view it cuts shows all of the part (ADR-382)
+    geom = view_geometry(lines)
     if geom is None or letter is None:
         return False
     used = {s.get('id') for s in doc.sheets}
     ident = next(i for i in ['cut'] + ['cut%d' % n for n in range(2, 99)] if i not in used)
     at = max(i for i, s in enumerate(doc.sheets) if i == 0 or str(s.get('id')).startswith(('dims', 'aux', 'cut')))
     sheet = {'id': ident, 'name': 'Section %s-%s' % (letter, letter), 'size': doc.sheets[0].get('size') or 'B', 'elements': []}
-    parent = {'id': 'v_' + ident, 'type': 'view', 'label': choice[0].upper(), 'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0, 'geom': src['geom']}
+    parent = {'id': 'v_' + ident, 'type': 'view', 'label': choice[0].upper(), 'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0, 'geom': lines}
     el = {'id': 'sec_' + letter.lower(), 'type': 'view', 'kind': 'section', 'letter': letter, 'parent': parent['id'], 'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0,
           'geom': 'section:sec_' + letter.lower(), 'along': {'key': list(key)}}
     for e in (parent, el):

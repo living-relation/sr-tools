@@ -21,6 +21,8 @@ Plain Python: no Fusion and no OCP.
 """
 import math
 
+from .viewcuts import fold, paper_extent, unfold
+
 # Sheet fields of each attach point: (anchor key, x field, y field).
 ATTACH = {
     'dim': (('p1', 'x1', 'y1'), ('p2', 'x2', 'y2')),
@@ -67,29 +69,51 @@ def view_place(doc, sheet, el):
     s = scale_value(shown.get('scale') or sheet_scale(doc, sheet))
     if not s:
         return None
-    u0, u1, v0, v1 = geom['extent']
-    return {'view': el.get('id'), 'cx': float(el['x']) + float(el['w']) / 2.0,
-            'cy': float(el['y']) + float(el['h']) / 2.0, 's': float(s),
-            'uc': (u0 + u1) / 2.0, 'vc': (v0 + v1) / 2.0, 'geom': geom}
+    u0, u1, v0, v1 = paper_extent(geom)
+    out = {'view': el.get('id'), 'cx': float(el['x']) + float(el['w']) / 2.0,
+           'cy': float(el['y']) + float(el['h']) / 2.0, 's': float(s),
+           'uc': (u0 + u1) / 2.0, 'vc': (v0 + v1) / 2.0, 'geom': geom}
+    if geom.get('breaks'):
+        out['breaks'] = geom['breaks']
+    return out
 
 
-def to_sheet(place, u, v):
+def to_sheet(place, u, v, near=None):
+    """near: the model point whose side of a break this one goes with (an arc's centre stays with its arc)."""
+    if place.get('breaks'):
+        pu, pv = near or (u, v)
+        fu, fv = fold(place['breaks'], pu, pv)
+        u, v = float(u) + fu - float(pu), float(v) + fv - float(pv)
     return (place['cx'] + (float(u) - place['uc']) * place['s'], place['cy'] + (float(v) - place['vc']) * place['s'])
 
 
 def to_model(place, x, y):
-    return (place['uc'] + (float(x) - place['cx']) / place['s'], place['vc'] + (float(y) - place['cy']) / place['s'])
+    u, v = place['uc'] + (float(x) - place['cx']) / place['s'], place['vc'] + (float(y) - place['cy']) / place['s']
+    return unfold(place['breaks'], u, v) if place.get('breaks') else (u, v)
 
 
 def _snapshot(place):
-    return {'view': place['view'], 'cx': round(place['cx'], 6), 'cy': round(place['cy'], 6),
-            's': round(place['s'], 9), 'uc': round(place['uc'], 6), 'vc': round(place['vc'], 6)}
+    out = {'view': place['view'], 'cx': round(place['cx'], 6), 'cy': round(place['cy'], 6),
+           's': round(place['s'], 9), 'uc': round(place['uc'], 6), 'vc': round(place['vc'], 6)}
+    if place.get('breaks'):
+        out['breaks'] = [list(b) for b in place['breaks']]
+    return out
+
+
+def _bound_at(b):
+    """The placement kept in `bind` or `pbind`, for `to_model`."""
+    out = {k: float(b[k]) for k in ('cx', 'cy', 's', 'uc', 'vc')}
+    if b.get('breaks'):
+        out['breaks'] = b['breaks']
+    return out
 
 
 def _same(bind, place):
     if not bind or bind.get('view') != place['view']:
         return False
     snap = _snapshot(place)
+    if bind.get('breaks') != snap.get('breaks'):
+        return False
     return all(abs(float(bind.get(k, 1e99)) - snap[k]) < 1e-6 for k in ('cx', 'cy', 's', 'uc', 'vc'))
 
 
@@ -521,7 +545,7 @@ def write_round(el, place, a):
     el.pop('round', None)
     if a.get('kind') not in ROUND_KINDS or not a.get('rim', True) or not a.get('r', a.get('rx')):
         return
-    c, x = to_sheet(place, float(a['u']), float(a['v'])), float(el['x'])
+    c, x = to_sheet(place, float(a['u']), float(a['v']), _beside(a)), float(el['x'])
     knee = bent(c, (x, float(el['y'])), 1 if x >= float(el['ax']) else -1, float(a.get('r') or a['rx']) * place['s'])[1]
     tip = to_sheet(place, *point_of(a, to_model(place, *knee)))
     turn = (tip[0] - c[0]) * (knee[1] - c[1]) - (tip[1] - c[1]) * (knee[0] - c[0])
@@ -538,6 +562,14 @@ def points_at_middle(doc):
             place = view_place(doc, *hit) if a and hit and 'ax' in el and el.get('type') in TEXT else None
             if place is not None and _same(el['bind'], place):
                 write_round(el, place, a)
+
+
+def _beside(a):
+    """A point on the arc an anchor holds: its centre may lie past a break the arc does not reach."""
+    if a.get('kind') != 'arc':
+        return None
+    mid, r = (float(a['a0']) + float(a['a1'])) / 2.0, float(a['r'])
+    return float(a['u']) + r * math.cos(mid), float(a['v']) + r * math.sin(mid)
 
 
 def _write(el, place, old):
@@ -567,7 +599,7 @@ def _write(el, place, old):
                 el[fx], el[fy] = round(x, 4), round(y, 4)
             continue
         mu, mv = point_of(a, toward)
-        x, y = to_sheet(place, mu, mv)
+        x, y = to_sheet(place, mu, mv, _beside(a) if fx != 'ax' else None)
         el[fx], el[fy] = round(x, 4), round(y, 4)
         if fx == 'ax' and texts:
             write_round(el, place, a)
@@ -693,11 +725,12 @@ def _write_angle(el, place):
     p1, p2 = anchors.get('p1'), anchors.get('p2')
     if not p1 or not p2:
         return
-    c = line_cross(p1, p2)
+    ends = [{k: to_sheet(place, *a[k]) for k in ('a', 'b')} for a in (p1, p2)]
+    c = line_cross(*ends)           # on the sheet: a break moves one line towards the other
     if c is None:
         return
-    el['cx'], el['cy'] = (round(v, 4) for v in to_sheet(place, *c))
-    el['ends'] = [[round(v, 4) for v in to_sheet(place, *a['a']) + to_sheet(place, *a['b'])] for a in (p1, p2)]
+    el['cx'], el['cy'] = (round(v, 4) for v in c)
+    el['ends'] = [[round(v, 4) for v in end['a'] + end['b']] for end in ends]
 
 
 def reanchor(doc):
@@ -721,9 +754,7 @@ def reanchor(doc):
             dirty = any('u0' in a for a in (el.get('anchors') or {}).values())
             if _same(b, place) and not dirty:
                 continue
-            old = {'cx': float(b['cx']), 'cy': float(b['cy']), 's': float(b['s']),
-                   'uc': float(b['uc']), 'vc': float(b['vc'])}
-            _write(el, place, old)
+            _write(el, place, _bound_at(b))
             el['bind'] = _snapshot(place)
             moved.append(el.get('id'))
     return moved
@@ -750,7 +781,7 @@ def follow_parents(doc):
             continue
         if _same(b, place):
             continue
-        old = {k: float(b[k]) for k in ('cx', 'cy', 's', 'uc', 'vc')}
+        old = _bound_at(b)
 
         def move(x, y):
             return to_sheet(place, *to_model(old, x, y))

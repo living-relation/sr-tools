@@ -333,7 +333,7 @@ def thinnest_mm(doc):
             geom = view_geometry(el.get('geom')) if el.get('type') == 'view' else None
             axes = _VIEW_AXES.get(geom.get('name')) if geom and el.get('kind', 'standard') == 'standard' else None
             if axes:
-                u0, u1, v0, v1 = geom['extent']
+                u0, u1, v0, v1 = (geom.get('whole') or geom)['extent']
                 sizes.update(zip(axes, (u1 - u0, v1 - v0)))
     return min(sizes.values()) if len(sizes) == 3 else None
 
@@ -745,6 +745,8 @@ def document_warnings(doc):
     warnings.extend(weldment_warnings(doc))
     from .gdt import warnings as gdt_warnings
     warnings.extend(gdt_warnings(doc))
+    from .viewcuts import warnings as cut_warnings
+    warnings.extend(cut_warnings(doc))
     from .partdims import warnings as part_dim_warnings
     warnings.extend(part_dim_warnings(doc))
     if doc.properties.get('units_from') == 'unknown' or not doc.properties.get('units'):

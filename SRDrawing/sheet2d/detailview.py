@@ -47,13 +47,11 @@ def detail_window(doc, el):
     ds = scale_value(resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet)) if sheet else None
     if not ps or not ds:
         return None
-    u0, u1, v0, v1 = pgeom['extent']
-    uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
-    fx = float(parent['x']) + float(parent['w']) / 2.0
-    fy = float(parent['y']) + float(parent['h']) / 2.0
+    from .viewcuts import maps
+    to_view = maps(pgeom, float(parent['x']) + float(parent['w']) / 2.0, float(parent['y']) + float(parent['h']) / 2.0, ps)[1]
 
     def to_model(p):
-        return (uc + (float(p[0]) - fx) / ps, vc + (float(p[1]) - fy) / ps)
+        return to_view(*p)
 
     d = el['detail']
     cx, cy, r = boundary_center(d)

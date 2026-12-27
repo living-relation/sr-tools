@@ -13,6 +13,7 @@ import json
 import math
 
 from . import anchors as A
+from . import viewcuts
 
 
 def _frames(doc):
@@ -42,6 +43,7 @@ def update_views(doc, step, workers=None, features=None):
     from .partpick import balloon_tip, put_back, rejoin
     from .viewsheet import mark_view_stale, register_view_geometry, view_geometry
     take_new_words(doc)
+    cut = viewcuts.opened(doc)          # every view whole while it is drawn and its sizes find their places again (ADR-382)
     pct = small_part_pct(doc.properties.get('small_part_pct'))
     frames = _frames(doc)
     old_sizes, old_idx = {}, {}
@@ -133,6 +135,8 @@ def update_views(doc, step, workers=None, features=None):
         weldment.mark(doc, True, cuts_of(step))
     from .ownsize import lost as lost_sizes
     report['lost'] += ['%s (%s)' % (el.get('id'), typed) for _sheet, el, typed in lost_sizes(doc)]      # typed on a size that went (ADR-295)
+    viewcuts.closed(doc, cut)
+    A.reanchor(doc)
     report['step_sha256'] = step_fingerprint(step)
     return report
 
@@ -216,7 +220,7 @@ def _refit(doc, vids):
             continue
         shown = resolved_view(doc, sheet, el)
         s = scale_value(shown.get('scale') or sheet_scale(doc, sheet)) or 1.0
-        u0, u1, v0, v1 = geom['extent']
+        u0, u1, v0, v1 = viewcuts.paper_extent(geom)
         cx = float(el['x']) + float(el['w']) / 2.0
         cy = float(el['y']) + float(el['h']) / 2.0
         el['w'], el['h'] = round((u1 - u0) * s, 4), round((v1 - v0) * s, 4)

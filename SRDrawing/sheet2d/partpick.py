@@ -232,6 +232,7 @@ def leader_tips(doc, el, geom, parts, only=None, outer=False):
     from .annotate import scale_value
     from .autodraft import BAL_MIN_PTS, PointGrid, choose_anchors, line_points, on_line_candidates, view_transform
     from .model import find_element, resolved_view, sheet_scale
+    from .viewcuts import inside
     sheet, _el = find_element(doc, el['id'])
     shown = resolved_view(doc, sheet, el)
     s = float(scale_value(shown.get('scale') or sheet_scale(doc, sheet)) or 1.0)
@@ -245,10 +246,12 @@ def leader_tips(doc, el, geom, parts, only=None, outer=False):
         name = (part.get('name') or '').strip()
         if not name or name in tips or (only is not None and name not in only):
             continue
+        if geom.get('cut') and not inside(geom['cut'], part['u'], part['v']):        # not on a cropped or broken view
+            continue
         x, y = to_sheet(part['u'], part['v'])
         tips[name] = {'x': x, 'y': y, 'solid': part['index']}
         if grid is not None:
-            on_line = on_line_candidates([to_sheet(u, v) for u, v in part.get('edge') or []], grid)
+            on_line = on_line_candidates([to_sheet(u, v) for u, v in part.get('edge') or [] if not geom.get('cut') or inside(geom['cut'], u, v)], grid)
             if len(on_line) >= BAL_MIN_PTS:
                 cands[name] = on_line
     if outer:
@@ -268,12 +271,9 @@ def _frame(doc, el, geom):
     sheet, _el = find_element(doc, el['id'])
     shown = resolved_view(doc, sheet, el)
     s = float(scale_value(shown.get('scale') or sheet_scale(doc, sheet)) or 1.0)   # as the view is drawn
-    u0, u1, v0, v1 = geom['extent']
-    uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
-    fx = float(shown['x']) + float(shown['w']) / 2.0
-    fy = float(shown['y']) + float(shown['h']) / 2.0
-    return ((lambda x, y: (uc + (float(x) - fx) / s, vc + (float(y) - fy) / s)),
-            (lambda u, v: (fx + (float(u) - uc) * s, fy + (float(v) - vc) * s)))
+    from .viewcuts import maps
+    to_sheet, to_view = maps(geom, float(shown['x']) + float(shown['w']) / 2.0, float(shown['y']) + float(shown['h']) / 2.0, s)
+    return to_view, to_sheet
 
 
 def _geom(el):
