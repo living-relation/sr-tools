@@ -707,8 +707,13 @@ def fit_sheet(doc, sheet_id=None):
                                           projection=projection_of(doc), keep=parts_list_rect(doc, sheet))
     except ValueError:
         return problems
+    typed = views['trimetric'][0].get('scale') if 'trimetric' in views and views['trimetric'][0].get('own_scale') else None
     if value < (scale_value(sheet_scale(doc, sheet)) or 1.0) - 1e-12:
         family.set_sheet_scale(doc, sheet, label)
+    if typed:                                   # the scale the engineer gave the pictorial view stays while it has a place (ADR-357)
+        views['trimetric'][0]['scale'] = None if abs(scale_value(typed) - value) < 1e-12 else typed
+        if not relayout(doc, sheet.get('id')):
+            return []
     if tri and 'trimetric' in views:            # the pictorial view takes the largest scale that still has a place
         views['trimetric'][0]['scale'] = None if abs(tri[0] - value) < 1e-12 else tri[1]
     return relayout(doc, sheet.get('id'))
