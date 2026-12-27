@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-135 · holes that became one size share one callout after Rebuild
+- No picture kept: seen in work Fusion on a plate whose two holes both became 8 mm: two callouts, each "2X ⌀8 THRU", read as four holes. Now one stays, the one that had the size; one with words or a tolerance the engineer typed is never taken off (`tests/test_holes_that_became_one_size.py`).
+
 ## 2026-12-27 · ADR-352 · a new drawing's revision table says A, Initial before its first save
 - No picture kept: one row's words changed, from "(NO REV LOG)" to "A Initial" with BY and DATE blank; looked at on the sample sheet. No line, view or size changed (`tests/test_no_letter_before_approval.py`).
 
