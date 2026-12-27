@@ -1,6 +1,6 @@
 """Which components get a vault part number, and of which kind (ADR-058, ADR-064).
 
-A component record is a dict: id, name, part_number, description, material, material_soft, is_root, has_children,
+A component record is a dict: id, name, part_number, description, material, material_soft, material_count, material_confirmed, is_root, has_children,
 kind_override ('' | PRT | SUB | ASY | CBL | WIR).
 Made or bought is never a choice by hand: the part number alone decides (ADR-232).
 """
@@ -318,6 +318,19 @@ def counted_as_bought(records):
     return out
 
 
+def material_of(rec):
+    """The material of a part that counts: what the title block and the parts list print and what the vault is told. '' for
+    Fusion's default that nobody chose (ADR-201) and, on a made part, for one no engineer confirmed or for several in one part
+    (ADR-368). A read that does not say whether it was confirmed counts as confirmed."""
+    if rec.get('material_soft'):
+        return ''
+    if rec.get('material_confirmed') is False or (rec.get('material_count') or 0) > 1:
+        c = classify(rec)
+        if c['source'] == 'made' and c['kind'] == 'PRT':
+            return ''
+    return (rec.get('material') or '').strip()
+
+
 def bom_cells(rec):
     """{'pn', 'desc', 'mfr', 'mat'} for one component's BOM row (N4, J7).
 
@@ -332,7 +345,7 @@ def bom_cells(rec):
     """
     name = (rec.get('name') or '').strip()
     desc = (rec.get('description') or '').strip() or name
-    mat = '' if rec.get('material_soft') else (rec.get('material') or '').strip()
+    mat = material_of(rec)
     fastener_pn = (rec.get('fastener_pn') or '').strip()
     if fastener_pn:
         return {'pn': fastener_pn, 'desc': desc, 'mfr': '', 'mat': (rec.get('finish') or '').strip() or mat}

@@ -1,5 +1,5 @@
 """The window that opens by itself inside an SR Drawing click when a part's Fusion name breaks ADR-090 (ADR-169) or a made
-part has no material (ADR-201); it has no toolbar button. The engineer approves the new names and picks the materials.
+part's material is not confirmed (ADR-201, ADR-368); it has no toolbar button. The engineer approves the new names and confirms the materials.
 The vault number is shown and cannot be changed; only the description can. A material changed on sparkCAD's Data Card is
 shown and set on approval (ADR-224); it is not picked here."""
 import html
@@ -30,7 +30,7 @@ def ask(ui, rows, materials, done):
         old.deleteMe()
     names = any(row.get('rename', True) for row in rows)
     title = 'New part from a copy' if _copied(rows) else 'Rename to match the vault' if names else \
-        'Choose the material' if any(row.get('needs_material') for row in rows) else 'Material from sparkCAD'
+        'Confirm the material' if any(row.get('needs_material') for row in rows) else 'Material from sparkCAD'
     cd = ui.commandDefinitions.addButtonDefinition(CMD_ID, title, '')
     lists = materials() if any(row.get('needs_material') for row in rows) else {'short': [], 'all': []}
     _on(cd.commandCreated, adsk.core.CommandCreatedEventHandler, lambda args: _build(args.command, rows, lists, done))
@@ -95,10 +95,11 @@ def _build(cmd, rows, lists, done):
     _on(cmd.destroy, adsk.core.CommandEventHandler, lambda args: done(_answer))
 
 
-def _drop_down(inputs, key, label, lists):
+def _drop_down(inputs, key, label, lists, has=''):
+    """has: the material the part's file has now. It is shown as picked, so one look and Save confirms it (ADR-368)."""
     box = inputs.addDropDownCommandInput(key, label, adsk.core.DropDownStyles.TextListDropDownStyle)
     box.maxVisibleItems = 16
-    _fill(box, [PICK] + lists['short'] + ([MORE] if lists['all'] else []), PICK)
+    _fill(box, [PICK] + list(dict.fromkeys(([has] if has else []) + lists['short'])) + ([MORE] if lists['all'] else []), has or PICK)
     return box
 
 
@@ -124,7 +125,7 @@ def _one(inputs, row, lists):
                       'the BOM and the vault.'
         inputs.addTextBoxCommandInput('new', 'New file name', '', 2, True)
     if row.get('needs_material'):
-        _drop_down(inputs, 'm0', 'Material', lists)
+        _drop_down(inputs, 'm0', 'Material', lists, row.get('material_has') or '')
     if row.get('vault_material'):
         inputs.addTextBoxCommandInput('v0', 'Material', _told(row), 2, True)
 
@@ -154,7 +155,7 @@ def _many(inputs, rows, lists):
                               inputs.addTextBoxCommandInput('t%d' % i, '', _plain(row['description']), 1, True),
                               i + 1, 2)
         if row.get('needs_material'):
-            table.addCommandInput(_drop_down(inputs, 'm%d' % i, '', lists), i + 1, 3)
+            table.addCommandInput(_drop_down(inputs, 'm%d' % i, '', lists, row.get('material_has') or ''), i + 1, 3)
         elif row.get('vault_material'):
             table.addCommandInput(inputs.addTextBoxCommandInput('v%d' % i, '', _told(row), 2, True), i + 1, 3)
 
@@ -217,12 +218,28 @@ def _others(rows):
         'Meant to be that part? Click Not now, delete it here and insert that file. ' if had else '')
 
 
+def _look(rows):
+    """What the engineer is asked to check when a material is offered from the file (ADR-368)."""
+    return 'Each material shown is what the file has now, and nobody confirmed it yet: check it, or pick the right one. ' \
+        if any(row.get('material_has') for row in rows) else ''
+
+
+def _asks(inputs, rows):
+    """A question, never a stop (ADR-368): parts whose description names another material than the one picked for them."""
+    from srdp_lifecycle.materials import differs
+    odd = [(row, _picked(inputs, 'm%d' % i), differs(_typed(inputs, i, row), _picked(inputs, 'm%d' % i)))
+           for i, row in enumerate(rows) if row.get('needs_material')]
+    odd = ['%s says %s and gets %s. ' % (row['number'] or row['old'], named, picked) for row, picked, named in odd if named]
+    return ''.join(odd[:2]) + ('%d more descriptions name another material. ' % (len(odd) - 2) if len(odd) > 2 else '') + (
+        'Check which is right. ' if odd else '')
+
+
 def _refresh(inputs, rows):
     if inputs.itemById('new'):
         inputs.itemById('new').formattedText = '<b>%s</b>' % _plain(
             naming.new_name(rows[0]['number'], naming.tidy(inputs.itemById('d0').value)))
     inputs.itemById('state').formattedText = _plain(
-        _problem(inputs, rows) or _others(rows) + _how_long(rows) + 'Save the design in Fusion afterwards so it keeps this. ' + (
+        _problem(inputs, rows) or _others(rows) + _how_long(rows) + _look(rows) + _asks(inputs, rows) + 'Save the design in Fusion afterwards so it keeps this. ' + (
             'Not now makes no drawing: %s stays as it is.' % _copied(rows) if _copied(rows) else
             'Not now still makes a draft, but it cannot go to the vault.' if any(row.get('stops', True) for row in rows) else
             'Not now keeps the model as it is; Save to vault then replaces what was typed in sparkCAD.'))

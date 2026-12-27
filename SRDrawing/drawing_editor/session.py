@@ -2179,7 +2179,8 @@ class Session(object):
         printed = bool(process and kind(process['text'] or process['suggested']) == 'printed')
         from .sheetchecks import fastener_rows, listed_parts, overlap_stops, vault_stops
         doc = DrawingDocument.from_dict(self.doc)
-        model = flow.vault_blockers(self.work)
+        own = vaultwindow.own_material_line(self) if getattr(self, '_confirm', None) else ''      # confirmed in the window itself (ADR-368)
+        model = [line for line in flow.vault_blockers(self.work) if line != own]
         return {'confirm': getattr(self, '_confirm', None),
                 'blocked': model + [t for t in [getattr(self, '_twin', '')] if t] + vault_stops(doc, fastener_rows(self.work.get('records'))[0]) + self.explode.stops(self.doc) + overlap_stops(over),      # shown when the window opens, not after pressing
                 'fix_in_fusion': bool(model),       # the rest is put right on the drawing

@@ -392,7 +392,7 @@ def built_blockers(records):
 
 def vault_blockers(work):
     """What in the Fusion model stops Save to vault, one line each; [] when it can go: how the file is built
-    (built_blockers, ADR-213), a blank Description (ADR-296), file names (ADR-090), made parts with no material (ADR-201), a part number Fusion would
+    (built_blockers, ADR-213), a blank Description (ADR-296), file names (ADR-090), made parts whose material nobody confirmed (ADR-201, ADR-368), an SR Fastener with another material than its number says (ADR-368), a part number Fusion would
     not take (ADR-216), a fastener SR Fastener has that came from elsewhere (ADR-347), one of our numbers on two parts (ADR-310) and a model without its F3D (ADR-260). What was typed on sparkCAD's Data Card never stops it: the
     file's own values win."""
     records = part_numbers.with_name_fields(work.get('records') or [])
@@ -404,8 +404,7 @@ def vault_blockers(work):
     listed = {r.get('id') for r in bare}        # named once, in the one line about numbers
     return outside + built_blockers(records) + no_number_blockers(bare) + no_description_blockers(records) + \
         ['%s: %s' % (p['component'], p['problem']) for p in preflight.name_blockers(records) if p['id'] not in listed] + \
-        ['%s: no material%s' % (r.get('name') or '', '; set it in its own design' if r.get('is_linked') else '')
-         for r in materials.missing(records)] + \
+        [materials.line(r) for r in materials.missing(records)] + sr_fasteners.remade(records) + \
         ['%s: %s' % note for note in part_numbers.shared_notes(records)] + list(work.get('not_kept') or []) + \
         ['%s: %s' % (number, text) for number, text, level in preflight.clashes(records) if level == preflight.BLOCK] + \
         f3d_blockers(work) + no_file_blockers(records)
@@ -438,8 +437,8 @@ def fix_note(work):
         return ''
     names, bare = any(r['rename'] for r in rows), any(r['needs_material'] for r in rows)
     return 'Click SR Drawing in Fusion again and %s in the window that opens' % (
-        'approve the file names and pick the materials' if names and bare else
-        'approve the new file names' if any(r.get('misnamed') for r in rows) else 'approve the descriptions' if names else 'pick the material' if bare else 'approve sparkCAD\'s material')
+        'approve the file names and confirm the materials' if names and bare else
+        'approve the new file names' if any(r.get('misnamed') for r in rows) else 'approve the descriptions' if names else 'confirm the material' if bare else 'approve sparkCAD\'s material')
 
 
 def handover_record(work, finished=True):

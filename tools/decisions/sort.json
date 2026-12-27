@@ -272,7 +272,8 @@
   "350": {"tests": ["test_rev_letter_rule.py"]},
   "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"},
   "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
-  "358": {"tests": ["test_sheet_checks.py"]}
+  "358": {"tests": ["test_sheet_checks.py"]},
+  "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"}
  },
  "replaced": {
   "1": [24],
