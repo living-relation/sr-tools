@@ -12,6 +12,7 @@
   "27": {"tests": ["test_view_labels_tolerances.py"], "rule": "The title block tolerance counts unless the engineer types one on the dimension or hole"},
   "28": {"tests": ["test_drawing_job.py", "test_standing_rules.py"], "rule": "The STEP and the data file are exported in one step; the engine draws from the STEP and never reads the F3D"},
   "29": {"tests": ["test_details_tables_tiers.py", "test_bom_list.py"], "rule": "The drawing carries its own BOM, and every row links to its part in the views"},
+  "34": {"tests": ["test_sub_assembly_rows.py", "test_explode_by_rows.py", "test_tapped_and_hidden.py"], "rule": "A finished sub-assembly is one item and one balloon in its parent; a tapped hole is called out with its thread, THRU or its real depths", "changed_by": [86, 348]},
   "35": {"tests": ["test_view_labels_tolerances.py", "test_fusion_views.py", "test_dimension_style.py"], "rule": "The sheet scale is the largest standard scale that fits; sections keep their `SECTION A-A` label"},
   "37": {"tests": ["test_drawing_editor.py", "test_view_family.py"], "rule": "The editor is its own window opened from Fusion; a new sheet scale keeps the views in place; deleting a parent view frees its children"},
   "38": {"tests": ["test_view_labels_tolerances.py", "test_process_blocks.py", "test_added_zeros.py"], "rule": "The decimals a size prints with pick its row of the tolerance block; any one size can carry its own"},
@@ -266,6 +267,7 @@
   "344": {"tests": ["test_typed_number_of_another_file.py"]},
   "345": {"tests": ["test_outline_and_layout.py"]},
   "349": {"tests": ["test_rules_check.py", "test_standing_rules.py"]},
+  "348": {"tests": ["test_explode_by_rows.py", "test_exploded_views.py", "test_sub_assembly_rows.py", "test_rebuild.py"]},
   "350": {"tests": ["test_rev_letter_rule.py"]},
   "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"}
  },
@@ -320,7 +322,6 @@
   "23": "license and skills",
   "24": {"why": "what the editor is, no test", "changed_by": [72]},
   "32": "the data card is the vault's, no test",
-  "34": {"why": "a sub-assembly is one item, no test", "changed_by": [86]},
   "36": "no test",
   "42": "which models and which Fusion to test with",
   "43": "how the docs are kept",

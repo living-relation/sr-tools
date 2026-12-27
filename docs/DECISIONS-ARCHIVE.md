@@ -5670,3 +5670,36 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule.
 - Tests: `tests/test_rev_letter_rule.py`.
 - Reopen if: sparkCAD answers this at a Rebuild; then its words are enough.
+
+## ADR-034: Sub-assemblies, hole positions, tapped holes (2026-11-23)
+- Status: Accepted
+- Context: Questions H15, H16, H17. handbuilt-cad skill cad-drawing and DRAWING-RULES 21a and 40; Daniel's 2026-11-22 drawing instruction.
+- Decision: A finished sub-assembly is one installation item (one balloon) in its parent package; its own parts are ballooned on the step that builds it, or in its own package. Hole positions and other fabrication-critical sizes go in dimensioned assembly sections and details, never on separate part sheets. Tapped holes are called out with thread and tap drill; through holes (plain or tapped) are THRU with no depth; blind holes show the real thread depth and the drill depth when it is deeper.
+- Rejected: ballooning every child on sheet 1; separate part sheets for hole positions; thread-only callouts.
+- Supersedes: none
+- Reopen if: a hole table is wanted as well as the sections and details.
+
+## ADR-348: An exploded view moves the rows of the parts list, and nothing inside one (2026-12-26, Daniel; HB: rule 25a; carries out ADR-034, changes ADR-123, ADR-129, ADR-317)
+- Context: Daniel: "Drawings with exploded views for the main assembly or the Master as we can call it, should only show exploded views of the sub assemblies and parts as they appear on the bom. Do not explode
+  components that are not listed individually on the BOM." And: "We need to find a way to make that enforced." ADR-034 had the rule since 2026-11-23 without a test. Two things broke it. A bought part of
+  several solids (a wire duct and its cover, a filter) had each solid moved by itself. And a sub-assembly was planned as loose parts, then given the steps of its largest part, which on a big machine were often none:
+  two sub-assemblies stayed on the frame, inside each other.
+- Decision:
+  - One place says what moves in one piece: `sheet2d/bompieces.py`, from the drawing's parts list and the model's assembly tree. A row is one piece at each place it stands: a sub-assembly with its own screws, a bought
+    part with all its solids, a part. The outermost component the list names counts. Equal screws the list counts one by one stay loose.
+  - The planner gets each piece as one part, so it cannot take it apart and looks for a way out for the whole. sparkCAD's own planner files stay as they are; `drawing.ts` joins the pieces and gives every solid the steps of its piece.
+  - Then the rows get clear of each other on the paper (`apart.ts`): a piece that stands in front of or behind a larger one, inside the outline of an open frame too, goes further along its last step or takes one more step along
+    an axis, whichever makes the picture grow least and hits nothing. Only in a model where some row has several solids; a piece with no clear place keeps the planner's steps.
+  - As in handbuilt-cad's DRAWING-RULES 25a: screws of one row may go different ways, each screw whole, and each copy of a row gets one dotted line, not one for each part in it.
+  - There is no view that takes a row apart any more. "Exploded, every item" stands beside "Exploded" only when the file has groups the list does not name.
+  - The 3D explode window shows, picks, moves and hides rows. A click or a drag on any part of a sub-assembly takes all of it, Alt-click too, and its list names the rows. To take a sub-assembly apart the engineer opens its own drawing.
+    What the window sends back is put in one piece again before it is kept, in a saved explode state too.
+  - The check: a view on the sheet, automatic or the engineer's own, in which two solids of one row went different ways, or that shows only the inside of one row, is a line in Checks and stops Save to vault.
+  - A drawing saved before this opens as it was (ADR-330). Checks names the view; Rebuild, or "Use the new list", moves its rows in one piece, in one step to undo. Steps the engineer made stay: the row goes where the part they moved
+    went (the largest, when they moved several).
+  - A sub-assembly's own drawing works the same way with its own list.
+  - One Undo takes back a Rebuild with its exploded views, and Redo brings it back. The page works the smart lines of a view with the engineer's steps out a moment later; they join the Rebuild's step (`explode_relines`). In work
+    Fusion (2026-12-26, ASY-0080) they were a step of their own that came back after every Undo. Nothing is planned again by itself on what an Undo brought back.
+- Rejected: a warning only; steps of the largest part with a larger distance (the planner would still look for a way for each part); a switch to pick single parts (the engineer has the sub-assembly's own drawing for that).
+- Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`, `tests/test_rebuild.py` (Undo).
+- Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.

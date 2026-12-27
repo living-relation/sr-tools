@@ -8,7 +8,7 @@ alone.
 
 Up to MOST items is one view of every part. A bigger machine is taken apart in steps, as few as keep the balloons readable:
 the whole with its subassemblies in one piece, then each subassembly on its own (two small ones share a sheet), a crowded
-one in neighbouring stretches. A sub-assembly that is one row of the parts list stays in one piece, with one balloon (ADR-317). Items none of them could show get another view of just those, a speck by itself.
+one in neighbouring stretches. What is one row of the parts list stays in one piece, with one balloon (ADR-317, ADR-348). Items none of them could show get another view of just those, a speck by itself.
 """
 import math
 
@@ -52,7 +52,7 @@ def _views(ses):
     doc = DrawingDocument.from_dict(ses.doc)
     found = {v['id']: v for v in (ses.explode.plan or {}).get('variants') or []}
     count = sum(1 for row in doc.bom if row.get('shown', True))
-    apart = count <= MOST and not any(row.get('sub') for row in doc.bom)
+    apart = count <= MOST
     whole = (found.get('parts') if apart else None) or found.get('all') or found.get('parts')
     if whole is None or len(whole.get('paths') or []) < 2:
         return []
@@ -73,10 +73,10 @@ def _views(ses):
         else:
             groups[0][1].update(items)
         had |= items
-    boxes, out = solid_boxes(ses.explode.copy['glb']), []
+    boxes, out, whole_of = solid_boxes(ses.explode.copy['glb']), [], _pieces(ses)
     for v, items in groups:
         inner = _solids(v)
-        stretches = _stretches(v, inner, items, [keys[n] for n in names], boxes)
+        stretches = _stretches(v, inner, items, [keys[n] for n in names], boxes, whole_of)
         name = LABEL if v is whole else _clean_label(v.get('label'))
         for n, (mine, solid) in enumerate(stretches):
             out.append({'variant': v['id'], 'items': sorted(mine), 'hide': sorted(set(inner) - set(solid)), 'half': None,
@@ -113,18 +113,28 @@ def _solids(variant):
     return sorted({solid_index(p) for p in ids})
 
 
-def _stretches(variant, solids, items, key_of, boxes):
+def _pieces(ses):
+    """{solid: every solid of its row's piece}, for the parts that move with others (sheet2d.bompieces)."""
+    from sheet2d.bompieces import solids_of
+    return {i: solids_of(p) for p in ses.explode.pieces() for i in solids_of(p)}
+
+
+def _stretches(variant, solids, items, key_of, boxes, whole_of=None):
     """[(items, solids)]: a view with more than MOST items cut into stretches along its longest side, each with about as
-    many items; an item's balloon goes where its first part is."""
+    many items; an item's balloon goes where its first part is, and a piece stays in one stretch."""
     if len(items) <= MOST:
         return [(items, solids)]
     from sheet2d.exploded import moves_of
     moves = moves_of(variant['paths'])
     at = {i: [(lo + hi) / 2.0 + m for lo, hi, m in zip(*boxes[i], moves.get(i, (0, 0, 0)))] for i in solids}
     side = max(range(3), key=lambda k: max(p[k] for p in at.values()) - min(p[k] for p in at.values()))
+    for piece in {tuple(p) for p in (whole_of or {}).values()}:
+        mine = [i for i in piece if i in at]
+        for i in mine[1:]:
+            at[i] = at[mine[0]]
     each = math.ceil(len(items) / float(math.ceil(len(items) / float(MOST))))
     out, had = [(set(), [])], set()
-    for i in sorted(solids, key=lambda i: -at[i][side]):
+    for i in sorted(solids, key=lambda i: (-at[i][side], (whole_of or {}).get(i, [i])[0], i)):
         key = key_of[i]
         if key in items and key not in had:
             if len(out[-1][0]) >= each:
@@ -194,7 +204,7 @@ def landed(ses, doc, vid, parts):
         key = bom_key_of(drawing, name)
         if key and key not in has:
             left.setdefault(key, i)             # one piece of each, so the view stays close
-    views = _rest(ses.explode.plan, left, solid_boxes(ses.explode.copy['glb']), last + 1)
+    views = _rest(ses.explode.plan, left, solid_boxes(ses.explode.copy['glb']), last + 1, _pieces(ses))
     return _put(ses, doc, views)[0] if views else off_the_assembled_view(doc, ses.step)
 
 
@@ -254,7 +264,7 @@ def _to_the_flat_views(doc, step):
     return doc
 
 
-def _rest(plan, left, boxes, turn=1):
+def _rest(plan, left, boxes, turn=1, whole_of=None):
     """The views of the items `left` {BOM row: solid} that none of the others could show: each group's together, taken from
     its subassembly's own exploded view, a speck by itself. `rest` counts the rounds."""
     out = []
@@ -271,7 +281,7 @@ def _rest(plan, left, boxes, turn=1):
         for keys in [sorted(set(mine) - set(specks))[:MOST]] + [[k] for k in specks]:
             if keys:
                 out.append({'variant': v['id'], 'items': keys, 'half': None, 'rest': turn, 'label': name + ', other parts',
-                            'hide': sorted(set(range(len(boxes))) - {mine[k] for k in keys})})
+                            'hide': sorted(set(range(len(boxes))) - {i for k in keys for i in (whole_of or {}).get(mine[k], [mine[k]])})})
     return _halves(out)
 
 

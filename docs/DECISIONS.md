@@ -28,6 +28,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-028: The STEP and the data file are exported in one step; the engine draws from the STEP and never reads the F3D. Changed in
   part by ADR-029.
 - ADR-029: The drawing carries its own BOM, and every row links to its part in the views. Changed in part by ADR-156.
+- ADR-034: A finished sub-assembly is one item and one balloon in its parent; a tapped hole is called out with its thread, THRU or
+  its real depths. Changed in part by ADR-086, ADR-295, ADR-348.
 - ADR-035: The sheet scale is the largest standard scale that fits; sections keep their `SECTION A-A` label.
 - ADR-037: The editor is its own window opened from Fusion; a new sheet scale keeps the views in place; deleting a parent view
   frees its children. Changed in part by ADR-209.
@@ -95,7 +97,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   line with no crossing leaders. Changed in part by ADR-160, ADR-167, ADR-218, ADR-221, ADR-280, ADR-288, ADR-306.
 - ADR-122: Line tidy before drawing: one line per edge, ends that meet, loops that close.
 - ADR-123: Exploded views on the sheet from sparkCAD's planner, with smart and hand-drawn explode lines. Changed in part by
-  ADR-222, ADR-236.
+  ADR-222, ADR-236, ADR-348.
 - ADR-124: Views reuse finished work and run faster with the same math.
 - ADR-125: Doubtful line bits are checked again on the true faces; contact lines and fillet curves are kept. Changed in part by
   ADR-165.
@@ -103,7 +105,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-127: The engine writes no DXF; the shop DXF is Fusion's own export. Changed in part by ADR-151, ADR-311.
 - ADR-128: Only sparkCAD Engineers use the drawing editor; sign in once, kept in memory for 12 hours. Changed in part by ADR-130,
   ADR-132, ADR-212.
-- ADR-129: The 3D explode window edits an exploded view's steps in the drawing editor. Changed in part by ADR-136.
+- ADR-129: The 3D explode window edits an exploded view's steps in the drawing editor. Changed in part by ADR-136, ADR-348.
 - ADR-131: Hide/show and named explode states live in the editor first; every part in every view links to its BOM row. Changed in
   part by ADR-188, ADR-340, ADR-343.
 - ADR-132: Read-only users get nothing in the drawing editor; they view and download drawings in sparkCAD.
@@ -318,7 +320,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-315: A part drawing says nothing about what goes into a hole.
 - ADR-316: A part with a solid of its own that also holds parts stops Save to vault.
 - ADR-317: One place decides what a BOM row is, and SR BOM reads by it; a sub-assembly that is its own file is one row and one
-  balloon.
+  balloon. Changed in part by ADR-348.
 - ADR-318: A changed material, BOM part number or quantity takes a new rev letter, and sparkCAD says which.
 - ADR-319: The model and its drawing never have different rev letters (a decimal is for layout and spelling only), and nothing
   that comes from the model can be changed on the drawing; a save that breaks this stops, never only warns.
@@ -350,6 +352,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
 - ADR-345: A balloon makes room for another one.
+- ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
 - ADR-349: A rule is done only when a check holds it.
 - ADR-350: SR Drawing says early that a released part made another way is another part.
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
@@ -397,9 +400,9 @@ The decisions below this list are in full because no test holds them yet, or bec
 
 ### In full below, but changed in part by a later one
 
-ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-020 by ADR-065; ADR-024 by ADR-037, ADR-072; ADR-032 by ADR-043, ADR-056; ADR-034 by
-ADR-086, ADR-295; ADR-042 by ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311; ADR-065 by
-ADR-070; ADR-085 by ADR-108; ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213.
+ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-020 by ADR-065; ADR-024 by ADR-037, ADR-072; ADR-032 by ADR-043, ADR-056; ADR-042 by
+ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311; ADR-065 by ADR-070; ADR-085 by ADR-108;
+ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213.
 
 <!-- end of the short list -->
 
@@ -474,14 +477,6 @@ ADR-070; ADR-085 by ADR-108; ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by 
 - Rejected: the app writing the data card (ADR-014, ADR-022).
 - Supersedes: the data-card parts of ADR-014 and ADR-022; the "PDF and DXF" export of ADR-018 becomes "PDF; DXF open".
 - Reopen if: the PDM needs the app to write a card.
-
-## ADR-034: Sub-assemblies, hole positions, tapped holes (2026-11-23)
-- Status: Accepted
-- Context: Questions H15, H16, H17. handbuilt-cad skill cad-drawing and DRAWING-RULES 21a and 40; Daniel's 2026-11-22 drawing instruction.
-- Decision: A finished sub-assembly is one installation item (one balloon) in its parent package; its own parts are ballooned on the step that builds it, or in its own package. Hole positions and other fabrication-critical sizes go in dimensioned assembly sections and details, never on separate part sheets. Tapped holes are called out with thread and tap drill; through holes (plain or tapped) are THRU with no depth; blind holes show the real thread depth and the drill depth when it is deeper.
-- Rejected: ballooning every child on sheet 1; separate part sheets for hole positions; thread-only callouts.
-- Supersedes: none
-- Reopen if: a hole table is wanted as well as the sections and details.
 
 ## ADR-036: Thumbnails may live outside the drawing (2026-11-23, Daniel's answer of 2026-11-22)
 - Status: Accepted. Thumbnail source is open (H25).

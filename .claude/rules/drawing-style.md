@@ -96,5 +96,5 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Test every drawing change on a part, the FH-200 fuel hanger and the AOI enclosure, look at every picture at print scale, and log it in `docs/RENDER-LOG.md` (ADR-080).
 - A detail view only when it carries a size, a callout or a fit; a sheet only when it carries content.
 - More than 2 minutes from the STEP to the views of any model is a fail; AOI: Exact cached 60 s or less (ADR-051).
-- A finished sub-assembly is one item and one balloon in its parent, exploded views too (ADR-034, ADR-348).
+- Every BOM row, a sub-assembly too, is one item, one balloon and one piece in an exploded view; a view that takes a row apart stops Save to vault (ADR-034, ADR-348).
 - Every made part gets its own drawing; bought parts get none (ADR-086). "Parts list" means BOM.
