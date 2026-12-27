@@ -958,16 +958,22 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
   "I require everyone to have these same settings so that it works properly".
 - Decision:
   - Timeless joins the preferences SR Tools puts back on every connection and reads back (ADR-211). One that does not hold stops Save to vault and is named there (ADR-213). Nobody has to set it by hand.
-  - So do the two other values of ADR-211's "Not yet enforced" list: "In Hybrid designs create new components as" = External, "New in-place component relationship behavior" = Create automatically. That list is now empty.
+  - So do the two other values of ADR-211's "Not yet enforced" list: "In Hybrid designs create new components as" = External, "New in-place component relationship behavior" = Create As-Built Joint Automatically. That list is now empty.
   - Autodesk's API has none of the three. They go through Fusion's own text commands `Options.Get` and `Options.Set` with Fusion's ids and values, read from Daniel's preferences file and Fusion's program files on the work PC
     (2707.1.38, 2026-12-27): `EIPContextType2` = `Virtual` (Timeless; `Legacy` is Timeline-based), `DefaultNewComponentType` = `1`, `NewComponentRelationshipBehavior` = `CreateAutomatically`.
   - The save rule stays ADR-219. Nothing is built for two people working in one assembly: only one person can have it checked out.
+- Tried in work Fusion 2707.1.38 with a made-up assembly of two parts, 2026-12-27:
+  - Timeline-based became Timeless, was read back, was still there after a restart and shows in the Preferences window; the other two were right already. The first check took 1.2 ms, one that finds all six right about 0.2 ms.
+  - A part edited in place, with a sketch tied to the part beside it: the assembly's timeline did not grow and Fusion did not mark the assembly as changed.
+  - Save with the assembly in front still writes a new version of both the part and the assembly, as with Timeline-based (ADR-219). Timeless does not change that. What keeps the assembly's file as it was is ADR-219: the
+    save is stopped unless the assembly is checked out too, and the message offers to save the part on its own.
+- Not tried with Timeless: that stop and that offer (tried with Timeline-based, ADR-219), a real, large assembly, and two people at once.
 - Limits: the text commands are not documented by Autodesk and can change with an update; then the value cannot be read and Save to vault says so. Autodesk's help: the preference counts for references made after it is set, and
   the Timeless choice is still being rolled out, so a hub without it would be stopped at Save to vault.
 - Rejected: a step by hand in the setup (Daniel wants it the same for everyone); writing Fusion's preferences file (Fusion keeps a checksum of it in a second file and syncs it to the account).
 - Tests: `tests/test_fusion_settings.py`.
 - HB: not a drawing rule.
-- Reopen if: Autodesk gives the preferences an API, or a Timeless edit is seen changing an assembly.
+- Reopen if: Autodesk gives the preferences an API, or a Timeless edit is seen marking an assembly as changed or adding to its timeline.
 
 ## ADR-375: One test version, everything built before Daniel's one test, the workflow first (2026-12-26, Daniel in words)
 - Status: accepted

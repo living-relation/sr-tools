@@ -45,7 +45,7 @@ BY_COMMAND = (
     ('reference_type', 'EIPContextType2', 'Virtual', _ASSEMBLY + 'Assembly reference type', 'Timeless'),
     ('new_components', 'DefaultNewComponentType', '1', _ASSEMBLY + 'In Hybrid designs create new components as', 'External'),
     ('new_relationship', 'NewComponentRelationshipBehavior', 'CreateAutomatically',
-     _ASSEMBLY + 'New in-place component relationship behavior', 'Create automatically'),
+     _ASSEMBLY + 'New in-place component relationship behavior', 'Create As-Built Joint Automatically'),
 )
 _HAS_VALUE = re.compile(r'has value\s+(.*?)\s*$', re.M)
 
