@@ -17,13 +17,14 @@ def test_manifest_valid():
     assert m.get('runOnStartup') is True
 
 
-def test_one_button_and_our_engine_only():
-    """ADR-072: SR Drawing is the add-in's only toolbar button; no Fusion-drawing path, no step buttons."""
+def test_one_button_and_no_step_buttons():
+    """ADR-072: SR Drawing is the add-in's only toolbar button; no step buttons. Fusion's drawing engine is
+    banned in every file of the package by `test_standing_rules.py`."""
     src = open(os.path.join(ADDIN, 'SRDrawing.py'), encoding='utf-8').read()
     assert src.count('def run(') == 1
     assert "CMD_ID = 'srDrawingCmd'" in src and "CMD_NAME = 'SR Drawing'" in src
     assert src.count('addButtonDefinition(') == 1
-    for gone in ('adsk.drawing', 'DrawingProductType', 'createPDFExportOptions', 'setup_drawing', 'start_export'):
+    for gone in ('setup_drawing', 'start_export'):
         assert gone not in src, gone
     every = ''
     for dirpath, _, files in os.walk(ADDIN):

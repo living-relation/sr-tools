@@ -10,7 +10,6 @@ SR Drawing, joined with their full history. Their old repos are archived; nothin
 - Engineers link only `SRDrawing` in Fusion; SR Drawing adds, sets to run on startup and runs the other three from the
   same clone (`SRDrawing/bundle.py`). Never ask an engineer to link or install them one by one. A copy of the
   same add-in linked from an old separate clone is stopped and switched off (the API cannot unlink it).
-- Each add-in keeps its one button on the SR Tools tab (ADR-071, ADR-072). No new button without Daniel's OK.
 - Tests: `tests/addins/<srexport|srbom|srfastener>/`, each run in its own pytest process by `tools/check.py`; the main
   suite skips `tests/addins/`. Old docs, decisions and READMEs: `docs/addins/<repo>/`; old state: `archives/addins/`.
 - SR Fastener data: dimension tables live in `tools/srfastener/build_catalog.py`; every family cites its sources
@@ -29,4 +28,3 @@ SR Drawing, joined with their full history. Their old repos are archived; nothin
   names and codes come from McMaster-Carr's category names (screws: S + head letter + H; set screws: SS + tip letter).
   New screw, nut and washer types are pre-approved once checked against McMaster-Carr or Fastenal and cited; list
   the ones not built yet in `docs/addins/sr-fastener/MISSING-SCREWS.md`.
-- No assembly instructions such as tightening torque or threadlocker notes.
