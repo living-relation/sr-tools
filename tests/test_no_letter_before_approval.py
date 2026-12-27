@@ -68,3 +68,10 @@ def test_the_words_about_an_open_version_name_no_letter():
     seen = {'number': 'PRT-0001', 'which': 'working', 'rev': 'B', 'held_by': '', 'change_open': True}
     assert version_words(seen) == 'under change, last checked-in version' and 'Rev' not in look_only(seen)
     assert version_words(dict(seen, which='released', rev='A')) == 'Rev A, released'
+
+
+def test_a_new_drawing_says_a_initial_before_its_first_save(printed):
+    """Seen in work Fusion on 2026-12-27: the table of a new drawing said "(NO REV LOG)" until Save to vault."""
+    doc = build_sample()
+    doc['revlog'], doc['properties']['rev'] = [], ''
+    assert sum(printed(dict(doc, draft=1), 'Initial')) == 1 and sum(printed(dict(doc, draft=1), '(NO REV LOG)')) == 0

@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-352 · a new drawing's revision table says A, Initial before its first save
+- No picture kept: one row's words changed, from "(NO REV LOG)" to "A Initial" with BY and DATE blank; looked at on the sample sheet. No line, view or size changed (`tests/test_no_letter_before_approval.py`).
+
 ## 2026-12-26 · ADR-352 · REV in the title block is blank until approval, on the screen and the check print too
 - No picture: one box of the title block is empty on a draft and on a rev not yet approved, as the PDF of Save to vault already had it; no line, view or size changed. The revision table and the triangles keep the letter (`tests/test_no_letter_before_approval.py`). Look in work Fusion to come (points N1 to N4).
 
