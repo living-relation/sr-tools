@@ -364,6 +364,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-358: A leader that crosses another annotation never stops a save.
 - ADR-368: A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to
   vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself.
+- ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
+  one failed or a test ran nowhere.
 
 ### Replaced or finished: kept as history
 
