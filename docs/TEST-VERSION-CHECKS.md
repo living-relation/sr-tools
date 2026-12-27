@@ -9,11 +9,9 @@ Cross a point off here when it passed; a fault goes to its thread and stays here
 Seen: a part and an assembly with sub-assemblies from Fusion to approved, view only, start change, reject, Rev B, roll back, a copied part, cancel, a second
 engineer and a read-only login. No crash. Faults:
 - Revision table said "(NO REV LOG)" before the first save, and two holes that became one size kept two "2X" notes: fixed, seen in work Fusion.
-- RB: after a roll back a new change opened the newer model under the older drawing: fixed (ADR-303). Seen in work Fusion: Open from vault brings the approved
-  model back in about 5 seconds, the old versions stay in the history, an own save in this check-out stays. Left, fixed after that try:
-  - RB1: Start change in the strip with the newer model open and unchanged: that window closes and the approved model opens by itself.
-  - RB2: the same with an unsaved change: the message says Save As or close, and a save over the file is refused.
-  - RB3: a window with an older version: the strip says it cannot be saved, and the refused save has no "check it out" button.
+- RB: after a roll back a new change opened the newer model under the older drawing: fixed (ADR-303), seen in work Fusion on 2026-12-27, from the vault window and
+  from Start change in the strip (3.5 to 5 seconds), with a changed window (kept, its save refused) and with an older window (its save refused).
+- The save stop for assemblies with Fusion's "Assembly reference type" on Timeless (ADR-219, 374): seen in work Fusion, both files keep their version when they must.
 - Vault's side (platform repo): the "Released after this assembly" notice after a roll back, and Delete offered to an engineer who may not delete: fixed, seen.
 - F2: no fault. The screw's Description says 316 stainless, which SR Fastener lacks, so it is a warning by rule (ADR-347).
 
@@ -28,7 +26,7 @@ engineer and a read-only login. No crash. Faults:
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 - L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing.
 
-## Batch 5 (open pull requests on 2026-12-27)
+## Batch 5 (in the integration branch since 2026-12-27)
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
   a view keeps its typed scale through Rebuild; an assembly longer than 50 m gets a drawing at 1:500 or smaller; balloons stand clear after a new scale.
 - P1 to P5 (ADR-370): the parts list can be dragged anywhere, a dashed box shows where it lands, it lines up within about 4 mm of the title block
@@ -54,7 +52,6 @@ engineer and a read-only login. No crash. Faults:
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
-- M7: Save to vault on a part nobody said how it is made: type the process note in that window; the red line about it goes at once.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).

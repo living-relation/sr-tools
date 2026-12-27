@@ -24,8 +24,8 @@ Order of work (Daniel 2026-12-26 11:54 PM ET): first the workflow from Fusion to
 in the real screens; drawing standards second. So after batch 4 only ADR-368 (it changes Save to vault) joins; the other drawing rules of line 2 wait, unmerged,
 until the full workflow run of line 1, the required Fusion settings (line 3) and the vault's upload checks are done. What breaks in that run is fixed first.
 
-1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. Left: RB1 to RB3 (the roll-back fix from the strip) and the
-   few points still listed (`docs/TEST-VERSION-CHECKS.md`).
+1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. What broke is fixed and seen in work Fusion.
+   Left: the few points still listed (`docs/TEST-VERSION-CHECKS.md`); the full run of line 6 takes them.
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
    in, and seen in work Fusion), the bend line in Checks (ADR-371: in, points K1 to K3 to look at), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
@@ -36,7 +36,7 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").
 5. [open] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07); broken, broken-out and crop views
    (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08: built, ADR-380).
-6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test.
+6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test (`docs/DANIEL-TEST-STEPS.md`; update it from that run).
 7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.
 
 Parked, not on the list: engine release v0.2.3 and its install on the live server (nothing on the server starts the engine yet; remake the server lock first

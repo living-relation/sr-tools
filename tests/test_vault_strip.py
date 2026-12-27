@@ -343,6 +343,10 @@ def test_the_strip_says_when_a_change_starts_from_an_older_model(monkeypatch):
     s.came_up()
     s.from_page('start')
     assert got == [{'number': 'PRT-0036', 'file': 'urn:one'}] and shown(s)['said'] == 'The vault has version 3'
+    s.app.activeDocument = design('PRT-0040 PLATE')
+    s.vault.items['PRT-0040'] = dict(FLANGE, item_id='i2')
+    s.came_up()
+    assert not shown(s)['said']             # said about the other part (seen in work Fusion, 2026-12-27)
 
 
 def test_the_strip_does_not_promise_a_save_in_an_older_version():

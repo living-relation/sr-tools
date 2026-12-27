@@ -992,7 +992,8 @@ ADR-301 by ADR-378.
   - A part edited in place, with a sketch tied to the part beside it: the assembly's timeline did not grow and Fusion did not mark the assembly as changed.
   - Save with the assembly in front still writes a new version of both the part and the assembly, as with Timeline-based (ADR-219). Timeless does not change that. What keeps the assembly's file as it was is ADR-219: the
     save is stopped unless the assembly is checked out too, and the message offers to save the part on its own.
-- Not tried with Timeless: that stop and that offer (tried with Timeline-based, ADR-219), a real, large assembly, and two people at once.
+- Tried with Timeless the same night (made-up assembly, test server): that stop and that offer work as with Timeline-based. Part checked out, assembly not: only the part gets a new version. Assembly checked out, part not:
+  neither does. An assembly opened after its part got a newer version still showed the older part until "get latest", and its file stayed as it was. Not tried: a real, large assembly, and two people at once.
 - Limits: the text commands are not documented by Autodesk and can change with an update; then the value cannot be read and Save to vault says so. Autodesk's help: the preference counts for references made after it is set, and
   the Timeless choice is still being rolled out, so a hub without it would be stopped at Save to vault.
 - Rejected: a step by hand in the setup (Daniel wants it the same for everyone); writing Fusion's preferences file (Fusion keeps a checksum of it in a second file and syncs it to the account).
