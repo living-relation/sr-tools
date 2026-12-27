@@ -9,10 +9,6 @@ A finished line gets `[closed <date>, why]` in front; the next clean-up moves it
   SCALE box prints the first one's (ADR-332); (5) views that overlap after a Rebuild are laid out again (ADR-298); (6) at most 3 decimals in mm and 4 in inches, 1 or 2 where the model has no exact
   number (ADR-331); (7) a part both laser cut and machined keeps the looser .XXX ±.008 (ADR-333). a) ⭐ keep all seven · b) take them all out · c) take some out (say which)
 
-- **W8 Delete the old branch with the first try at hole sizes on the flat pattern (asked 2026-12-27):** the branch `living-relation/flat-hole-words-1224` holds one change from 2026-12-24 that never went in. It was held for
-  handbuilt-cad's rule 81; the same day ADR-304 replaced it (a bent part's holes are sized on the flat pattern only) and that is what engineers have. The branch is the only copy of the first try. A delete
-  cannot be undone from here once GitHub drops it. a) ⭐ delete the branch · b) keep it · c) Other (type your answer)
-
 ## Queue
 
 - 2026-11-20 (old PLAN step 0.6): add a `.mcp.json` for the Fusion MCP so a fresh agent in the repo can reach Fusion. Skills list is already in AGENTS.md.

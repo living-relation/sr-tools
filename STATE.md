@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 90a4aa4
-Updated: 2026-12-27 -- Claude Code: clean-up of STATE, BACKLOG and README (question W8); vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342); typed number of another file (344); parts list reads bottom to top (353, replaces 346); LUG 01, 02 keep numbers; made another way is said early (350)
+Updated: 2026-12-27 -- Claude Code: clean-up of STATE, BACKLOG and README; vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342); typed number of another file (344); parts list reads bottom to top (353, replaces 346); LUG 01, 02 keep numbers; made another way is said early (350)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -26,5 +26,5 @@ Updated: 2026-12-27 -- Claude Code: clean-up of STATE, BACKLOG and README (quest
 - Branch_States: generated
 - Latest_ADR: ADR-353 (the parts list reads bottom to top, replaces 346), ADR-350 (made another way = another part, said early), ADR-345 (balloons make room)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7b63200b7814
-- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (its work was replaced by ADR-304; delete asked, W8 in BACKLOG); claude/project-thread-suylj3 (in use).
+- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (replaced by ADR-304, its commit is kept in closed pull request 464; Daniel said delete it, W8a 2026-12-26; GitHub refuses the delete from the cloud); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
