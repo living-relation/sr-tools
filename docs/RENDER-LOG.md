@@ -2,6 +2,10 @@
 
 Every render run gets one entry: date, model, engine path, every setting, code version, machine, time, result, defects.
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
+A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
+
+## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
+- No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
 
 ## 2026-12-26 · ADR-354 · every leader is bent and ends level
 - Folder: `2026-12-26-bent-leaders/`: `before-after.png` (a made-up plate with two holes, a slot, a boss and a note, and a made-up stack of 8 plates with balloons).
