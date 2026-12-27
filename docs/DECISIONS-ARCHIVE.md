@@ -5770,7 +5770,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Decision:
   - SR Tools keeps its own record on the part of the material an engineer confirmed. A made part's material counts only when that record names the very material the part has now. No record, or another material than the
     recorded one (it was changed in Fusion's own window since): it is asked again.
-  - Until then the title block and the part's row in the parts list print no material, Checks and SR BOM say "nobody confirmed its material ... yet", and Save to vault waits.
+  - Until then Save to vault waits, and Checks and SR BOM say "nobody confirmed its material ... yet". The printed sheet does not change: the title block and the parts list print the model's material, confirmed or
+    not (ADR-367, Daniel: "model by default").
   - Confirmed in the window in Fusion, at the SR Drawing click: every part of the design in one list, each with the material its file has shown as picked, so one look and Save confirms a whole assembly. Fusion's default is
     never offered as a yes. A confirmed material that did not change is not asked again.
   - Confirmed in the Save to vault window too (ADR-339): it shows a made part's material at every save. One nobody confirmed is confirmed by that save. Another one picked or typed there, as Fusion names it, is set in the

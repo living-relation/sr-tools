@@ -30,8 +30,7 @@ def test_a_material_nobody_confirmed_does_not_count():
     del old_read['material_confirmed'], old_read['material_count']        # a read from before this rule says nothing: as before
     assert [r['id'] for r in materials.missing([new, yes, old_read])] == ['b']
     assert materials.lacks(new) == 'nobody confirmed its material Aluminum 6061 yet' and materials.has(new) == 'Aluminum 6061'
-    assert part_numbers.material_of(new) == '' and part_numbers.material_of(yes) == 'Aluminum 6061'
-    assert part_numbers.bom_cells(new)['mat'] == '', 'the parts list and the title block stay blank until it is confirmed'
+    assert part_numbers.bom_cells(new)['mat'] == 'Aluminum 6061', 'the drawing prints the model\'s material (ADR-367); the save waits'
     assert flow.vault_blockers({'records': [new]}) == ['PRT-0001 BRACKET: nobody confirmed its material Aluminum 6061 yet']
     assert flow.vault_blockers({'records': [dict(new, is_linked=True)]})[0].endswith('; open its own design and click SR Drawing')
     assert [p['problem'] for p in preflight.check([new])] == ['nobody confirmed its material Aluminum 6061 yet']
@@ -40,12 +39,12 @@ def test_a_material_nobody_confirmed_does_not_count():
 def test_hardware_and_assemblies_are_never_asked_for_a_material():
     bought = _rec(id='s', name='SHCS_M4x12', part_number='91290A140')
     assembly = _rec(id='a', name='ASY-0001 FRAME', part_number='ASY-0001', has_children=True)
-    assert materials.missing([bought, assembly]) == [] and part_numbers.material_of(bought) == 'Aluminum 6061'
+    assert materials.missing([bought, assembly]) == []
 
 
 def test_several_materials_in_one_part_stop_the_save():
     two = _rec(material='Nylon 6 / Brass', material_count=2, material_confirmed=False)
-    assert materials.missing([two]) == [two] and materials.has(two) == '' and part_numbers.material_of(two) == ''
+    assert materials.missing([two]) == [two] and materials.has(two) == ''
     line, = flow.vault_blockers({'records': [two]})
     assert line == 'PRT-0001 BRACKET: its solids have 2 materials (Nylon 6 / Brass); one part has one material'
     assert line in bom_list.checks([two])
@@ -218,7 +217,7 @@ def metal(part):
 
 def test_the_save_window_shows_the_material_and_says_nobody_confirmed_it(metal):
     ses, fusion, vault = metal
-    assert ses.doc['properties'].get('material', '') == '', 'the title block prints no material nobody confirmed'
+    assert ses.doc['properties']['material'] == 'Aluminum 6061', 'the sheet prints the model\'s material, confirmed or not (ADR-367)'
     shown = _window(ses)['material']
     assert shown == {'name': 'Aluminum 6061', 'confirmed': False, 'names': ['Aluminum 6061', 'Steel, Mild', 'Nylon 6'],
                      'note': 'Nobody confirmed this material yet: check it. Save to vault records it in the Fusion model.'}

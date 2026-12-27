@@ -4,8 +4,9 @@ words for each, and the short list to pick from.
 Fusion cannot tell a chosen material from the one it gave by itself: every new body and every imported STEP gets the default
 of that PC on that day, and nothing in the file says who set it. So SR Tools keeps its own record on the part (the material
 confirmed in its window or in the Save to vault window) and asks whenever the part has no record or another material than
-the recorded one. The confirmed material goes into the Fusion model, so the title block, the BOM and the vault all read it
-from there (ADR-134, ADR-319). A material changed on sparkCAD's Data Card is set the same way, on one approval (ADR-224).
+the recorded one. The drawing keeps printing what the model has (ADR-367: the model by default); it is Save to vault that
+waits for the confirmation. A material chosen in a window goes into the Fusion model, so the title block, the BOM and the
+vault all read it from there (ADR-134, ADR-319). A material changed on sparkCAD's Data Card is set the same way, on one approval (ADR-224).
 SR Tools never sets or guesses a material by itself. Plain Python.
 """
 import re

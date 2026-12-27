@@ -12,7 +12,7 @@ import engine_version
 from sheet2d.drawingfile import model_fingerprint
 from sheet2d.meshparts import path_steps
 
-from .part_numbers import bom_cells, classify, is_shop_hardware, is_vault_number, material_of, with_name_fields
+from .part_numbers import bom_cells, classify, is_shop_hardware, is_vault_number, with_name_fields
 
 SCHEMA = 'sparkcad-handover'
 SCHEMA_VERSION = 2
@@ -167,7 +167,7 @@ def build(item, step_path, files=None, children=None, render_mode='', rev='', dr
     if purchased is not None:
         # ADR-232: the parts counted as purchased only because of their number, for the approver to see. An extra key.
         out['purchased'] = [{'name': p.get('name') or '', 'number': p.get('number') or ''} for p in purchased]
-    material = material_of(item)
+    material = '' if item.get('material_soft') else (item.get('material') or '').strip()
     if c['kind'] == 'PRT' and c['source'] == 'made':
         # ADR-224: extra key; sparkCAD's Data Card shows it and may change it. '' when nobody chose one: it wipes nothing
         # there, and says that the material is known to be blank (ADR-318).
