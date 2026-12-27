@@ -7,7 +7,7 @@ None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3
 
 ## Finish list (the project's one to-do list; ADR-375)
 
-The whole list, with the vault's and the go-live steps, is in the platform repo: `docs/spark_cad_design/GO-LIVE.md`, "Finish list". This is the part built in this repo.
+The whole list, with the vault's and the go-live steps, is in the platform repo: `docs/spark_cad_design/FINISH-LIST.md`, beside GO-LIVE.md. This is the part built in this repo.
 Goal: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system. Everything Daniel asked for is built and on the
 test server before Daniel's one test; then the test server's state is pushed to production. Keep each line's state current here; add nothing that is not on the list.
 
@@ -24,10 +24,10 @@ Order of work (Daniel 2026-12-26 11:54 PM ET): first the workflow from Fusion to
 in the real screens; drawing standards second. So after batch 4 only ADR-368 (it changes Save to vault) joins; the other drawing rules of line 2 wait, unmerged,
 until the full workflow run of line 1, the required Fusion settings (line 3) and the vault's upload checks are done. What breaks in that run is fixed first.
 
-1. [open] Test version, batch 4, joined (integration branch) and what it changed checked in work Fusion as one run of the whole workflow in the real screens
-   (`docs/TEST-VERSION-CHECKS.md`, "The workflow run").
-2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368),
-   the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
+1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. Left: the try in Fusion of the roll-back fix and the
+   few points still listed (`docs/TEST-VERSION-CHECKS.md`).
+2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
+   in, and seen in work Fusion), the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
 3. [open] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, built; its try in work Fusion is owed). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).

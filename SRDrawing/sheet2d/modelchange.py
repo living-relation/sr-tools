@@ -151,6 +151,7 @@ def _read(doc, step, features=None):
 def refresh_hole_notes(doc, step, features=None):
     """Smart hole callouts read the changed model again: size, depth, counterbore, thread and the count of
     matching holes come from the new holes. A callout whose hole is no longer a hole there is flagged lost.
+    Two holes that became the same size are counted together on one callout (`_one_for_each_size`).
     Returns the ids whose note changed."""
     from . import formedpart
     from .auxview import shared_count
@@ -159,6 +160,7 @@ def refresh_hole_notes(doc, step, features=None):
     changed = []
     views = A.views_of(doc)
     for sheet in doc.sheets:
+        sizes = {}
         for el in sheet.get('elements') or []:
             a = (el.get('anchors') or {}).get('a')
             if el.get('type') != 'hole' or not el.get('feature') or not a or a.get('lost') or el.get('along'):      # `cutview` keeps those
@@ -180,7 +182,25 @@ def refresh_hole_notes(doc, step, features=None):
             if not same or int(count) != int(el.get('count') or 1):
                 el['feature'], el['count'], el['dia'] = rec, int(count), round(rec['dia'], 4)
                 changed.append(el.get('id'))
+            if count > 1:
+                told = formedpart.is_told(doc, hole['rec'])
+                sizes.setdefault((hit[1]['id'], hole['key'], told), []).append((el, same))
+        _one_for_each_size(doc, sheet, sizes.values())
     return changed
+
+
+def _one_for_each_size(doc, sheet, sizes):
+    """Two callouts that each count the same holes read as twice as many holes (seen in work Fusion 2026-12-27: both holes of a
+    plate became 8 mm and got a 2X each). The callout whose hole took another size goes; the one that had the size stays.
+    One the engineer typed a tolerance or words on is never taken off. sizes: [[(callout, had this size before)]]."""
+    from .annotate import hole_callout_lines
+    for group in sizes:
+        left = len(group)
+        for el, same in sorted(group, key=lambda e: e[1]):
+            plain = hole_callout_lines({k: el[k] for k in ('feature', 'count', 'dia')}, doc.properties)
+            if left > 1 and not same and hole_callout_lines(el, doc.properties) == plain:
+                sheet['elements'].remove(el)
+                left -= 1
 
 
 def _refit(doc, vids):

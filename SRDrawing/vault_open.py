@@ -1,11 +1,15 @@
 """Open from vault, the Fusion model (ADR-303, Daniel 2026-12-24): the engineers' own file, opened in Fusion.
 
-Checked out to the engineer: the newest version of the file, to change and save. Anything else: the version the vault's copy
-was read from, marked view only in the lock (vault_lock.py): it may be changed on screen, but no save goes over the file, and
-checking it out afterwards does not change that; it is opened from the vault again. Nothing here closes or saves a file.
+Checked out to the engineer: the newest version of the file, to change and save. When every newer version is from before the
+check-out (a rev that was rolled back, a change that was undone), the vault's version is first made the newest again, as
+Fusion's own Save As Latest does: a change starts from what the vault has, and nothing leaves Fusion's history. The strip's
+Start change does the same (put_right). Anything else: the version the vault's copy was read from, marked view only in the lock (vault_lock.py): it may
+be changed on screen, but no save goes over the file, and checking it out afterwards does not change that; it is opened from
+the vault again. Nothing here closes or saves a file.
 
 No adsk import: tests pass stand-ins. Runs in Fusion's main thread.
 """
+import time
 
 NO_FILE = ('Fusion cannot find the file of %s. It was moved to a hub you are not in, deleted, or Fusion is offline. Look for it '
            'in Fusion\'s own file panel.')
@@ -15,11 +19,15 @@ CHANGED_LOOK = ('%s is open in Fusion, view only, with changes on screen. They c
                 'or close it without saving, then open it from the vault again.')
 OTHER = ('%s is open in Fusion at version %d and Fusion did not open version %d beside it. Close it there, then open it from '
          'the vault again.')
+NOT_YET = ('Fusion is still making version %d of %s, the one the vault has, its newest version again. Open it from the vault once '
+           'more in a minute.')
+SLACK_S = 120           # sparkCAD's clock and Fusion's may differ this much
+WAIT_S = 20.0
 
 
-def open_model(app, lock, wanted):
+def open_model(app, lock, wanted, pause=None):
     """Open the model `wanted` names (srdp_lifecycle.flow.model_wanted); returns what to tell the engineer. Raises ValueError
-    with why it was not opened."""
+    with why it was not opened. pause(): lets Fusion work for a moment while its cloud is waited for."""
     number, look = wanted.get('number') or 'The model', wanted.get('view_only') or ''
     data = _safe(lambda: app.data.findFileById(wanted['file']))
     if data is None:
@@ -27,6 +35,14 @@ def open_model(app, lock, wanted):
     newest = int(data.latestVersionNumber)
     kept = int(wanted.get('version') or 0)
     version, note = _version(kept, newest, bool(wanted.get('unsaved'))) if look else (newest, '')
+    back = 0 if look else _put_back(data, kept, newest, bool(wanted.get('unsaved')), wanted.get('since'))
+    if back:
+        if any(_file(d)[0] == data.id and _safe(lambda: d.isModified) for d in list(app.documents)):
+            raise ValueError(CHANGED % number)
+        data = _make_newest(app, data, back, newest, pause)
+        if data is None:
+            raise ValueError(NOT_YET % (back, number))
+        version = newest = int(data.latestVersionNumber)
     doc = next((d for d in list(app.documents) if _file(d) == (data.id, version)), None)
     if doc is None:
         if version != newest:
@@ -50,9 +66,27 @@ def open_model(app, lock, wanted):
                          % number)
     if look:
         return ' '.join(t for t in ('%s is open in Fusion, view only: version %d of its file.' % (number, version), note) if t)
-    if kept and newest > kept:
+    if back:
+        note = 'The vault has version %d of its file, so that one is the newest again, as version %d. The versions between them ' \
+               'are not in the vault; Fusion keeps them in the file\'s history.' % (back, newest)
+    elif kept and newest > kept:
         note = 'It is newer than the vault\'s copy, which was read from version %d.' % kept
     return ' '.join(t for t in ('%s is open in Fusion, checked out to you.' % number, note) if t)
+
+
+def put_right(app, lock, wanted, pause=None):
+    """A change was started on a model from Fusion's side: when Fusion's newest version is not what the change starts from, the
+    vault's is made the newest and opened. What to tell the engineer, '' when the newest one is right."""
+    data = _safe(lambda: app.data.findFileById(wanted['file']))
+    if wanted.get('view_only') or data is None:
+        return ''
+    if not _put_back(data, int(wanted.get('version') or 0), int(data.latestVersionNumber), bool(wanted.get('unsaved')),
+                     wanted.get('since')):
+        return ''
+    try:
+        return open_model(app, lock, wanted, pause)
+    except ValueError as e:
+        return str(e)
 
 
 def _version(kept, newest, unsaved):
@@ -67,6 +101,32 @@ def _version(kept, newest, unsaved):
     if kept < newest:
         return kept, 'That is the vault\'s version; the newest in Fusion is version %d.' % newest
     return min(kept, newest), ''
+
+
+def _put_back(data, kept, newest, unsaved, since):
+    """The version that has to become the newest again, 0 when the newest one is right: the newest was saved before the engineer
+    checked the item out, so it is no work of this change. Not known when either was: 0, as before."""
+    version = kept + 1 if unsaved else kept
+    if not kept or version >= newest or not since:
+        return 0
+    saved = _safe(lambda: float((data.latestVersion or data).dateModified))
+    return version if saved and saved < float(since) - SLACK_S else 0
+
+
+def _make_newest(app, data, version, newest, pause):
+    """Fusion makes `version` the newest of the file; the file as it is then, None when that takes too long."""
+    old = next((v for v in list(data.versions) if int(v.versionNumber) == version), None)
+    if old is None or not old.promote():
+        raise ValueError('Fusion could not make version %d of the file, the one the vault has, its newest version again. In Fusion\'s '
+                         'file panel open that version from the file\'s history and use Save As Latest.' % version)
+    until = time.monotonic() + WAIT_S
+    while True:
+        now = _safe(lambda: app.data.findFileById(data.id))
+        if now is not None and int(now.latestVersionNumber) > newest:
+            return now
+        if pause is None or time.monotonic() > until:
+            return None
+        pause()
 
 
 def _file(doc):
