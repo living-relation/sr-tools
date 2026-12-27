@@ -78,10 +78,9 @@ def tell_apart(step, doc, parts):
 def _owned(step):
     """(names, triangle corners (n, 3, 3), solid index per triangle, largest box side per solid, box per solid) for a
     STEP, kept while the file is unchanged."""
-    from .exploded import step_sha
     from vieweng.owners import _owned_mesh
-    from vieweng.xq import _bbox, _mesh, _solid_list, _solids, load_shape
-    sha = step_sha(step)
+    from vieweng.xq import _bbox, _mesh, _solid_list, _solids, drawn_hash, load_shape
+    sha = drawn_hash(step)
     if sha not in _MESH:
         shape, _s, _f, names = load_shape(step, sha)
         shape = _solids(shape)

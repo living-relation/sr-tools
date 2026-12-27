@@ -206,6 +206,15 @@ def _holes_beside(step):
     return holes
 
 
+def _tell_boards(step, rows):
+    """The parts list says which components are circuit boards: those are drawn as plain boards (ADR-383)."""
+    try:
+        from vieweng.boards import tell
+        tell(step, rows)
+    except ImportError:
+        pass                # no OCP in this Python: build_drawing says so
+
+
 def build_drawing(out_dir, wait=None):
     """A drawing dict from the read folder. Does not need Fusion."""
     with open(os.path.join(out_dir, 'occurrences.json'), encoding='utf-8') as handle:
@@ -218,6 +227,8 @@ def build_drawing(out_dir, wait=None):
     from srdp_lifecycle.flow import load_work
     part = is_part_drawing(rows, (load_work(out_dir) or {}).get('records'))
     doc, list_height = None, None
+    if step and not part:
+        _tell_boards(step, rows)
     tapped = (occurrences.get('tapped') or {}).get('holes')
     holes = _holes_beside(step) if step and tapped and not part else None      # a part's Dimensions sheet reads its own
     if step:
@@ -293,6 +304,9 @@ def build_drawing(out_dir, wait=None):
             'max_height': list_height,
         })['document']
         doc.setdefault('properties', {})['bom_by_file'] = True      # ADR-317
+    if step and not part:
+        from vieweng.boards import stamp
+        stamp(doc, step)
     if wait:
         wait.say(waitpage.BALLOONS)
     if step:
