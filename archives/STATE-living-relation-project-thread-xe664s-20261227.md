@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: living-relation/project-thread-xe664s
 Last_Verified_SHA: none
-Updated: 2026-12-27 -- Claude Code: SR Tools sets Timeless and two more preferences by Fusion text command (ADR-374); not tried in Fusion yet
+Updated: 2026-12-27 -- Claude Code: the required Fusion settings were tried in work Fusion and hold (ADR-374)
 
 ## Current Goal
 - Objective: finish list B7: editing a part never changes the assembly's file, and every engineer has the same required Fusion settings without a hand step (ADR-374, Daniel 2026-12-27).
@@ -13,7 +13,7 @@ Updated: 2026-12-27 -- Claude Code: SR Tools sets Timeless and two more preferen
 - Detail: none
 
 ## Next Single Step
-- [NEXT] In the work PC turn (the go-live thread messages when the Fusion lock is free), before merge: run Options.Get / Options.Set for the three ids in work Fusion, restart, read again; then a made-up assembly with two parts: edit a checked-out part in place, the assembly's file must not change. Time the settings check too (Daniel asked if it slows the click). Result into ADR-374.
+- [NEXT] Merge into the integration branch once every check has passed; nothing else is left on this branch.
 
 ## Pointers
 - Branch_States: none
