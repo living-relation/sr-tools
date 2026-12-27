@@ -229,12 +229,17 @@ def test_a_balloon_line_over_the_bom_table_or_another_balloon_is_in_checks_and_f
                                                    'ax': ax, 'ay': 140, 'view': 'v_front'})['document']
 
     def said():
-        return [c['text'] for c in ses.scene()['sheet_checks'] if 'line of balloon' in c['text']]
+        return [c['text'] for c in ses.scene()['sheet_checks'] if 'line of balloon' in c['text'] and 'runs over' in c['text']]
     assert said() == []
     ses.command('move_balloon', {'id': 'b1', 'x': 150, 'y': 200})
     assert said() == ['The line of balloon 2 runs over the line of balloon 1']
     ses.command('move_balloon', {'id': 'b1', 'x': 120, 'y': 260})
     assert said() == ['The line of balloon 1 runs over balloon 2']
+    # ADR-358, Daniel 2026-12-26: "it can't be a blocker". Neither over a balloon, a line, nor the words of a note
+    from drawing_editor.sheetchecks import on_blocks, overlap_stops
+    over = execute(ses.doc, 'place_text_note', {'sheet': sheet, 'id': 'n', 'text': 'A LONG NOTE RIGHT UNDER THE LINE', 'x': 60, 'y': 175, 'ax': 45, 'ay': 150})['document']
+    assert [w for w in type(ses)(over).scene()['sheet_checks'] if 'NOTE' in w['text']]
+    assert on_blocks(DrawingDocument.from_dict(over)) == [] == overlap_stops([])
     ses.doc = execute(ses.doc, 'place_bom', {'id': 'bom1', 'sheet': sheet, 'anchor': 'bottom_left'})['document']
     x0, y0, x1, y1 = bom_rect(layout_bom(DrawingDocument.from_dict(ses.doc))['segments'][0])
     ses.command('move_balloon', {'id': 'b1', 'x': (x0 + x1) / 2, 'y': y0 - 12 if y0 > 200 else y1 + 12, 'ax': (x0 + x1) / 2, 'ay': (y0 + y1) / 2})

@@ -143,7 +143,8 @@ answer. Name a standard only for text you read. Where a source differs, these ru
 - A finished sub-assembly is one item and one balloon in its parent (ADR-034).
 - Every annotation leader ends in the one filled arrowhead, 3.0 x 1.0 mm, never a dot or a bare end; draw it with
   `canvas.leader` (ADR-239, handbuilt-cad DRAWING-RULES 108).
-- Leaders end on a visible line of their own part, never cross linework where avoidable, never overlap.
+- Every annotation leader leaves its feature at an angle and ends in a level line to the side of its text, balloon or flag; get its points from `sheet2d/leads.py` (Daniel, ADR-354, DRAWING-RULES 108a).
+- Leaders end on a visible line of their own part, never cross linework where avoidable, never overlap. One over a balloon, a text or another leader is told in Checks and never stops a save (Daniel, ADR-358).
 - Every leader (balloon, note flag, hole callout, text callout) snaps to an edge or vertex and stays attached to it.
   Plain text callouts may have a leader or none (ADR-099).
 - Item balloon number = BOM item of the part its leader is snapped to (changes when dragged to another part). Note

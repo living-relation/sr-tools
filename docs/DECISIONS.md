@@ -212,7 +212,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-236: A detail of an exploded view shows its explode lines.
 - ADR-237: A graphics window that does not open is an error, never a wrong view.
 - ADR-238: Checks keeps many missing part numbers on one line and names balloons that touch.
-- ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313.
+- ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313,
+  ADR-354.
 - ADR-240: Checks names a step too small to read, and the detail it needs.
 - ADR-241: Title block text stays inside its own box. Changed in part by ADR-258.
 - ADR-242: No engine release that a server would refuse.
@@ -374,7 +375,7 @@ ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-018 by ADR-127; ADR-019 by ADR-058; 
 ADR-032; ADR-024 by ADR-037, ADR-072; ADR-028 by ADR-029; ADR-029 by ADR-156; ADR-032 by ADR-043, ADR-056; ADR-034 by ADR-086,
 ADR-295; ADR-039 by ADR-040; ADR-042 by ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311;
 ADR-065 by ADR-070; ADR-085 by ADR-108; ADR-086 by ADR-311; ADR-087 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by
-ADR-311; ADR-211 by ADR-213.
+ADR-311; ADR-211 by ADR-213; ADR-345 by ADR-354.
 
 <!-- end of the short list -->
 
@@ -1163,3 +1164,31 @@ ADR-311; ADR-211 by ADR-213.
 - handbuilt-cad: rule 102a. Its template 9f6186cb347b still said top to bottom when this was written; it sends a new one. A kept difference until then.
 - Tests: `tests/test_parts_list_up.py` (what prints on every sheet of a list of 166 rows; moved, split and bottom-left tables; saved drawings).
 - Reopen if: Daniel says so in words. No template copy changes it.
+
+## ADR-354: Every leader is bent and ends level at the side of its text (2026-12-26, Daniel in words; follows handbuilt-cad 8fea116d57b7, rule 108a; changes ADR-239, ADR-345)
+- Context: balloons, note flags and problem numbers had one straight line. A hole callout, diameter, radius and chamfer had a slanted line with the text standing on a line at its end. Daniel, in handbuilt-cad's project:
+  "All leaders (note, item, balloon, or dim) must come off the feature with a bent leader that finishes with a horizonal line going to the text. The Radius leader is correct. The hole one is not."
+- Decision:
+  - Every leader of an annotation is three points: its tip on the feature, a bend, and a level end that meets the side of the text, balloon or flag at the middle of its height. A round feature's leader starts on
+    the circle and points at its middle; none runs from the middle through the hole any more. The arrowhead stays (ADR-239). Shape and lengths are handbuilt-cad's.
+  - Whatever places a text or balloon by itself looks for a spot where the leader bends, 30 to 65 degrees from level where there is room. A balloon beside a view also moves a little when its level part would run across
+    the neighbors in the view.
+  - A leader the engineer leaves level or upright with its feature is drawn as it is, and Checks says which way to move it. It stops nothing.
+  - Not leaders, so unchanged: dimension lines, ordinates, section and viewing arrows, the line from a detail circle to its enlarged view, exploded-view lines. A weld symbol's reference line is its level part.
+  - A drawing saved before this keeps its straight leaders until Rebuild or Update views (ADR-330).
+- Result: on 72 made-up views with 14 or 20 balloons every leader bends and none crosses another. Bent lines take more room: of 12 views with 42 balloons on a sheet of their own, 10 are clean; the other two keep two
+  or three leaders with no bend, and one of them two crossings (none of the 12 had one before). ADR-358 goes on from there.
+- Kept for that: the code that draws a straight leader, for saved drawings only.
+- Rejected: the bend always the same length (a flat angle then reads as one level line); a text under its line, as hole callouts had it.
+- handbuilt-cad: rule 108a, the same; there a leader with no bend holds the drawing, here Checks only tells.
+- Tests: `tests/test_bent_leaders.py` (every kind from the lines that print, automatic places, saved drawings, Checks), `tests/test_flat_leaders.py`, `tests/test_outline_and_layout.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-358: A leader that crosses another annotation never stops a save (2026-12-26, Daniel in words; follows handbuilt-cad 99baebb22610, rule 27a)
+- Context: Daniel, in handbuilt-cad's project, asked whether a line over another balloon should stop the drawing: "Sometimes it's impossible to avoid leader lines crossing over other annotations so it can't be a blocker it just
+  has to be something that we ideally try to avoid by making the leaders longer so that they have more space or simply not calling out the items in that view and doing it in another view where there is more room for more balloons".
+- Decision: a leader over a balloon, a text or another leader is a line in Checks and never stops a save. That was so already; a test now holds it. What prints on the title block, another table or the border still
+  stops the save, a leader too (ADR-289, ADR-336), as in handbuilt-cad.
+- Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
+- Tests: `tests/test_sheet_checks.py`.
+- Reopen if: Daniel says so in words.

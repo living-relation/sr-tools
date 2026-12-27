@@ -11,6 +11,7 @@ multiple instances, and Insert magnetic line(s) (not offered for Circular).
 """
 import math
 from collections import Counter
+from functools import lru_cache
 
 from . import leads
 from .canvas import BALLOON_R
@@ -270,23 +271,52 @@ def crosses(p1, p2, p3, p4):
     return o(p1, p2, p3) * o(p1, p2, p4) < 0 and o(p3, p4, p1) * o(p3, p4, p2) < 0
 
 
+@lru_cache(maxsize=65536)
 def path_of(p, r=BALLOON_R):
     """The bent leader of the balloon p (x, y, ax, ay), of radius r, on to the balloon's middle."""
     tip, knee, _end = leads.balloon(p[0], p[1], p[2], p[3], r)
     return tip, knee, (p[0], p[1])
 
 
+@lru_cache(maxsize=65536)
+def _reach(p):
+    """The leader of p and the box round it, with its slopes and lengths squared worked out once: a crowded view asks for them millions of times."""
+    path = path_of(p)
+    xs, ys = [q[0] for q in path], [q[1] for q in path]
+    return tuple((a[0], a[1], b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:])), min(xs), min(ys), max(xs), max(ys)
+
+
 def tangled(p, o, r):
     """True when one leader runs through the circle of radius r round the other's balloon, or the leaders cross."""
-    if min(p[0], p[2]) - max(o[0], o[2]) > 4 * r or min(o[0], o[2]) - max(p[0], p[2]) > 4 * r or \
-            min(p[1], p[3]) - max(o[1], o[3]) > 2 * r or min(o[1], o[3]) - max(p[1], p[3]) > 2 * r:
+    a, ax0, ay0, ax1, ay1 = _reach(p)
+    b, bx0, by0, bx1, by1 = _reach(o)
+    if ax0 - bx1 > r or bx0 - ax1 > r or ay0 - by1 > r or by0 - ay1 > r:
         return False
-    if _through(p, o, r) or _through(o, p, r):
+    if _near_line(a, o, r) or _near_line(b, p, r):
         return True
-    a, b = path_of(p), path_of(o)
-    return any(crosses(a[i], a[i + 1], b[j], b[j + 1]) for i in (0, 1) for j in (0, 1))
+    for x0, y0, dx, dy in a:
+        for x1, y1, ex, ey in b:
+            s, t = dx * (y1 - y0) - dy * (x1 - x0), ex * (y0 - y1) - ey * (x0 - x1)
+            turn = dx * ey - dy * ex
+            if s * (s + turn) < 0 and t * (t - turn) < 0:
+                return True
+    return False
 
 
+def _near_line(runs, q, r):
+    """True when the lines (x, y, dx, dy) come nearer than r to the middle of balloon q."""
+    x, y, rr = q[0], q[1], r * r
+    for x0, y0, dx, dy in runs:
+        ex, ey = x - x0, y - y0
+        t = (ex * dx + ey * dy) / ((dx * dx + dy * dy) or 1.0)
+        t = 0.0 if t < 0.0 else 1.0 if t > 1.0 else t
+        ex, ey = ex - t * dx, ey - t * dy
+        if ex * ex + ey * ey < rr:
+            return True
+    return False
+
+
+@lru_cache(maxsize=65536)
 def bends(p, r=BALLOON_R):
     """True when the leader of p leaves its part at an angle and comes level into its balloon, with no hook (ADR-354)."""
     path = leads.balloon(p[0], p[1], p[2], p[3], r)
@@ -319,13 +349,7 @@ def untangle(placed, passes=200):
 
 def _through(p, q, r):
     """True when the leader of p runs through the circle of radius r round balloon q."""
-    tip, knee, end = path_of(p)
-    for a, b in ((tip, knee), (knee, end)):
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
-        if math.hypot(a[0] + t * dx - q[0], a[1] + t * dy - q[1]) < r:
-            return True
-    return False
+    return _near_line(_reach(p)[0], q, r)
 
 
 def off_bubbles(placed, r, passes=20):
@@ -339,7 +363,7 @@ def off_bubbles(placed, r, passes=20):
                 if k == a or (a == j and k == i):
                     continue
                 bad += 2 * tangled(placed[a], o, r)
-        return bad + (not bends(placed[i])) + (not bends(placed[j]))
+        return bad + (not bends(placed[i], r - 1.2)) + (not bends(placed[j], r - 1.2))
     for _pass in range(passes):
         swapped = False
         for i in range(len(placed)):
@@ -418,7 +442,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
         return tangled(p, o, clear)
 
     def bad(p, rest):
-        return not bends(p) or bool(text and runs_into(p, text)) or any(clash(p, o) for o in rest)
+        return not bends(p, clear - 1.2) or bool(text and runs_into(p, text)) or any(clash(p, o) for o in rest)
 
     def over(p):
         return any(runs_into(p, box) for box in others)
@@ -463,7 +487,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
         """The balloons with number i and another one in each other's places, where that leaves the fewest of the two in trouble; None
         when no trade helps."""
         def trouble(all_, *ks):
-            return sum((not bends(all_[k])) + bool(text and runs_into(all_[k], text)) + over(all_[k])
+            return sum((not bends(all_[k], clear - 1.2)) + bool(text and runs_into(all_[k], text)) + over(all_[k])
                        + sum(clash(all_[k], o) for n, o in enumerate(all_ + fixed) if n != k) for k in ks)
         best = None
         for k in range(len(placed)):
@@ -495,7 +519,39 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 break
         else:
             placed = aside(placed, i, 1) or aside(placed, i, 2) or traded(placed, i) or placed
+    for i in order if outline else ():      # a level part can run through the view: a place nearby may keep it off (ADR-354)
+        p = placed[i]
+        rest, best = placed[:i] + placed[i + 1:] + fixed, inside(path_of(p), outline) - 4.0
+        if best <= 0 or bad(p, rest) or over(p):
+            continue
+        centers = [o[:2] for o in rest]
+        for dx, dy in _SETTLE_OFFSETS:
+            far = 0.2 * math.hypot(dx, dy)
+            if far >= best:
+                break
+            q = (p[0] + dx, p[1] + dy, p[2], p[3])
+            cost = far + inside(path_of(q), outline)
+            if cost < best and _free(q[0], q[1], blockers, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not over(q):
+                placed[i], best = q, cost
     return placed
+
+
+def inside(path, outline):
+    """How many mm of a leader run inside the convex outline (corners counterclockwise)."""
+    total = 0.0
+    for a, b in leads.legs(path):
+        lo, hi = 0.0, 1.0
+        for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
+            at = (x1 - x0) * (a[1] - y0) - (y1 - y0) * (a[0] - x0)
+            step = (x1 - x0) * (b[1] - a[1]) - (y1 - y0) * (b[0] - a[0])
+            if abs(step) < 1e-12:
+                hi = hi if at >= 0 else -1.0
+            elif step > 0:
+                lo = max(lo, -at / step)
+            else:
+                hi = min(hi, -at / step)
+        total += max(0.0, hi - lo) * math.dist(a, b)
+    return total
 
 
 TIP_MIN_SEP = 4.0  # leader tips at least this far apart on the page (mm), else "crowded" (handbuilt-cad asm.py)

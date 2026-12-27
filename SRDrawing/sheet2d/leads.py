@@ -57,13 +57,13 @@ def problem(path):
     a = angle(p, k)
     leg = math.dist(p, k)
     if leg < 1e-6 or a < FLAT:
-        return 'it runs level into the feature: move its text higher or lower'
+        return 'it runs level into the feature: move its text or balloon higher or lower'
     if a > STEEP:
-        return 'it runs upright into the feature: move its text to one side'
+        return 'it runs upright into the feature: move its text or balloon to one side'
     if abs(e[0] - k[0]) < LEVEL_MIN - 1e-6:
         return 'its level part is too short to see'
     if leg < LEG_MIN - 1e-6:
-        return 'its angled part is too short to see: move its text away from the feature'
+        return 'its angled part is too short to see: move its text or balloon away from the feature'
     return None
 
 

@@ -3,11 +3,8 @@
 A finished line gets `[closed <date>, why]` in front; the next clean-up moves it to `archives/` word for word.
 
 ## Open questions
-- **L3 Drawing changes that came with release 3 without Daniel's words (asked 2026-12-26):** seven changes to how drawings look were our own or handbuilt-cad's picks. Nothing changes until Daniel answers.
-  (1) engraved letters get no sizes (ADR-341); (2) automatic balloons move aside so no line runs over another balloon (ADR-345); (3) in an exploded view a balloon goes along with its part, and in a view
-  square to an angled face a hole past the edge gets its distance and the view's name stands below the hole places (ADR-343, ADR-340); (4) two exploded views on one sheet keep their own scales, the
-  SCALE box prints the first one's (ADR-332); (5) views that overlap after a Rebuild are laid out again (ADR-298); (6) at most 3 decimals in mm and 4 in inches, 1 or 2 where the model has no exact
-  number (ADR-331); (7) a part both laser cut and machined keeps the looser .XXX ±.008 (ADR-333). a) ⭐ keep all seven · b) take them all out · c) take some out (say which)
+None. Waiting for Daniel's answers in handbuilt-cad's project, where he is asked, not here (2026-12-26): how a balloon and a hole's distance stand in exploded and angled views (ADR-340, ADR-343), views laid out again
+after a Rebuild (ADR-298), and whose scale the SCALE box shows when a sheet has more than one (ADR-332). They stay as built until then.
 
 ## Queue
 
@@ -183,3 +180,4 @@ A finished line gets `[closed <date>, why]` in front; the next clean-up moves it
 - 2026-12-26 (Next, seen in work Fusion, look at release 3): 1) after a drawing of an older version is taken over, the message lists "(16.0) is now (16)" as a new size; it is the same size with fewer decimals. 2) Fusion closed by itself once while a design was closed without saving, with nothing of SR Tools clicked in it; cause unknown, watch for it.
 - 2026-12-26 (Later, ADR-317, seen in work Fusion): a drawing made before its design was split keeps the exploded view of a unit that is its own file now, without balloons, as the unit's parts are on the unit's own drawing. The engineer can delete it; a new drawing has none.
 - 2026-12-26 (ADR-353): Split above and Split below name the wrong side on a list that reads bottom to top: "above" moves the picked row and every later one, and those stand above it, so the cut falls under the picked row. The same on the title block list since ADR-221. Swap the two for such a table, with a test.
+- 2026-12-26 (Daniel, ADR-358, second half): where a view has no room, longer balloon leaders, or the item called out in another view that has room; every item still called out once. Daniel: look at how SOLIDWORKS auto-arranges balloons.
