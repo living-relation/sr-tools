@@ -83,7 +83,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-112: "Open from vault" in the drawing editor checks a sparkCAD drawing out back into the desktop editor. Changed in part by
   ADR-202, ADR-303.
 - ADR-114: Small parts are simplified by size; threads draw as the ISO 6410 / ASME Y14.6 symbol, real threads per detail view;
-  detail and section views stay linked. Changed in part by ADR-117, ADR-165.
+  detail and section views stay linked. Changed in part by ADR-117, ADR-165, ADR-379.
 - ADR-115: The engine release follows IAP's "Engine release contract": version file, version check, pinned release, one hardware
   name rule.
 - ADR-116: Arcs turn the way their chain goes. Changed in part by ADR-311.
@@ -227,7 +227,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-232: Made or bought is read from the part number alone, and every save lists the parts counted as purchased.
 - ADR-233: Notes and the company row follow handbuilt-cad's template.
 - ADR-234: Checks says where a missing size goes, a new detail moves balloons out of its way, and a project's own naming words.
-- ADR-235: A tapped hole always shows the thread symbol.
+- ADR-235: A tapped hole always shows the thread symbol. Changed in part by ADR-379.
 - ADR-236: A detail of an exploded view shows its explode lines.
 - ADR-237: A graphics window that does not open is an error, never a wrong view.
 - ADR-238: Checks keeps many missing part numbers on one line and names balloons that touch.
@@ -382,6 +382,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   one failed or a test ran nowhere.
 - ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.
 - ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is.
+- ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view.
 
 ### Replaced or finished: kept as history
 

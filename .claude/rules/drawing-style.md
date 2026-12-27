@@ -49,12 +49,12 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Third angle by default; first angle is a choice per drawing, and the title block says so (ADR-069).
 - The sheet scale is the largest standard scale that fits with room for sizes (ADR-035). Every option a view offers stays editable on it (ADR-084).
 - Default views get no label. A detail is `DETAIL B  SCALE 3:1`, a section `SECTION A-A` with its scale when it differs (ADR-026).
-- Details and sections are linked to their parent and draw blank when it is out of date, never old lines (ADR-114). Sections are cut from the model, each part hatched its own way; small parts stay whole (ADR-117, ADR-140).
+- Details and sections are linked to their parent and draw blank when out of date, never old lines (ADR-114). Sections are cut from the model, each part hatched its own way; small parts stay whole (ADR-117, ADR-140).
 - The first drawing adds a detail or section only where a fit is hidden; later ones are suggested and the engineer adds them (ADR-117, ADR-248).
-- No stray lines: one line per edge, ends that meet, loops that close, and no line moved more than 4 px (ADR-119, ADR-122, ADR-125).
-- Round edges print round, within 0.005 mm of the true curve (ADR-095). Centre marks: a small cross on every hole and on arcs of 150 deg or more (ADR-167).
-- Small parts draw as an outline by size, never by name (ADR-114). Threads draw as the ISO 6410 symbol, never their teeth (ADR-114, ADR-235).
-- A speed-up never changes a line: prove it line by line on the four test models (ADR-124, ADR-175).
+- No stray lines: one line per edge, ends that meet, loops that close, no line moved more than 4 px (ADR-119, ADR-122, ADR-125).
+- Round edges print round, within 0.005 mm of the true curve (ADR-095). Centre marks: a small cross on every hole and arcs of 150 deg or more (ADR-167).
+- Small parts draw as an outline by size, never by name (ADR-114). Threads draw as the ISO 6410 symbol, never their teeth; none on an assembly until turned on (ADR-114, ADR-235, ADR-379).
+- A speed-up never changes a line: prove it on the four test models (ADR-124, ADR-175).
 - A change that makes views come out with other sizes or lines raises `VIEW_RULES` in the same PR, so older drawings ask for Rebuild (ADR-264, ADR-298).
 - A saved drawing keeps its words and its look when SR Tools is updated; what is placed at draw time needs a mark in the file (ADR-330).
 

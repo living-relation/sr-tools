@@ -13,10 +13,11 @@ import tempfile
 from sheet2d.commands import execute
 from sheet2d.drawingfile import numbered_path
 from sheet2d import family, stampmap
-from sheet2d.model import DrawingDocument, layout_bom, resolved_title
+from sheet2d.model import DrawingDocument, is_assembly, layout_bom, resolved_title
 from sheet2d.partdims import next_issue
 from sheet2d.formats import template_for
 from sheet2d.scene import build_scene
+from sheet2d.threads import turned_on
 from sheet2d.viewsheet import project_display, scale_label, register_view_geometry, view_geometry
 
 from . import agent, arrange, bom_change, docio, explode_panel, exports, first_explode, fusion_link, grown, links, palette_panel, vaultwindow, view_jobs
@@ -1454,6 +1455,8 @@ class Session(object):
             if el.get('kind') not in ('detail', 'section'):
                 raise ValueError('Show real threads is for detail and section views')
             return self._edit(lambda d: self._real_threads(d, a['id'], bool(a.get('on'))))
+        if name == 'set_cosmetic_threads':
+            return self._edit(lambda d: links.set_cosmetic_threads(d, a['id'], a.get('on')))
         if name == 'set_view_options' and 'small_part_pct' in a:
             return self._set_view_options(a)
         if name == 'new_rev_info':
@@ -2500,6 +2503,8 @@ class Session(object):
         from sheet2d.engines import QUALITIES, VIEW_STYLES, display_of, mode_label
         frames = []
         projection = links.projection(self.doc)
+        model = DrawingDocument.from_dict(self.doc)
+        assembly = is_assembly(model)
         for el in links.views(sheet):
             style, quality = display_of(el)
             frames.append({
@@ -2509,6 +2514,7 @@ class Session(object):
                 'sides': links.projectable_sides(el, projection),
                 'style': style, 'quality': quality,
                 'real_threads': bool(el.get('real_threads')),
+                'cosmetic_threads': turned_on(model, el) if assembly else None,      # a part always shows them (ADR-379)
                 'explode_lines': el.get('explode_lines') or 'simple' if el.get('kind') == 'exploded' else None,
                 'hand_lines': len(el.get('sketch') or []),
                 'direction': el.get('view') if el.get('kind') == 'exploded' else None,

@@ -5974,3 +5974,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 90a, the same. HB: rule 103, the same.
 - Tests: `tests/test_weldment.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view (2026-12-27, Daniel in words; follows handbuilt-cad 3592af86a76e, rule 16e; changes ADR-114, ADR-235)
+- Context: Daniel, in handbuilt-cad's project: "If you say SolidWorks never shows threads in an assembly view then that's what we do", "Including larger detail views". SOLIDWORKS puts a part's cosmetic
+  threads in an assembly's drawing only when somebody inserts them (its help pages on cosmetic threads, 2024 and 2025).
+- Decision:
+  - No view of an assembly drawing draws thread lines, at any size: also exploded views, sections and details. A screw is a plain cylinder at its major diameter, a tapped hole its bore. The mouse
+    does not catch a line that is not drawn.
+  - `Cosmetic threads` in the properties of a view turns them on for it, for the views that follow it and for its details; a detail may have its own choice. `Real threads` on a detail or section still works.
+  - Where a screw's shank is as wide as its thread there is no step, so the line there is the thread's own and goes too. Where the shank is thinner the line is the part's outline and stays.
+  - A part drawing and a weldment, which is drawn as one part, show their threads as before. A thread size in a callout or a note stays.
+- `VIEW_RULES` is not raised: no size and no callout of an older drawing is wrong by it.
+- HB: rule 16e, the same; there the choice is a line in the drawing's spec.
+- Tests: `tests/test_assembly_threads.py`.
+- Reopen if: Daniel says so in words.

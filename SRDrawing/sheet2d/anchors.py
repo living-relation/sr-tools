@@ -54,10 +54,11 @@ def view_place(doc, sheet, el):
     the view has no lines or no scale. A detail view has its own lines, drawn at its own scale (ADR-165)."""
     from .annotate import scale_value
     from .model import resolved_view, sheet_scale
+    from .threads import for_view
     from .viewsheet import view_geometry
     if el is None or el.get('type') != 'view':
         return None
-    geom = view_geometry(el.get('geom'))
+    geom = for_view(doc, el, view_geometry(el.get('geom')))
     if geom is None or not geom.get('extent'):
         return None
     shown = resolved_view(doc, sheet, el)

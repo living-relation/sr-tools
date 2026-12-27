@@ -1312,6 +1312,10 @@ function viewPanel() {
   var real = $('view-real-threads');
   real.checked = !!f.real_threads;
   real.disabled = !(detail || f.kind === 'section');
+  var cosmetic = $('view-cosmetic-threads');       // an assembly's views only (ADR-379)
+  $('view-cosmetic-row').hidden = f.cosmetic_threads === null;
+  cosmetic.checked = !!f.cosmetic_threads;
+  cosmetic.disabled = !!f.follows;
   exTools(f);
 }
 
@@ -2453,6 +2457,9 @@ $('ex-undo-line').addEventListener('click', function () {
 });
 $('view-real-threads').addEventListener('change', function () {
   run('set_real_threads', {id: scene.selected_view, on: $('view-real-threads').checked});
+});
+$('view-cosmetic-threads').addEventListener('change', function () {
+  run('set_cosmetic_threads', {id: scene.selected_view, on: $('view-cosmetic-threads').checked});
 });
 // Delete on the ribbon is the Delete key: whatever is selected, one thing or several (ADR-190).
 $('delete-view').addEventListener('click', function () {

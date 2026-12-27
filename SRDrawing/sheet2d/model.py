@@ -299,6 +299,13 @@ def process_steps(doc):
     return list((note or {}).get('processes') or split(process_text(doc)[0]))
 
 
+def is_assembly(doc):
+    """More than one part, or one placed more than once. A weldment is not: it is drawn as one part."""
+    from .weldment import data_of
+    return data_of(doc.properties) is None and (      # one row placed once is a part
+        len(doc.bom) > 1 or any(float(row.get('qty') or 1) > 1 or row.get('sub') for row in doc.bom))
+
+
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
     (ADR-166, ADR-168). An assembly mixes part types, so it gets the general block whatever its note says, unless it is a
@@ -307,7 +314,7 @@ def props_with_process(doc):
     text = process_text(doc)[0]
     if data_of(doc.properties) is not None:
         return dict(doc.properties, process=text)
-    if len(doc.bom) > 1 or any(float(row.get('qty') or 1) > 1 or row.get('sub') for row in doc.bom):      # one row placed once is a part
+    if is_assembly(doc):
         return dict(doc.properties, process=text if process_kind(text) in ('harness', 'pcb') else 'ASSEMBLY')
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
 
