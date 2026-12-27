@@ -511,26 +511,38 @@ def _row_text(item, units, props=None):
 
 
 def _starts(place, what, el, k):
-    """start(item) -> (where on the other axis the line of an ordinate starts, True on a centre mark): its feature, of several at that place
-    the one farthest from the number (handbuilt-cad DRAWING-RULES 62a). The 0 line and the overall size start at the near end of the part's edge."""
+    """start(item) -> (where on the other axis the line of an ordinate stops, True on a centre mark, how many features share the place): the
+    first feature from the number, a hole, boss or slot before an edge (handbuilt-cad DRAWING-RULES 62a, 62b). A slot is one feature, holes and bosses
+    on one centre are one, and an edge is not counted. The 0 line and the overall size stop at the near end of the part's edge."""
     from .anchors import snap_index
     geom, j, tol = place['geom'], 1 - k, 2 * SAME
     skip, edges = tabled(what) | patterned(what), ordlines.edges_of(geom)
-    centres = [h['c'] for h in what['holes'] if h['g'] not in skip] + [b['c'] for b in what['bosses']] + [c for s in what['slots'] for c in s['ends']] + what['centers'] + _text_places(what)
+    round_ones = [h['c'] for h in what['holes'] if h['g'] not in skip] + [b['c'] for b in what['bosses']] + what['centers']
     sharp = [s[2][1] for s in (el.get('flat') or {}).get('sizes') or [] if s[0] == k and len(s) > 2]
     here = lambda rows, at: [p[j] for p in rows if abs(p[k] - at) <= tol]
 
     def start(item):
         at, end = item['at'], item.get('end')
-        mid = [] if end else here(centres, at)
-        edge = here(sharp, at) or edges.ends(k, at, tol) if end or not mid or {'EDGE', 'CORNER'} & set(item['auto'].split('/')) else []
+        slots = [] if end else [q for q in (here(s['ends'], at) for s in what['slots']) if q]
+        ones = [] if end else _apart(here(round_ones, at), tol)
+        mid = ones + [min(q) for q in slots] or ([] if end else here(_text_places(what), at))
+        edge = [] if mid else here(sharp, at) or edges.ends(k, at, tol)
         if not mid and not edge:            # a corner between angled edges, else the side of a round
             idx = snap_index(geom)
             edge = here([p for p in idx.points if p[2] == 'vertex'], at) or [r['c'][j] for r in idx.rounds if abs(abs(r['c'][k] - at) - r['r']) <= tol]
         if end:
-            return min(edge, default=geom['extent'][2 * j]), False
-        return max([(q, False) for q in edge] + [(q, True) for q in mid], default=(geom['extent'][2 * j], False))
+            return min(edge, default=geom['extent'][2 * j]), False, 1
+        return min(mid or edge, default=geom['extent'][2 * j]), bool(mid), max(1, len(ones) + len(slots))
     return start
+
+
+def _apart(values, tol):
+    """The values, one for each group that lies within tol."""
+    out = []
+    for v in sorted(values):
+        if not out or v - out[-1] > tol:
+            out.append(v)
+    return out
 
 
 def _draw_row(sh, doc, axis, place, items, what, units, el, pick=True):
@@ -543,15 +555,15 @@ def _draw_row(sh, doc, axis, place, items, what, units, el, pick=True):
     if to_features(doc):
         edges, start = ordlines.edges_of(place['geom']), _starts(place, what, el, k)
     else:                           # as it was issued: from the view's own box
-        edges, start = ordlines.Edges((), 1.0), lambda _item: (ext[2 * (1 - k)], False)
+        edges, start = ordlines.Edges((), 1.0), lambda _item: (ext[2 * (1 - k)], False, 1)
     turn = lambda a, b: (a, b) if k == 0 else (b, a)
     on = lambda a, b: turn(box[k] + (a - ext[2 * k]) * s, box[1 - k] + (b - ext[2 * (1 - k)]) * s)
     where = [box[k] + i['along'] * s for i in items]
     hits = []
     for item, pos in zip(items, spread(where, ORD_STEP)):
-        text = ' '.join(t for t in reversed(_row_text(item, units, doc.properties)) if t)
+        q, centre, n = start(item)
+        text = ordlines.counted(n, ' '.join(t for t in reversed(_row_text(item, units, doc.properties)) if t))
         wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
-        q, centre = start(item)
         ordlines.draw(sh, on, edges, k, item['at'], q, ext[2 * (1 - k)] - (ORD_OFF - 5.0) / s, s, centre, [turn(pos, at + 1.5), turn(pos, at)])
         sh.txt(*turn(pos, at - 0.8), text, h=ORD_H, rot=90 - 90 * k, ha='right')
         hits.append((item, turn(pos - half, at - 0.8 - wide) + turn(pos + half, at)))

@@ -43,6 +43,7 @@ Result as a table: step, seen or failed, who fixes it. A fault is fixed before a
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
 - T5 (ADR-359): a slot reads width X distance `CENTER TO CENTER` on a flat pattern; end radius and both centers on a milled part.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
+- T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
 - M (ADR-368): a part's material counts only once an engineer confirmed it; points from that thread when its pull request joins.

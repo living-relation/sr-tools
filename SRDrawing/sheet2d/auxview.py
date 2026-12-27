@@ -378,8 +378,8 @@ def rows(view, el):
 
 
 def draw_rows(sh, view, el, mid, s, units, props=None, pick=False):
-    """Draw the hole places of a view with its middle at `mid` on the sheet at scale s, each line from the farthest hole it places
-    (`ordlines`). Returns [(axis, item, text shape)]."""
+    """Draw the hole places of a view with its middle at `mid` on the sheet at scale s, each line to the first hole it places, its
+    number with their count (`ordlines`). Returns [(axis, item, text shape)]."""
     from . import ordlines, ownsize
     from .flatsheet import ORD_H, ORD_OFF, ORD_STEP, spread
     from .font import text_width_mm
@@ -398,11 +398,11 @@ def draw_rows(sh, view, el, mid, s, units, props=None, pick=False):
         at = low[1 - k] - ORD_OFF
         where = [low[k] + i['along'] * s for i in items]
         for item, pos in zip(items, spread(where, ORD_STEP)):
-            text = ' '.join(t for t in reversed(_row_text(item, units, props)) if t)
-            wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
             mine = [h[1 - k] for h in map(turned, el['holes']) if item['value'] > 0 and abs(h[k] - item['at']) < 2 * SAME]
+            text = ordlines.counted(len(mine), ' '.join(t for t in reversed(_row_text(item, units, props)) if t))
+            wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
             ordlines.draw(sh, lambda p, q: on((p - centre[k]) * s, (q - centre[1 - k]) * s), edges, k, item['at'],
-                          max(mine) if mine else min(p[1 - k] for loop in loops for p in loop if abs(p[k] - item['at']) < 2 * SAME),
+                          min(mine) if mine else min(p[1 - k] for loop in loops for p in loop if abs(p[k] - item['at']) < 2 * SAME),
                           (at + 5.0) / s + centre[1 - k], s, bool(mine), [on(pos, at + 1.5), on(pos, at)])
             rot, end = turn + (90 if axis == 'u' else 0), 'right'
             if rot > 90 + 1e-6:

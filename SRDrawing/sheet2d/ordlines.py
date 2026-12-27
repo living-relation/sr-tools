@@ -1,8 +1,8 @@
 """The lines of the ordinates: every one runs to the feature it places (ADR-324; handbuilt-cad DRAWING-RULES 62a, its `dwg.ordinate`,
 `ext_runs`, `break_at_text`).
 
-A line starts on the centre mark of a hole or slot, or DIM_GAP off an edge or corner. Of several features at one place it starts at the
-one farthest from its number and runs through the others. It crosses the part's lines, never lies along one, and stops either side of
+A line ends on the centre mark of a hole or slot, or DIM_GAP off an edge or corner. Of several features at one place it stops at the first,
+the one nearest its number, and the number carries their count (`counted`, rule 62b, ADR-377). It crosses the part's lines, never lies along one, and stops either side of
 words that found no place clear of it. Plain Python.
 
 Places are in a view's own model units; k is the axis an ordinate measures along (0 = u, 1 = v), c its place there, and the line runs
@@ -16,6 +16,11 @@ ON_EDGE = 0.3       # sheet mm: this close to an edge, a line lies on it
 ALONG = 1.0         # sheet mm: for at least this far; less is a crossing
 CLEAR = 0.8         # sheet mm between a line and words
 STEEP = 0.7         # a piece that leans more than this only crosses
+
+
+def counted(n, text):
+    """The text of a place that n features share: the count goes first, as SolidWorks prints it (handbuilt-cad `dwg.counted`)."""
+    return '%dX %s' % (n, text) if n > 1 else text
 
 
 def points_of(line):

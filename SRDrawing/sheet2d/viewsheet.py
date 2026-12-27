@@ -352,10 +352,13 @@ def center_marks(lines, scale):
     seen end-on in an orthographic view (handbuilt-cad DRAWING-RULES 15, `dwg.circle_marks` / `centermark`; credit:
     handbuilt-cad, read-only, ADR-009). Circles sharing a centre (a counterbore) get one mark, sized to the smallest."""
     import math
-    marks = []
-    for line in lines:
-        if line.get('style') not in ('vis', 'thin'):
-            continue
+    from .partdims import _joined
+    marks, bits = [], {}
+    lines = [ln for ln in lines if ln.get('style') in ('vis', 'thin')]
+    for ln in lines:        # the model can cut one round end into pieces: they are one arc, so the end of a slot has its mark (ADR-377)
+        if ln['kind'] == 'arc' and ln.get('mark', True) and abs(ln['a1'] - ln['a0']) < math.radians(MARK_ARC_SWEEP) - 1e-6:
+            bits.setdefault((round(ln['c'][0], 2), round(ln['c'][1], 2), round(ln['r'], 2)), []).append(ln)
+    for line in lines + [arc for some in bits.values() if len(some) > 1 for arc in _joined(some)]:
         if line['kind'] == 'circle':
             arc = False
         elif line['kind'] == 'arc' and line.get('mark', True) and abs(line['a1'] - line['a0']) >= math.radians(MARK_ARC_SWEEP) - 1e-6:

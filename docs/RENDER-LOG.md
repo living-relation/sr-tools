@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-377 · a location line stops at the first feature, with the count in front
+- Folder: `2026-12-27-hb-template-copy/`: `location-lines-plate.png` (a made-up plate with four holes and a slot), `location-lines-flat-pattern.png` (a made-up bent plate with four holes, a slot and a rectangle).
+- Result: `2X HOLE 15`, `3X HOLE/SLOT 55` and on the flat pattern `2X 10` each stop at the first hole; both ends of the slot have their cross. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-351, ADR-355, ADR-360, ADR-362, ADR-365, ADR-367 · handbuilt-cad's template f8ade9972521 copied
 - Folder: `2026-12-27-hb-template-copy/`: `holes-in-a-u-bracket-top.png`, `holes-in-a-u-bracket-from-below.png` (a made-up U-bracket with a hole through one wing, both, two sizes, a countersink, a counterbore from below, two blind holes that face each other), `text-and-slots.png` (a made-up plate).
 - Result: `THRU ALL`, `THRU NEAR SIDE ONLY` and the two-size hole on two lines read right; the counterbore and the lower blind hole are called out from below with no `FAR SIDE`; the text has its font, size, depth and a line under it with its place. No picture of a scan: it gets no drawing. Cloud; work Fusion next (font, size, line and color come from Fusion's own sketch there).

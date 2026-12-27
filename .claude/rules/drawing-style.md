@@ -66,6 +66,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Dimension style: value level in the broken line, 1 mm gaps, extension lines 1 mm off the edge and 1 mm past the arrow (ADR-218).
 - An overall size takes the side where it crosses the fewest lines and nothing covers it (ADR-218, ADR-323).
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
+- A location line stops at the first feature it places, and its number counts the ones that share the place, count first (`2X HOLE 60`, ADR-377).
 - Every location line runs to its feature and stops at other words (ADR-324). Callouts stand beside the views, not on the part (ADR-263).
 - Checks lists drafting mistakes (text on the part, a size twice, a far-side size); it only tells (ADR-263, ADR-267).
 - Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).

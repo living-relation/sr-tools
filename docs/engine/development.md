@@ -28,7 +28,7 @@ Load the `SRDrawing` folder into Fusion as described in [Install](install.md).
 - `SRDrawing/model_stamp.py` — a short text that changes with the design; kept with each read (`srdrawing-work.json`: `model_stamp`, and `model_moved` when the design was changed during the read).
 - `SRDrawing/vault_lock.py` — stops a save over a vault model that is not checked out (ADR-219): the status bar text, the three places a save is watched, the message with its ways on (`srdp_lifecycle/checkout.py`). Anything of ours that writes into the design asks `locked()` first.
 - `dev/compare_engines.py` — runs each view engine on one STEP file and writes `engines.png` plus `engines.json` (read time and view time, cold and cached).
-- `tools/check.py` — secret/path scan plus pytest. CI runs the same command.
+- `tools/check.py` — secret/path scan plus pytest. CI runs the same checks, the main tests shared out over several machines (`tools/split_tests.py`, ADR-376).
 
 ## Coding notes
 

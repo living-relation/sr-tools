@@ -138,7 +138,7 @@ TITLE_TOP = 270.0       # nothing of this sheet's own prints above it
 
 def _title_room(st, s):
     """How far the title's top is above the blank at scale s: over the numbers above it."""
-    above = [text_width_mm(('%s %s' % (num(r['v'], r['units']), r['name'])).strip(), ORD_H) for r in ordinate_rows(st, s)[0] if r['far']]
+    above = [text_width_mm(ordlines.counted(r['n'], ('%s %s' % (num(r['v'], r['units']), r['name'])).strip()), ORD_H) for r in ordinate_rows(st, s)[0] if r['far']]
     return (ORD_OFF + max(above) + 2.0 if above else 6.0) + 3.0 + 5.0 + 3.8
 
 
@@ -243,8 +243,9 @@ def _line_edges(st):
 
 def ordinate_rows(st, s, with_holes=True):
     """([across], [up]): the ordinates of the blank at scale s, each {'v': the place from 0,0; 'q': where on the other axis its line starts, None:
-    at the view's edge; 'centre': on a centre mark; 'far': its number is above (across) or right (up), not below or left; 'name'; 'units': as it prints}. A line
-    starts at the feature farthest from its number and runs through the others at that place. A place goes below or left, by the 0,0
+    at the view's edge; 'centre': on a centre mark; 'far': its number is above (across) or right (up), not below or left; 'name'; 'units': as it prints;
+    'n': how many features share the place: a hole, slot or cut-out is one, the outline is one}. A line stops at the first feature from its number,
+    and the number carries that count (rule 62b). A place goes below or left, by the 0,0
     corner, unless its line is clearly shorter or crosses fewer openings on the other side; the 0 line and the overall size never do
     (handbuilt-cad DRAWING-RULES 62a, its `sheetmetal.flat_ordinates`). The bend lines are always above and right."""
     blank, size, out = st['blank'], (st['blank']['w'], st['blank']['h']), []
@@ -270,18 +271,19 @@ def ordinate_rows(st, s, with_holes=True):
             return (_covered(blank['poly'], k, v, lo, hi) + by) * s + hit
         got = []
         for v, _t, at in rows:
-            row = {'v': v, 'q': None, 'centre': False, 'far': False, 'name': '', 'units': next(
+            row = {'v': v, 'q': None, 'centre': False, 'far': False, 'name': '', 'n': 1, 'units': next(
                 (u for u in (bendplaces.units_at(st, (p[0], p[1]) if k == 0 else (p[1], p[0]), k) for p in at) if u is not st['units']), st['units'])}
             if whole:
                 at = sorted((q, c, o) for _v, q, c, o in at)
                 end = v <= .05 or v >= size[k] - .05
                 near, own = at[0], {o for _q, _c, o in at}
-                row['far'] = not end and cost(v, own, near[0], True) + 8 < cost(v, own, at[-1][0], False)
-                row['q'], row['centre'], _o = near if end or row['far'] else at[-1]
+                row['far'] = not end and cost(v, own, at[-1][0], True) + 8 < cost(v, own, near[0], False)
+                row['q'], row['centre'], _o = at[-1] if row['far'] else near
+                row['n'] = 1 if end else len(own)
             got.append(row)
         for v, name in _bend_rows(st, k):
             ends = [p[1 - k] for b in st['bends'] for p in (b['p0'], b['p1']) if abs(p[k] - v) <= .06]
-            got.append({'v': v, 'q': max(ends) if whole else None, 'centre': False, 'far': True, 'name': name,
+            got.append({'v': v, 'q': max(ends) if whole else None, 'centre': False, 'far': True, 'name': name, 'n': 1,
                         'units': worked(st['units']) if st['bend_places'] else st['units']})
         out.append(sorted(got, key=lambda r: r['v']))
     return tuple(out)
@@ -342,7 +344,7 @@ def _ordinate_row(sh, side, place, box, rows, st, own):
         v, q = r['v'], (edge - box[1 - k]) / s if r['q'] is None else r['q'] + (OVERRUN / s if r['name'] else 0.0)
         key = side if r['name'] or not far else 'below' if k == 0 else 'left'          # a tolerance stays with its size when the size changes sides
         mine = ownsize.find(el, key, (v,))
-        t = ' '.join(x for x in (ownsize.worded(mine, ownsize.sized(mine, 'size', v, r['units'], props)), r['name']) if x)
+        t = ordlines.counted(r['n'], ' '.join(x for x in (ownsize.worded(mine, ownsize.sized(mine, 'size', v, r['units'], props)), r['name']) if x))
         wide, half = text_width_mm(t, ORD_H), ORD_STEP / 2
         lo, hi = sorted((at + sg * 0.8, at + sg * (0.8 + wide)))
         if v > 0:

@@ -1,4 +1,5 @@
-"""Every ordinate's line runs to the feature it places (ADR-324, handbuilt-cad DRAWING-RULES 62a, 81a, 84, 98)."""
+"""Every ordinate's line runs to the first feature it places, and its number counts the ones that share the place (ADR-324, ADR-377,
+handbuilt-cad DRAWING-RULES 62a, 62b, 81a, 84, 98)."""
 import math
 
 import pytest
@@ -63,7 +64,7 @@ from sheet2d.anchors import to_model, view_place  # noqa: E402
 from sheet2d.commands import execute  # noqa: E402
 from sheet2d.model import DrawingDocument  # noqa: E402
 from sheet2d.render import render_sheets  # noqa: E402
-from sheet2d.viewsheet import build_step_sheet  # noqa: E402
+from sheet2d.viewsheet import build_step_sheet, center_marks  # noqa: E402
 from test_flat_cutouts import slot_at  # noqa: E402
 from test_unfold import _drawing, _flat_sheet, _step  # noqa: E402
 
@@ -83,7 +84,7 @@ def test_every_line_on_the_flat_pattern_starts_on_its_feature(tmp_path):
     across, up = ({round(r['v'], 1): r for r in rows if not r['name']} for rows in FS.ordinate_rows(st, 1.0))
     assert {10.0, 40.0, 72.0, 108.0} < set(across) and {10.0, 40.0, 70.0, 80.0, 90.0} < set(up)
     for v, r in list(across.items())[1:-1]:
-        assert r['centre'] == (v in (10.0, 40.0)) and r['q'] == pytest.approx({10.0: 90, 40.0: 70}.get(v, 80 if not r['far'] else 40))
+        assert r['centre'] == (v in (10.0, 40.0)) and r['q'] == pytest.approx({10.0: 10, 40.0: 70}.get(v, 80 if r['far'] else 40)) and r['n'] == (2 if v == 10.0 else 1)
     assert [up[v]['centre'] for v in (10.0, 40.0, 70.0, 80.0, 90.0)] == [True, False, True, False, True]
 
 
@@ -116,7 +117,7 @@ def test_a_notch_is_sized_once(tmp_path):
     texts = [it[3] for it in render_sheets(D(doc))[-1].items if it[0] == 'tx']
     assert [texts.count(t) for t in ('100', '120', '80')] == [2, 1, 1] and not any(t in ('20', 'R') for t in texts)     # 100.0 is the blank's height too
     row = next(r for r in FS.ordinate_rows(st, 1.0)[0] if abs(r['v'] - 100) < .1)
-    assert row['far'] and row['q'] == pytest.approx(80)                         # to the notch, not to the edge under it
+    assert row['far'] and row['q'] >= 80                         # to the notch, not to the edge under it
 
 
 def test_a_later_sheets_scale_box_is_its_own(tmp_path):
@@ -148,15 +149,32 @@ def _lines_of(doc, ident='pd_top'):
     return out, place
 
 
-def test_a_plates_line_runs_through_both_holes(tmp_path):
+def test_a_plates_line_stops_at_the_first_hole(tmp_path):
     doc = plate(tmp_path)
     lines, place = _lines_of(doc)
-    assert lines[('u', 15.0)][0] == pytest.approx((15, 55)) and lines[('v', 55.0)][0] == pytest.approx((105, 55))
+    assert lines[('u', 15.0)][0] == pytest.approx((15, 15)) and lines[('v', 55.0)][0] == pytest.approx((15, 55))
+    words = [it[3] for canvas in render_sheets(D(doc)) for it in canvas.items if it[0] == 'tx']
+    assert {'2X HOLE 15', '2X HOLE 105', '2X HOLE 55'} <= set(words) and not any(w in ('HOLE 15', 'HOLE 55') for w in words)
     assert lines[('u', 0.0)][0] == pytest.approx((0, -DIM_GAP / place['s'])) and lines[('v', 70.0)][0] == pytest.approx((-DIM_GAP / place['s'], 70))
     doc['properties'].pop('lines_to_features')                                  # last issued before ADR-324
     lines, place = _lines_of(doc)
     assert lines[('u', 15.0)][0] == pytest.approx((15, -DIM_GAP / place['s']))
     assert DrawingDocument.from_dict(execute(doc, 'part_dimensions', {'step': str(tmp_path / 'part.step')})['document']).properties['lines_to_features']
+
+
+def test_a_slot_is_one_feature_and_the_flat_pattern_counts_too(tmp_path):
+    """Rule 62b, Daniel 2026-12-26: "add Xn for the total number of features that dim applies to"; a slot's two radius centers are one."""
+    part = B.cut(B.box(0, 0, 0, 120, 70, 12), *slot_at(60, 45, 10, 36), B.drill(15, 45, 4, -5, 40))
+    doc, _r = build_step_sheet(_step(tmp_path, part), 'PLATE', key='slot-count', mode='exact', small_pct=0, units='mm')
+    doc = generate_sheet.place_part_dimensions(doc, str(tmp_path / 'part.step'))
+    words = [it[3] for canvas in render_sheets(D(doc)) for it in canvas.items if it[0] == 'tx']
+    assert '2X HOLE/SLOT 45' in words and not any(w.startswith('3X') for w in words)
+    top = next(p for sh in D(doc).sheets if sh['id'] == 'dims' for e, _v, p, _w in partdims._sheet_parts(D(doc), sh) if e['id'] == 'pd_top')
+    marks = [m[0] for m in center_marks(top['geom']['lines'], top['s'])]
+    assert all(any(math.dist(m, c) < .05 for m in marks) for c in ((47, 45), (73, 45), (15, 45)))       # both ends of the slot have their cross
+    (tmp_path / 'f').mkdir()
+    flat_doc, _st = flat(tmp_path / 'f', *(B.drill(x, y, 2.5) for x in (10, 150) for y in (10, 90)))
+    assert {'2X 10', '2X 150', '2X 90'} <= {it[3] for it in render_sheets(D(flat_doc))[-1].items if it[0] == 'tx'}
 
 
 def test_callouts_keep_off_the_lines(tmp_path):

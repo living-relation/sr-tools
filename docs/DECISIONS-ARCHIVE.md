@@ -5871,3 +5871,34 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 42.
 - Tests: `tests/test_model_rule.py`, `tests/test_standing_rules.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)
+- Context: Daniel: "why do full github checks take so long? 40 plus minutes?" The 20 full runs before this took 28 to 44 minutes, 41 in the middle, and nearly
+  all of it was one list of 3000 tests on one machine. Each push also left the run of the push before it going, so one pull request held up to four machines.
+- Decision:
+  - `checks.yml` starts 8 machines. Each finds the whole list of tests, runs only its own part (`tools/split_tests.py`) and sends a report: the whole list,
+    and what it ran. Part 1 also does everything else `tools/check.py` does.
+  - The job GitHub requires keeps its name, `checks` (ADR-171). It waits for all parts, always runs, and is green only when every part is green and the reports
+    together show every test on the list, run on one of the machines, none failed. A skipped job would count as passed, so it is never skipped.
+  - No test is dropped, shortened or marked slow for this. `python tools/check.py` on one PC still runs everything in one go.
+  - `tools/test_seconds.json` only makes the parts equally long. A new test needs nothing: it runs without a time. When the parts in the `checks` job's log are
+    far apart, download the reports of that run and use `python tools/split_tests.py seconds <folder>`.
+  - A new push to a pull request stops the run of the push before it. GitHub gives an account 20 machines at a time.
+- Rejected: leaving slow tests out of pull requests (a fault would show only later); several tests at once on one machine (the view tests already use every
+  core, and two of them measure time); a ready-made add-on for splitting (it does not prove that every test ran).
+- HB: not a drawing rule.
+- Tests: `tests/test_split_tests.py`.
+- Reopen if: a full run takes more than 15 minutes again, or machines wait in line.
+
+## ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place (2026-12-27, Daniel in words; follows handbuilt-cad dcfed5111fae, rule 62b; changes ADR-324)
+- Context: Daniel, in handbuilt-cad's project, on a plate whose lines ran from hole to hole across the view: "Stop the extension line at the first primary feature you're marking. If there's another one further down that it applies to, add Xn for
+  the total number of features that dim applies to. ... Don't connect them with the line. Stop the line at the first one." On where the count stands: "Fine if the multiplayer goes first in SolidWorks then so be it that's what we will use".
+- Decision:
+  - The line stops at the feature nearest its number. The count goes first, `2X HOLE 60`, on a flat pattern `2X 60`. On the part views, the flat pattern and a view square to an angled face.
+  - A hole is one, a slot is one (also on a line through both its radius centers), a boss is one, a hole in the middle of a boss is one with it, a cut-out is one, and the outline of a flat pattern is one. Different features on one line are counted
+    together: two holes and a slot are `3X HOLE/SLOT 55`. On a part view an edge at the same place is not counted, and the line goes to the hole.
+  - The 0 lines, the overall sizes, bend lines and hole tables carry no count.
+  - The end of a slot that the model cuts into pieces has its center cross too: no line runs over it now to show where it is.
+- HB: rule 62b, the same.
+- Tests: `tests/test_ordinate_lines.py`.
+- Reopen if: Daniel says so in words.

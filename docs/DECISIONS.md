@@ -374,6 +374,9 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around.
 - ADR-367: The MATERIAL box prints the model's material.
 - ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put.
+- ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
+  one failed or a test ran nowhere.
+- ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.
 
 ### Replaced or finished: kept as history
 

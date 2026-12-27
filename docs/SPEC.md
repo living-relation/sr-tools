@@ -102,7 +102,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 ### Part dimensions (ADR-160)
 
 - A part drawing gets a Dimensions sheet after sheet 1: the views that need it, larger, with named ordinates, hole
-  callouts, hole tables, slots, bosses and corner radii, all from the model. Letters of a text get no sizes (ADR-341); the text is one note with its font, size and depth over a line that has its place (ADR-355). A scan or a mesh gets no part drawing (ADR-362).
+  callouts, hole tables, slots, bosses and corner radii, all from the model. Letters of a text get no sizes (ADR-341); the text is one note with its font, size and depth over a line that has its place (ADR-355). A location line stops at the first feature it places and its number counts the ones that share the place (ADR-377). A scan or a mesh gets no part drawing (ADR-362).
 - In the editor a dimension there can be renamed or hidden. A hole that opens only at the bottom, back or left brings that view
   onto the sheet (ADR-244), or onto a second one when the first gets too small to read (ADR-251); a hole no view shows is flagged.
 - A hole in an angled face is sized and placed in an auxiliary view square to that face (`VIEW A`, with its arrow and the face's angle in the view it is projected from), never on a view that shows it at an angle (ADR-305).

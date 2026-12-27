@@ -105,7 +105,7 @@ def build_sample():
         ('v2', 's1', 116, 175, 90, 52, {'label': 'TOP', 'components': ['p2']}),
         ('v3', 's1', 18, 112, 90, 52, {'label': 'RIGHT', 'components': ['p3']}),
         ('v4', 's1', 116, 108, 100, 58, {'label': 'TRIMETRIC', 'components': ['p1', 'p6']}),
-        ('v6', 's1', 300, 112, 70, 48, {'kind': 'section', 'letter': 'A', 'components': ['p7']}),
+        ('v6', 's1', 300, 116, 70, 48, {'kind': 'section', 'letter': 'A', 'components': ['p7']}),
         ('v5', 's2', 22, 130, 150, 90, {'label': 'BUILD VIEW', 'show_label': True}),
         ('v8', 's2', 200, 130, 90, 60, {'label': 'FRONT', 'scale': '1:1'}),
     )
