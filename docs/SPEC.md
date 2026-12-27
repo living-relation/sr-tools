@@ -79,7 +79,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 - Children move with the parent. The parent can be dragged anywhere.
 - A left or right child, dragged directly, moves only left-right. A top or bottom child only up-down.
 - A child shows its parent's scale, display mode and quality, always; sections do too. A sheet's scale is set per sheet and
-  moves every view on it by the same number of steps (Daniel 2026-12-22, ADR-209). The SCALE box always prints it as a ratio, and a view at another scale says so (ADR-332).
+  moves every view on it by the same number of steps (Daniel 2026-12-22, ADR-209). The SCALE box always prints it as a ratio, and a view at another scale says so (ADR-332). Any ratio can be typed and prints as typed; the standard ones go on past 1:200 (ADR-357).
 - The link can be broken by the user. A freed child moves freely, has its own scale and display and can make its own projected views.
 - Where views come from (saved model orientations, side panel, never rotating the model in the drawing): ADR-021.
 - Model views panel (ADR-120, editor action): the eight standard views (front, top, right, left, back, bottom,

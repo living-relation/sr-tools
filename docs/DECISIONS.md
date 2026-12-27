@@ -177,7 +177,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-207: A design keeps the part numbers it was given, saved or not.
 - ADR-208: A tolerance block for every process. Changed in part by ADR-218.
 - ADR-209: A parent view drives its children; each sheet has its own scale; the title block has a DATE box. Changed in part by
-  ADR-289, ADR-306, ADR-332.
+  ADR-289, ADR-306, ADR-332, ADR-357.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
 - ADR-212: The PC remembers the sparkCAD sign-in, so the password is typed once.
 - ADR-213: Save to vault takes only a file built the vault's way; the preferences are put back silently.
@@ -279,7 +279,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-297: The part number tells a drawing's BOM rows apart; the name counts only where a part has no number. Changed in part by
   ADR-296.
 - ADR-298: Rebuild (Ctrl+B) in the editor brings the drawing up to date with the open model, and never by itself; Save to vault
-  stops when the model changed since it was read.
+  stops when the model changed since it was read. Changed in part by ADR-357.
 - ADR-299: A picked screw gives its thread's size, and the washer goes in first.
 - ADR-300: A press-in part takes the closest PEM size; a hole outside the maker's tolerance gets a warning, never a stop.
 - ADR-302: Sizes go only where the feature is parallel to the screen, and drawing practice is looked up first.
@@ -1191,4 +1191,16 @@ ADR-311; ADR-211 by ADR-213; ADR-345 by ADR-354.
   stops the save, a leader too (ADR-289, ADR-336), as in handbuilt-cad.
 - Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
 - Tests: `tests/test_sheet_checks.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-357: Any typed scale, and standard scales for an assembly of any size (2026-12-26, Daniel in words; follows handbuilt-cad rule 44a; changes ADR-209, ADR-298)
+- Context: Daniel, in handbuilt-cad's project: "Yes we need enough scale sizes to allow Giant or Assemblies of any size to be able to be displayed we also need the ability to allow users to enter manual scales as needed".
+  Tried on made-up models: an assembly 100 m long got no drawing, the list ended at 1:200. A typed 3:4 printed as 1:1.3333. A Rebuild that laid the sheet out again took the scale typed for the 3D view away.
+- Decision:
+  - Past 1:200 the standard scales go on in 1-2-5 steps (1:500, 1:1000, 1:2000 and so on) without end for any real machine. The list to pick from ends at 1:10000; any other is typed.
+  - A typed scale is any ratio, for a sheet or for one view, and prints as it was typed: 3:4, 1:12.5. 12, 1:0 and words are refused. Projected views, sections and details take the same text.
+  - A Rebuild that lays the sheet out again keeps the scale typed for the 3D view while it has a place. Where it has none, the view takes the largest that has, and Checks says so (ADR-332).
+  - Right after a new scale the program's balloons move clear of each other, of the view's caption, and to where their leaders bend. The engineer's own stay.
+- Kept difference: 1:30, which handbuilt-cad's list does not have.
+- Tests: `tests/test_typed_scales.py`.
 - Reopen if: Daniel says so in words.
