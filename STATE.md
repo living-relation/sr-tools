@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list line 1: one run of the whole workflow in work Fusion and on the test server with the current test version (docs/TEST-VERSION-CHECKS.md, "The workflow run"); fix what breaks first.
+- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try the roll-back fix (RB) in work Fusion, then join the other finished updates and send one pull request to main.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

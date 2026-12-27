@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-drawing-pack
 Branch: living-relation/project-thread-bb8y11
-Last_Verified_SHA: 5859fa7
+Last_Verified_SHA: 28c54df
 Updated: 2026-12-27 -- Claude Code: fixes from the workflow run
 
 ## Current Goal
@@ -13,7 +13,7 @@ Updated: 2026-12-27 -- Claude Code: fixes from the workflow run
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Collect the faults of steps 7 to 14, fix them here, then one pull request into the integration branch
+- [NEXT] Try the roll-back fix in work Fusion (RB in docs/TEST-VERSION-CHECKS.md)
 
 ## Pointers
 - Branch_States: none
