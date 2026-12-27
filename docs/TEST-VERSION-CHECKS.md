@@ -5,28 +5,24 @@ check only what that batch changed. When everything on the finish list is in, do
 New made-up parts or copies only. Keep an empty design open during a scripted check (BACKLOG, Fusion crashes).
 Cross a point off here when it passed; a fault goes to its thread and stays here until fixed.
 
-## The workflow run (first, Daniel 2026-12-26: the workflow in the real screens comes before drawing standards)
-A made-up part and a small assembly, with an engineer, an approver and a read-only login, a picture of each screen:
-design in Fusion, SR Drawing, Save to vault, check in, submit, approve, start change, Rev B, one reject, one roll back, view as read-only.
-Result as a table: step, seen or failed, who fixes it. A fault is fixed before anything else joins.
+## The workflow run (done 2026-12-27 on the test server, all 14 steps tried; Daniel 2026-12-26: the workflow comes before drawing standards)
+Seen: a part and an assembly with sub-assemblies from Fusion to approved, view only, start change, reject, Rev B, roll back, a copied part, cancel, a second
+engineer and a read-only login. No crash. Faults:
+- Revision table said "(NO REV LOG)" before the first save: fixed, seen in tests only.
+- Two holes that became one size kept two "2X" notes after Rebuild: fixed, seen in tests only.
+- RB: after a roll back a new change opened the newer model under the older drawing: fixed (ADR-303), NOT tried in Fusion yet. Try it with Open from vault and
+  with Start change in the strip: the model that opens is the approved one, the old versions stay in Fusion's history, work saved in this check-out stays.
+- Vault's side (platform repo): the "Released after this assembly" notice after a roll back, and Delete offered to an engineer who may not delete.
+- F2: a screw from elsewhere gave a warning in one test assembly where a stop was expected. Read its Description first: a material SR Fastener lacks makes it a warning.
 
-## Batch 4 (in the integration branch since 2026-12-26)
-- R2 (ADR-342, vault step 0324): Save As of a vault part, unchanged, with a new part number and description, Save to vault: the vault names
-  the part that has this model. Change a hole: it goes in. Unchanged model under change: no new letter.
-- V1 (vault step 0325): a new part's first Save to vault goes as before; a second engineer sees it at once, checked out to its author.
-- V2: before approval the strip in Fusion and Open from vault show no rev letter; after approval the letter; under change the approved letter.
-- X1 (ADR-348): an assembly with two sub-assemblies and a loose part: the exploded page moves each sub-assembly as one block, one balloon per BOM row.
+## Batch 4 (in the integration branch since 2026-12-26; what the workflow run passed is crossed off)
+- R2 (rest, ADR-342): an unchanged model under change gets no new letter.
+- X1 (rest, ADR-348): one balloon per BOM row on the exploded page of an assembly with two sub-assemblies and a loose part.
 - X2: the sub-assembly's own drawing takes its own parts apart.
 - X3: in the 3D explode window a click on a part of a sub-assembly picks the whole sub-assembly.
-- X5: change the model, Rebuild, wait for the exploded view: one Undo brings the whole old drawing back, Redo the new one.
-- N1 to N4 (ADR-352): REV is blank on the screen, the check print and the vault's PDF until approval; the revision table and the triangles show the letter;
-  the Save to vault window says "Rev once approved".
-- F1 to F4 (ADR-347): a screw SR Fastener has, brought in from elsewhere, is named in Checks, stops Save to vault and shows in SR BOM's checks; one line only.
-  With a material SR Fastener lacks in its Description the stop goes and a warning stays.
 - F5 (by hand): a screw placed with SR Fastener's own button gets no line.
 - F6 (ADR-169): the names window keeps a number typed in a Description ("Side plate 3" proposes "PLATE, SIDE, 3").
-- L1 (ADR-354): hole, slot, diameter, radius, chamfer, note and balloon leaders leave at an angle and end in a level line at the text or balloon.
-- L2: a hole's leader starts on the circle and points at its middle.
+- L2 (ADR-354): a hole's leader starts on the circle and points at its middle.
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 - L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing.
 
