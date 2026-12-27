@@ -84,6 +84,17 @@ def test_the_drawing_reads_each_files_own_shape(tmp_path, monkeypatch):
     assert [p['ids'][-1] for p in data['parts']] == ['u@POST', 'u@COPY', 'u@COPY', 'r@BASE', 'b']
 
 
+def test_the_drawing_reads_its_own_design_when_another_is_in_front(tmp_path, monkeypatch):
+    """Seen in work Fusion on 2026-12-27: another design came in front between two steps, and the drawing got the shape of
+    one design and the parts list of the other."""
+    from test_addin_own_common import _load_srdrawing
+    mine, other = _machine(), object()
+    monkeypatch.setattr(fusion_read, '_design', lambda: (other, other))
+    side = _load_srdrawing(monkeypatch)._Side(mine)
+    side.reader.list_step(str(tmp_path))
+    assert json.loads((tmp_path / 'occurrences.json').read_text())['document'] == mine.parentDocument.name
+
+
 def test_a_deleted_part_inside_a_copy_is_counted_where_it_is():
     class Gone(object):
         name = 'SCREW:1'

@@ -789,10 +789,11 @@ def typed_sizes(design):
     return sidecar_ops.typed_sizes(design, list(comps.values()), untyped=True)
 
 
-def list_step(out_dir):
-    """Write occurrences.json: unique bodies, every visible placement, every part (hidden ones too) and tapped hole."""
+def list_step(out_dir, design=None):
+    """Write occurrences.json: unique bodies, every visible placement, every part (hidden ones too) and tapped hole.
+    design: the one SR Drawing was clicked on. Another can be in front by now: Fusion is free between the steps."""
     t0 = time.perf_counter()
-    doc, design = _design()
+    doc, design = (design.parentDocument, design) if design is not None else _design()
     fields = design_fields(_attributes(design.rootComponent), _hub_project())
     root = design.rootComponent
     part_id = ids_in(root)
