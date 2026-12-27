@@ -10,7 +10,6 @@ SR Drawing, joined with their full history. Their old repos are archived; nothin
 - Engineers link only `SRDrawing` in Fusion; SR Drawing adds, sets to run on startup and runs the other three from the
   same clone (`SRDrawing/bundle.py`). Never ask an engineer to link or install them one by one. A copy of the
   same add-in linked from an old separate clone is stopped and switched off (the API cannot unlink it).
-- Each add-in keeps its one button on the SR Tools tab (ADR-071, ADR-072). No new button without Daniel's OK.
 - Tests: `tests/addins/<srexport|srbom|srfastener>/`, each run in its own pytest process by `tools/check.py`; the main
   suite skips `tests/addins/`. Old docs, decisions and READMEs: `docs/addins/<repo>/`; old state: `archives/addins/`.
 - SR Fastener data: dimension tables live in `tools/srfastener/build_catalog.py`; every family cites its sources
@@ -32,4 +31,3 @@ SR Drawing, joined with their full history. Their old repos are archived; nothin
 - Every fastener SR Fastener has must come from SR Fastener, in every model (ADR-347). SR Drawing and SR BOM measure each part's solid against
   `SRFastener/data/catalog.json`, so a type or size added to the catalog is stopped from other sources from then on: run
   `tests/test_fasteners_from_sr_fastener.py` after a catalog change.
-- No assembly instructions such as tightening torque or threadlocker notes.

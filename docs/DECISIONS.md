@@ -15,17 +15,35 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-006: A part gets full making sizes, an assembly gets overall sizes only, and the engineer can add any size by hand.
 - ADR-011: Revs are A, B, C ... skipping I, L, O and Q; a clerical rev adds .01, .02; a draft has no rev; the app never gives one
   out. Changed in part by ADR-152.
+- ADR-013: Every released file opens without Fusion; a Fusion drawing (.f2d) is never made.
+- ADR-017: AGENTS.md is the only agent rules file.
+- ADR-018: No DWG is made. Changed in part by ADR-127.
+- ADR-019: The vault gives every part number; the app never makes one up. Changed in part by ADR-058.
+- ADR-021: Views come from the standard views and the design's own Named Views; the model never turns on the sheet. Changed in
+  part by ADR-028.
+- ADR-022: The part number is the identity; Fusion's hidden ID is only a trace. Changed in part by ADR-032.
 - ADR-026: A view at the sheet scale and a default view carry no label; details and sections keep their letter, and their scale
   when it differs.
 - ADR-027: The title block tolerance counts unless the engineer types one on the dimension or hole. Changed in part by ADR-038.
+- ADR-028: The STEP and the data file are exported in one step; the engine draws from the STEP and never reads the F3D. Changed in
+  part by ADR-029.
+- ADR-029: The drawing carries its own BOM, and every row links to its part in the views. Changed in part by ADR-156.
+- ADR-034: A finished sub-assembly is one item and one balloon in its parent; a tapped hole is called out with its thread, THRU or
+  its real depths. Changed in part by ADR-086, ADR-295, ADR-348.
 - ADR-035: The sheet scale is the largest standard scale that fits; sections keep their `SECTION A-A` label.
 - ADR-037: The editor is its own window opened from Fusion; a new sheet scale keeps the views in place; deleting a parent view
   frees its children. Changed in part by ADR-209.
+- ADR-038: The decimals a size prints with pick its row of the tolerance block; any one size can carry its own.
+- ADR-039: Views never look like a mesh, whatever the model is made of; BOM thumbnails come from F3D. Changed in part by ADR-040.
+- ADR-044: Line endings are LF everywhere, CRLF only in Windows scripts.
+- ADR-052: Two qualities: Exact Lines for released files, Quick Look for previews.
+- ADR-053: A STEP is read once; its content, not its name or date, decides whether the saved read is used.
 - ADR-058: Part numbers come from the vault counter and are written into Fusion first; nobody types a number on a drawing. Changed
   in part by ADR-064.
 - ADR-059: A drawing is saved as its own editable file (`.srdrawing`); the PDF is an export of it.
 - ADR-064: Only made items get a vault number; bought and customer parts are BOM rows with their own number. Changed in part by
   ADR-202, ADR-232.
+- ADR-069: Third angle is the default; first angle is a choice per drawing.
 - ADR-071: SR buttons only on the SR Tools tab, each with its own icon.
 - ADR-072: One SR Drawing button; every step automatic; Save to vault in the editor. Changed in part by ADR-083, ADR-207, ADR-298.
 - ADR-074: Each view has its own display mode and quality, as in SOLIDWORKS; hidden lines removed is the default. Changed in part
@@ -44,6 +62,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-090: Fusion file names carry the part number and description, never a revision.
 - ADR-092: The engineer picks the part type in Save to vault; SR Drawing sets up its own Python for each Windows user. Changed in
   part by ADR-109, ADR-166.
+- ADR-093: A Fusion drawing is only a test answer key, never a step of our tools.
 - ADR-095: Round edges print round: circles, arcs and ellipses stay within 0.005 mm of the true curve on paper.
 - ADR-096: Drawings come from solid bodies; mesh-made bodies draw as outlines, modeled threads as the symbol.
 - ADR-097: Title block signs DRAWN and APPROVED BY, carries the company logo, and uses the company's saved formats. Changed in
@@ -136,8 +155,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-168: Inch drawings of 3D-printed parts print ISO 2768-c in inches. Changed in part by ADR-208, ADR-218.
 - ADR-169: SR Drawing renames the Fusion design, the engineer approves. Changed in part by ADR-174, ADR-207, ADR-216.
 - ADR-170: Save to vault opens sparkCAD on the item. Changed in part by ADR-202, ADR-259.
-- ADR-172: Tapped holes take their thread from Fusion; hidden parts stay in the BOM; tilted holes are flagged. Changed in part by
-  ADR-285, ADR-295.
+- ADR-172: Tapped holes take their thread from Fusion; hidden parts stay in the BOM. Changed in part by ADR-285, ADR-295.
 - ADR-173: Clicking SR Drawing opens the drawing a design already has. Changed in part by ADR-259, ADR-298, ADR-338.
 - ADR-174: Imported parts count once, every made part gets a vault number, Fusion stays awake. Changed in part by ADR-291.
 - ADR-175: Hole reading and detail views may get faster, but no line may change.
@@ -229,7 +247,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-253: A bore open on one side gets its center. Changed in part by ADR-257.
 - ADR-254: Holes that print the same note share it.
 - ADR-255: A sheet metal limit can be accepted as designed, by name.
-- ADR-256: A tilted hole does not stretch the overall size.
+- ADR-256: The overall size of a view is the model's, also when a round edge shows as an ellipse in it.
 - ADR-257: A bore that a face cuts far open gets its center too.
 - ADR-258: Title block text has one size and changes only when it is too long.
 - ADR-259: One drawing has one window. Changed in part by ADR-276.
@@ -326,8 +344,21 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-336: Nothing is drawn over a table.
 - ADR-337: A part number that is in the vault makes a drawing only for whoever has it checked out; a copy is a new part.
 - ADR-338: sparkCAD says which version an engineer sees; SR Tools only opens it.
+- ADR-339: Every Save to vault starts with what is being saved, and every file says the same part number and description.
 - ADR-340: What the look after release 2 found: holes on the edge of an angled face, a placed balloon after a Rebuild, text over
   text on assemblies. Changed in part by ADR-343.
+- ADR-341: Letters of a text get no sizes.
+- ADR-342: A model is compared by its measured shape: an unchanged copy is no new part, and a color alone takes no letter.
+- ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
+- ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
+- ADR-345: A balloon makes room for another one.
+- ADR-347: A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured
+  solid and stops Save to vault; the model is never changed by the program.
+- ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
+- ADR-349: A rule is done only when a check holds it.
+- ADR-350: SR Drawing says early that a released part made another way is another part.
+- ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
+  own words change it.
 
 ### Replaced or finished: kept as history
 
@@ -359,6 +390,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-073: Numbers taken before a refusal are listed, not hidden. Replaced by ADR-207.
 - ADR-078: Tangent edges hidden by default. Replaced by ADR-084.
 - ADR-081: Revision marks are placed automatically and stay editable. Replaced by ADR-098.
+- ADR-087: Which machine file each made part gets. Replaced by ADR-335.
 - ADR-091: How the assembly-plan finder works (ADR-085 step 2). Replaced by ADR-108, ADR-123.
 - ADR-101: One explode planner for drawings and the 3D viewer, picked by a side-by-side test. Finished.
 - ADR-105: Retire viewer/ and vieweng/glb.py once sparkCAD's 3D viewer covers every use. Finished.
@@ -370,11 +402,9 @@ The decisions below this list are in full because no test holds them yet, or bec
 
 ### In full below, but changed in part by a later one
 
-ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-018 by ADR-127; ADR-019 by ADR-058; ADR-020 by ADR-065; ADR-021 by ADR-028; ADR-022 by
-ADR-032; ADR-024 by ADR-037, ADR-072; ADR-028 by ADR-029; ADR-029 by ADR-156; ADR-032 by ADR-043, ADR-056; ADR-034 by ADR-086,
-ADR-295; ADR-039 by ADR-040; ADR-042 by ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311;
-ADR-065 by ADR-070; ADR-085 by ADR-108; ADR-086 by ADR-311; ADR-087 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by
-ADR-311; ADR-211 by ADR-213.
+ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-020 by ADR-065; ADR-024 by ADR-037, ADR-072; ADR-032 by ADR-043, ADR-056; ADR-042 by
+ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311; ADR-065 by ADR-070; ADR-085 by ADR-108;
+ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213.
 
 <!-- end of the short list -->
 
@@ -418,38 +448,6 @@ ADR-311; ADR-211 by ADR-213.
 - Supersedes: none
 - Reopen if: Daniel asks the app to take over a PDM job.
 
-## ADR-013: Outputs open without Fusion (2026-11-19)
-- Status: Accepted
-- Context: Users without a Fusion seat must download and view drawings.
-- Decision: Every released output is a standard file that opens without Fusion. A Fusion-only drawing file (.f2d) is never the deliverable. Which formats each drawing purpose needs is still open.
-- Rejected: Fusion-native drawings as the released file.
-- Supersedes: none
-- Reopen if: none.
-
-## ADR-017: One agent rules file (2026-11-19)
-- Status: Accepted
-- Context: Sibling repos use AGENTS.md only.
-- Decision: `AGENTS.md` is the only agent rules file. No CLAUDE.md.
-- Rejected: per-tool rules files.
-- Supersedes: none
-- Reopen if: none.
-
-## ADR-018: No DWG export (2026-11-19)
-- Status: Accepted
-- Context: DWG from our own engine would need an outside converter with its own license. Daniel does not need DWG.
-- Decision: The app exports PDF and DXF. DWG is dropped. Other formats may be added per drawing purpose; that list is still open.
-- Rejected: DWG through a converter.
-- Supersedes: the DWG part of ADR-004
-- Reopen if: a customer or shop requires DWG.
-
-## ADR-019: The PDM issues part and assembly numbers (2026-11-19)
-- Status: Accepted
-- Context: Numbers must be unique and simple, and serve as both drawing number and model number. Two PCs each generating the "next" number could hand out the same one.
-- Decision: The PDM hands out every part and assembly number from its single counter. The app never generates a number; it uses the one it is given.
-- Rejected: the app generating numbers; a shared counter file; hand-typed numbers.
-- Supersedes: none
-- Reopen if: the app must work before the PDM can issue numbers.
-
 ## ADR-020: Repo scope and split with sr-drawing-pdf (2026-11-19)
 - Status: Accepted
 - Context: Planning had started to reach into PDM work, and two repos were at risk of doing the same spike.
@@ -457,22 +455,6 @@ ADR-311; ADR-211 by ADR-213.
 - Rejected: PDM features here; a second editor-core spike.
 - Supersedes: narrows ADR-012 and the spike B wording of ADR-016
 - Reopen if: Daniel changes the split.
-
-## ADR-021: Views come from saved model orientations (2026-11-19)
-- Status: Accepted. How a view becomes 2D geometry is open.
-- Context: Views must be picked, not rotated by hand on the sheet.
-- Decision: A side panel lists the home view, standard views (front, top, side, back, bottom, iso), variations (trimetric and so on) and the user's saved custom-named orientations. The user drags them onto the sheet, SolidWorks-style. The 3D model is never rotated inside the 2D drawing. Saved orientations are read through Fusion's API: Autodesk's reference documents `Design.namedViews`, a `NamedViews` collection with `itemByName` and `add(camera, name)`, and `NamedView.camera` (introduced September 2023). Verified against the docs only, not yet run in Fusion. The docs list four built-in views (TOP, FRONT, RIGHT, HOME), so back, bottom, iso and the variations must be computed by the app. If a live test shows named views cannot be read, a small "save drawing orientation" tool ships inside this package, not as a separate add-in.
-- Rejected: rotating the model in the drawing; a separate orientation add-in.
-- Supersedes: none
-- Reopen if: the live test fails. Open: 2D hidden-line geometry from (a) Fusion's native drawing engine on a saved cloud design, then extracting lines, or (b) out-of-process projection from exported STEP with the handbuilt-cad build123d engine. Both are being tested in sr-drawing-pdf; do not commit yet.
-
-## ADR-022: Identity, data card and the rev hook (2026-11-19)
-- Status: Accepted
-- Context: Answers to the open data card questions.
-- Decision: The part number is the identity; Fusion's hidden component ID is kept only as a trace. The app writes the trimmed data card in `docs/DATA-CARD.md`. At approval the PDM calls the app to re-export with the rev filled in. STEP, sliced files and G-code are package files the PDM handles.
-- Rejected: a hidden ID as identity; a hash-chained history in the app; the PDM stamping files itself.
-- Supersedes: the Proposed parts of ADR-014
-- Reopen if: the PDM app needs a different hand-off.
 
 ## ADR-023: License, skills, thumbnail expand (2026-11-19)
 - Status: Accepted
@@ -490,22 +472,6 @@ ADR-311; ADR-211 by ADR-213.
 - Supersedes: the "Under review" status of ADR-001. Closes spikes A and B of ADR-016; spike C has not been run.
 - Reopen if: the editor slice shows the editor screen cannot be built at a reasonable cost. Open: a panel inside Fusion or a separate window; views from STEP with the engine (spike B evidence) or another route.
 
-## ADR-028: STEP plus a Fusion data file, exported together (2026-11-22)
-- Status: Accepted
-- Context: A STEP gives the engine exact geometry and the component tree, but not the BOM description or material, and not which holes are tapped or how deep the thread is. Engineers who make drawings always have Fusion. An `.f3d` cannot be read outside Autodesk software.
-- Decision: When a drawing is made, the add-in exports the STEP and a data file from the open Fusion design in the same step. The engine draws views from the STEP and takes BOM fields and hole / thread definitions from the data file. The `.f3d` is never read by the engine. Views come from the STEP with the engine (spike B), which settles the open point of ADR-021.
-- Rejected: STEP alone (BOM and thread data missing); reading the `.f3d` directly (no open reader); Fusion's drawing engine for views (spike A).
-- Supersedes: the open point of ADR-021 (how a view becomes 2D geometry). Works with ADR-002 (the spec file still overrides Fusion).
-- Reopen if: a real hub design shows data the export cannot reach. Evidence: docs/RESEARCH.md, "Fusion data file with the STEP".
-
-## ADR-029: sr-export's data file, and the drawing's own BOM (2026-11-23)
-- Status: Accepted
-- Context: sr-export already writes `<name>.bom.json` next to every STEP (schema `sr-bom-sidecar` v1): BOM rows with occurrence paths, linked source and version, holes, threads, tap drills, mass and thumbnails. Our own export script repeated part of it.
-- Decision: The engine reads sr-export's `bom.json` as its data file (the "data file" of ADR-028). `research/fusion-data/export_step_and_data.py` is retired as a research script. The drawing still carries its own BOM: it can be moved around the sheets, and every row links to the actual part in every view, so balloons and other annotations can be placed on that part. Part visibility is added to sr-export's file so each view can have its own hide list (sr-export change).
-- Rejected: our own export script; a BOM that is only an external file.
-- Supersedes: the "data file" source in ADR-028. Works with ADR-002 (the spec file still overrides Fusion fields).
-- Reopen if: sr-export's schema changes in a breaking way.
-
 ## ADR-032: Data card and output formats (2026-11-23, Daniel's answers of 2026-11-20)
 - Status: Accepted. DXF is open.
 - Context: Daniel's 2026-11-20 answers were not recorded (workstation-core coordinator-kit: record every answer in its home the same turn).
@@ -514,14 +480,6 @@ ADR-311; ADR-211 by ADR-213.
 - Supersedes: the data-card parts of ADR-014 and ADR-022; the "PDF and DXF" export of ADR-018 becomes "PDF; DXF open".
 - Reopen if: the PDM needs the app to write a card.
 
-## ADR-034: Sub-assemblies, hole positions, tapped holes (2026-11-23)
-- Status: Accepted
-- Context: Questions H15, H16, H17. handbuilt-cad skill cad-drawing and DRAWING-RULES 21a and 40; Daniel's 2026-11-22 drawing instruction.
-- Decision: A finished sub-assembly is one installation item (one balloon) in its parent package; its own parts are ballooned on the step that builds it, or in its own package. Hole positions and other fabrication-critical sizes go in dimensioned assembly sections and details, never on separate part sheets. Tapped holes are called out with thread and tap drill; through holes (plain or tapped) are THRU with no depth; blind holes show the real thread depth and the drill depth when it is deeper.
-- Rejected: ballooning every child on sheet 1; separate part sheets for hole positions; thread-only callouts.
-- Supersedes: none
-- Reopen if: a hole table is wanted as well as the sections and details.
-
 ## ADR-036: Thumbnails may live outside the drawing (2026-11-23, Daniel's answer of 2026-11-22)
 - Status: Accepted. Thumbnail source is open (H25).
 - Context: Daniel: thumbnails can live in a separate external BOM file; they are not required on the drawing sheet.
@@ -529,22 +487,6 @@ ADR-311; ADR-211 by ADR-213.
 - Rejected: thumbnails required on the drawing sheet.
 - Supersedes: the "on the drawing" reading of ADR-003.
 - Reopen if: Daniel wants thumbnails on the sheet.
-
-## ADR-038: Tolerance by decimal places, per dimension (2026-11-23)
-- Status: Accepted
-- Context: Question H21. Builds on ADR-027.
-- Decision: Any feature dimension can carry its own tolerance. The title block's tolerance block sets the tolerance for each number of decimal places, so the number of decimals shown on a dimension sets its tolerance. Each dimension shows the default number of decimals, or more or fewer as the user sets it. In a hole table the decimals can be set per row or for the whole table.
-- Rejected: one fixed tolerance per file for holes.
-- Supersedes: the open point of ADR-027.
-- Reopen if: a dimension needs an explicit ± tolerance that no decimal count gives.
-
-## ADR-039: Thumbnails from F3D; view lines must look like a drawing (2026-11-23)
-- Status: Accepted. The view method per model type is being tested.
-- Context: Questions H25 and H32 (DRAWING-RULES 16 against the fast method of ADR-030).
-- Decision: BOM thumbnails come from F3D, bundled with the app. For views, the test is the result: every view shows smooth, continuous lines and never looks like a mesh, whatever the model is made of (solids, surfaces, B-rep bodies or mesh bodies). A drawing that shows thousands of triangle edges from a mesh body is a defect. The method that meets this per model type is chosen from example drawings.
-- Rejected: Fusion screenshots for thumbnails; a method chosen by name rather than by how the drawing looks.
-- Supersedes: refines ADR-030.
-- Reopen if: the example drawings show no method meets the test for a model type.
 
 ## ADR-042: Render-test inputs, Fusion host, tangent "partial", anti-aliasing (2026-11-23, Daniel)
 - Status: Accepted
@@ -562,14 +504,6 @@ ADR-311; ADR-211 by ADR-213.
 - Supersedes: none; refines ADR-032.
 - Reopen if: another repo takes ownership of the data card.
 
-## ADR-044: Line endings: LF everywhere, Windows scripts CRLF (2026-11-23, Daniel, H42)
-- Status: Accepted
-- Context: Windows `core.autocrlf` rewrote copied gate scripts, so `.github/registry-check.py` on disk no longer matched the workstation copy. Daniel answered this in another session as "answer T" (relayed in PR #31 by Grok Bot); it is numbered H42 here on the one question counter.
-- Decision: A root `.gitattributes` (PR #31) sets `* text=auto eol=lf`, CRLF for `.bat/.cmd/.ps1/.psd1/.vbs`, and marks images, PDF, zip, xlsx and CAD files (STEP, STL, 3MF, f3d) binary. Same base rules as workstation and handbuilt-cad. `.gitattributes` is the enforcer.
-- Rejected: per-clone `core.autocrlf` settings.
-- Supersedes: none.
-- Reopen if: a tool needs CRLF files.
-
 ## ADR-051: A drawing that takes over 2 minutes fails (2026-11-24, Daniel)
 - Status: Accepted
 - Context: UHQ timed out or ran 6-20 minutes on large assemblies (docs/RESEARCH.md, "All render tests compared"). Daniel: any size model must become an engineering drawing; size is never the reason, the method or the code is.
@@ -577,28 +511,6 @@ ADR-311; ADR-211 by ADR-213.
 - Rejected: per-view timeouts that leave views empty; judging speed with the STEP read left out.
 - Supersedes: the 600 s per-view UHQ timeout of ADR-049, as a pass mark.
 - Reopen if: none.
-
-## ADR-052: Two render modes: Exact Lines and Quick Look (2026-11-25, Daniel, B1a)
-- Status: Accepted
-- Context: The fix2 and XQ runs (docs/RESEARCH.md) left one method that is both the fastest and the most exact: XQ, exact
-  B-rep edges with visibility from the GPU depth buffer. UHQ and FAST fail ADR-051; HQ and DRAFT are mesh-based.
-- Decision: Two modes, named by what they give. **Exact Lines**: XQ at full depth-buffer resolution with true arcs; used
-  for released files. **Quick Look**: XQ at a 2048 px depth buffer with no arc fitting; for previews while editing.
-  Code: `research/render-tests/xq_render.py --mode exact|quick`.
-- Rejected: XQ with HQ as the fast mode (B1b); XQ only (B1c).
-- Supersedes: the four modes of ADR-040 and the per-model pick of ADR-045; settles ADR-048.
-- Reopen if: a model shows a defect Exact Lines cannot fix, or Quick Look is not much faster on large models.
-
-## ADR-053: STEP read cached by file hash (2026-11-25, Daniel, B5a)
-- Status: Accepted
-- Context: The STEP read was 48 % of the worst XQ time (CC-000: 42 s of 88 s), on one core; open-source OCCT has no
-  parallel STEP reader.
-- Decision: A STEP is read once. Its shape is kept as `<cache>/<sha256 of the file>.brep` (cache folder: `SRDP_CACHE`,
-  else `~/.cache/sr-drawing-pack`). The file content, not its name or date, decides a cache hit. The file is written
-  under a temporary name and renamed, so a stopped run never leaves a half-written cache.
-- Rejected: parallel STEP read in worker processes (B5b, kept as a later option); no cache (B5c).
-- Supersedes: none.
-- Reopen if: the cache folder grows too large (no clean-up yet; BACKLOG).
 
 ## ADR-054: Fusion Desktop app lock is back (2026-11-25, Daniel, B3a)
 - Status: Accepted
@@ -666,14 +578,6 @@ ADR-311; ADR-211 by ADR-213.
 - Decision: sr-drawing-pdf is merged into this repo with its full git history (main at 780ea75): `SRDrawing/`, `tests/`, `tools/`, `dev/`, `pull.cmd` at the root; its docs under `docs/engine/`; its agent rules folded into AGENTS.md and `.claude/rules/drawing-engine.md`. sr-drawing-pdf is archived, read-only. Claude owns engine and editor work (was Grok). The work-PC Fusion add-in junction is re-pointed at this repo's `SRDrawing/` folder (later renamed from `SRDrawingPDF/`, ADR-070).
 - Rejected: moving these docs into sr-drawing-pdf (E1b); keeping two repos (E1c).
 - Supersedes: the "who owns what" split in ADR-020 (sr-drawing-pdf as evidence-only spike).
-- Reopen if: none.
-
-## ADR-069: Third angle is the template default (2026-11-30, Daniel)
-- Status: Accepted
-- Context: PR #53 added first-angle projection as a drawing setting.
-- Decision: Every new drawing uses third-angle projection unless the user picks first angle for that drawing. The template, the engine defaults and the editor all start in third angle.
-- Rejected: first angle as default.
-- Supersedes: none.
 - Reopen if: none.
 
 ## ADR-070: Add-in named SR Drawing (2026-11-30, Daniel)
@@ -762,35 +666,6 @@ ADR-311; ADR-211 by ADR-213.
 - Rejected: assembly drawings only (K2, handbuilt-cad rule 40, which stays as written for Daniel's personal models).
 - Supersedes: K2 for SparkCAD.
 - Reopen if: none.
-
-## ADR-087: Which machine file each made part gets (2026-12-02, Daniel)
-- Status: Accepted.
-- Context: Daniel shared his 2026-11-18 file-types email to Max (project files
-  `reference/2026-11-18-file-types-email.md`). He said it is out of date in places; use it only for the machine file
-  types of made parts (CNC, laser, plasma, 3D print). He added: "Step files are better than stl".
-- Decision: a made part's package (ADR-086, J5) holds the file its machine takes, under the part's number and rev:
-  - 3D printed (Bambu Lab H2S, HP 4200): STEP plus the sliced file / gcode. No STL unless a machine requires it.
-  - CO2 laser (LightBurn), fiber laser deck, fiber engraver: DXF.
-  - Router: `.nc` / `.gcode`.
-  - Tube fiber laser: STEP.
-  - The engineer's cut type pick (G9a) decides which machine file is packaged.
-- Rejected: STL as the default print file (Daniel: STEP is better). Everything else in the email (Daniel: outdated).
-- Reopen if: the shop adds a machine.
-
-## ADR-093: Fusion's own drawing is a test answer key only (2026-12-06, Daniel, Q1a)
-- Status: Accepted
-- Context: Fusion Desktop's automatic drawing was timed against ours on FH-200 (project render log, 2026-12-06).
-  Fusion took 89 to 105 s to create and open the drawing; ours makes the whole package in 13.5 to 20 s. Its PDF draws
-  round holes and the hose clamp band cleanly, where ours still shows octagon holes and a solid black band. Its view
-  curves cannot be lifted into our engine: no hidden or visible flag, splines give only end points and ellipses no
-  shape (about 20% of the curves), as spike A also found (docs/RESEARCH.md). Cloud Fusion cannot make drawings.
-- Decision: a Fusion drawing PDF of a test model may be used as the answer key when checking our views (outlines,
-  holes, edges). It is made by hand or by a test script outside this repo's add-in, and never becomes a step of the
-  SR Drawing button, the editor or the server job. ADR-072 and rule 01 stand.
-- Rejected: hybrid (Fusion makes the views, we import its DXF or curves): slow, needs Fusion open, and the curve read
-  loses shapes; none (no comparison at all): loses a free, trusted reference for line accuracy.
-- Supersedes: none.
-- Reopen if: Fusion's API gains section/detail creation and typed, flagged view curves.
 
 ## ADR-094: The IAP server may call Claude for drawing help, locked down, staging first (2026-12-06, Daniel, P19a)
 - Status: Accepted
@@ -1053,179 +928,3 @@ ADR-311; ADR-211 by ADR-213.
 - Shop files: where ADR-056, ADR-060, ADR-086, ADR-087, ADR-116, ADR-127 or ADR-151 names sliced, nested, G-code or NC files as something the vault takes, ADR-311 counts.
 - Rejected: leaving them in the notes (the repo is where rules live).
 - Reopen if: the owner changes one of them.
-
-## ADR-341: Letters of a text get no sizes (2026-12-25, look 19 in work Fusion; adds to ADR-160, ADR-301)
-- Context: on a plate with engraved text the Dimensions sheet sized the strokes of the letters (EDGE 41.746 and the like), and Checks asked for the ones it had not sized.
-- Decision:
-  - SR Drawing asks Fusion which faces a sketch text made, by an extrude or an emboss. The drawing keeps their places. Nothing is told from the shape, so a groove that looks like a letter keeps its sizes.
-  - Those faces give no edge, corner, round or depth on the Dimensions sheet, in any view, and Checks does not ask for them. The letters are drawn as before.
-  - A hole drilled inside a letter is still a hole. An engineer can still size a letter by hand. The overall height of a part with raised letters is still given to their top.
-- Not covered: text repeated by a pattern or a mirror (Fusion gives those faces to the repeat), text turned into plain lines before the cut, letters cut through a sheet on its flat pattern, and a STEP file with no Fusion model.
-- An older drawing takes this with its next Rebuild.
-- Rejected: telling letters by their small size or many edges (a guess, ADR-301).
-- Tests: `tests/test_letters.py`.
-- Reopen if: a text on a part needs its position given on the drawing.
-
-## ADR-339: Every Save to vault starts with what is being saved, and every file says the same part number and description (2026-12-25, Daniel in words; adds to ADR-072, ADR-337)
-- Context: Daniel: "The pop-up should show not only for new parts but for ones you are revising also it's just a good confirmation so that the user is forced to double check the actual file
-  they're saving before they do it", "And it has to happen in such a way so that the model and the drawing both always have the same part number and description", "And any other required files".
-- Decision:
-  - The top of the Save to vault window shows the Fusion file's name, the part number, the description, the revision, and "New part" or "Revision of ...". No second window.
-  - The description can be changed there, and so can the number of a part nothing is saved under yet. Another number must come from the vault and be free; the refusal names the part's own free one. A part
-    that is in the vault keeps its number.
-  - A change, or a file name that is not `<part number> <description>`, goes into Fusion first (file name, then the properties, because a rename wipes values written just before), is read back, and the design is
-    read again: STEP, F3D, DXF, BOM, title block, PDF and file names are all made new. Then the save goes on by itself. It is a Rebuild with words (`fusion_link.Rebuild.start`), one path.
-  - Right before anything is sent, `srdp_lifecycle/one_name.py` opens the drawing file, the parts list and the STEP and compares their own words with the record, and every file's name with the number. The first
-    difference stops the save and names the file. What was read goes into the record beside each file's fingerprint, so the vault can refuse a mismatch too.
-  - Drawing, PDF and parts list have the part number as their name in the vault, whatever the drawing is called on the PC.
-  - Nothing is saved when Fusion was changed while the window was open, is closed or busy, or did not keep a value. Fusion may then hold the new file name already; the next save writes the rest.
-  - A new description on a released part gives a new STEP and F3D too. The shape is the same, so it stays a change of words (A.01): only the part's own words inside the STEP differ. With no new words the
-    released STEP goes again, as before (ADR-191).
-  - The Drawing PDF tick is gone (it left the PDF out of the vault). Drawing and PDF always go, and an assembly's parts list too.
-- Needs the vault (step 0324) to compare the shape, not the file's bytes, before it asks for a new letter; until then a new description on a released part takes one. sparkCAD's answer counts: it is asked about the new STEP itself.
-- An assembly's save sends no part along, so the window has one row.
-- Tests: `tests/test_confirm_before_save.py`.
-- Reopen if: Fusion writes something else than the file's name as the product name of a part's STEP.
-
-## ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place (2026-12-26, look 20 in work Fusion; changes ADR-131, ADR-340)
-- Context: a part was put on top of a machine. No other part moved in the model, but every part stood elsewhere in the exploded view. The arrows followed their parts and the bubbles did not: one the
-  engineer had dragged stood 19.5 mm above its part and then 42.8. And two countersunk holes with their middle 1.0 mm past the edge of an angled face had that 1.0 mm nowhere on the drawing, with nothing in Checks.
-- Decision:
-  - In an exploded view every bubble keeps its distance from its arrow when its part goes elsewhere, by a Rebuild or by the engineer's own explode steps. ADR-131 did this only when the part itself moved in the model.
-  - One the engineer placed gets another spot only when a part or the edge of the paper is there. One the program placed also when another balloon or its line is there.
-  - A balloon in an exploded view is tied to its part only, no more to a line of the view as well: the two could be some hundredths apart.
-  - In a view square to an angled face a hole whose middle is past the low corner gives its distance like any other: `HOLE 1`, on the other side of the 0.
-- Rejected: only a line in Checks for such a place (the model gives the number, so it prints).
-- Tests: `tests/test_balloons_follow_parts.py`, `tests/test_angled_face_changes.py`.
-- Reopen if: engineers want a bubble to stay on its spot of the sheet when the exploded view changes.
-
-## ADR-342: A model is compared by its measured shape: an unchanged copy is no new part, and a color alone takes no letter (2026-12-25, Daniel in words; adds to ADR-191, ADR-337)
-- Context: Daniel: "that would create a duplicate and it should get flagged. Duplicates need to be prevented", and of a copy with a new number: "we can't block that, unless the fingerprint is able to
-  identify that model as still identical to the original". The print of ADR-191 is the STEP's text. In work Fusion it stayed the same for a plain copy, a new name and another material, but a color changed it, and so
-  did a hole changed and changed back (the last digit of a number).
-- Decision:
-  - `vieweng/shapeprint.py` measures every face of the STEP: kind, area, middle, and how it is spread around that middle, in the model's own axes, in steps of 0.0001 mm. The spread has a sign, so a mirrored part differs, also a bar twisted left or right.
-    It is sent in the record as `shape_sha256`.
-  - **Duplicate:** a new part number is stopped when sparkCAD has an item with the same shape, material, threads, sheet metal data and, for an assembly, parts and quantities. The Save to vault window names that item;
-    an obsolete one is to be recovered. Made parts and assemblies only. sparkCAD compares (`scad_same_model`), so there is one rule; the save itself is to be refused there too.
-  - **Rev letter:** a released model with other colors only, or with a change taken back, is the released model: its file is sent again, so the change keeps its letter. sparkCAD shows the released colors until the next
-    change of the model.
-  - Any physical change is a changed model, down to 0.01 mm on a hole, a thickness or a fillet (tried). In doubt (a face that can't be read or measured, no OpenCascade) the model counts as changed for the letter and
-    as no duplicate; sparkCAD not answering stops nothing.
-- Two parts that differ only in their finish are told apart by the material's name in Fusion, such as "Aluminum 6061, black anodized" (coordinator's pick; tried in work Fusion through the save, the data card, the
-  MATERIAL box and an assembly's BOM). The finish itself stays a note on the drawing.
-- Limits: a part moved inside its file, or modeled again somewhere else, is another shape here (BACKLOG). An assembly of 18,000 faces takes 40 s to read, once per model.
-- Rejected: rounding the numbers in the STEP's text (the order of its lines changes with a color); volume, area and middle of the whole part (two parts can share them).
-- Tests: `tests/test_same_shape.py`.
-- Reopen if: a new OpenCascade gives other values for the same file (saved values then no longer match), or real twins turn up that were moved in their file.
-
-## ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again (2026-12-26, Claude Code; found on the second 60-part assembly; adds to ADR-322, ADR-325)
-- Context: work Fusion, made-up files: a number typed on a part inside the assembly, one that another file has. Fusion says nothing, the part shows the other file's description from then on, and SR Drawing listed it like
-  any other row. The check of ADR-322 looks only when something is written, so it was named after the click on Rename, in Checks, and not at all when the name needed no change.
-- Decision:
-  - At an SR Drawing click Fusion's cloud is asked whose record each part inside the file uses, when the part has a number of ours. One question covers 40 parts (the cloud refuses more than 58).
-  - A number that is another file's counts as none, as in ADR-325. The part gets its own number, and the other file's description goes too: the window suggests one from the part's name, and with Not now it is blank, which
-    stops Save to vault until there is one. The part gets a record of its own first, so the other file does not change.
-  - The window and Checks name the number, the other file and the new number, and say what to do when it is meant to be that very part: delete it here and insert that file.
-  - Parts of one file that share a number are not meant here (ADR-310 stops those), nor a maker's number, which many files may have.
-- With no answer from the cloud nothing is taken off; the check before every write still holds (ADR-322).
-- Update 2026-12-26 (seen in work Fusion): the description of the part with the new number landed in the OTHER file. After a part gets a record of its own (ADR-322), Fusion's own description field goes on writing to the
-  record it had before, until Fusion has had about a second to itself; a wait by the clock does not help. So a part that got its number in this session gets its description from Fusion's cloud, into its own record by id. When
-  the cloud does not take it, nothing is written and Checks says so. The same way in SR BOM.
-- Rejected: only a warning. The wrong description would stay on the part, and a split would carry the shared record into the new file.
-- Tests: `tests/test_typed_number_of_another_file.py`.
-- Reopen if: Fusion refuses a number that another file has.
-
-## ADR-345: A balloon makes room for another one (2026-12-26, look 20 in work Fusion; changes ADR-182, ADR-292)
-- Context: on an exploded view with 42 balloons the lines of three ran over two other balloons. One line came from the
-  first layout of the view. The other two ran over balloon 41, which stood 14 mm from its part because no spot was free for it. In a layout a balloon with no clean place stayed where it was. On 40 made-up views of 42 items 16 had a line over another balloon or line.
-- Decision:
-  - A balloon with no clean place takes one where a single neighbor is in the way, and that neighbor moves to a clean place; at most two of them move for one balloon. Only balloons the
-    program is placing at that moment move. One the engineer placed or dragged is an obstacle, and so is its line.
-  - The same for a balloon that comes with a Rebuild, or whose part went elsewhere, when no spot is free for it: until now it went 14 mm from its part, whatever was there. Its automatic neighbors
-    on that view make room; nothing moves while a spot is free.
-- Result: the machine of look 20 has none left when its view gets its balloons, and balloon 41 finds a clean
-  place when 37 and 38 move. 2 of the 40 views have one line left. Those stay lines in Checks. The search ends after a fixed number of tries, 3 seconds on the slowest view.
-- Rejected: smaller balloons (an 11x17 print must stay readable); fewer items on a view (one view more for a few lines).
-- Tests: `tests/test_outline_and_layout.py`.
-- Reopen if: Checks still lists such lines on real machines.
-
-## ADR-353: The parts list always reads bottom to top (2026-12-26, Daniel in words; replaces ADR-346)
-- Context: ADR-346 turned the parts list round so that it read down on every sheet. It copied handbuilt-cad DRAWING-RULES 102a (its PR 254), and no word of Daniel stood behind that. It went
-  out in release 3. Daniel, in handbuilt-cad's project on 2026-12-26: "No. Bom is always bottom to top." and "Never make a change like that without my permission".
-- Decision:
-  - Every BOM table on every sheet has its header row at the bottom, item 1 just above it and later items upward: the list on the title block, the sheets it goes on on, a table that was moved or
-    split, and a weldment's cut list. Before ADR-346 only the list on the title block did; the sheets after it read down.
-  - The next sheet carries on in order, `BILL OF MATERIALS (CONT.)` on top of its tables. The line `BOM CONTINUED ON SHEET 2` came with ADR-346 and goes with it.
-  - Item numbers, the order of the rows, balloons, columns, widths and the place of the tables do not change.
-  - A drawing saved with another order keeps it until Rebuild or Update views (ADR-330), then reads bottom to top on every sheet. A released PDF stays as it is.
-- Kept for that: the code that draws a list downward, for saved drawings only.
-- handbuilt-cad: rule 102a. Its template 9f6186cb347b still said top to bottom when this was written; it sends a new one. A kept difference until then.
-- Tests: `tests/test_parts_list_up.py` (what prints on every sheet of a list of 166 rows; moved, split and bottom-left tables; saved drawings).
-- Reopen if: Daniel says so in words. No template copy changes it.
-
-## ADR-347: A fastener SR Fastener has must come from SR Fastener (2026-12-26, Daniel in words; adds to ADR-213, ADR-214, ADR-317)
-- Context: Daniel: "As a global rule for ALL models created in fusion and or saved in the vault, any Fasteners that are available in Sr fastener must be used in the model. If Fasteners exist in the model that exists in Sr
-  fastener but were added by another source such as an external file it should be blocked and flagged for the user to update the Fasteners using the SR fastener tool." One SR Fastener does not have keeps its own model in the
-  hub's standard components folder. Until now an outside screw file with a number typed in went through like any bought part, also one with a number that looks like ours.
-- Decision:
-  - SR Fastener's own parts are known by the mark it leaves on the component. A number or name that looks like ours is no proof.
-  - Every other part with one solid is measured: outline, axis, hollow, flats, drive, tip. The measures come from the points of its mesh, so chamfers, roundings and modeled threads do not matter. They must be those of one
-    type, size and length in the SR Fastener catalog. The words of the part come after that, and only for what a solid can't show.
-  - Stopped: a screw with a head, a set screw or a hex nut by its solid alone; a washer or coupling nut when its words call it one too. Save to vault names it, where it sits and which file to open, and the SR Fastener item to place. The line
-    is in Checks and in SR BOM too. The model is never changed by the program.
-  - Allowed, with one warning in Checks: the same size in a kind the catalog lacks, as its description, name or part number says (316, brass, Torx, fine thread, captive, drilled). This is also the way out when a stop is wrong: say what it is in the
-    Description. The material set in Fusion counts only when the words name none, and never aluminum or plastic, which a file has when nobody chose.
-  - A steel grade that is only a number (316, 347, 420) counts in the Description or the material, or with the word for steel beside it ("316 SS", "SS316", "AISI 316"). In a file name it may
-    be a job number: a file named "... 347 OUTSIDE SCREW" went through as 347 stainless in the trial.
-  - A washer's or coupling nut's size under another word (spacer, ring, standoff) is only pointed out.
-  - Screws inside a bought unit are its maker's and stay. A screw drawn as one more solid of a made part is found by that solid.
-  - A stopped fastener takes no vault number, is not split into a file of its own, and nothing else about it is asked, also not for its BOM row. When it sits in this design and in linked files, the
-    line says to put it right in both.
-  - Checks says one thing about a part whose solid was measured. The older line by words (ADR-201, `BOM item n: insert with SR Fastener`) stays only for a part with no solid to measure.
-- Not caught: a sheet metal screw or a dog point set screw so short that the point is most of it (6 of the 1,070 sizes tried, unless words name it); a part whose file was deleted from the hub, since no solid is left to measure (`lost_parts` says that one); a
-  press-in part without its maker's number in the words.
-- Rejected: by name or part number only ("TERMINAL BLOCK, SCREW" would stop, a file named Component1 would not). A box to tick "this is another kind": the description must say it anyway.
-- Files: `SRDrawing/fastener_shape.py` (measures), `SRDrawing/fastener_read.py` (goes through the design), `srdp_lifecycle/sr_fasteners.py` (the rule and the lines).
-- Tests: `tests/test_fasteners_from_sr_fastener.py`, on real solids (`tests/fastener_solids.py`).
-- Tried in work Fusion on 2026-12-26 with made-up designs: 17 parts in one design, then a frame with a linked arm, an outside screw file linked into both, and that screw file opened by itself.
-- Reopen if: a stop is wrong on a real part and its description can't fairly say what it is.
-
-## ADR-348: An exploded view moves the rows of the parts list, and nothing inside one (2026-12-26, Daniel; HB: rule 25a; carries out ADR-034, changes ADR-123, ADR-129, ADR-317)
-- Context: Daniel: "Drawings with exploded views for the main assembly or the Master as we can call it, should only show exploded views of the sub assemblies and parts as they appear on the bom. Do not explode
-  components that are not listed individually on the BOM." And: "We need to find a way to make that enforced." ADR-034 had the rule since 2026-11-23 without a test. Two things broke it. A bought part of
-  several solids (a wire duct and its cover, a filter) had each solid moved by itself. And a sub-assembly was planned as loose parts, then given the steps of its largest part, which on a big machine were often none:
-  two sub-assemblies stayed on the frame, inside each other.
-- Decision:
-  - One place says what moves in one piece: `sheet2d/bompieces.py`, from the drawing's parts list and the model's assembly tree. A row is one piece at each place it stands: a sub-assembly with its own screws, a bought
-    part with all its solids, a part. The outermost component the list names counts. Equal screws the list counts one by one stay loose.
-  - The planner gets each piece as one part, so it cannot take it apart and looks for a way out for the whole. sparkCAD's own planner files stay as they are; `drawing.ts` joins the pieces and gives every solid the steps of its piece.
-  - Then the rows get clear of each other on the paper (`apart.ts`): a piece that stands in front of or behind a larger one, inside the outline of an open frame too, goes further along its last step or takes one more step along
-    an axis, whichever makes the picture grow least and hits nothing. Only in a model where some row has several solids; a piece with no clear place keeps the planner's steps.
-  - As in handbuilt-cad's DRAWING-RULES 25a: screws of one row may go different ways, each screw whole, and each copy of a row gets one dotted line, not one for each part in it.
-  - There is no view that takes a row apart any more. "Exploded, every item" stands beside "Exploded" only when the file has groups the list does not name.
-  - The 3D explode window shows, picks, moves and hides rows. A click or a drag on any part of a sub-assembly takes all of it, Alt-click too, and its list names the rows. To take a sub-assembly apart the engineer opens its own drawing.
-    What the window sends back is put in one piece again before it is kept, in a saved explode state too.
-  - The check: a view on the sheet, automatic or the engineer's own, in which two solids of one row went different ways, or that shows only the inside of one row, is a line in Checks and stops Save to vault.
-  - A drawing saved before this opens as it was (ADR-330). Checks names the view; Rebuild, or "Use the new list", moves its rows in one piece, in one step to undo. Steps the engineer made stay: the row goes where the part they moved
-    went (the largest, when they moved several).
-  - A sub-assembly's own drawing works the same way with its own list.
-  - One Undo takes back a Rebuild with its exploded views, and Redo brings it back. The page works the smart lines of a view with the engineer's steps out a moment later; they join the Rebuild's step (`explode_relines`). In work
-    Fusion (2026-12-26, ASY-0080) they were a step of their own that came back after every Undo. Nothing is planned again by itself on what an Undo brought back.
-- Rejected: a warning only; steps of the largest part with a larger distance (the planner would still look for a way for each part); a switch to pick single parts (the engineer has the sub-assembly's own drawing for that).
-- Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`, `tests/test_rebuild.py` (Undo).
-- Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.
-
-## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
-- Context: a released laser cut part was changed to milled, and a milled one to laser cut. sparkCAD refused it, as ADR-335 has it, but only at the last save. Until then SR Drawing said "this is Rev C: click New rev", so the
-  engineer drew a rev and its marker for nothing.
-- Decision:
-  - SR Drawing compares how the released drawing and this one say the part is made. When one needs a cut file and the other does not, Checks, New rev and the first Save to vault say that it is another part and needs its
-    own part number. No rev is drawn first.
-  - It reads the words on the two drawings only, not the released files. sparkCAD holds the rule and still decides. When one of the two drawings does not say how the part is made, SR Drawing says nothing.
-  - Another machine that needs the same files (laser to waterjet, milled to turned) stays a rev of the same part (ADR-319).
-- Replaces: the last line of ADR-335, "Rejected: a check of the released files in SR Drawing too". That line was Claude Code's own design choice, not Daniel's words (his are in ADR-334), and the rest of ADR-335 stands.
-- Rejected: leaving it to sparkCAD alone: right in the end, too late for the engineer.
-- HB: not a drawing rule.
-- Tests: `tests/test_rev_letter_rule.py`.
-- Reopen if: sparkCAD answers this at a Rebuild; then its words are enough.

@@ -7,7 +7,8 @@ files only, with no internet.
 
 Ubuntu's archive drops a .deb's URL when an update replaces it, so the lock is made again for each release and the
 IAP deploy keeps the files it fetched. (snapshot.ubuntu.com URLs would never move, but the service answered 5xx on
-2026-12-09, so the lock does not depend on it.)
+2026-12-09, so the lock does not depend on it. A file dropped between two releases: take the same file, same sha256, from
+https://launchpad.net/ubuntu/+archive/primary/+files/<file>, which keeps every version.)
 
 Run it inside a clean Ubuntu 24.04 (a fresh ubuntu:24.04 container). Installing pip first would pull in python3,
 libssl and more, and apt would then leave them out of the lock, so apt lists the .debs of a bare server first:

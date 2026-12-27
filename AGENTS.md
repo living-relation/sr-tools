@@ -2,24 +2,8 @@
 
 This is the only agent rules file in the repo. Do not add a CLAUDE.md or any other agent file; put rules here.
 
-## Buttons and workflow (Daniel, 2026-11-30, ADR-072; read before any add-in, engine, editor or SPEC work)
-- One toolbar button per add-in, on the SR Tools tab only: **SR Drawing**, and the bundled **SR Export**, **SR BOM**
-  and **SR Fastener** (one SR Tools package, ADR-138; `.claude/rules/addins-bundled.md`). No second button, command
-  or menu item unless Daniel asks for it by name.
-- Workflow steps (part numbers, checks, model reads, exports the engine needs) are automatic and internal, in one
-  fixed order (`SRDrawing/drawing_job.py`). Never a separate button or command, so no step can run alone or out of order.
-- A SPEC or ADR step is not a button. Read each lifecycle step's label in `docs/SPEC.md` (internal / the one
-  button / editor action / outside the add-in) and build it that way.
-- Actions the engineer decides on (Save, Save to vault, export, edit) live inside the drawing editor.
-- Our engine only. Never build a path on Fusion's drawing engine (Fusion drawings, Fusion PDF export of a drawing).
-- One path per result. When new code replaces old code, delete the old path in the same PR, and update or supersede
-  every ADR, SPEC row and doc it makes obsolete.
-- Found an overlap or a second path to the same result (two buttons that make a drawing, two engines, an export no
-  step needs)? Flag it to Daniel at once, in that reply, and do not build on it.
-- A new user-facing button, command or dialog needs Daniel's explicit OK first. The rename window (ADR-169) has it: it
-  opens by itself when a Fusion name does not match the vault or a made part has no material (ADR-201).
-- `tests/test_script.py::test_one_button_and_our_engine_only` enforces the one button and the ban on Fusion's
-  drawing engine. Never loosen it without Daniel's OK.
+## Buttons and workflow (ADR-072)
+`.claude/rules/01-addin-workflow.md`, loaded every session: one button per add-in, automatic steps, our engine only, one path per result.
 
 ## Read first, before starting work or asking
 Read in this order: (1) this file, (2) `docs/DECISIONS.md`: the short list and the entries in full, never skipped, (3) `docs/SPEC.md`
@@ -30,11 +14,10 @@ something the rules already answer.
 - **Before you change what a line of the short list says**, read that entry in `docs/DECISIONS-ARCHIVE.md` (search for `## ADR-<number>:`).
   Never read the archive from top to bottom (ADR-321).
 - A new decision goes in full at the end of `docs/DECISIONS.md`. When it changes an older one, say so in its heading (`changes ADR-n`) and run
-  `python tools/decisions/decisions.py move`; the repo check fails until the short list is right.
-- Tiers (decision 2026-11-22): this repo holds this router, SPEC, DECISIONS, rules, data and live state; the store holds notes only;
-  `TASK.md` is the branch checklist, git-ignored. At 80% context run `state-closeout`; `STATE-<slug>.md` is the handoff, never a
-  `HANDOFF` or `handoffs/` file. Store unreachable (PC offline, cloud session): live state is still in the repo. Claude's own online
-  Memory is a separate list and is not this store.
+  `python tools/decisions/decisions.py move`; the repo check fails until the short list is right. It names its test (`- Tests:`, or `- No test:` with
+  why none can hold it) and where handbuilt-cad stands (`- HB:` its rule number, `sent <date>`, or `not a drawing rule`); a miss fails the check (ADR-349).
+- A rule Daniel gives a second time gets a check in the same PR, not more words (ADR-349). One rule, one line, one home.
+- State, tiers and the handoff: `.claude/rules/00-state-protocol.md`. The store holds notes only; can't reach it (PC offline, cloud session): live state is still in the repo.
 Project memory: <Projects>\_claude\Claude Projects\Working Memory\memory\sr-tools\INDEX.md
 
 ## Role table
@@ -53,17 +36,12 @@ Project memory: <Projects>\_claude\Claude Projects\Working Memory\memory\sr-tool
 | Repo profile | `repo-profile.json` (code / CAD / docs / harness, the branch mode, the `autopilot` block, and `template_id`; committed; a rerun uses it) | when rerunning state-init |
 | Skills | `skills/<name>/SKILL.md`: `fusion-addin-install` | before installing, updating, renaming or removing the add-in |
 
-Progress and status live only in the STATE files above, never in the store or `INDEX.md`. A PR's last commit archives its state file
-(`python <workstation>/scripts/state/state_manager.py archive-branch`); the `state-files-gate` CI check
-fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
-`python <workstation>/scripts/state/state_paths.py`.
-
 ## Map
 - `SRDrawing/`: the Fusion add-in (sheet engine `sheet2d/`, view engines `vieweng/`, XQ = exact lines). Keep it
   self-contained so Fusion can load it straight from the clone. `SRDrawing/bundle.py` switches on the bundled add-ins.
 - `SRExport/`, `SRBom/`, `SRFastener/`: the bundled SR add-ins (ADR-138), tests in `tests/addins/`, SR Fastener's
   catalog builder in `tools/srfastener/`, smoke scripts in `dev/sr*/`, old docs in `docs/addins/`, old state in
-  `archives/addins/`. Rules: `.claude/rules/addins-bundled.md`. `tests/`: pytest suite. `tools/check.py`: the repo check CI runs.
+  `archives/addins/`. Rules: `.claude/rules/addins-bundled.md`. `tests/`: pytest suite. `tools/check.py`: the repo check CI runs; `tools/rules/`: its checks on rules and decisions.
   `dev/`: local helpers (sheet demo, title editor, timing). `docs/engine/`: install, usage, editor docs.
 - `SRDrawing/VERSION`, `engine_version.py`, `engine_cli.py`, `release/`, `tools/release/`: the pinned engine release the
   IAP server installs, its version check and its JSON command line (ADR-115, `docs/engine/RELEASE.md`).
@@ -79,10 +57,9 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
   A fastener SR Fastener has but did not make stops it too, known by its measured solid: `srdp_lifecycle/sr_fasteners.py`, `fastener_shape.py`, `fastener_read.py` (ADR-347).
   The "Work in sparkCAD" strip on Fusion's right: `SRDrawing/vault_strip.py`, words in `srdp_lifecycle/strip.py`, page `strip_page/` (ADR-215); its Start change and Check out button (ADR-220).
   The vault is reached only through `srdp_lifecycle/vault_client.py`. Hand-over record: `docs/engine/handover-schema.md`.
-- `.claude/rules/drawing-engine.md`: how the engine must draw (read before changing `SRDrawing/`).
 - 3D viewing of vault items is sparkCAD's own viewer in the IAP; this repo's old `viewer/` page and GLB export
   were deleted (ADR-105).
-- `.claude/rules/drawing-style.md`: how every sheet is made (read before making a drawing).
+- `.claude/rules/drawing-style.md`: every rule for how a drawing looks and is made (read before changing `SRDrawing/` or making a drawing).
 - `docs/RESEARCH.md`: test evidence. `docs/REFERENCES.md`: read-only sources and licenses. `docs/DATA-CARD.md`: superseded by ADR-032; kept as reference for any repo that wants it (Daniel, 2026-11-23, H39; ADR-043).
 - `research/fusion-tests/`: one-off test scripts. They need the `SRDP_ROOT` environment variable (path to your clone).
 - `research/spike-b/`: spike B scripts. `views_row.py` and `styled_sheet.py` need `HBCAD_ROOT` (path to a handbuilt-cad clone) and that clone's Python.
@@ -96,12 +73,10 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
   a sheet (PDF, PNG) and the sparkCAD hand-over record from a STEP. Needs `HBCAD_ROOT`; `F3D_EXE` optional.
 
 ## Coordination
-- One coordinator chat owns the root STATE. Workers are dispatched from it, each with its own
-  `STATE-<slug>.md` (coordinator-kit).
-- Branch mode: **integration** (Daniel, T5a, 2026-12-08; ADR-113; `repo-profile.json`). All work goes into the one integration
-  branch `feat/claude/drawing-pack`, and only its one batched PR goes into `main`. A worker commits to it from its own worktree
-  (`git pull --ff-only` first); a cloud or project thread, which has a branch of its own, opens a PR into it, never into `main`.
-- Every repo change goes through safe-repo-preflight: branch, checks, PR.
+- One coordinator chat owns the root STATE. Workers are dispatched from it, each with its own `STATE-<slug>.md` (coordinator-kit).
+- Branch mode: **integration** (ADR-113; `repo-profile.json`). All work goes into the one integration branch `feat/claude/drawing-pack`, and
+  only its one batched PR goes into `main`. A worker commits to it from its own worktree; a cloud or project thread, which has a branch of
+  its own, opens a PR into it, never into `main`.
 - Before pushing a follow-up commit to a branch, check its PR is still open.
 
 ## Public repo
@@ -110,15 +85,11 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
 - Read-only sources are listed in `docs/REFERENCES.md`. Copy in under their license; never edit them.
 
 ## Git
-- Work on a branch and open a PR. Never commit to `main`. Pulls are fast-forward only. Never force-push.
-  Never skip a hook.
-- Standing merge permission (Daniel, 2026-11-25): an agent merges its own PR as soon as CI is green and every hook and gate passed, without asking, then deletes the merged branch (remote and local) and fast-forwards `main`. Never with a red or skipped check, never by bypassing a gate, never a force-push.
-- Integration mode (ADR-113) changes that for the batched PR: it merges when a batch is ready (the coordinator or
-  Daniel says so) and CI is green, with a merge commit (never squash or rebase). The integration branch is never
-  deleted; right after the merge, refresh it from `main` (`git fetch origin main && git merge origin/main`, push) and
-  open the next batched PR when new work lands. Whoever touches the repo keeps the batched PR green
-  (workstation `pr-ci-guard`). GitHub refuses a merge into `main` until its required checks pass; never rename a required
-  job without changing that ruleset first (ADR-171).
+workstation-core's git and pull request rules hold here (branch + PR, never force-push or skip a hook, merge your own PR when every check passed). Only here:
+- The batched PR merges when a batch is ready (the coordinator or Daniel says so) with a merge commit, never squash or rebase (ADR-113). The integration
+  branch is never deleted; right after the merge, refresh it from `main` (`git fetch origin main && git merge origin/main`, push) and open the
+  next batched PR when new work lands. Whoever touches the repo keeps the batched PR green.
+- GitHub refuses a merge into `main` until its required checks pass; never rename a required job without changing that ruleset first (ADR-171).
 
 ## Scope
 - This repo is only the drawing generator: make rule-following drawings, give the editing features, and
@@ -131,13 +102,8 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
 - Flag anything that drifts past that before building it.
 
 ## Who owns what
-- This repo owns requirements, rules, decisions and the plan.
-- This repo also holds the drawing engine and editor: the `SRDrawing/` Fusion add-in, `tests/`, `tools/`,
-  `dev/` and `docs/engine/`, joined from sr-drawing-pdf with its full history (ADR-065).
-- Claude owns engine and editor work (Daniel, 2026-11-27). sr-drawing-pdf is archived and
-  read-only; nothing new goes there.
-- SR Export, SR BOM and SR Fastener joined here with their full history (Daniel, 2026-12-14, ADR-138); their repos
-  are archived and read-only.
+- This repo owns requirements, rules, decisions, the plan, the drawing engine, the editor and the three bundled add-ins. Claude owns engine and editor work.
+- The old repos (sr-drawing-pdf, SR Export, SR BOM, SR Fastener) are archived and read-only; nothing new goes there (ADR-065, ADR-138).
 
 ## Skills to load (declared, not committed)
 - This repo (committed): fusion-addin-install (`skills/fusion-addin-install/SKILL.md`), for any install, update or
@@ -161,7 +127,7 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
 - Local Fusion Desktop has its own app lock, `fusion-desktop` (ADR-054, ADR-133): take it before a script run in the Fusion app or
   driving the app, check in every 10 min, release when done (handbuilt-cad plugin `CAD-RULES.md`, "App locks";
   tool `tools/app-lock/app-lock.ps1`).
-- Tests and exports use local desktop Fusion, the way engineers will use the app, not Fusion Compute (ADR-042).
+- Tests and exports use local desktop Fusion, the way engineers will use the app, not Fusion Compute (ADR-042). A cloud Fusion session can wipe the engineer's Fusion settings (ADR-211), so `.claude/settings.json` refuses to start one.
 - Do not start or stop the workstation workers.
 - Nothing is installed into Fusion's AddIns folder until Daniel approves an iteration. When approved,
   Fusion loads the add-in straight from the clone: one Fusion link (Scripts and Add-Ins, **+** > Script or
@@ -173,12 +139,5 @@ fails a PR that leaves a top-level `STATE-*.md`. The store path comes from
 - Never run Fusion or CAD jobs on DRG-Laptop. Work-PC jobs run under keep-awake. No part IDs in chat.
 
 ## Asking Daniel
-- Every question ID is one capital letter plus one digit, never more than 2 characters (A1 ... Z9); every choice is one lower-case letter (A1a, A1b), with a recommendation (Daniel, 2026-11-24), marked with ⭐ right after its letter (`a) ⭐ ...`), and only that choice (workstation D-2026-11-28-rec-marker). IDs still come from the one counter (`Question_Counter`, coordinator-kit); old H<n> IDs keep their meaning. Never ask what DECISIONS,
-  SPEC or STATE already answers.
-- Questions are listed by ID only, never numbered (Daniel, 2026-11-25).
-- When only one choice really moves the project forward, take it and say so; do not ask (Daniel, 2026-11-25, ADR-055).
-  The same goes for a common-sense design choice where the recommendation is the clear winner (fits the ADRs and rules,
-  can be changed later): pick it and say why in one line. Still ask about big direction changes, real tradeoffs and
-  steps that cannot be undone (workstation D-2026-12-02-clear-winner-picks).
-- Every reply uses workstation-core concise mode (Done / Open questions / For you / Merge now); it is always on and never turned off (Daniel, 2026-11-25).
-- Daniel does not read code or patch files: fix the problem on a branch + PR and explain what it was in plain words (Daniel, 2026-11-25).
+workstation-core's reply and question rules hold here, and its hooks stop a miss. Old H<n> question IDs keep their meaning.
+
