@@ -6128,3 +6128,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule; handbuilt-cad has no such views, and none prints unless an engineer makes it.
 - Tests: `tests/test_view_cuts.py`, `tests/test_broken_out.py`.
 - Reopen if: handbuilt-cad gets its own rule for broken, cropped or broken-out views.
+
+## ADR-383: A circuit board on an assembly drawing is a plain board with its main parts (2026-12-27, Daniel in words; follows handbuilt-cad d31bd13f6af3, rule 16f)
+- Context: Daniel, in handbuilt-cad's project: "rather than trying to draw every single component on a PCB for an assembly drawing just show a simplified rectangular board with a few of the main
+  components that need to be shown", then "Defeature". Asked which parts: connectors, the tallest, and what touches another part.
+- Decision:
+  - A board is a component whose name, part number or Description says PCB, PCBA, PWB, circuit board or wiring board. The board's own drawing shows every part.
+  - Every view of an assembly draws it as a plain rectangle at its real size and thickness, or its own outline where it fills less than 90 % of its rectangle, with its screw holes (2 mm and up).
+  - Main parts: a connector by name or within 2 mm of the edge, a part that touches another component (not a pad over more than four of them), the tallest on each side, and what sets the overall size.
+  - The engineer may name other parts in `Board parts` beside the board's BOM row (names, `none`, `all`, blank for automatic). It is kept in the drawing. No new button.
+  - A left-out part stays in the model as a speck inside the board, so parts keep their places in balloons and explode steps. The STEP and its fingerprint are not touched.
+  - A drawing made before says so in Checks and gets the plain board at its next Rebuild.
+- HB: rule 16f, the same rule for which parts show. Differences: `docs/engine/hb-drawing-template.json`.
+- Tests: `tests/test_circuit_boards.py`.
+- Reopen if: a board's main part goes missing from a real drawing, or Daniel says so in words.

@@ -58,6 +58,7 @@ Pass an `id` or `key` when you create something. Sending the same command again 
 | `add_bom_row` / `remove_bom_row` | BOM rows, for builders (the model, samples, tests); an existing row's locked cells never change (ADR-134) |
 | `edit_bom_row` | Type a MFR P/N (`mfr`); every other cell is locked to the part file and refused (ADR-134) |
 | `reset_bom_mfr` | Reset to linked: the part's own MFR P/N comes back |
+| `set_board_parts` | `key` (a circuit board's row), `parts`: names with commas, `none`, `all`, or blank for the automatic choice; every view is drawn again in one undo step (ADR-383) |
 | `refresh_bom` | `components`: the model's list again; locked cells refresh, typed MFR P/N stay, rows keep keys and items, added / changed / removed rows are flagged |
 | `check_bom_row` | Clear a flag: `key` (a row), `removed` (a removed-row note), or neither (all) |
 | `renumber_bom` | New item numbers in list order. Balloons follow the row key |

@@ -26,7 +26,7 @@ from .freeplace import free_centre
 
 NO_MODEL, NO_PLANNER, BUILDING, READY, FAILED = 'no_model', 'no_planner', 'building', 'ready', 'failed'
 PLANNER_FILE = 'explode-planner.js'
-COPY_TAG = 'x2'            # x2: the assembly tree kept beside it goes down to each part (ADR-348)
+COPY_TAG = 'x3'            # x3: circuit boards are plain (ADR-383); x2: the assembly tree kept beside it goes down to each part (ADR-348)
 GROUP = 'Exploded: '            # before the name of a sub-assembly, in the title of its own view
 ENDING = re.compile(r'(, \d+ of \d+|, other parts)+$')      # what first_explode adds to a title
 APART = '%s takes apart %s, %s of the parts list: click Rebuild'
@@ -114,7 +114,8 @@ class ExplodeViews(object):
         try:
             from vieweng.xq import _hash
             sha = _hash(self.session.step)
-            glb, meta = self._paths(sha)
+            from vieweng.boards import wish_key
+            glb, meta = self._paths(sha + wish_key(self.session.step, sha))
             if not (os.path.isfile(glb) and os.path.isfile(meta)):
                 # Its own process: the CAD kernel never runs on two threads of the editor at once (ADR-120).
                 import multiprocessing as mp

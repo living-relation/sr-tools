@@ -29,7 +29,7 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
    in, and seen in work Fusion), the bend line in Checks (ADR-371: in, points K1 to K3 to look at), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
-   In (pull request 466 and the two after it): ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks, weld symbols, no threads on assemblies, the revision table and dates, revision triangles, bend radii from inside the bend (ADR-351 to 379).
+   In (pull request 466 and the two after it): ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks, weld symbols, no threads on assemblies, the revision table and dates, revision triangles, bend radii from inside the bend, plain circuit boards (ADR-351 to 379, 383).
    Left, each once handbuilt-cad has merged it: one slot callout for every part, 3D print tolerance rows, "not shown".
 3. [done 2026-12-27] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, tried in work Fusion). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).
@@ -222,3 +222,4 @@ when it is needed); the Fusion crash hunt (below); edits to the RTR V2 files (Da
 - 2026-12-27 (Later, ADR-373, Daniel in handbuilt-cad's project: "in a drawing editor users can drag them around the full circle"): dragging an automatic radius callout on the Dimensions sheet; one placed with Smart dimension can be dragged already.
 - 2026-12-27 (Later, full run): a solid made from a mesh takes a part number before its drawing is refused (ADR-362). The number is used up for nothing (gaps are allowed); refuse it before the number is asked.
 - 2026-12-27 (Later, ADR-358, seen in work Fusion): on an eight-row machine's exploded view at 1:3 and 1:3.3 the line of balloon 1 runs over the corner of a sub-assembly and past the arrow of balloon 2, and Checks does not say it.
+- 2026-12-27 (parked, coordinator; found by another project): SR Fastener draws PEM FHS-M5-12 and FHS-M5-10 studs 0.65 mm too long: it adds the 0.65 mm head to PEM's length L, which already has it. A clearance read at the stud's tip is 0.65 mm too small. Other sizes not checked.

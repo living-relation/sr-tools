@@ -724,6 +724,8 @@
           <table class="cells"><tbody id="bom-cell-rows"></tbody></table>
           <label class="row mfr-row" title="The one BOM cell you can type. Enter applies it. Right-click the row to reset it"><span>MFR P/N</span><input id="mfr-input" type="text" maxlength="80" spellcheck="false"></label>
           <p id="mfr-linked" class="muted"></p>
+          <label id="board-row" class="row mfr-row" title="A circuit board shows as a plain board with its connectors, tallest parts and what touches another part. Type other parts by name, with commas; none for the bare board; all for every part; blank for the automatic choice" hidden><span>Board parts</span><input id="board-parts" type="text" maxlength="400" spellcheck="false"></label>
+          <p id="board-shown" class="muted" hidden></p>
         </div>
         <div class="actions">
           <button id="split-above" type="button" disabled title="Split the table above this row. Drag a table's top band to move that piece"><svg class="ic"><use href="#i-split-above"/></svg><span>Split above</span></button>

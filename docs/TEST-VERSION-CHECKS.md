@@ -53,6 +53,8 @@ engineer and a read-only login. No crash. Faults:
 - X1 (ADR-380): on an exploded view, Edit lines, then drag a piece of a line, an end, the whole line with Shift; double-click for a bend; Delete.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   Save to vault is never stopped by it. (The rows of the block come from how the part is made; the editor has no place to type one.)
+- C1 (ADR-383): an assembly with a circuit board (its name, number or Description says PCB or circuit board): a plain board with screw holes, connectors and tallest parts in every view, also
+  exploded; its balloon stays. Click its row: `Board parts`, type a name, `all`, blank, Undo. The board's own drawing shows every part.
 - L1 to L9 (the full run's drawing faults), H1 and H2: seen in work Fusion on 2026-12-27.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.

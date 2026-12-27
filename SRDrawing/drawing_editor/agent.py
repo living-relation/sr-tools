@@ -47,6 +47,8 @@ SESSION_DOCS = {
     'set_section': 'Change a section view: cut, flip, letter, mark. Args: id and the fields.',
     'set_real_threads': 'Show real threads on a detail or section view. Args: id, on.',
     'set_cosmetic_threads': 'Show the thread lines in a view of an assembly drawing, off by default. Args: id, on.',
+    'set_board_parts': 'Which parts of a circuit board the views of an assembly show. Args: key (its BOM row), parts (names with commas, '
+                       '"none", "all", or blank for the automatic choice).',
     'set_sheet_scale': 'Sheet scale. Args: scale (e.g. "1:2"), sheet.',
     'set_view_scale': 'A view\'s scale, or null for the sheet scale; views that follow it take it too. Args: id, scale.',
     'add_sheet': 'Add a sheet and show it.',

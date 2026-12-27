@@ -56,6 +56,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 - Auto-placeable at generation or per sheet: item numbers, hole table, hole and thread callouts,
   feature dimensions, weld marks, hole center lines, hole center marks.
 - An assembly's views show no thread lines until `Cosmetic threads` is ticked in a view's properties (ADR-379).
+- A circuit board on an assembly drawing is a plain board with its main parts; `Board parts` beside its BOM row names others (ADR-383).
 - Text callouts: plain text placed anywhere, with or without leaders (ADR-099).
 - Every leader tip snaps to any edge or vertex in the drawing and stays attached to it (ADR-099).
 - Every leader leaves its feature at an angle and ends level at the side of its text, balloon or flag; an older drawing keeps its own until Rebuild (ADR-354). A leader over a balloon, a text or another leader is told in Checks and stops no save (ADR-358).
