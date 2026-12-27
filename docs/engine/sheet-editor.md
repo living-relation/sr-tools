@@ -308,7 +308,7 @@ The drawing editor (`SRDrawing/drawing_editor/`) draws that highlight and the th
 
 The tolerance box does not add an edge-break line. Put that text in the `tol` field only when you want it on that drawing. A `tol` line wider than the box wraps inside it. Lines that already fit are kept as written, so aligned columns keep their spaces.
 
-Sheet rules that this package draws are in `SRDrawing/sheet2d/SHEET-RULES.md`.
+The drawing rules are in `.claude/rules/drawing-style.md`, one line each.
 
 ## Part dimensions (ADR-160)
 

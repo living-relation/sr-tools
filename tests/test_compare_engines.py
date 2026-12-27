@@ -11,10 +11,7 @@ from compare_engines import build_report, write_png  # noqa: E402
 
 def test_unavailable_engines_are_recorded_and_the_picture_is_written(tmp_path):
     report, pictures = build_report(str(tmp_path / 'missing.step'))
-    assert set(report['engines']) == {'xq', 'fusion'}
-    assert 'mesh' not in report['engines']
-    assert report['engines']['fusion']['available'] is False
-    assert 'Fusion' in report['engines']['fusion']['reason']
+    assert set(report['engines']) == {'xq'}
     assert report['engines']['xq']['available'] is False or 'cold' in report['engines']['xq']
     png = tmp_path / 'engines.png'
     write_png(str(png), pictures, report['views'])

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__Fusion_Compute__start_fusion",
+      "mcp__Fusion_Compute__invoke_fusion"
+    ]
+  }
+}

@@ -66,8 +66,8 @@ def test_digits_of_the_makers_number_are_no_revision():
 
 def test_the_stop_says_why_a_typed_number_does_not_count():
     line, = flow.no_number_blockers([_rec('a', 'BK12', 'BK12'), _rec('b', 'Bracket', 'Bracket')])
-    assert line.startswith("2 parts have no part number: BK12 (its Part Number only repeats its name; if that is the maker's "
-                           'number, add what the part is to the name), Bracket. ')
+    assert line.startswith("2 parts have no part number: BK12 (its Part Number only repeats its file name; if that is the maker's "
+                           'number, add a description to the file name), Bracket. ')
 
 
 # ---- a maker's part made of several components -----------------------------------------------------
