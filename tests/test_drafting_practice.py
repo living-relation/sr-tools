@@ -136,7 +136,7 @@ def test_automatic_callouts_keep_off_the_views():
     from sheet2d.layoutcheck import element_box
     text = [element_box(d, e) for e in sheet['elements'] if e['type'] == 'hole']
     for rows in partdims._callouts(d, sheet, partdims._sheet_parts(d, sheet)).values():
-        text += [autodims._text_box([t], x, y, tip[0] <= x) for t, tip, (x, y), *_ in rows]
+        text += [autodims._text_box([t], x, y, path[1][0] <= x) for t, path, (x, y), *_ in rows]
     assert len(text) == 4 and not [t for t in text for b in boxes if autodims._hits(t, b)]
     assert _lines(doc) == []
 
@@ -293,7 +293,7 @@ def _on_view(doc):
     for sheet in partdims.dims_sheets(d):
         views = partdims._view_boxes(d, sheet)
         for rows in partdims._callouts(d, sheet, partdims._sheet_parts(d, sheet)).values():
-            out += [t for t, tip, (x, y), *_ in rows if any(autodims._hits(autodims._text_box([t], x, y, tip[0] <= x), v) for v in views)]
+            out += [t for t, path, (x, y), *_ in rows if any(autodims._hits(autodims._text_box([t], x, y, path[1][0] <= x), v) for v in views)]
     return out
 
 
@@ -347,7 +347,7 @@ def test_text_over_text_is_listed_once():
 
 
 def test_a_leader_through_a_text_is_listed():
-    line, = _lines(_two_notes('through', (215.0, 28.0), tip=(W, 29.0)))
+    line, = _lines(_two_notes('through', (215.0, 30.0), tip=(W, 29.0)))
     assert line == 'Note POLISH THIS FACE has a line through it: move the text or the leader clear, or draw the view larger'
 
 
