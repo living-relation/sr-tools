@@ -3201,6 +3201,9 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Not built yet: the one-click split into linked files (K7a; trial on a copy of the AOI first); the same checks inside linked
   files (each is checked at its own save); the vault writing number, description and file name back into Fusion, with a block
   when Fusion refuses (thread "Fix part types in Save to vault").
+- Updated 2026-12-27 (full run in work Fusion): a Hybrid design whose parts are all linked is told only to change its design type, and where
+  in Fusion; "link each part in" is said only while parts live inside. A linked part held at an older version than the newest of its own
+  file gets a warning in Checks that says how to take the newest; it never stops the save, since an engineer may hold an older one on purpose.
 - Tests: `tests/test_built_for_the_vault.py`, `tests/test_fusion_settings.py`.
 
 ## ADR-214: One question turns the parts inside a file into linked files of their own (2026-12-22, Daniel's card K7a; continues ADR-213)
@@ -3280,6 +3283,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   Passed in work Fusion on 2026-12-23 05:11 ET (this build run as an add-in, signed out; a new Assembly design with a block and
   a pin placed twice, once turned 90 degrees): one new version, an earlier unsaved change saved along, no box but the question,
   49 s in all. Reopened from the hub: both are linked files with their numbers, and no placement moved. Not seen: a close by hand.
+- Updated 2026-12-27 (full run in work Fusion): a finished split makes an imported Hybrid design an Assembly design before it saves. It
+  stayed Hybrid before, so Save to vault stopped although every part was linked. A stopped split leaves the design type alone.
 - Tests: `tests/test_split_inside_parts.py`, `tests/test_vault_lock.py` (stand-ins).
 
 ## ADR-217: A part's old number goes to sparkCAD when it takes its vault number (2026-12-22, Claude Code, built overnight at Daniel's word; continues ADR-174)

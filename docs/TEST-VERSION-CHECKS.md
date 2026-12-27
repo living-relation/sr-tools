@@ -55,6 +55,8 @@ engineer and a read-only login. No crash. Faults:
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
+- H1 (ADR-213, 214): import a STEP with two parts, answer Yes to the split: the design is an Assembly design afterwards and Save to vault goes without a change by hand.
+- H2 (ADR-213): an assembly that holds an older version of a part: Checks warns and names the part; after Get Latest and Rebuild the warning is gone. The save is not stopped by it.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).

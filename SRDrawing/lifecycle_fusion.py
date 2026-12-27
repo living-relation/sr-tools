@@ -415,7 +415,8 @@ def component_records(design, known=None):
              for cid, comp, linked, around in parts]
     found = _whole_units(root, found, part_id)
     held = _held(parts, found, part_id)
-    found = [dict(r, holds_parts=held.get(r['id']) or []) for r in found]
+    older = _older_links(root, part_id)
+    found = [dict(r, holds_parts=held.get(r['id']) or [], **({'link_older': True} if r['id'] in older else {})) for r in found]
     linked = {cid: _linked_design(comp) for cid, comp, is_linked, _around in parts if is_linked}
     for rec in found:
         source = design if rec['is_root'] else linked.get(rec['id'])
@@ -496,6 +497,22 @@ def _from_other_files(root, part_id):
     return away
 
 
+def _older_links(root, part_id):
+    """Ids of the parts this design holds at an older version than the newest of their own file. A part deeper in a linked
+    sub-assembly is that one's to update, so it is not named here."""
+    older, occs = set(), root.allOccurrences
+    for i in range(occs.count):
+        occ = occs.item(i)
+        above, linked = _safe(lambda: occ.assemblyContext), False
+        while above is not None and not linked:
+            linked = bool(_safe(lambda: above.isReferencedComponent, False))
+            above = _safe(lambda: above.assemblyContext)
+        if not linked and _safe(lambda: occ.isReferencedComponent, False) and \
+                _safe(lambda: occ.documentReference.isOutOfDate, False) is True:
+            older.add(part_id(occ.component))
+    return older
+
+
 UPLOAD_DONE, UPLOAD_FAILED = 1, 2       # adsk.core.UploadStates
 ASSEMBLY, HYBRID = 1, 2                 # adsk.fusion.DesignIntentTypes
 WITH_HISTORY = 1                        # adsk.fusion.DesignTypes.ParametricDesignType
@@ -537,6 +554,15 @@ def solids_out(design, cid):
 def _unmoved():
     import adsk.core
     return adsk.core.Matrix3D.create()
+
+
+def as_assembly(design):
+    """After a finished split every part is linked, but an import stays the Hybrid design Fusion made it, which Save to vault
+    refuses (ADR-213): make it the Assembly design it is now. True when it was changed; what Fusion refuses stays as it was."""
+    if _safe(lambda: int(design.designIntent)) != HYBRID:
+        return False
+    _safe(lambda: setattr(design, 'designIntent', ASSEMBLY))
+    return _safe(lambda: int(design.designIntent)) == ASSEMBLY
 
 
 def split_order(design, ids):

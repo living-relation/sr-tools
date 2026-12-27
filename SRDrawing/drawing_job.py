@@ -361,6 +361,8 @@ def _split(state, work, side):
         return keeping
     if not state.get('saving') and hasattr(side, 'settle'):
         side.settle()
+    if not state.get('stopped') and not state.get('saving') and hasattr(side, 'as_assembly'):
+        side.as_assembly()
     if not state.get('stopped') and hasattr(side, 'save_design'):
         waiting, not_saved = _save_split(state, side)
         if waiting is not None:
