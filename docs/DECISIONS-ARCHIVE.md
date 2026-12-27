@@ -5790,6 +5790,11 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Not built: sparkCAD still takes a save without a material; the stop is in SR Tools. How the MATERIAL box prints is ADR-367.
 - Files: `SRDrawing/srdp_lifecycle/materials.py` (the rule and the lines), `SRDrawing/lifecycle_fusion.py` (the record and the write), `SRDrawing/rename_dialog.py` (the window in Fusion), `SRDrawing/drawing_editor/vaultwindow.py`
   (the Save to vault window: `material`, `confirmed`, and `set_material`, the one call by which a material chosen anywhere in the editor reaches the model), `SRDrawing/srdp_lifecycle/sr_fasteners.py` (`remade`).
+- Tried in work Fusion on 2026-12-26 with made-up designs and real saves to the test vault: every point passed. A new solid and an
+  imported STEP solid both get this PC's default ("Steel"), also a STEP exported as aluminum; the record is read through a link from the
+  parent assembly and survives Save As, a saved copy and closing and reopening. Found there and fixed in the same PR: the Material box had
+  taken the id of the printed-part warning line; a description offered without its metal word lost the question; Checks did not say where a
+  linked part is put right. Not tried: picking in the window's drop-down by mouse (a script that set it crashed Fusion).
 - Tests: `tests/test_material_confirmed.py`, `tests/test_missing_material.py`, `tests/test_confirm_before_save.py`.
 - HB: CAD rule 27 differs. There the material on the drawing and in the BOM counts and Fusion's is only a file property; here the model's counts, and one typed in the editor goes into the model first.
 - Reopen if: Fusion's own window is to count as a confirmation, or the vault is to refuse a made part without a material.

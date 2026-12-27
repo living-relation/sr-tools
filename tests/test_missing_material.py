@@ -21,7 +21,8 @@ def test_only_made_parts_are_asked_and_a_linked_one_is_set_in_its_own_design():
     assert [r['id'] for r in materials.missing(recs)] == ['b', 'n', 'l']
     assert [(r['id'], r['rename'], r['needs_material']) for r in materials.ask_rows(recs, [])] == [
         ('b', False, True), ('n', False, True)]
-    assert [p['id'] for p in preflight.check(recs) if p['problem'] == 'no material'] == ['b', 'n', 'l']
+    assert [(p['id'], p['problem']) for p in preflight.check(recs) if p['problem'].startswith('no material')] == [
+        ('b', 'no material'), ('n', 'no material'), ('l', 'no material; set it in its own design')]
     left = flow.vault_blockers({'records': recs})
     assert left[0] == 'PRT-0001 BRACKET: no material' and left[2].endswith('set it in its own design')
     assert flow.fix_note({'records': recs}).endswith('confirm the material in the window that opens')

@@ -63,9 +63,15 @@ def lacks(rec):
 
 def line(rec):
     """The line that stops Save to vault for one of `missing`."""
-    return '%s: %s%s' % (rec.get('name') or '', lacks(rec),
-                         ('; set it in its own design' if not has(rec) else '; open its own design and click SR Drawing')
-                         if rec.get('is_linked') else '')
+    return '%s: %s%s' % (rec.get('name') or '', lacks(rec), where(rec))
+
+
+def where(rec):
+    """Where a linked part's material is put right: its own design, never the assembly it is linked into. '' for a part of this
+    design."""
+    if not rec.get('is_linked'):
+        return ''
+    return '; set it in its own design' if not has(rec) else '; open its own design and click SR Drawing'
 
 
 # What a description may call a material, and what Fusion's material names call it. Only words that mean nothing else: a
@@ -116,12 +122,15 @@ def ask_rows(records, renames):
     rows = []
     for rec in records:
         row = by_id.get(rec.get('id'))
+        # What the file calls itself now: the new description leaves material words out (ADR-169), so the question about
+        # a name that says another material is asked from this (work Fusion, 2026-12-26).
+        said = '%s %s' % (rec.get('name') or '', rec.get('description') or '')
         told = '' if rec.get('is_linked') else rec.get('vault_material') or ''     # sparkCAD's, set on approval (ADR-224)
         extra = {'vault_material': told, 'material_now': '' if rec.get('material_soft') else rec.get('material') or ''} \
             if told else {}
         needs = rec.get('id') in here and not told      # sparkCAD names it: nothing to pick
         if row:
-            rows.append(dict(row, rename=True, needs_material=needs, material_has=has(rec) if needs else '',
+            rows.append(dict(row, rename=True, needs_material=needs, material_has=has(rec) if needs else '', said=said,
                              stops=row['stops'] or rec.get('id') in here, **extra))
         elif needs or told:
             number = (rec.get('part_number') or '').strip()
@@ -129,7 +138,7 @@ def ask_rows(records, renames):
             rows.append(dict({'id': rec.get('id'), 'old': part_numbers.VERSION_RE.sub('', (rec.get('name') or '').strip()),
                               'number': '' if blank else number, 'description': rec.get('description') or '',
                               'is_root': bool(rec.get('is_root')), 'rename': False, 'needs_material': needs,
-                              'material_has': has(rec) if needs else '', 'stops': rec.get('id') in here}, **extra))
+                              'material_has': has(rec) if needs else '', 'said': said, 'stops': rec.get('id') in here}, **extra))
     return rows
 
 

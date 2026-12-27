@@ -1838,18 +1838,18 @@ function vaultConfirm(c) {
   $('vault-rev').textContent = c.rev;
   var m = c.material;                                   // a made part's material is confirmed here too (ADR-368)
   $('vault-material-label').hidden = $('vault-material-cell').hidden = !m;
-  $('vault-material').value = m ? m.name : '';
+  $('vault-material-name').value = m ? m.name : '';
   $('vault-material-names').innerHTML = (m ? m.names : []).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
   vaultMaterialNote();
   vaultRenamed();
 }
 
 function vaultMaterialNote() {
-  var m = scene.vault && scene.vault.confirm && scene.vault.confirm.material, typed = $('vault-material').value.trim();
+  var m = scene.vault && scene.vault.confirm && scene.vault.confirm.material, typed = $('vault-material-name').value.trim();
   $('vault-material-note').textContent = !m ? '' : typed && typed !== m.name ?
     'Save to vault sets the material in the Fusion model to "' + typed + '", then every file is made new from it.' : m.note;
 }
-$('vault-material').addEventListener('input', function () { vaultMaterialNote(); vaultMessage(''); });
+$('vault-material-name').addEventListener('input', function () { vaultMaterialNote(); vaultMessage(''); });
 
 function vaultRenamed() {
   var c = scene.vault && scene.vault.confirm;
@@ -1879,7 +1879,7 @@ function vaultMessage(text, bad) {
 }
 
 function vaultBusy(busy, done) {
-  $('vault-go').disabled = $('vault-number').disabled = $('vault-description').disabled = $('vault-material').disabled = busy;
+  $('vault-go').disabled = $('vault-number').disabled = $('vault-description').disabled = $('vault-material-name').disabled = busy;
   $('vault-go').hidden = !!done;
   $('vault-form').hidden = !!done;       // saved: only the answer and the way on are left
   $('vault-close').textContent = done ? 'Close' : 'Cancel';
@@ -1903,7 +1903,7 @@ function vaultWords(vault) {              // the save waits for what the changed
 
 function saveToVault() {
   vaultSend({confirm: scene.vault && scene.vault.confirm &&
-    {number: $('vault-number').value, description: $('vault-description').value, material: $('vault-material').value}});
+    {number: $('vault-number').value, description: $('vault-description').value, material: $('vault-material-name').value}});
 }
 
 function vaultSend(a) {

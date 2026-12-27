@@ -4,6 +4,7 @@ Tools. Fusion cannot say who set a material, so SR Tools keeps its own record on
 record or another material than the recorded one. Many parts are confirmed in one window; the Save to vault window shows the
 material at every save, and a change there goes into the Fusion model first."""
 import os
+import re
 
 import pytest
 
@@ -34,6 +35,10 @@ def test_a_material_nobody_confirmed_does_not_count():
     assert flow.vault_blockers({'records': [new]}) == ['PRT-0001 BRACKET: nobody confirmed its material Aluminum 6061 yet']
     assert flow.vault_blockers({'records': [dict(new, is_linked=True)]})[0].endswith('; open its own design and click SR Drawing')
     assert [p['problem'] for p in preflight.check([new])] == ['nobody confirmed its material Aluminum 6061 yet']
+    said, = [p['problem'] for p in preflight.check([dict(new, is_linked=True)])]          # Checks says where, as the save does (work Fusion)
+    assert said == 'nobody confirmed its material Aluminum 6061 yet; open its own design and click SR Drawing'
+    assert flow.fix_note({'records': [dict(new, is_root=True)]}).startswith('Confirm the material in Save to vault, or click SR Drawing')
+    assert flow.fix_note({'records': [new]}) == 'Click SR Drawing in Fusion again and confirm the material in the window that opens'
 
 
 def test_hardware_and_assemblies_are_never_asked_for_a_material():
@@ -138,7 +143,8 @@ def test_many_parts_are_confirmed_in_one_window_with_the_files_material_shown(di
     assert sorted(chosen) == sorted(['Aluminum 6061', 'Brass', dialog.PICK]) and not _valid(window), 'Fusion\'s default is never offered as a yes'
     brass = window.commandInputs['m%d' % chosen.index('Brass')]
     assert [i.name for i in brass.listItems][:3] == [dialog.PICK, 'Brass', 'Aluminum 6061'], 'a material the short list lacks is still offered'
-    assert 'nobody confirmed it yet' in window.commandInputs['state'].formattedText or 'choose the material' in window.commandInputs['state'].formattedText
+    said = window.commandInputs['state'].formattedText          # both from the start: what is missing, and what the shown ones are (work Fusion)
+    assert 'choose the material' in said and 'nobody confirmed it yet' in said
     _pick(window, 'm%d' % chosen.index(dialog.PICK), 'Nylon 6')
     assert 'nobody confirmed it yet' in window.commandInputs['state'].formattedText
 
@@ -150,6 +156,19 @@ def test_the_window_in_fusion_asks_when_a_description_names_another_material(dia
     assert 'PRT-0001 says nylon and gets Aluminum 6061. Check which is right.' in said and _valid(window), 'a question, never a stop'
     _pick(window, 'm0', 'Nylon 6')
     assert 'says nylon' not in window.commandInputs['state'].formattedText and _valid(window)
+
+
+def test_the_question_is_still_asked_when_the_new_description_drops_the_material_word(dialog):
+    """Seen in work Fusion, 2026-12-26: "PLATE, SIDE, STEEL" is offered as "PLATE, SIDE" (ADR-169 leaves material words out), so
+    the question has to come from what the file calls itself now."""
+    from srdp_lifecycle import naming
+    rec = _rec(name='PLATE, SIDE, STEEL', description='PLATE, SIDE, STEEL', part_number='PRT-0001')
+    renames = naming.proposals([rec])
+    assert [r['description'] for r in renames] == ['PLATE, SIDE'], 'the offered description leaves the metal out'
+    window, answers = _open(dialog, materials.ask_rows([rec], renames))
+    assert 'PRT-0001 says steel and gets Aluminum 6061. Check which is right.' in window.commandInputs['state'].formattedText
+    _pick(window, 'm0', 'Steel, Mild')
+    assert 'says steel' not in window.commandInputs['state'].formattedText
 
 
 # ---- the Save to vault window ---------------------------------------------------------------------------------------------
@@ -312,5 +331,8 @@ def test_the_page_has_the_material_in_the_confirmation():
         page = f.read()
     with open(os.path.join(STATIC, 'editor.js'), encoding='utf-8') as f:
         js = f.read()
-    assert 'id="vault-material"' in page and 'id="vault-material-names"' in page and 'id="vault-material-note"' in page
-    assert "material: $('vault-material').value" in js and "$('vault-material-label').hidden = $('vault-material-cell').hidden = !m;" in js
+    assert 'id="vault-material-name"' in page and 'id="vault-material-names"' in page and 'id="vault-material-note"' in page
+    assert "material: $('vault-material-name').value" in js and "$('vault-material-label').hidden = $('vault-material-cell').hidden = !m;" in js
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert [i for i in set(ids) if ids.count(i) > 1] == [], 'the Material box once took the id of the printed-part warning (work Fusion)'
+    assert "$('vault-material').textContent = scene.vault ? scene.vault.material_warning : '';" in js

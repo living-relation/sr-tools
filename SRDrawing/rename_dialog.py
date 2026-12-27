@@ -227,8 +227,8 @@ def _look(rows):
 def _asks(inputs, rows):
     """A question, never a stop (ADR-368): parts whose description names another material than the one picked for them."""
     from srdp_lifecycle.materials import differs
-    odd = [(row, _picked(inputs, 'm%d' % i), differs(_typed(inputs, i, row), _picked(inputs, 'm%d' % i)))
-           for i, row in enumerate(rows) if row.get('needs_material')]
+    odd = [(row, _picked(inputs, 'm%d' % i), differs(_typed(inputs, i, row), _picked(inputs, 'm%d' % i))
+            or differs(row.get('said'), _picked(inputs, 'm%d' % i))) for i, row in enumerate(rows) if row.get('needs_material')]
     odd = ['%s says %s and gets %s. ' % (row['number'] or row['old'], named, picked) for row, picked, named in odd if named]
     return ''.join(odd[:2]) + ('%d more descriptions name another material. ' % (len(odd) - 2) if len(odd) > 2 else '') + (
         'Check which is right. ' if odd else '')
@@ -238,8 +238,9 @@ def _refresh(inputs, rows):
     if inputs.itemById('new'):
         inputs.itemById('new').formattedText = '<b>%s</b>' % _plain(
             naming.new_name(rows[0]['number'], naming.tidy(inputs.itemById('d0').value)))
+    problem = _problem(inputs, rows)
     inputs.itemById('state').formattedText = _plain(
-        _problem(inputs, rows) or _others(rows) + _how_long(rows) + _look(rows) + _asks(inputs, rows) + 'Save the design in Fusion afterwards so it keeps this. ' + (
+        (problem + ' ' + _look(rows)).strip() if problem else _others(rows) + _how_long(rows) + _look(rows) + _asks(inputs, rows) + 'Save the design in Fusion afterwards so it keeps this. ' + (
             'Not now makes no drawing: %s stays as it is.' % _copied(rows) if _copied(rows) else
             'Not now still makes a draft, but it cannot go to the vault.' if any(row.get('stops', True) for row in rows) else
             'Not now keeps the model as it is; Save to vault then replaces what was typed in sparkCAD.'))

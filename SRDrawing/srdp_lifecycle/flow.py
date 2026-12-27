@@ -436,6 +436,8 @@ def fix_note(work):
     if not rows:
         return ''
     names, bare = any(r['rename'] for r in rows), any(r['needs_material'] for r in rows)
+    if bare and not names and all(r.get('is_root') for r in rows):      # the Save to vault window confirms it too (ADR-368)
+        return 'Confirm the material in Save to vault, or click SR Drawing in Fusion again and confirm it in the window that opens'
     return 'Click SR Drawing in Fusion again and %s in the window that opens' % (
         'approve the file names and confirm the materials' if names and bare else
         'approve the new file names' if any(r.get('misnamed') for r in rows) else 'approve the descriptions' if names else 'confirm the material' if bare else 'approve sparkCAD\'s material')
