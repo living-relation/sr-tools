@@ -265,8 +265,8 @@
   "343": {"tests": ["test_balloons_follow_parts.py", "test_angled_face_changes.py"]},
   "344": {"tests": ["test_typed_number_of_another_file.py"]},
   "345": {"tests": ["test_outline_and_layout.py"]},
-  "346": {"tests": ["test_parts_list_up.py"]},
-  "349": {"tests": ["test_rules_check.py", "test_standing_rules.py"]}
+  "349": {"tests": ["test_rules_check.py", "test_standing_rules.py"]},
+  "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"}
  },
  "replaced": {
   "1": [24],
@@ -294,7 +294,8 @@
   "130": [132],
   "152": [164],
   "184": [213],
-  "272": [315]
+  "272": [315],
+  "346": [353]
  },
  "finished": {
   "16": true,

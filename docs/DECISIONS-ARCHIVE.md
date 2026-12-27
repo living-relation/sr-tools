@@ -5642,3 +5642,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_rules_check.py`, `tests/test_standing_rules.py`.
 - HB: not a drawing rule. The words of the drawing rules did not change.
 - Reopen if: a rule that has a check is broken again, or the check stops work that breaks no rule.
+
+## ADR-353: The parts list always reads bottom to top (2026-12-26, Daniel in words; replaces ADR-346)
+- Context: ADR-346 turned the parts list round so that it read down on every sheet. It copied handbuilt-cad DRAWING-RULES 102a (its PR 254), and no word of Daniel stood behind that. It went
+  out in release 3. Daniel, in handbuilt-cad's project on 2026-12-26: "No. Bom is always bottom to top." and "Never make a change like that without my permission".
+- Decision:
+  - Every BOM table on every sheet has its header row at the bottom, item 1 just above it and later items upward: the list on the title block, the sheets it goes on on, a table that was moved or
+    split, and a weldment's cut list. Before ADR-346 only the list on the title block did; the sheets after it read down.
+  - The next sheet carries on in order, `BILL OF MATERIALS (CONT.)` on top of its tables. The line `BOM CONTINUED ON SHEET 2` came with ADR-346 and goes with it.
+  - Item numbers, the order of the rows, balloons, columns, widths and the place of the tables do not change.
+  - A drawing saved with another order keeps it until Rebuild or Update views (ADR-330), then reads bottom to top on every sheet. A released PDF stays as it is.
+- Kept for that: the code that draws a list downward, for saved drawings only.
+- HB: rule 102a. Its template 9f6186cb347b still said top to bottom when this was written; it sends a new one. A kept difference until then.
+- Tests: `tests/test_parts_list_up.py` (what prints on every sheet of a list of 166 rows; moved, split and bottom-left tables; saved drawings).
+- Reopen if: Daniel says so in words. No template copy changes it.

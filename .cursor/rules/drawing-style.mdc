@@ -81,7 +81,8 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Weldment: a cut list read from the model, ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279).
 
 ## BOM and balloons
-- The drawing carries its own BOM on top of the title block; it reads down on every sheet and continues on added sheets, every row once (ADR-089, ADR-221, ADR-346).
+- The BOM always reads bottom to top, on every sheet: header at the bottom, item 1 just above it, later items upward (ADR-353).
+- The drawing carries its own BOM on top of the title block; it continues on added sheets, every row once (ADR-089, ADR-221).
 - Columns: ITEM, QTY, PART NUMBER, DESCRIPTION, MFR P/N, MATERIAL / FINISH; every cell but MFR P/N is locked to the part files (ADR-088, ADR-134).
 - Every row has a Spark or a maker's part number; one with neither stops Save to vault (ADR-226, ADR-227).
 - One place decides what a BOM row is; a sub-assembly that is its own file is one row and one balloon (ADR-317).

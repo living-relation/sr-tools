@@ -7,6 +7,10 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 ## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
 - No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
 
+## 2026-12-26 · ADR-353 · the parts list reads bottom to top on every sheet
+- Folder: `2026-12-26-parts-list-bottom-to-top/`: `both-sheets.png` (a made-up list of 70 rows on two sheets).
+- Result: item 1 stands on the header at the bottom of sheet 1, item 40 on the header of sheet 2, later items upward on both. Cloud; work Fusion next.
+
 ## 2026-12-26 · ADR-341 · letters of a text get no sizes
 - Folder: `2026-12-26-letters/`: `dimensions-sheet.png` (before and after, a made-up plate with PRO 42 engraved, a pocket and four holes).
 - Result: 13 sizes on the strokes of the letters are gone, and the Checks line about their decimals; the pocket and the holes keep theirs. Cloud, not tried in Fusion.

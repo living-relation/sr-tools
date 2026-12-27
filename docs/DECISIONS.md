@@ -350,8 +350,9 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
 - ADR-345: A balloon makes room for another one.
-- ADR-346: The parts list reads down on every sheet.
 - ADR-349: A rule is done only when a check holds it.
+- ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
+  own words change it.
 
 ### Replaced or finished: kept as history
 
@@ -391,6 +392,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-152: Rev letters skip I, L and O, matching the vault and the doc control SOP. Replaced by ADR-164.
 - ADR-184: Save to vault on an assembly also saves the made parts inside its file. Replaced by ADR-213.
 - ADR-272: The side a press-in part goes in is asked, never guessed. Replaced by ADR-315.
+- ADR-346: The parts list reads down on every sheet. Replaced by ADR-353.
 
 ### In full below, but changed in part by a later one
 

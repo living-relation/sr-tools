@@ -278,7 +278,7 @@ A BOM piece's `anchor` sets where it sits. Both anchors follow SOLIDWORKS table 
 - `above_title`: the right corner directly above the title block, as a parts list, as tall as its rows. On sheet 1 it stops 25 mm under the rev log. An assembly's first drawing uses it, and the views are laid out clear of it.
 - `free`: dragged. `x1` is the right edge, `ytop` the top, `max_height` the height limit. `move_bom` with `x1`/`ytop` makes a piece free.
 
-Every piece reads down, header row on top, and prints `BOM CONTINUED ON SHEET n` under its last row when the list goes on on another sheet (ADR-346).
+Every piece, wherever it stands, reads bottom to top: header row at the bottom, the first item just above it, later items upward (ADR-353).
 
 Anchored pieces need no `max_height`; they may use the height of the sheet.
 
