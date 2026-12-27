@@ -121,6 +121,8 @@ Help text goes in a tooltip, not a paragraph.
   section goes (third angle: the arrows point away from it; F flips them), click to place it in line with the parent
   (Ctrl: anywhere). A selected section has Arrows (look either way), Letter, Arrow size, Letter height, Cut line style
   and Edit cut line. Commands `add_section_view`, `set_section`.
+- **Tolerance, Datum, Surface finish** (ADR-381): three buttons under Annotate. Click the edge, surface or size it belongs to, then the place
+  for the box; its window takes the symbol, value, modifiers and datums. Drag moves it, a double-click edits it, Delete takes it away.
 - **Notes** (ADR-141): Note, click the note's place, then an edge for its leader (Enter: no leader). Bold, italic,
   underline, superscript, subscript, bullets, size and symbol buttons (diameter, plus-minus, degree, counterbore,
   countersink, depth). The leader is tied to the model and follows the view. Double-click to edit, drag to move,
