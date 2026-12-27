@@ -4,7 +4,7 @@ SR BOM makes its table and files from it. Plain Python, no adsk.
 A placement is {'id', 'children': [placements]}, as the model is built; a record is what lifecycle_fusion.component_records
 says about each part.
 """
-from . import flow, hardware, part_numbers, preflight
+from . import flow, hardware, part_numbers, preflight, sr_fasteners
 
 NO_NUMBER, NO_DESCRIPTION = 'NO PART NUMBER', 'NO DESCRIPTION'
 FIELDS = ('part_number', 'description', 'mfr_pn', 'material')
@@ -152,6 +152,7 @@ def checks(records, twins=()):
     out = ['Part number %s is %s' % (number, text) for number, text, _level in preflight.clashes(part_numbers.with_name_fields(records))]
     out += ['%s has a solid of its own and also holds other parts (%s)' % (r['name'], flow.named(r['holds_parts']))
             for r in flow.mixed(records)]
+    out += sr_fasteners.lines(records) + [n.replace('warning: ', '', 1) for n in sr_fasteners.notes(records)]     # the earliest place an engineer sees them (ADR-347)
     for ids, off in twins:
         said = []
         for rec in (by_id[i] for i in ids):

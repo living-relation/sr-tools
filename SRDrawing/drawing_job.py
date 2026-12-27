@@ -27,7 +27,7 @@ import os
 import time
 
 import sheet_job
-from srdp_lifecycle import copies, existing, flow, materials, naming, part_numbers, preflight, shopfiles, vault_sync
+from srdp_lifecycle import copies, existing, flow, materials, naming, part_numbers, preflight, shopfiles, sr_fasteners, vault_sync
 from srdp_lifecycle.own_record import WAIT
 from srdp_lifecycle.vault_client import VaultError
 
@@ -188,10 +188,10 @@ def _renumbered(records, numbers):
 def split_parts(records):
     """The parts and sub-assemblies that live only inside this file and stop Save to vault (ADR-213), as the split
     needs them: [{'id', 'name', 'description', 'around'}]. An imported part is one part, with the components that only
-    hold it in 'around' (ADR-174). SR Fastener hardware stays inside."""
+    hold it in 'around' (ADR-174). SR Fastener hardware stays inside, and so does a fastener it must replace (ADR-347)."""
     return [{'id': r['id'], 'name': r.get('name') or '', 'description': r.get('description') or '',
              'around': r.get('around') or []}
-            for r in (records or [])[1:] if r.get('in_file') and not r.get('fastener_pn')]
+            for r in (records or [])[1:] if r.get('in_file') and not r.get('fastener_pn') and not sr_fasteners.stopped(r)]
 
 
 def solids_question(state):

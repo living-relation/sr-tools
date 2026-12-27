@@ -1616,7 +1616,7 @@ function vaultPanel() {
   flags.forEach(function (text) {
     var m = /^(.{1,80}?): (.+)$/.exec(text);
     var name = m ? m[1] : '';
-    if (!name) { parts.push({name: '', problems: [text]}); return; }
+    if (!name || name === 'warning') { parts.push({name: '', problems: [text]}); return; }      // a note about several parts is a line of its own
     if (!byName[name]) parts.push(byName[name] = {name: name, problems: []});
     byName[name].problems.push(m[2]);
   });

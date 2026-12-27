@@ -7,6 +7,7 @@ import os
 import sys
 import time
 
+import fastener_read
 from srdp_lifecycle.part_ids import ids_in
 
 ATTR_GROUP = 'SRDrawingPack'
@@ -430,6 +431,8 @@ def component_records(design, known=None):
     named = file_name(design)
     if named and named != root.name and (found[0].get('part_number') or '').strip() != root.name:
         found[0]['name'] = named
+    found[0]['fasteners_unread'] = fastener_read.mark(design, found, {cid: comp for cid, comp, _linked, _around in parts}, _solids, part_id,
+                                                      lambda comp: file_name(_linked_design(comp)))
     return found
 
 

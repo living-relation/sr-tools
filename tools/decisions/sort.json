@@ -266,6 +266,7 @@
   "343": {"tests": ["test_balloons_follow_parts.py", "test_angled_face_changes.py"]},
   "344": {"tests": ["test_typed_number_of_another_file.py"]},
   "345": {"tests": ["test_outline_and_layout.py"]},
+  "347": {"tests": ["test_fasteners_from_sr_fastener.py"], "rule": "A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured solid and stops Save to vault; the model is never changed by the program"},
   "349": {"tests": ["test_rules_check.py", "test_standing_rules.py"]},
   "348": {"tests": ["test_explode_by_rows.py", "test_exploded_views.py", "test_sub_assembly_rows.py", "test_rebuild.py"]},
   "350": {"tests": ["test_rev_letter_rule.py"]},

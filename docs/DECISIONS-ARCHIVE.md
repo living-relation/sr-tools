@@ -5704,6 +5704,34 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`, `tests/test_rebuild.py` (Undo).
 - Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.
 
+## ADR-347: A fastener SR Fastener has must come from SR Fastener (2026-12-26, Daniel in words; adds to ADR-213, ADR-214, ADR-317)
+- Context: Daniel: "As a global rule for ALL models created in fusion and or saved in the vault, any Fasteners that are available in Sr fastener must be used in the model. If Fasteners exist in the model that exists in Sr
+  fastener but were added by another source such as an external file it should be blocked and flagged for the user to update the Fasteners using the SR fastener tool." One SR Fastener does not have keeps its own model in the
+  hub's standard components folder. Until now an outside screw file with a number typed in went through like any bought part, also one with a number that looks like ours.
+- Decision:
+  - SR Fastener's own parts are known by the mark it leaves on the component. A number or name that looks like ours is no proof.
+  - Every other part with one solid is measured: outline, axis, hollow, flats, drive, tip. The measures come from the points of its mesh, so chamfers, roundings and modeled threads do not matter. They must be those of one
+    type, size and length in the SR Fastener catalog. The words of the part come after that, and only for what a solid can't show.
+  - Stopped: a screw with a head, a set screw or a hex nut by its solid alone; a washer or coupling nut when its words call it one too. Save to vault names it, where it sits and which file to open, and the SR Fastener item to place. The line
+    is in Checks and in SR BOM too. The model is never changed by the program.
+  - Allowed, with one warning in Checks: the same size in a kind the catalog lacks, as its description, name or part number says (316, brass, Torx, fine thread, captive, drilled). This is also the way out when a stop is wrong: say what it is in the
+    Description. The material set in Fusion counts only when the words name none, and never aluminum or plastic, which a file has when nobody chose.
+  - A steel grade that is only a number (316, 347, 420) counts in the Description or the material, or with the word for steel beside it ("316 SS", "SS316", "AISI 316"). In a file name it may
+    be a job number: a file named "... 347 OUTSIDE SCREW" went through as 347 stainless in the trial.
+  - A washer's or coupling nut's size under another word (spacer, ring, standoff) is only pointed out.
+  - Screws inside a bought unit are its maker's and stay. A screw drawn as one more solid of a made part is found by that solid.
+  - A stopped fastener takes no vault number, is not split into a file of its own, and nothing else about it is asked, also not for its BOM row. When it sits in this design and in linked files, the
+    line says to put it right in both.
+  - Checks says one thing about a part whose solid was measured. The older line by words (ADR-201, `BOM item n: insert with SR Fastener`) stays only for a part with no solid to measure.
+- Not caught: a sheet metal screw or a dog point set screw so short that the point is most of it (6 of the 1,070 sizes tried, unless words name it); a part whose file was deleted from the hub, since no solid is left to measure (`lost_parts` says that one); a
+  press-in part without its maker's number in the words.
+- Rejected: by name or part number only ("TERMINAL BLOCK, SCREW" would stop, a file named Component1 would not). A box to tick "this is another kind": the description must say it anyway.
+- Files: `SRDrawing/fastener_shape.py` (measures), `SRDrawing/fastener_read.py` (goes through the design), `srdp_lifecycle/sr_fasteners.py` (the rule and the lines).
+- Tests: `tests/test_fasteners_from_sr_fastener.py`, on real solids (`tests/fastener_solids.py`).
+- HB: CAD rule 22 (fasteners are always SR Fasteners).
+- Tried in work Fusion on 2026-12-26 with made-up designs: 17 parts in one design, then a frame with a linked arm, an outside screw file linked into both, and that screw file opened by itself.
+- Reopen if: a stop is wrong on a real part and its description can't fairly say what it is.
+
 ## ADR-354: Every leader is bent and ends level at the side of its text (2026-12-26, Daniel in words; follows handbuilt-cad 8fea116d57b7, rule 108a; changes ADR-239, ADR-345)
 - Context: balloons, note flags and problem numbers had one straight line. A hole callout, diameter, radius and chamfer had a slanted line with the text standing on a line at its end. Daniel, in handbuilt-cad's project:
   "All leaders (note, item, balloon, or dim) must come off the feature with a bent leader that finishes with a horizonal line going to the text. The Radius leader is correct. The hole one is not."
