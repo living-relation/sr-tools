@@ -755,12 +755,19 @@ def _ask_to_save(design):
     _safe(lambda: design.rootComponent.attributes.add(ATTR_GROUP, 'numbers_written', str(int(time.time()))))
 
 
+def _holds(design, is_root, number):
+    """True when the design notes the number as its own, so nobody may be told to give it another one."""
+    return is_root and own_number(design) == number
+
+
 def _note_refused(design, is_root, number, shared=''):
     """Fusion would not take the number (the file may share it with others): the design's own note carries it, so the
     drawing and the vault go on with it. shared: why shared_by held the write back; a number that another file has is
     never noted, or two files would call it their own (ADR-322). Returns what the engineer is told."""
     from srdp_lifecycle.own_record import OWN_FIRST
     from srdp_lifecycle.part_numbers import UNSHARE
+    if shared.endswith(OWN_FIRST) and _holds(design, is_root, number):
+        return '%s The drawing and sparkCAD use %s all the same.' % (shared[:-len(OWN_FIRST)].strip(), number)
     if shared and (not is_root or shared.endswith(OWN_FIRST)):
         return shared
     if shared:
@@ -794,6 +801,7 @@ def other_files(design, records):
 def write_numbers(design, numbers, known=None, anew=False):
     """Write {part id: number} into Fusion's part numbers. anew: the part had another file's number, and with it that file's
     description, which is taken off (ADR-344). Returns [(component name, problem)]."""
+    from srdp_lifecycle.own_record import OWN_FIRST
     comps = components_by_id(design)
     problems = []
     for cid, number in numbers.items():
@@ -804,6 +812,8 @@ def write_numbers(design, numbers, known=None, anew=False):
         shared = shared_by(design, comp, number)
         if shared:
             _forget(known, cid, shared)
+            if _holds(design, cid == design.rootComponent.id, number) and shared.endswith(OWN_FIRST):
+                continue        # the number is this file's: whoever has the item checked out saves from a copy (ADR-337)
             problems.append((comp.name, 'could not write %s. %s' % (
                 number, _note_refused(design, cid == design.rootComponent.id, number, shared))))
             continue

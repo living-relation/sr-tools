@@ -26,8 +26,9 @@ IMPORT_STAMP_RE = re.compile(r'^\d{4}(?:-\d{2}){5}-\d{3}_\d+$')     # one of man
 # off here and flagged by the drawing checks: the vault owns the rev.
 LEGACY_PN = r'[A-Z]{1,5}-\d{2,}[A-Z]?(?!-\d)'          # not the first half of a maker's number, "SDR-120-24" (ADR-291)
 NAME_RE = re.compile(r'^(?P<pn>(?:PRT|SUB|ASY|CBL|WIR)-\d{4,}|' + LEGACY_PN + r')'
-                     r'(?:[ _;-]+(?P<desc>.*?))??(?:[ _;-]+(?i:rev)[ _-]?(?P<rev>[A-Z0-9]{1,3}))?$')
+                     r'(?:[ _;-]+(?P<desc>.*?))??(?:[ _;-]+(?i:rev)[. _-]*(?P<rev>[A-Z0-9]{1,3}(?:\.\d{1,2})?))?$')
 VERSION_RE = re.compile(r'\s+v\d+$')
+REV_RE = re.compile(r'(?<![^\W_])rev[. _-]*(?:[A-Z]{1,2}|\d{1,2})(?:\.\d{1,2})?(?![^\W_])', re.I)     # "Rev B.01": the word and its letter
 # Words an engineer types while a number is still to come: "TBD", "PRT-TBD (vault)", "N/A". They are no number (ADR-291).
 PLACEHOLDER_RE = re.compile(r'(?:^|[^A-Z0-9])TB[DA](?:$|[^A-Z0-9])|^(?:n/?a|none|unknown|x{2,}|[?.\-]+)$', re.I)
 # The shape of a catalogue number: capitals, digits and - . , / + _ with no space, "SGMXJ-08AWA6CA4", "2966171".
@@ -90,7 +91,7 @@ def parse_name(name):
     m = NAME_RE.match(text)
     if not m:
         return None
-    desc = DATE_RE.sub(' ', m.group('desc') or '')
+    desc = REV_RE.sub(' ', DATE_RE.sub(' ', m.group('desc') or ''))
     words = [w for w in re.split(r'[ _;]+', desc) if w and not (REV_WORD_RE.match(w) or REV_LETTER_RE.match(w))]
     desc = ' '.join(words).strip(' -')
     return {'pn': m.group('pn'), 'desc': desc, 'rev': (m.group('rev') or '').upper()}
