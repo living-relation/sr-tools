@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 1e199cb
-Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo (ADR-375); one test version, no formal release until Daniel's test; confirmed materials (ADR-368) are in and seen in work Fusion. Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
+Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo (ADR-375); one test version until Daniel's test; materials (ADR-368) in and seen in work Fusion. Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-375 (one test version and the finish list), ADR-368 (a material counts once an engineer confirmed it), ADR-366 (workstation files, which rule check to follow)
+- Latest_ADR: ADR-375 (one test version and the finish list), ADR-368 (a material counts once an engineer confirmed it), ADR-366 (workstation files up to date)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8
