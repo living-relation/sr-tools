@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 8bc5cd6
+Last_Verified_SHA: ed8c11d
 Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); explode lines by hand, tolerance frames, cropped and broken views are in the editor (ADR-380 to ADR-382). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
