@@ -17,10 +17,11 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A part drawing never says what goes into a hole or what a cut-out is for (ADR-308, ADR-315).
 
 ## Sheet and title block
-- Size B (11x17), landscape, double border, 8 x 4 zones; DejaVu Sans embedded; text 3.0 mm, view labels 3.4 mm bold (`tests/test_standing_rules.py`).
+- Size B (11x17), landscape, double border, 8 x 4 zones; DejaVu Sans embedded; text 3.0 mm, view labels 3.5 mm bold (`tests/test_standing_rules.py`).
 - Title block: company row with no PROJECT box, DESCRIPTION, PART / DWG NO., REV, MATERIAL, SCALE, UNITS, SIZE, SHEET, DATE, DRAWN, APPROVED BY, SOURCE (ADR-097, ADR-143, ADR-149).
-- REV, APPROVED BY and DATE stay blank until the vault stamps them at approval, REV on the screen and the check print too; no drawn date prints anywhere; every other field is filled (ADR-121, ADR-306, ADR-352).
+- REV, APPROVED BY and DATE stay blank until the vault stamps them at approval, on screen and check print too; no drawn date prints; every other field is filled (ADR-121, ADR-306, ADR-352).
 - DRAWN and BY are a person's initials, never an agent's or a tool's (ADR-082, ADR-289).
+- MATERIAL prints the model's own; a typed one goes into the model first; with none the box stays blank (ADR-367).
 - MATERIAL says `SEE BOM` only when the drawing has a BOM; a long one breaks onto two lines before it shrinks (ADR-121, ADR-222).
 - The SCALE box of every sheet prints that sheet's ratio, never words; a view at another scale prints its own (ADR-332).
 - A scale the engineer typed or picked prints as given and is never swapped; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
@@ -40,6 +41,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 
 ## Views and lines
 - Our own engine only: exact lines from the STEP; a mesh is only the depth picture, never drawn (ADR-083, ADR-096). No path to Fusion's drawing engine (ADR-072).
+- A scan or a mesh gets no part drawing: the message says to rebuild it as a real model first; beside other parts it keeps its outline (ADR-362).
 - Five modes per view, as in SOLIDWORKS: hidden lines removed (default), hidden lines visible, wireframe, shaded with edges, shaded (ADR-074, ADR-164).
 - Hidden lines never turn on by themselves. A hidden feature gets a section, never hidden lines (ADR-074, ADR-117).
 - Tangent edges are always drawn, thin and dashed, in every mode but shaded; there is no setting (ADR-164).
@@ -66,17 +68,20 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
 - Every location line runs to its feature and stops at other words (ADR-324). Callouts stand beside the views, not on the part (ADR-263).
 - Checks lists drafting mistakes (text on the part, a size twice, a far-side size); it only tells (ADR-263, ADR-267).
-- Letters engraved or cut in a part get no sizes (ADR-341).
+- Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).
 
 ## Holes, sheet metal, welds
 - There are no slanted holes. A hole in an angled face is sized in a view square to that face, `VIEW A` (ADR-305, ADR-328, ADR-340).
-- One leader per hole, where its open end shows; equal holes on both faces say `BOTH SIDES`; no view shows it: a section, else a line in Checks (ADR-309).
+- One leader per hole, in a view that looks into its open end or at its step; a count covers only what that view shows; no such view: a section, else a line in Checks (ADR-309, ADR-360).
+- `BOTH SIDES` and `FAR SIDE` are for the steps of one through hole; a countersink prints its diameter and angle, whatever the angle (ADR-360).
+- `THRU` means all the way through; with more walls in line it says which: `THRU ALL`, `THRU NEAR SIDE ONLY`, `THRU 2 WALLS` (ADR-360).
+- A slot is sized by its width or end radius and the distance between its two radius centers, never by its overall length (ADR-359).
 - Callouts in ISO syntax. `THRU` only when it goes through; never invent a depth. A thread comes from Fusion's own feature, never from the bore's size; no tap drill prints (ADR-172, ADR-288, ADR-295).
 - A bent part's holes and cutouts are sized on the FLAT PATTERN sheet only; the formed views give every size bending makes (ADR-304, ADR-308, ADR-320).
 - A bend radius prints once, in the note, or in the bend table when bends differ (ADR-327, ADR-329).
 - Sheet metal and weld lines say only what the model or the engineer says; what nobody gave prints NOT READ or ASSUMED (ADR-313).
 - Flat bar: thickness x width and metal, then `FLAT BAR`; no gauge (ADR-239).
-- Weldment: a cut list read from the model, ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279).
+- Weldment: a cut list read from the model, bottom to top, which the engineer can turn around on one drawing; ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279, ADR-365).
 
 ## BOM and balloons
 - The BOM always reads bottom to top, on every sheet: header at the bottom, item 1 just above it, later items upward (ADR-353).

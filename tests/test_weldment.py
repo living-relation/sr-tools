@@ -272,3 +272,17 @@ def test_a_groove_angle_or_root_gap_prints_in_the_weld_table_and_brings_it():
     assert len(W.weld_rows(DrawingDocument.from_dict(same['document']))) == 3       # another angle: another row
     with pytest.raises(ValueError):
         execute(doc, 'place_weld', dict(SYMBOL, angle=200))
+
+
+def test_a_cut_list_reads_bottom_to_top_and_the_engineer_can_turn_it_around():
+    """Dan 2026-12-26: "Bottom to top, can be flipped", on that drawing only; a parts list never flips (ADR-365)."""
+    from sheet2d.model import layout_bom
+    up = lambda doc: [s['up'] for s in layout_bom(DrawingDocument.from_dict(doc))['segments']]
+    doc = _weldment()
+    assert up(doc) == [True] and not W.summary(DrawingDocument.from_dict(doc))['cut_list_down']
+    down = execute(doc, 'weldment', {'cut_list_down': True})['document']
+    assert up(down) == [False] and W.summary(DrawingDocument.from_dict(down))['cut_list_down']
+    assert down['bom'] == doc['bom']
+    assert up(execute(down, 'weldment', {'cut_list_down': False})['document']) == [True]
+    with pytest.raises(ValueError):
+        execute(_assembly(), 'weldment', {'cut_list_down': True})

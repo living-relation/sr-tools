@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 1e199cb
-Updated: 2026-12-27 -- Claude Code: duplicates (342); made another way said early (350); parts list bottom to top (353); outside fasteners stopped (347); every leader is bent (354); REV blank (352); typed scales (357); a dragged parts list lines up and grows (370)
+Last_Verified_SHA: 92208a6
+Updated: 2026-12-27 -- Claude Code: outside fasteners stopped (347); bent leaders (354); REV blank (352); typed scales (357); a dragged parts list lines up and grows (370); handbuilt-cad's template copied: holes, slots, text, scans (351, 355, 359, 360, 362, 365, 367)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -19,12 +19,12 @@ Updated: 2026-12-27 -- Claude Code: duplicates (342); made another way said earl
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] Release 3 and the parts list bottom to top (353) are on main. In the integration branch since: 350, 348, 349, 347, leaders (354, 358), REV blank (352), scales (357), dragged parts list (370). Next: a look in Fusion, then HB rules. The duplicate stop (342) waits for vault step 0324.
+- [NEXT] On main: release 3 and 353. In the integration branch since: 347 to 350, 352, 354, 358, 357, 370 and HB's template f8ade9972521 (351 to 367). Next: a look in Fusion, then HB's next merged rules. The duplicate stop (342) waits for vault step 0324.
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
-- Latest_ADR: ADR-370 (a dragged parts list lines up and grows), ADR-358 (a crossed leader stops no save), ADR-357 (typed scales and scales past 1:200)
+- Latest_ADR: ADR-370 (a dragged parts list lines up and grows), ADR-360 (THRU by wall and a hole only where it is seen), ADR-351 (handbuilt-cad's template copied)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8

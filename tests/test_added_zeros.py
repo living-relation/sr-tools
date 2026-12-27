@@ -34,7 +34,7 @@ def test_a_place_across_a_bend_and_an_angle_take_them_too():
 
 
 @pytest.mark.parametrize('name, part, plain, want', [
-    ('|slot|', 'length', 'SLOT 6 X 18', 'SLOT 6 X 18.00'), ('|boss|', 'size', '⌀18', '⌀18.00'), ('x:d_top|16', 'size', '16', '16.00'),
+    ('|slot_end|', 'size', '2X R3', '2X R3.00'), ('|boss|', 'size', '⌀18', '⌀18.00'), ('x:d_top|16', 'size', '16', '16.00'),
     ('size:d_top', 'size', '⌀4 THRU', '⌀4.00 THRU'), ('pd_top|u|45', 'size', 'EDGE 45', 'EDGE 45.00')])
 def test_a_size_the_dimensions_sheet_writes_takes_zeros(name, part, plain, want):
     ses = _open(_plate(), 'dims')

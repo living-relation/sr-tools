@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-351, ADR-355, ADR-360, ADR-362, ADR-365, ADR-367 · handbuilt-cad's template f8ade9972521 copied
+- Folder: `2026-12-27-hb-template-copy/`: `holes-in-a-u-bracket-top.png`, `holes-in-a-u-bracket-from-below.png` (a made-up U-bracket with a hole through one wing, both, two sizes, a countersink, a counterbore from below, two blind holes that face each other), `text-and-slots.png` (a made-up plate).
+- Result: `THRU ALL`, `THRU NEAR SIDE ONLY` and the two-size hole on two lines read right; the counterbore and the lower blind hole are called out from below with no `FAR SIDE`; the text has its font, size, depth and a line under it with its place. No picture of a scan: it gets no drawing. Cloud; work Fusion next (font, size, line and color come from Fusion's own sketch there).
+
 ## 2026-12-26 · ADR-370 · a dragged parts list lines up and grows where it was put
 - Folder: `2026-12-26-parts-list-drag/`: `dragged-list-grows.png` (a made-up list of 9 rows dragged to the middle of the sheet, then 2 more parts in the model), `ghost-lines-up.png` (the real editor page in Chromium, the list dragged back near the title block).
 - Result: before, sheet 1 kept 9 rows and rows 10 and 11 went alone onto a new sheet 2; now the list grows upward where it was put, on one sheet. Let go within 4 mm of the border or the title block it lines up. Cloud; work Fusion next.
@@ -17,6 +21,10 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 
 ## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
 - No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
+
+## 2026-12-26 · ADR-359 · a slot is sized between its radius centers
+- Folder: `2026-12-26-slots/`: `before-after.png` (a made-up angle with three slots, one leaning, and a round-ended notch; a made-up block with three slots).
+- Result: the flat pattern reads `2X SLOT 6 X 14 CENTER TO CENTER THRU` with three crosses in each slot; the block gives `4X R5`, `2X R8` and both centers of every slot; the notch has its center at 15. Cloud; work Fusion next.
 
 ## 2026-12-26 · ADR-354 · every leader is bent and ends level
 - Folder: `2026-12-26-bent-leaders/`: `before-after.png` (a made-up plate with two holes, a slot, a boss and a note, and a made-up stack of 8 plates with balloons).

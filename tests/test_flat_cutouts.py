@@ -49,7 +49,7 @@ def test_a_slot_is_its_size_and_its_centre(deg, lean):
     q = C.read(turned(slot(6, 20), deg))
     assert q['kind'] == 'slot' and (q['w'], q['h']) == pytest.approx((6, 20)) and not q['radii'] and not q['odd']
     assert (q['lean'] is None) == (lean is None) and (lean is None or q['lean'] == pytest.approx(lean))
-    assert q['at'] == [q['c']] and q['c'] == pytest.approx((31.0, 17.0))
+    assert q['at'] == [q['c']] and q['c'] == pytest.approx((31.0, 17.0)) and math.dist(*q['ends']) == pytest.approx(14)
     assert [a[0] for a in q['anchors']] == [q['c'] + (True,), q['c'][::-1] + (True,)]
 
 
@@ -139,9 +139,9 @@ def part(*tools):
 
 def test_they_are_on_the_flat_pattern_only(tmp_path):
     doc, _s = drawn(tmp_path, part(*slot_at(22, 16, 6, 20), *slot_at(22, 54, 6, 20), B.box(50, 12, -5, 12, 30, 20), B.drill(8, 35, 2.5)))
-    assert on_flat(doc) == {'⌀5 THRU': 1, 'SLOT 6 X 20 OVERALL THRU': 2}
+    assert on_flat(doc) == {'⌀5 THRU': 1, 'SLOT 6 X 14 CENTER TO CENTER THRU': 2}
     text = _flat_sheet(doc)
-    assert '2X SLOT 6 X 20 OVERALL THRU' in text and 'HOLES AND CUTOUTS ARE SIZED AND PLACED HERE, BEFORE BENDING.' in text and 'SLOTS ARE LOCATED BY THEIR CENTERS.' in text and 'WIDE' not in text
+    assert '2X SLOT 6 X 14 CENTER TO CENTER THRU' in text and 'HOLES AND CUTOUTS ARE SIZED AND PLACED HERE, BEFORE BENDING.' in text and 'SLOTS ARE LOCATED BY THEIR CENTERS.' in text and 'WIDE' not in text
     st = SM.state(D(doc).properties)
     xs, ys = FS.ordinate_values(st)
     assert xs == pytest.approx([0, 8, 22, 50, 62, st['blank']['w']]) and ys == pytest.approx([0, 12, 16, 35, 42, 54, 70])
@@ -170,13 +170,13 @@ def test_a_curved_side_is_noted_and_listed(tmp_path):
 def test_the_engineers_words_and_tolerance_on_a_slot(tmp_path):
     doc = _drawing(tmp_path, part(*slot_at(22, 16, 6, 20)))
     row, = [r for r in ownsize.readouts(D(doc), D(doc).sheets[-1]) if 'SLOT' in r['text']]
-    assert [p['name'] for p in row['parts']] == ['Width', 'Overall length']
+    assert [p['name'] for p in row['parts']] == ['Width', 'Between radius centers']
 
 
-def test_an_older_drawing_keeps_its_slot_words(tmp_path):
+def test_an_older_drawing_never_gives_an_overall_length_either(tmp_path):
     doc = _drawing(tmp_path, part(*slot_at(22, 16, 6, 20)))
     del doc['properties']['sheet_metal']['cut_words']
-    assert on_flat(doc) == {'SLOT 6 X 20 THRU': 1}
+    assert on_flat(doc) == {'SLOT 6 X 14 CENTER TO CENTER THRU': 1}
 
 
 def test_words_typed_on_a_slot_of_a_formed_view_move(tmp_path):

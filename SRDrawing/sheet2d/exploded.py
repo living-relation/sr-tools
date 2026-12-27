@@ -31,6 +31,7 @@ chain lines (ISO 128 phantom) and run straight along the model axes, as the plan
 """
 import hashlib
 import json
+import math
 
 LINE_MODES = ('simple', 'all', 'off')
 DEFAULT_VIEW = 'trimetric'
@@ -447,6 +448,35 @@ def trail_lines(el, geom):
         if len(pts) >= 2:
             out.append(pts)
     return out
+
+
+def as_one(lines, near):
+    """Explode lines that lie on top of each other, as one line: their dots would fill each other's gaps and read as a solid line (handbuilt-cad
+    DRAWING-RULES 25b, ADR-351). A line that touches no other one stays as it is. near: how close reads as one, in the view's units."""
+    out, segs = [], []
+    for k, line in enumerate(lines):
+        for a, b in zip(line, line[1:]):
+            run = math.dist(a, b)
+            if run > 1e-9:
+                d = ((b[0] - a[0]) / run, (b[1] - a[1]) / run)
+                d = (-d[0], -d[1]) if d[0] < -1e-9 or abs(d[0]) <= 1e-9 and d[1] < 0 else d
+                along = sorted(p[0] * d[0] + p[1] * d[1] for p in (a, b))
+                segs.append([d, a[1] * d[0] - a[0] * d[1], along[0], along[1], {k}])
+    done = []
+    for seg in segs:
+        d, off, lo, hi, who = seg
+        while True:
+            hit = next((q for q in done if abs(q[0][0] * d[1] - q[0][1] * d[0]) < 0.01 and abs(q[1] - off) < near and q[2] < hi and q[3] > lo), None)
+            if hit is None:
+                break
+            done.remove(hit)
+            d, off, lo, hi, who = hit[0], hit[1], min(lo, hit[2]), max(hi, hit[3]), who | hit[4]
+        done.append([d, off, lo, hi, who])
+    shared = {k for q in done if len(q[4]) > 1 for k in q[4]}
+    for d, off, lo, hi, who in done:
+        if who & shared:
+            out.append([(t * d[0] - off * d[1], t * d[1] + off * d[0]) for t in (lo, hi)])
+    return [line for k, line in enumerate(lines) if k not in shared] + out
 
 
 def view_trails(doc, el, geom):

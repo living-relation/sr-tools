@@ -17,7 +17,7 @@ import math
 
 from . import gauges as G
 from . import sheetmetal as SM
-from .canvas import DIM_GAP
+from .canvas import CMARK_FRAC, DIM_GAP
 from .features import DIA, num
 from .font import text_width_mm
 from . import bendplaces, cutouts, leads, ordlines, ownsize
@@ -60,11 +60,19 @@ def _lines(st):
 
 
 def _marks_of(st):
-    """[(centre, radius)] of the centre marks of slots and cut-outs: the middle of a slot, the arcs of another shape."""
+    """[(centre, radius)] of the centre marks of slots and cut-outs: the two radius centres of a slot, which its size runs between, and
+    its middle, which places it (rule 53), smaller on a short one so that they never touch; the arcs of another shape."""
     out = []
     for q in st['blank']['cuts'] if st.get('cuts') else []:
-        out += [(q['c'], min(q['w'], q['h']) / 2)] if q['c'] else [(c, r) for c, r in q['centers']]
+        if q['c']:
+            a, b = q['ends']
+            out += [(c, min(q['w'] / 2, MARKS_APART * math.dist(a, b) / CMARK_FRAC)) for c in (a, q['c'], b)]
+        else:
+            out += q['centers']
     return out
+
+
+MARKS_APART = 0.2       # a slot's three marks: the longest arm of each, as a part of the distance between its radius centres
 
 
 def ensure_geometry(doc):
@@ -79,7 +87,7 @@ def ensure_geometry(doc):
     st = SM.state(doc.properties)
     if st['blank'] is None:
         return
-    key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 1] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
+    key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 2] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
     if view_geometry(key) is None:
         register_view_geometry(key, {'lines': _lines(st), 'name': 'flat', 'marks': _marks_of(st),
                                      'extent': (0.0, st['blank']['w'], 0.0, st['blank']['h'])})
@@ -181,6 +189,10 @@ def _spots(st, with_holes=True):
                 out[k].extend((a[k], p[1 - k], False, None) for p in (a, b))
         elif e['kind'] == 'circle':
             point(e['c'], True)
+    for c, r in _notch_ends(blank):
+        for k in (0, 1):
+            if not all(any(abs(row[0] - wall) < .01 for row in out[k]) for wall in (c[k] - r, c[k] + r)):      # its two walls say it already
+                out[k].append((c[k], c[1 - k], True, None))
     if with_holes:
         for i, h in enumerate(blank['holes']):
             point(h['c'], True, ('hole', i))
@@ -191,6 +203,21 @@ def _spots(st, with_holes=True):
             for k in (0, 1):
                 out[k].extend(p + (('cut', i),) for p in q['anchors'][k])
     return out
+
+
+def _notch_ends(blank):
+    """[(centre, radius)] of each round end of a cut open to one side: with its width and radius it says how deep the cut is (rule 53, ADR-359)."""
+    from .viewsheet import MARK_ARC_SWEEP
+    found = []
+    for e in blank['outer']:
+        a = (e['a0'] + e['a1']) / 2 if e['kind'] == 'arc' else None
+        if a is not None and not SM._inside(blank['poly'], (e['c'][0] + e['r'] / 2 * math.cos(a), e['c'][1] + e['r'] / 2 * math.sin(a))):
+            old = next((f for f in found if math.dist(f[0], e['c']) < .01), None)
+            if old is None:
+                old = [tuple(e['c']), 0.0, e['r']]
+                found.append(old)
+            old[1] += abs(e['a1'] - e['a0'])
+    return [(c, r) for c, turn, r in found if turn >= math.radians(MARK_ARC_SWEEP) - 1e-6]
 
 
 def ordinate_values(st, with_holes=True):
@@ -368,7 +395,6 @@ def _hole_words(st, d, call, own, props, parts):
 def hole_groups(st, el=None, props=None, keys=None):
     """[(letter, note without the count, [centres])]: every hole callout and slot size, holes first, small to large. el: the item
     with the engineer's own tolerances; keys: a list that gets the (kind, numbers, parts) of each note."""
-    from .partdims import SLOT_PARTS, slot_text
     u, out, ids = st['units'], [], [] if keys is None else keys
     said = st['holes']['calls'] if st.get('holes') else [None] * len(st['blank']['holes'])
     rows = {}
@@ -387,17 +413,23 @@ def hole_groups(st, el=None, props=None, keys=None):
         w, l = g[0]['w'], g[0]['l']
         ids.append(('slot', (w, l), SLOT_PARTS))
         own = ownsize.find(el, 'slot', (w, l))
-        out.append((ownsize.worded(own, slot_text(own, w, l, u, props) + ' THRU'), [s['c'] for s in g]))
+        out.append((ownsize.worded(own, _slot_text(st, own, w, g[0]['ends'], props)), [s['c'] for s in g]))
     return [(_letter(i), note, sorted(cs, key=lambda c: (c[1], c[0]))) for i, (note, cs) in enumerate(out)]
 
 
-CUT_PARTS = (('size', 'Width', False), ('length', 'Overall length', False))
+SLOT_PARTS = (('size', 'Width', False), ('centers', 'Between radius centers', False))
+
+
+def _slot_text(st, own, w, ends, props):
+    """A slot's width and the distance between its two radius centres, never its overall length (rule 53, ADR-359)."""
+    return 'SLOT %s X %s CENTER TO CENTER THRU' % (ownsize.sized(own, 'size', w, st['units'], props),
+                                                   ownsize.sized(own, 'centers', math.dist(*ends), bendplaces.units_between(st, *ends), props))
 
 
 def _cut_groups(st, el, props):
     """[((numbers, parts, note), [middles])] of the slots and cut-outs, slots first (handbuilt-cad DRAWING-RULES 81a). Any other shape, a rectangle
     too, is said by its ordinates and radii, one with a side no size can give also by a note."""
-    u, rows = st['units'], {}
+    rows = {}
     for q in sorted(st['blank']['cuts'], key=lambda q: (q['kind'] != 'slot', q['w'] or 0, q['h'] or 0)):
         if q['kind'] == 'shape':
             if q['odd']:
@@ -405,10 +437,10 @@ def _cut_groups(st, el, props):
             continue
         key = (q['w'], q['h'], q['lean'] or 0.0)
         own = ownsize.find(el, 'cutout', key)
-        lines = ['SLOT %s X %s OVERALL THRU' % (ownsize.sized(own, 'size', q['w'], u, props), ownsize.sized(own, 'length', q['h'], bendplaces.units_between(st, *cutouts.long_ends(q)), props))]
+        lines = [_slot_text(st, own, q['w'], q['ends'], props)]
         if q['lean'] is not None:
             lines.append('%s\u00b0 TO HORIZONTAL' % degrees_text(q['lean']))
-        rows.setdefault((key, CUT_PARTS, '\n'.join(with_own_text(own, lines))), []).append(q['c'])
+        rows.setdefault((key, SLOT_PARTS, '\n'.join(with_own_text(own, lines))), []).append(q['c'])
     return list(rows.items())
 
 
@@ -483,7 +515,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
                 r = max(math.dist(p, tip) for p in poly)
             # the hole's own rim is no obstacle to its leader (it made a leader leave through the row of sizes below)
             others = [b for b in occupied if max(abs(b[0] - tip[0]), abs(b[2] - tip[0]), abs(b[1] - tip[1]), abs(b[3] - tip[1])) > r + 2 * EDGE]
-            for t in dict.fromkeys((text, text.replace(' OVERALL THRU', '\nOVERALL THRU'))) if lines else (text,):
+            for t in dict.fromkeys((text, text.replace(' CENTER TO CENTER', '\nCENTER TO CENTER'))) if lines else (text,):
                 got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light, rad=r)
                 if got and (best is None or got[0] + 15 < best[0]):         # one more line, or another hole of the size, for a much nearer place
                     best = got + (t, tip, r, poly)

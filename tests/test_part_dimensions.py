@@ -141,7 +141,7 @@ def test_slot_boss_and_corner_radii_notes():
     d = DrawingDocument.from_dict(_drawing('notes'))
     parts = P._sheet_parts(d, d.sheets[1])
     what = next(w for el, _v, _p, w in parts if el['view'] == 'd_top')
-    assert [t for t, _p, _r in P.round_notes(what, 'mm')] == ['SLOT 6.0 X 18.0', '⌀18.0']
+    assert [t for t, _p, _r in P.round_notes(what, 'mm')] == ['2X R3.0', '⌀18.0']
     facts = {'groups': [], 'holes': [], 'sides': [[], []],
              'rounds': [[6.0, 6.0, 6.0, False, False], [40.0, 40.0, 2.0, True, False]]}
     what = P.shown({'extent': (0.0, 60.0, 0.0, 60.0), 'lines': lines}, facts)
@@ -511,7 +511,7 @@ def test_a_long_line_may_be_off_its_face_by_more_than_a_short_one():
     assert not P.on_face(10.05, 10.0, 2.0, 10.0) and not P.on_face(10.1, 10.0, 100.0, 10.0)
 
 
-def test_a_slots_note_gives_its_walls_and_a_flat_that_meets_a_round_has_a_size():
+def test_a_slots_end_radius_gives_its_walls_and_a_flat_that_meets_a_round_has_a_size():
     """ADR-249: the walls of a slot were listed as faces with no size; a wall that ends in a rounded corner of a boss got none."""
     args = {'features': {'holes': HOLES, 'threads': []}, 'rounds': ROUNDS}
     doc = _drawing('walls')

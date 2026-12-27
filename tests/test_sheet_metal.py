@@ -268,7 +268,7 @@ def test_more_than_twelve_holes_go_to_a_hole_table():
     assert len(FS.ordinate_values(st, with_holes=False)[0]) < len(FS.ordinate_values(st)[0])
 
 
-def test_a_slot_is_called_out_by_width_and_length():
+def test_a_slot_is_called_out_by_its_width_and_between_its_radius_centers():
     f = facts()
     r, x0, x1, y = 2.0, 80.0, 90.0, 30.0
     f['flat']['loops'].append({'outer': False, 'edges': [
@@ -278,7 +278,7 @@ def test_a_slot_is_called_out_by_width_and_length():
         {'kind': 'arc', 'c': [x0, y], 'r': r, 'a0': math.pi / 2, 'a1': 3 * math.pi / 2}]})
     st = SM.state({'units': 'mm', 'sheet_metal': {'facts': f, 'answers': {}}})
     assert [(round(s['w'], 3), round(s['l'], 3)) for s in st['blank']['slots']] == [(4.0, 14.0)]
-    assert any(note == 'SLOT 4.0 X 14.0 THRU' for _l, note, _c in FS.hole_groups(st))
+    assert any(note == 'SLOT 4.0 X 10.0 CENTER TO CENTER THRU' for _l, note, _c in FS.hole_groups(st))
 
 
 def test_crowded_ordinates_keep_their_order_and_a_step_apart():

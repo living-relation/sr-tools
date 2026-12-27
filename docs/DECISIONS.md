@@ -144,11 +144,12 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-273, ADR-281, ADR-282, ADR-295, ADR-304, ADR-308, ADR-313, ADR-319, ADR-324, ADR-331.
 - ADR-159: SR Tools updates itself when Fusion closes, the same on every PC. Changed in part by ADR-223.
 - ADR-160: Part drawings get a Dimensions sheet with named ordinates. Changed in part by ADR-221, ADR-285, ADR-295, ADR-304,
-  ADR-324.
+  ADR-324, ADR-359.
 - ADR-161: Weldment drawings follow the handbuilt-cad template. Changed in part by ADR-218, ADR-222, ADR-279, ADR-313, ADR-319.
 - ADR-162: Save to vault guesses the part type, browses for files, and shows its answer in the window. Changed in part by ADR-166.
 - ADR-163: The editor screen stays put, with icons instead of paragraphs.
-- ADR-164: One drawing template with handbuilt-cad: tangent edges always dashed, a plain Shaded mode, rev letters skip Q.
+- ADR-164: One drawing template with handbuilt-cad: tangent edges always dashed, a plain Shaded mode, rev letters skip Q. Changed
+  in part by ADR-351.
 - ADR-165: Detail views are drawn again from the model at their own scale.
 - ADR-166: One universal Part; the process is a drawing note. Changed in part by ADR-208, ADR-261, ADR-301, ADR-311, ADR-314.
 - ADR-167: Centre marks are a small cross inside the circle.
@@ -277,7 +278,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-277: A corner the line tracing cut off by a pixel is drawn sharp.
 - ADR-278: The blank from Fusion's flat pattern keeps the most metal.
 - ADR-279: Inch weldments print two decimals, weld sizes and stock sizes three.
-- ADR-280: Counterbores and countersinks name the face they are cut from, and none is left out. Changed in part by ADR-285.
+- ADR-280: Counterbores and countersinks name the face they are cut from, and none is left out. Changed in part by ADR-285,
+  ADR-360.
 - ADR-281: Metric drawings print every size with its zeros, one decimal at least; a size with its own tolerance gets the decimals
   that needs. Changed in part by ADR-282, ADR-295, ADR-331.
 - ADR-282: Sheet metal prints 2 decimals in inches and 1 in mm, rounded once from the model's own value, a half going up. Changed
@@ -285,7 +287,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-283: Views move off a cut list that is taller than the BOM.
 - ADR-285: A hole in an angled face is read like any other and never left out; what no view can size is a line in Checks. Changed
   in part by ADR-302, ADR-304, ADR-305.
-- ADR-288: THRU only on a hole that goes through.
+- ADR-288: THRU only on a hole that goes through. Changed in part by ADR-360.
 - ADR-289: Nothing on the title block goes to the vault; the sign-off boxes hold initials only. Changed in part by ADR-306,
   ADR-336.
 - ADR-290: Update views leaves no second callout and no lost centre mark.
@@ -309,8 +311,9 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-306: DATE in the title block is the approval date, and nothing goes out blank.
 - ADR-307: A maker's number typed on the drawing goes in the hand-over record too.
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
-  no word says what a cut-out is for. Changed in part by ADR-324.
-- ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show.
+  no word says what a cut-out is for. Changed in part by ADR-324, ADR-359.
+- ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show. Changed in part by
+  ADR-360.
 - ADR-310: One of our numbers on two parts stops Save to vault.
 - ADR-311: A shop file is made from the model in the same save; nothing sliced or nested goes to the vault. Changed in part by
   ADR-334, ADR-335.
@@ -358,11 +361,18 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
 - ADR-349: A rule is done only when a check holds it.
 - ADR-350: SR Drawing says early that a released part made another way is another part.
+- ADR-351: handbuilt-cad's template of 2026-12-26 copied: threads, faceted edges, labels, words, the gap above the title block.
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
 - ADR-354: Every leader is bent and ends level at the side of its text.
+- ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place.
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save.
+- ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length.
+- ADR-360: THRU means all the way through, and a hole is called out only where it is seen.
+- ADR-362: A scan or a mesh gets no part drawing.
+- ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around.
+- ADR-367: The MATERIAL box prints the model's material.
 - ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put.
 
 ### Replaced or finished: kept as history

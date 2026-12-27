@@ -9,7 +9,7 @@ this looks at what the engineer added or moved, for the editor's Checks tab. It 
     49  text on a view of the part; a longer dimension inside a shorter one; one size given twice; an angle whose sides are not
         parallel to its view, and what stands on a 3D view (`on_3d_views`, ADR-302)
     50  plain length dimensions beside ordinates on one sheet
-    53  a slot whose ends no shown ordinate or dimension places (its width and length are always in its callout)
+    53  a slot whose radius centers no shown ordinate or dimension places; a slot's overall length typed in a note (ADR-359)
     62  extension lines that cross more of the view than on its other side, run over it from the far side, or lie on the
         very edge they measure
     63  a leader that ends off the part, or on another size than its text says
@@ -36,6 +36,7 @@ SAME = 0.03          # model mm: the same position
 SNAP = re.compile(r'(?<![A-Z])(SNAPS?|CATCH(?:ES)?|LATCH(?:ES)?|BARBS?|BUMPS?)(?![A-Z])')
 OVER_BUMPS = re.compile(r'\bOVER\s+(?:THE\s+)?(?:\w+\s+)?BUMPS?\b')
 SIZE = re.compile(r'(?<![A-Z0-9])(\u2300|\u00d8|R)\s*(\d*\.?\d+)')
+SLOT = re.compile(r'\bSLOTS?\s+(\d*\.?\d+)\s*X\s*(\d*\.?\d+)(?![\d.])')
 SIZED = re.compile(r'[\u2300\u00d8\u21a7\u2334\u2335]|\bM\d|#\d')
 MODEL_NOTE = re.compile(r'\bMODEL\b')
 OPPOSITE = {'below': 'above', 'above': 'below', 'left': 'right', 'right': 'left'}
@@ -278,9 +279,59 @@ def _slots(doc):
                         given[k] += [float(a['uv'[k]])] if isinstance(a, dict) and 'uv'[k] in a else []
         for s in what['slots']:
             if not all(any(abs(end[k] - g) <= 2 * SAME for g in given[k]) for end in s['ends'] for k in (0, 1)):
-                out.append(('the slot %s X %s in the %s view has no size to the center of each end: show its ordinates again'
-                            % (num(s['w'], units), num(s['l'], units), _view_name(view)), sheet, view))
+                out.append(('the slot %s wide and %s between its radius centers in the %s view has no size to each of them: show its ordinates again'
+                            % (num(s['w'], units), num(math.dist(*s['ends']), units), _view_name(view)), sheet, view))
+    return out + _typed_slots(doc, units) + _left_slots(doc)
+
+
+def _typed_slots(doc, units):
+    """Rule 53: a note that gives a slot's overall length."""
+    from . import sheetmetal
+    from .partdims import drawn_slots
+    from .units import from_mm
+    notes = [(s, e, SLOT.search(' '.join(_text(doc, s, e).upper().split()))) for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'text_note']
+    notes = [n for n in notes + [(None, None, SLOT.search(' '.join(str(n.get('text') or '').upper().split()))) for n in doc.notes] if n[2]]
+    if not notes:
+        return []
+    blank = (sheetmetal.state(doc.properties) or {}).get('blank') or {}
+    slots = list(blank.get('slots') or [])
+    for sheet in doc.sheets:
+        slots += [s for view, place in _places(doc, sheet).values() if _is_standard(view) for s in drawn_slots(place['geom'])]
+    out = []
+    for sheet, el, said in notes:
+        same = lambda text, mm: abs(float(text) - from_mm(mm, units)) <= 0.5 * 10 ** -len(text.partition('.')[2]) + 1e-9
+        w, l = said.groups()
+        fits = lambda size: any(same(w, s['w']) and same(l, size(s)) for s in slots)
+        if fits(lambda s: s['l']) and not fits(lambda s: math.dist(*s['ends'])):
+            out.append(('"%s" gives the overall length of a slot: give the distance between its two radius centers' % said.group(), sheet, el))
     return out
+
+
+def _left_slots(doc):
+    """A tolerance typed on a slot size the drawing does not print: on its width or overall length before ADR-359, or on an end radius of
+    a formed view whose slot the flat pattern now sizes. Listed until the size it has now gets one."""
+    from . import sheetmetal
+    blank = (sheetmetal.state(doc.properties) or {}).get('blank') or {}
+    rows = [(sheet, el, o) for sheet in doc.sheets for el in sheet.get('elements') or [] for o in el.get('own') or [] if o['k'] in ('slot', 'slot_end', 'cutout')]
+    near = lambda a, b: abs(a - b) < 2 * SAME
+    width = lambda o: 2 * o['p'][0] if o['k'] == 'slot_end' else o['p'][0]
+    out = []
+    for sheet, el, o in rows:
+        formed, on_blank = el.get('type') == 'part_dims', any(near(s['w'], width(o)) for s in blank.get('slots') or [])
+        gone = o.get('tol') if formed and (o['k'] == 'slot' or on_blank) else None
+        if not gone and not (o.get('tols') or {}).get('length'):
+            continue
+        ends = formed and not on_blank
+        if not any(near(width(n), width(o)) and (n['k'] == 'slot_end' and n.get('tol') if ends else (n.get('tols') or {}).get('centers') or gone and e is not el and n.get('tol'))
+                   for _s, e, n in rows):
+            out.append(('a tolerance typed on a slot %s wide no longer prints: type it on %s if the slot still needs it' % (
+                _num(doc, width(o)), 'its end radius' if ends else 'its width or the distance between its radius centers, on the flat pattern'), sheet, el))
+    return out
+
+
+def _num(doc, mm):
+    from .features import num
+    return num(mm, shown_units(doc.properties))
 
 
 def _leaders(doc, sheet, views, name):

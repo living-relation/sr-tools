@@ -5791,3 +5791,83 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule; handbuilt-cad has no editor.
 - Tests: `tests/test_parts_list_place.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length (2026-12-26, Daniel in words; follows handbuilt-cad e0a5d78fa4e1, rules 53, 65, 81a, its PR 269; changes ADR-160, ADR-308)
+- Context: Daniel, in handbuilt-cad's project, on `SLOT 6.0 X 20.0 OVERALL THRU`: "you're normally supposed to dimension slots by their width and the distance between their radius centers. Or you can call out the radius and
+  the distance between the radius centers. Look up how solid works does it. But it should always be on the flat pattern". SOLIDWORKS measures a slot's length `Center to Center` or as `Overall Length`; handbuilt-cad's rule 53 has its sources.
+- Decision:
+  - Flat pattern: one callout, `2X SLOT 6 X 14 CENTER TO CENTER THRU`, width first, then the distance between the radius centers. A slot that leans keeps its second line, `30° TO HORIZONTAL`. Its place is its middle, as before.
+    A cross marks each radius center and the middle; on a short slot the crosses are smaller, so they never touch. A hole table row reads the same.
+  - A part with no flat pattern: the end radius with its value, counted over the ends of that size in the view (`2X R5`), and the ordinates to both radius centers, which give the distance. No width and no overall length beside them.
+  - A cut open to one side with a round end: its two walls, its end radius, and the center of that radius from the edge. Across, the walls already give that center, so it is not given twice.
+  - A note that gives a slot's overall length (`SLOT 6 X 20`, where the drawing has a slot 6 wide and 20 over all) is listed in Checks; it stops no save.
+  - A tolerance the engineer typed on the old width or overall length of a slot no longer has a number to stand on. Checks says so until the new size has one; nothing is carried over by guessing. Words typed on a slot stay.
+  - A slot of a bent part is sized on the flat pattern sheet only (ADR-304, ADR-308), also when the drawing was made before ADR-308.
+- A saved drawing keeps the words it was saved with until Rebuild or Update views (ADR-330).
+- HB: rule 53, rule 65, rule 81a, the same.
+- Tests: `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-351: handbuilt-cad's template of 2026-12-26 copied: threads, faceted edges, labels, words, the gap above the title block (2026-12-27, follows handbuilt-cad f8ade9972521; changes ADR-164, ADR-353)
+- Context: Daniel, 2026-12-26 11:49 PM ET: the new drawing rules go in before he tests, and before live. handbuilt-cad changed its template many times that day; this entry holds the small ones, the larger ones have their own (355, 359, 360, 362, 365, 367).
+- Decision:
+  - The thin line of the thread symbol stands at least 1 mm on paper from the thick one, so the two never read as one line; no circle for the chamfer at its mouth (rule 16b).
+  - Two flat faces that turn a little to each other show no line between them when they stand for a curve (rule 16c).
+  - View and section labels are 3.5 mm high.
+  - The parts list stands 3 mm above the title block; Daniel: "I like a little space between the title block and the bottom of the bom" (rule 102a). A dragged one stays where it is.
+  - A description that says nothing (`TBD`, `-`, the part number again) counts as blank, so it stops Save to vault like a blank one. More words that name what goes into a hole are listed (rule 86b).
+  - Explode lines on top of each other print as one line (rule 25b).
+- Rejected: holding a drawing as NOT READY for an open check (rule 111): here Checks tells it, and a save stops only where a decision says so.
+- HB: rule 16b, rule 16c, rule 25b, rule 86b, rule 102a, the same.
+- Tests: `tests/test_tapsymbol.py`, `tests/test_faceted_and_threads.py`, `tests/test_standing_rules.py`, `tests/test_details_tables_tiers.py`, `tests/test_exploded_views.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place (2026-12-27, Daniel in words; follows handbuilt-cad a837d91fcbdd, rule 50d; adds to ADR-341)
+- Context: Daniel, in handbuilt-cad's project: "It needs to have a line underneath it that marks its position. Every text needs to be called out in font and font size", "And depth of course", and its color where it differs from the part.
+- Decision:
+  - One note a text, on the view that faces it: its words, `FONT: ... BOLD`, its size as the sketch has it, then engraved or raised with its depth. Its letters get no sizes (ADR-341).
+  - The line the text stands on is drawn under it, 1 mm longer at each end, and has its place: the ordinates of its first end, and of both ends when it is not level.
+  - Font, style, size and line come from the text in Fusion's sketch. What Fusion does not give is not guessed: Checks says what is missing.
+  - A color the letters have and the part has not is told in Checks by its name in Fusion; the engineer types the paint or the fill in the callout. The program names no finish.
+- HB: rule 50d, the same.
+- Tests: `tests/test_letters.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-360: THRU means all the way through, and a hole is called out only where it is seen (2026-12-27, Daniel in words; follows handbuilt-cad f180972dd846, rules 21a, 21b, 21d; changes ADR-280, ADR-288, ADR-309)
+- Context: Daniel, in handbuilt-cad's project: "Through means literally all the way through"; "only ever dimension holes that are visible in The view"; "Both sides and far side are used when you have a through hole that's also counter board or countersunk on both sides";
+  "Far side and near side are also used when you have walls that are after the current wall"; "Anytime you use a 2x or 3x on a dimension call out, everything that it's calling out has to be visible in that view normal to the screen"; on countersinks: "Look up how solid works does it."
+- Decision:
+  - Any metal left makes a hole blind and its depth prints. A floor under 0.01 mm is most likely a slip in the model: Checks says so, and the drawing still prints the depth.
+  - With more of the part in line with a hole the callout says which walls: `THRU ALL` through every one, `THRU NEAR SIDE ONLY`, `THRU FAR SIDE ONLY`, `THRU ONE WALL` or `THRU 2 WALLS`. A wide hole in one wall and a small one in the other are two lines, never a counterbore.
+    On a flat pattern every hole goes through one sheet, so it stays `THRU`.
+  - Two holes that face each other are each called out in the view that looks at them, equal or not. A count covers only what its view shows. A view from the other side is added when one is needed.
+  - A through hole stepped on one face is called out in the view that looks at that face. Stepped on both it is one callout, with `FAR SIDE` or `BOTH SIDES` on its steps.
+  - Every countersink prints its own diameter and angle, whatever the angle.
+- Kept difference: a drawing that already has its Dimensions sheet gets no new view by itself when the model changes; the step then keeps `FAR SIDE`, and a hole no view shows is told in Checks (ADR-309).
+- HB: rule 21a, rule 21b, rule 21d, the same but for that.
+- Tests: `tests/test_facing_holes.py`, `tests/test_hole_steps.py`, `tests/test_flat_hole_callouts.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-362: A scan or a mesh gets no part drawing (2026-12-27, Daniel in words; follows handbuilt-cad 8389bfa73945, rule 16d; adds to ADR-039)
+- Context: Daniel, in handbuilt-cad's project: mesh or scanned bodies are never put on a drawing, and "it should be flagged".
+- Decision: a part whose body is a scan or a mesh gets no drawing, new or at Rebuild. The message says to rebuild it as a real model first. A design with only Fusion mesh bodies says the same at the click.
+  A body counts as one when all its faces are flat, 12 or more, most of them triangles, and half or more of its edges turn little. A real model with curves or sharp flat faces is drawn as always.
+  A mesh beside a real body is only something to look at, and a bought part inside an assembly keeps its outline.
+- HB: rule 16d, the same.
+- Tests: `tests/test_mesh_part.py`, `tests/test_view_only.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around (2026-12-27, Daniel in words; follows handbuilt-cad 61b1a0baa0c4, rule 93; adds to ADR-161, ADR-353)
+- Context: Daniel, on a card in handbuilt-cad's project: "Bottom to top, can be flipped".
+- Decision: a tick on the weldment panel, `Cut list reads down`, turns the list of that drawing around. A parts list has no such tick: it always reads bottom to top (ADR-353).
+- HB: rule 93, the same.
+- Tests: `tests/test_weldment.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-367: The MATERIAL box prints the model's material (2026-12-27, Daniel in words; follows handbuilt-cad f8ade9972521, rule 42; keeps ADR-319)
+- Context: Daniel, in handbuilt-cad's project: "model by default. User may overwrite in drawing editor".
+- Decision: the box prints the material of the part in Fusion, as before; none there leaves it blank, and nothing is guessed. A material typed in the editor goes into the model first and the drawing takes it from there, so the two never differ.
+- Kept difference: handbuilt-cad prints typed words on one drawing and notes that they differ from the model.
+- HB: rule 42.
+- Tests: `tests/test_model_rule.py`, `tests/test_standing_rules.py`.
+- Reopen if: Daniel says so in words.

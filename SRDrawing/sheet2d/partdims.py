@@ -582,10 +582,12 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
         own = ownsize.find(el, k, p)
         out.append((ownsize.worded(own, times + words(own)), pts, r, (k, p, parts)))
     for s in what['slots']:
-        size.setdefault((round(s['w'], 2), round(s['l'], 2)), []).append(s)
-    for _key, rows in sorted(size.items()):
-        w, l = rows[0]['w'], rows[0]['l']       # the model's own: rounded once, when printed
-        add('slot', (w, l), [r['ends'][1] for r in rows], w / 2, _times(rows), lambda own: slot_text(own, w, l, units, props, _slot_places(rows[0], basis)), SLOT_PARTS)
+        size.setdefault(round(s['r'], 2), []).append(s)
+    for _key, rows in sorted(size.items()):     # the end radius; the ordinates to both centres give the distance (rule 53, ADR-359)
+        r = rows[0]['r']                        # the model's own: rounded once, when printed
+        tips = [_end_of(s, i) for s in rows for i in (0, 1)]
+        add('slot_end', (r,), tips, 0.0, _times(tips), lambda own: ownsize.sized(
+            own, 'size', r, units, props, 'R', kind='rad', where=either(*[in_view(basis, *c) for s in rows for c in s['ends']])))
     size = {}
     for b in what['bosses']:
         size.setdefault(round(b['r'], 2), []).append(b)
@@ -616,24 +618,20 @@ def _font_size(mm, units):
 
 
 TEXT_PARTS = (('size', 'Depth', False),)
-SLOT_PARTS = (('size', 'Width', False), ('length', 'Length', False))
 
 
-def _slot_places(slot, basis):
-    """The tests of the two distances of a slot, its width and its length over the ends."""
-    (u1, v1), (u2, v2) = slot['ends']
-    run = math.hypot(u2 - u1, v2 - v1)
-    out = []
-    for (du, dv), size in ((((v1 - v2) / run, (u2 - u1) / run), slot['w']), (((u2 - u1) / run, (v2 - v1) / run), slot['l'])):
-        mid = slot['c'][0] * du + slot['c'][1] * dv
-        out.append(along(basis and [du * r + dv * u for r, u in zip(basis[1], basis[2])], mid - size / 2, mid + size / 2))
-    out[0] = either(out[0], in_view(basis, u1, v1), in_view(basis, u2, v2))
-    return out
+def _end_of(slot, i):
+    """The middle of one round end of a slot."""
+    c, other = slot['ends'][i], slot['ends'][1 - i]
+    run = math.dist(c, other)
+    return tuple(c[k] + (c[k] - other[k]) / run * slot['r'] for k in (0, 1))
 
 
-def slot_text(own, w, l, units, props=None, where=(None, None)):
-    return 'SLOT %s X %s' % tuple(ownsize.sized(own, part, v, units, props, kind=kind, where=at)
-                                  for part, v, kind, at in zip(('size', 'length'), (w, l), ('width', None), where))
+def drawn_slots(geom):
+    """The slots a view draws, read from its lines alone."""
+    from .anchors import snap_index
+    segs = [(tuple(e['a']), tuple(e['b'])) for e in snap_index(geom).edges if e['style'] == 'vis' and not e.get('curved')]
+    return _slots(_joined([ln for ln in geom.get('lines') or [] if ln.get('kind') == 'arc' and _visible(ln)]), segs)[0]
 
 
 def _times(rows):
@@ -1449,7 +1447,7 @@ def missing_sizes(doc, parts=None):
                 low[ax[0]] = float(ext[2 * k] if ax[1] else -ext[2 * k + 1])
                 cover[ax[0]] += [r['at'] if ax[1] else -r['at'] for r in lines.get((el['id'], 'uv'[k]), []) if not r['hidden']]
                 cover[ax[0]] += [(s['c'][k] + side * s['r']) * (1 if ax[1] else -1) for s in what['slots'] for side in (-1, 1)
-                                 if abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3]      # a slot's note gives both its walls
+                                 if abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3]      # a slot's end radius gives both its walls
     for sh in doc.sheets:
         views = {e.get('id'): e for e in sh.get('elements') or [] if e.get('type') == 'view'}
         for el in sh.get('elements') or []:
