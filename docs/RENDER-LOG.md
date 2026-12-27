@@ -12,6 +12,9 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 - Folder: `2026-12-26-scales/`: `giant-and-typed.png` (a made-up frame 100 m long, and a made-up base and block with 3:4 typed for the sheet).
 - Result: the frame gets its drawing at 1:500 with the 3D view at 1:1000 (no drawing before); the SCALE box prints 3:4 as typed (before 1:1.3333). Cloud; work Fusion next.
 
+## 2026-12-26 · ADR-352 · REV in the title block is blank until approval, on the screen and the check print too
+- No picture: one box of the title block is empty on a draft and on a rev not yet approved, as the PDF of Save to vault already had it; no line, view or size changed. The revision table and the triangles keep the letter (`tests/test_no_letter_before_approval.py`). Look in work Fusion to come (points N1 to N4).
+
 ## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
 - No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
 
