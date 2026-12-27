@@ -592,6 +592,18 @@ def _door(tmp_path, main, wait_s=2.0):
     return door
 
 
+@pytest.mark.parametrize('answer, says', [({}, ''), ({'problem': 'a command is open there'}, 'a command is open there')])
+def test_a_slow_save_in_fusion_with_nothing_to_say_is_not_a_busy_fusion(tmp_path, answer, says):
+    """Seen in work Fusion 2026-12-27: the design was saved, and the message said that Fusion did not answer."""
+    door = _door(tmp_path, lambda what, body: (time.sleep(0.5) or dict(answer), None), wait_s=0.2)
+    session = type('Ses', (), {'fusion_design': lambda self: {'number': 'PRT-1'}})()
+    try:
+        ask = lambda what, body, timeout: fusion_link.ask(what, body, timeout, folder=str(tmp_path))
+        assert fusion_link.Rebuild(session, ask=ask).save_design(3) == says
+    finally:
+        door.close()
+
+
 def test_a_request_goes_to_fusions_main_thread_and_comes_back(tmp_path):
     ran = []
     door = _door(tmp_path, lambda what, body: ({'got': what, 'number': body['number']}, lambda: ran.append(what)))
