@@ -774,7 +774,8 @@ def _settings():
     try:
         if _settings_watch is None:
             from srdp_lifecycle import fusion_settings
-            _settings_watch = fusion_settings.Watch(lambda: adsk.core.Application.get().preferences)
+            _settings_watch = fusion_settings.Watch(lambda: adsk.core.Application.get().preferences,
+                                                    lambda text: adsk.core.Application.get().executeTextCommand(text))
         _settings_watch.check()
         return _settings_watch.missing()
     except Exception as e:

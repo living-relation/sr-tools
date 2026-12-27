@@ -198,7 +198,8 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-289, ADR-306, ADR-332.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
 - ADR-212: The PC remembers the sparkCAD sign-in, so the password is typed once.
-- ADR-213: Save to vault takes only a file built the vault's way; the preferences are put back silently.
+- ADR-213: Save to vault takes only a file built the vault's way; the preferences are put back silently. Changed in part by
+  ADR-374.
 - ADR-214: One question turns the parts inside a file into linked files of their own.
 - ADR-215: A "Work in sparkCAD" strip in Fusion shows the vault's card for the part in front. Changed in part by ADR-338.
 - ADR-216: sparkCAD's description drives the Fusion file. Changed in part by ADR-260.
@@ -946,19 +947,20 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
 - Tests: `tests/test_no_letter_before_approval.py`.
 - Reopen if: Daniel says so in words.
 
-## ADR-374: Fusion's "Assembly reference type" is Timeless on every engineer's PC, set by hand (2026-12-27, Daniel in words; changes ADR-211, adds to ADR-219)
-- Context: an assembly is saved only by the person who has it checked out, and a part only by the person who has that part checked out (ADR-219, card H4a). Fusion's preference "Assembly reference type" decides whether editing a part
-  in place also writes into the assembly. Autodesk's help, read 2026-12-26 ("Edit In Place", "Edit In Place preferences", "Edit a design"): a Timeline-based context adds a feature to the assembly's timeline and reserves the
-  assembly; a Timeless reference does not change the assembly and does not reserve it. Daniel's own value was `Legacy`, read as Timeline-based (ADR-211, "Open conflict"). Daniel, 2026-12-27 12:04 AM ET: "I don't want edits in
-  referenced files to change external or referenced files so I think the correct choice is timeless". And 12:04 AM ET: "Only one person can work on an assembly because only one person can have it checked out".
+## ADR-374: SR Tools sets Fusion's "Assembly reference type" to Timeless on every engineer's PC, and the two other preferences the API does not have (2026-12-27, Daniel in words; changes ADR-211, ADR-213, adds to ADR-219)
+- Context: an assembly is saved only by the person who has it checked out, and a part only by the person who has that part checked out (ADR-219, card H4a). "Assembly reference type" decides whether editing a part in place also
+  writes into the assembly. Autodesk's help, read 2026-12-26 ("Edit In Place", "Edit In Place preferences", "Edit a design"): a Timeline-based context adds a feature to the assembly's timeline; a Timeless reference does not change
+  the assembly. Daniel's own value was Timeline-based (ADR-211, "Open conflict"). Daniel, 2026-12-27: "I don't want edits in referenced files to change external or referenced files so I think the correct choice is timeless" and
+  "I require everyone to have these same settings so that it works properly".
 - Decision:
-  - Required value: Preferences > General > Design > Assembly and Hybrid Designs > Assembly reference type = Timeless. It replaces Daniel's `Legacy` value in the "Not yet enforced" list of ADR-211 and ends its open conflict.
-  - Autodesk's API has no call for this preference (ADR-211), so SR Tools does not set it: each engineer sets it once by hand. The setup file names it among the things only the engineer can do, and the install guide says where (`docs/engine/install.md`, step 3).
-  - Nothing else changes. The save rule stays ADR-219: every file a save writes needs that engineer's check-out. Nobody but the person who has an assembly checked out saves that assembly, and nothing is built for two people working in one assembly.
-- Known from Autodesk's help, not yet seen in Fusion: the preference counts for references made after it is set, so a reference made earlier as a Timeline-based context still changes its assembly; the Timeless choice is being
-  rolled out and a hub may not have it yet.
-- Rejected: writing Fusion's preferences file (a write under a running Fusion is lost and a bad one can reset every preference, ADR-211); keeping the Timeline-based value.
-- No test: no script can read or set the preference, so none can hold the value itself; `tests/test_setup_file.py` holds that the setup file names the step. To try in work Fusion with made-up designs: the choice is there, and a part
-  edited in place by the person who has it checked out leaves the assembly's file as it was.
+  - Timeless joins the preferences SR Tools puts back on every connection and reads back (ADR-211). One that does not hold stops Save to vault and is named there (ADR-213). Nobody has to set it by hand.
+  - So do the two other values of ADR-211's "Not yet enforced" list: "In Hybrid designs create new components as" = External, "New in-place component relationship behavior" = Create automatically. That list is now empty.
+  - Autodesk's API has none of the three. They go through Fusion's own text commands `Options.Get` and `Options.Set` with Fusion's ids and values, read from Daniel's preferences file and Fusion's program files on the work PC
+    (2707.1.38, 2026-12-27): `EIPContextType2` = `Virtual` (Timeless; `Legacy` is Timeline-based), `DefaultNewComponentType` = `1`, `NewComponentRelationshipBehavior` = `CreateAutomatically`.
+  - The save rule stays ADR-219. Nothing is built for two people working in one assembly: only one person can have it checked out.
+- Limits: the text commands are not documented by Autodesk and can change with an update; then the value cannot be read and Save to vault says so. Autodesk's help: the preference counts for references made after it is set, and
+  the Timeless choice is still being rolled out, so a hub without it would be stopped at Save to vault.
+- Rejected: a step by hand in the setup (Daniel wants it the same for everyone); writing Fusion's preferences file (Fusion keeps a checksum of it in a second file and syncs it to the account).
+- Tests: `tests/test_fusion_settings.py`.
 - HB: not a drawing rule.
-- Reopen if: Autodesk gives the preference an API (then it joins the set SR Tools puts back), or the try in Fusion shows a Timeless edit changing the assembly.
+- Reopen if: Autodesk gives the preferences an API, or a Timeless edit is seen changing an assembly.

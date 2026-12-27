@@ -6,9 +6,10 @@ click, every model that comes to the front), reads each one back to see that it 
 Nothing else is ever written: every preference outside this list stays the engineer's own to change, and the
 Preferences window is never locked or restored as a whole.
 
-Plain Python: `prefs` is Fusion's `Application.preferences`, or a stand-in in the tests. Only preferences Autodesk's
-API documents are set here. Two more matter and have no API (DECISIONS ADR-211, "Not yet enforced").
+Plain Python: `prefs` is Fusion's `Application.preferences`, or a stand-in in the tests. Three more preferences are not in
+Autodesk's API; they go through Fusion's own text commands Options.Get and Options.Set (`command`, ADR-374).
 """
+import re
 
 DESIGN = 'Design'       # the name of the Design workspace's group in Fusion's product preferences
 
@@ -37,6 +38,44 @@ REQUIRED = (
      'Preferences > General > Design > Assembly and Hybrid Designs > Default Edit-in-Place behavior', 'Associative'),
 )
 
+_ASSEMBLY = 'Preferences > General > Design > Assembly and Hybrid Designs > '
+# key, Fusion's own id of the option, the value (as Fusion stores it in its preferences file), where the engineer finds it,
+# what it says there. Fusion calls Timeless `Virtual` and Timeline-based context `Legacy`.
+BY_COMMAND = (
+    ('reference_type', 'EIPContextType2', 'Virtual', _ASSEMBLY + 'Assembly reference type', 'Timeless'),
+    ('new_components', 'DefaultNewComponentType', '1', _ASSEMBLY + 'In Hybrid designs create new components as', 'External'),
+    ('new_relationship', 'NewComponentRelationshipBehavior', 'CreateAutomatically',
+     _ASSEMBLY + 'New in-place component relationship behavior', 'Create automatically'),
+)
+_HAS_VALUE = re.compile(r'has value\s+(.*?)\s*$', re.M)
+
+
+def _ask(command, option):
+    """The value Fusion has for this option now. Its answer reads: Option id X (name Y) has value Z."""
+    answer = command('Options.Get %s' % option) or ''
+    found = _HAS_VALUE.search(answer)
+    if not found:
+        raise LookupError('Fusion answered %r' % answer[:200])
+    return found.group(1).strip('"')
+
+
+def enforce_by_command(command, required=BY_COMMAND):
+    """The same as `enforce`, for the preferences Fusion's API does not have. command: Application.executeTextCommand."""
+    results = []
+    for key, option, wanted, where, value in required:
+        result = {'key': key, 'where': where, 'value': value, 'state': 'ok'}
+        try:
+            if _ask(command, option) != wanted:
+                command('Options.Set %s %s' % (option, wanted))
+                now = _ask(command, option)
+                if now != wanted:
+                    raise ValueError('Fusion kept %r' % (now,))
+                result['state'] = 'put_back'
+        except Exception as e:
+            result.update(state='failed', why='%s: %s' % (type(e).__name__, e))
+        results.append(result)
+    return results
+
 
 def enforce(prefs, required=REQUIRED):
     """Set every required preference that is not right and read it back. One result per preference:
@@ -63,13 +102,13 @@ class Watch(object):
     """Enforces on every connection, silently (Daniel 2026-12-22): nothing is shown when a preference is put back. A
     preference Fusion would not take is kept in `missing`; Save to vault is stopped on it (flow.vault_blockers)."""
 
-    def __init__(self, prefs, required=REQUIRED):
-        self.prefs, self.required = prefs, required
+    def __init__(self, prefs, command, required=REQUIRED, by_command=BY_COMMAND):
+        self.prefs, self.command, self.required, self.by_command = prefs, command, required, by_command
         self.last = []
 
     def check(self):
         """Run now. Returns the results (enforce)."""
-        self.last = enforce(self.prefs(), self.required)
+        self.last = enforce(self.prefs(), self.required) + enforce_by_command(self.command, self.by_command)
         return self.last
 
     def missing(self):
