@@ -137,7 +137,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   A part drawing says nothing about what goes into a hole: size as modeled, THRU or depth, and what the engineer types (ADR-315).
 - No flat pattern in Fusion: the blank is worked out from the bent model, or the drawing says why it cannot be. With one, the two are compared (ADR-268).
   The sheet names each bend location, says when 0,0 is off the metal and which side it shows, and prints sizes as other drawings do, the bend allowance and deduction one place finer (ADR-273, ADR-295).
-  A bend's inside radius prints once, in the note; bends with different radii each have an `R INSIDE` callout on the formed views, and the outside radius never prints (ADR-327).
+  A bend's inside radius prints once, in the note; bends with different radii each have an `R INSIDE` callout on the formed views, from the open side of the bend (ADR-373), and the outside radius never prints (ADR-327).
   Then the bend table gives each bend's own inside radius and allowance, read from the bent model. Hole leaders on the flat pattern keep off bend lines and words (ADR-329).
   MATERIAL prints the model's own words; a radius nobody read prints NOT READ and a K the model did not give is marked assumed (ADR-313).
   K lives only in Fusion's sheet metal rule. Checks says when the bends between two edges could use up the tolerance block if K is a little off, and where to change it; it never stops a save (ADR-371).

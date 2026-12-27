@@ -219,7 +219,7 @@ def shown(geom, facts, faces=((), ()), join=True):
                 out['bosses'].append({'c': tuple(ln['c']), 'r': ln['r']})
             else:
                 old['r'] = max(old['r'], ln['r'])
-    groups, opened = {}, []
+    groups, opened, middle = {}, [], {}
     for i, a in enumerate(arcs):
         if i in used:
             continue
@@ -243,7 +243,8 @@ def shown(geom, facts, faces=((), ()), join=True):
         rows = groups.setdefault(key, [])
         if not any(math.dist(p, q) < 0.05 for q in rows):
             rows.append(p)
-    out['radii'] = [{'inside': k[0], 'r': k[1], 'at': pts} for k, pts in
+            middle[p] = tuple(a['c'])
+    out['radii'] = [{'inside': k[0], 'r': k[1], 'at': pts, 'middles': [middle[p] for p in pts]} for k, pts in
                     sorted(groups.items(), key=lambda kv: (-len(kv[1]), -kv[0][1]))]
     out['centers'] = [c for c, turn, ends in opened if len(turn) >= 170 or len(turn) >= 88 and _cut_ends(ends, segs)]
     out['edges'] = out['sized'] = _edge_positions(geom, segs, cut, facts['sides'], faces)
@@ -332,7 +333,7 @@ def to_features(doc):
 
 def next_issue(props):
     """The drawing is being changed, so its next issue takes the current placement. props: the drawing's properties."""
-    props['callouts_beside'] = props['lines_to_features'] = True
+    props['callouts_beside'] = props['lines_to_features'] = props['radius_in_bend'] = True
 
 
 def dims_sheets(doc):
@@ -735,6 +736,45 @@ def _place(lines, tips, taken, light, bounds):
     return best[1:] if best else (tips[0], (tips[0][0][0] + 10.0, tips[0][0][1] + 10.0))
 
 
+def _in_bend(lines, group, place, taken, views, bounds):
+    """(tip, (x, y)) of a bend's inside radius called out from the bend's open side, text and leader over no line of the part (ADR-373,
+    handbuilt-cad DRAWING-RULES 54a), or None where no bend of the group has the room. views: the other views' boxes."""
+    from .anchors import to_sheet
+    from .autodims import LEADER_DX, LEADER_DY, _hits, _seg_hits, _segments, _text_box
+    from .callouts import crosses
+    drawn = [(to_sheet(place, *p), to_sheet(place, *q)) for p, q in _segments(place['geom'])]
+    boxes = [(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])) for p, q in drawn]
+
+    def over(p, q):
+        box = (min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]))
+        return any(crosses(p, q, *seg) for seg, r in zip(drawn, boxes) if r[0] <= box[2] and box[0] <= r[2] and r[1] <= box[3] and box[1] <= r[3])
+    best = None
+    for at, middle in zip(group['at'], group['middles']):
+        tip, c = to_sheet(place, *at), to_sheet(place, *middle)
+        far = math.dist(tip, c)
+        air = ((c[0] - tip[0]) / far, (c[1] - tip[1]) / far)
+        for dx, dy, side in ((dx, dy, side) for dx in LEADER_DX for dy in LEADER_DY for side in (1, -1)):
+            x, y = tip[0] + side * dx, tip[1] + dy
+            path = leads.bent(tip, (x, y), side)
+            cost = math.hypot(dx, dy) + abs(dy) * 0.2 + leads.cost(path)
+            if best and cost >= best[0] or leads.problem(path):
+                continue
+            leg = math.dist(path[0], path[1])
+            way = ((path[1][0] - tip[0]) / leg, (path[1][1] - tip[1]) / leg)
+            if way[0] * air[0] + way[1] * air[1] <= 0.2:       # it leaves the arc into the open side, never into the metal
+                continue
+            box = _text_box(lines, x, y, side > 0)
+            grown = (box[0] - 1.5, box[1] - 1.5, box[2] + 1.5, box[3] + 1.5)
+            if box[0] < bounds[0] or box[1] < bounds[1] or box[2] > bounds[2] or box[3] > bounds[3] or any(_hits(grown, r) for r in taken + views):
+                continue
+            runs = [((tip[0] + way[0] * 0.3, tip[1] + way[1] * 0.3), path[1]), (path[1], path[2])]
+            if any(_seg_hits(p, q, r) for p, q in runs for r in taken) or any(over(p, q) for p, q in runs) or \
+                    any(_hits(grown, r) and _seg_hits(*seg, grown) for seg, r in zip(drawn, boxes)):
+                continue
+            best = (cost, tip, (x, y))
+    return best and best[1:]
+
+
 def _note_at(doc):
     return 14.0, 22.0 + (7.0 if doc.draft else 0.0)
 
@@ -795,7 +835,7 @@ def _callouts(doc, sheet, parts):
         return {}
     holes = [(e.get('id'), e.get('x'), e.get('y'), len(e.get('extra') or ()), e.get('count')) for e in sheet['elements']
              if e.get('type') not in ('part_dims', 'part_tables', 'view')]
-    key = repr((doc.properties.get('units'), doc.properties.get('typed_sizes'), [el.get('own') for el, _v, _p, _w in parts], beside(doc), to_features(doc), doc.draft, holes, [(el, place['cx'], place['cy'], place['s'], id(place['geom']))
+    key = repr((doc.properties.get('units'), doc.properties.get('typed_sizes'), [el.get('own') for el, _v, _p, _w in parts], beside(doc), to_features(doc), doc.properties.get('radius_in_bend'), doc.draft, holes, [(el, place['cx'], place['cy'], place['s'], id(place['geom']))
                                                                 for el, _v, place, _w in parts]))
     if key in _PLACED:
         return _PLACED[key]
@@ -803,8 +843,12 @@ def _callouts(doc, sheet, parts):
     out = {}
     tips = [_tips(pts, r, place) for _i, _t, pts, r, place, _z in jobs]
     ends = [(t[0][0][0] - 2.5, t[0][0][1] - 2.5, t[0][0][0] + 2.5, t[0][0][1] + 2.5) for t in tips]
-    for n, (ident, text, _pts, _r, _at, size) in enumerate(jobs):
-        (tip, _right, rad), (x, y) = _place(text.split('\n'), tips[n], taken + ends[:n] + ends[n + 1:], light, bounds)
+    bends = {id(g['at']): g for el, _v, _p, what in parts for g in what['radii'] if g['inside'] and el.get('flat')} \
+        if doc.properties.get('radius_in_bend') else {}
+    for n, (ident, text, pts, _r, at, size) in enumerate(jobs):
+        others = taken + ends[:n] + ends[n + 1:]
+        found = id(pts) in bends and _in_bend(text.split('\n'), bends[id(pts)], at, others, [b for b in _view_boxes(doc, sheet) if math.dist(b, _view_box(at)) > 0.1], bounds)
+        (tip, _right, rad), (x, y) = ((found[0], True, 0.0), found[1]) if found else _place(text.split('\n'), tips[n], others, light, bounds)
         taken.append(_text_box(text.split('\n'), x, y, tip[0] <= x))
         path = leads.bent(tip, (x, y), 1 if tip[0] <= x else -1, rad)
         taken += _path_boxes(path)

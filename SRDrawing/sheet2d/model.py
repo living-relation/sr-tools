@@ -63,6 +63,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'process_confirmed',                                  # False until the engineer says how the part is made, ADR-221
                    'callouts_beside',                                    # callouts stand beside the views; absent: as last issued, ADR-263
                    'words_mean',                                         # what the engineer said a changed text means, ADR-319
+                   'radius_in_bend',                                     # a bend's radius stands in the bend's open side; absent: as last issued, ADR-373
                    'lines_to_features',                                  # the ordinates' lines run to their features; absent: as last issued, ADR-324
                    'first_explode')                                      # the first exploded view is still to come, ADR-201
 TITLE_FIELDS = (

@@ -283,6 +283,7 @@
   "364": {"tests": ["test_weldment.py"]},
   "369": {"tests": ["test_revlog_table.py", "test_revs.py", "test_rev_marks.py"]},
   "372": {"tests": ["test_revlog_table.py"]},
+  "373": {"tests": ["test_bend_radius_inside.py", "test_bend_radius_once.py"]},
   "379": {"tests": ["test_assembly_threads.py"]},
   "365": {"tests": ["test_weldment.py"]},
   "367": {"tests": ["test_model_rule.py", "test_standing_rules.py"]},
