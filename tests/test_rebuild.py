@@ -38,6 +38,8 @@ class Fusion(object):
             return {'stamp': self.saved}
         if what == 'status':
             return self.stands.get(body['id']) or {}
+        if what == 'save':
+            return {}
         if self.refuse:
             return self.refuse
         import drawing_job
