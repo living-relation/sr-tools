@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 2cbdb0e
+Last_Verified_SHA: 1e199cb
 Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo (ADR-375); one test version, no formal release until Daniel's test. Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
@@ -23,6 +23,6 @@ Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
 - Latest_ADR: ADR-375 (one test version and the finish list), ADR-358, ADR-354
-- Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
+- Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
-- Question_Counter: K6
+- Question_Counter: Y8
