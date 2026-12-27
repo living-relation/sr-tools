@@ -33,14 +33,9 @@ engineer and a read-only login. No crash. Faults:
   and the borders (Alt: stays where let go), grows upward after a Rebuild, and a cut-off piece keeps its height.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
-- M (ADR-368): a part's material counts only once an engineer confirmed it. Passed in work Fusion on 2026-12-26 (the names window, Save to
-  vault, a linked part, Save As, two materials in one part, a changed SR Fastener). Left to see, on what was fixed after that run:
-  - M1: a part named "PLATE, SIDE, STEEL" set to aluminum: the names window still asks "says steel", though it offers "PLATE, SIDE".
-  - M2: in Save to vault a printed part whose material does not fit shows its warning line, with the new Material box above it.
-  - M3: Checks on an assembly with an unconfirmed linked part says to open that part's own design and click SR Drawing.
-  - M4: the names window says from the start that nobody confirmed the materials shown, also while one is still missing.
-  - M5: a single part: the note on the Save to vault page names the window's own Material box, and that save confirms it.
-  - M6 (by hand): pick a material in the names window with the mouse, then the button. Never by script: that crashed Fusion.
+- M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
+  crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
+- M7: Save to vault on a part nobody said how it is made: type the process note in that window; the red line about it goes at once.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).
