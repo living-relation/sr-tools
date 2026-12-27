@@ -285,6 +285,18 @@ def test_the_window_asks_when_the_description_names_another_material(metal):
     assert _press(ses, number='PRT-0001', description='PLATE, STEEL', material='Aluminum 6061')['uploaded'], 'a question, never a stop'
 
 
+def test_one_call_sets_a_material_from_the_editor_in_the_model(metal):
+    """The way in for any other place in the editor where a material may be typed (the MATERIAL box, ADR-367)."""
+    from drawing_editor import vaultwindow
+    ses, fusion, vault = metal
+    words = vaultwindow.set_material(ses, 'nylon 6')
+    assert words['material'] == 'Nylon 6' and fusion.reads == 1 and fusion.model['material'] == 'Nylon 6' and fusion.model['confirmed']
+    assert 'renamed' not in fusion.model and 'problem' not in ses.rebuild.report
+    assert vaultwindow.not_taken(ses, words) == '' and ses.doc['properties']['material'] == 'Nylon 6'
+    with pytest.raises(ValueError, match='choose one'):
+        vaultwindow.set_material(ses, ' ')
+
+
 def test_only_the_material_skips_the_name_step():
     read = [{'id': 'r', 'part_number': 'PRT-0001', 'description': 'PLATE'}]
     words = {'number': 'PRT-0001', 'description': 'PLATE', 'material': 'Brass'}

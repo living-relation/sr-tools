@@ -96,14 +96,35 @@ def confirmed(ses, client, a):
         'the material %s' % picked if same else '"%s"' % naming.new_name(number, text))}
 
 
+def set_material(ses, name):
+    """The one way a material chosen in the editor reaches the drawing (ADR-368, ADR-319): it is set in the Fusion model, on the
+    part's record, and every file is made new from the model. Returns the words the rebuild was started with; when it is done,
+    not_taken(ses, words) says whether Fusion kept them. Raises ValueError for a design that carries no material of its own."""
+    has = material(ses)
+    if not has:
+        raise ValueError('The material was not set: only a made part carries one. An assembly\'s parts are set in their own designs.')
+    name = _spelled(name, has)
+    if not name:
+        raise ValueError('The material was not set: choose one.')
+    words = {'number': flow.item_number(ses.work), 'description': naming.tidy(_root(ses).get('description')), 'material': name,
+             'only_material': True}
+    ses.rebuild.start(words)
+    return words
+
+
+def _spelled(name, has):
+    """The typed material as Fusion spells it, where the list has it."""
+    name = ' '.join(str(name or '').split())
+    return next((n for n in has['names'] if n.lower() == name.lower()), name)
+
+
 def _picked(typed, has):
     """The material to write into the Fusion model before the save (ADR-368): the one chosen in the window when it is another
     than the model's, or the model's own when nobody confirmed it yet. '' when the model has it on record. Raises ValueError
     when a made part is left without one."""
     if not has:
         return ''
-    name = ' '.join(str(typed['material'] or '').split()) if 'material' in typed else has['name'] if has['confirmed'] else ''
-    name = next((n for n in has['names'] if n.lower() == name.lower()), name)     # as Fusion spells it
+    name = _spelled(typed['material'] if 'material' in typed else has['name'] if has['confirmed'] else '', has)
     if not name:
         raise ValueError(NOT_SAVED + 'choose the material of this part in this window.')
     return '' if name == has['name'] and has['confirmed'] else name
