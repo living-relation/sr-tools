@@ -42,6 +42,7 @@ class Strip(object):
         self.engineer = None        # the signed-in user is a sparkCAD Engineer; None until sparkCAD has said
         self.doing = False          # a Start change or Check out is on its way
         self.said = ''              # why sparkCAD refused the last one, or what was done to the model
+        self.said_for = ''          # the part it is about: said for no other
         self.wanted = False         # the strip should be on screen
         self.closed_for = None      # the vault part in front when the engineer closed it
         self.items = {}             # number: {'item': sparkCAD's row or None, 'at': when asked, 'asked': 'HH:MM'}
@@ -125,7 +126,7 @@ class Strip(object):
         rows = {n: e['item'] for n, e in self.items.items() if e['item'] is not None}
         parts = strip.others(rows, self._inside(design), number) if design is not None else None
         out = strip.card(number, known['item'], self.url, what, parts, asked=known['asked'], engineer=bool(self.engineer))
-        out['busy'], out['said'] = self.doing, self.said
+        out['busy'], out['said'] = self.doing, self.said if number == self.said_for else ''
         if number == top and self.lock is not None and design is not None and self.lock.seen(design.parentDocument):
             out['lock']['save'] = strip.VIEW_ONLY
         elif number == top and design is not None and (known['item'] or {}).get('checked_out_by_me') and vault_lock.behind(design):
@@ -243,7 +244,7 @@ class Strip(object):
             return
         client.adopt(token)
         client.timeout = ASK_TIMEOUT_S
-        self.doing, self.said = True, ''
+        self.doing, self.said, self.said_for = True, '', number
 
         def run():
             try:
