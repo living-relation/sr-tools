@@ -403,6 +403,7 @@ def warnings(props, doc=None):
         out.append('sheet metal: no inside radius was read for %s, so the drawing says NOT READ' % ', '.join(unread))
     if st['bends'] and st['k_from'] is None:
         out.append('sheet metal: no K was read from the model, so the bend table prints none')
+    out += ['sheet metal: ' + t for t in [k_note(props)] if t]
     if mixed_radii(st):
         out.append('sheet metal: the bends use more than one inside radius; the bend table says SEE MODEL')
     out += ['sheet metal: the model changed under a note you reworded: "%s"' % r['text'] for w in ('part', 'flat')
@@ -508,6 +509,31 @@ def bend_note(st):
 def k_text(st):
     """'K = .44'; the usual K, when the model gave none, says so (rule 83)."""
     return 'K = ' + ('%.2f' % st['k']).lstrip('0') + ('' if st['k_from'] == 'model' else ', ASSUMED, NOT FROM THE MODEL')
+
+
+def k_note(props):
+    """The Checks line for bends in a row that a slightly wrong K factor pushes out of the tolerance block (ADR-371), or None. The size
+    across them prints the drawing's normal decimals (ADR-326), so that row of the block in force is the one read; a part drawn as
+    modeled has no rows. Fusion works the flat pattern out from the K of its sheet metal rule, the one place for K, so the line says
+    where to change it."""
+    from . import annotate as A
+    from .units import inch_places, mm_places, units_of
+    st = state(props)
+    if st is None:
+        return None
+    count, per_k = bendplaces.k_reach(st)
+    inch = units_of(st['units']) == 'in'
+    places = inch_places(st['units']) if inch else 1 if mm_places(st['units']) is None else mm_places(st['units'])
+    row = next((t for t in A.block_tiers(props) if t['decimals'] == places), None)
+    if not count or row is None:
+        return None
+    off = row['value'] * (G.IN if inch else 1.0) / per_k
+    if off >= G.K_SPREAD:
+        return None
+    return ('%s between two edges of the part. A K factor off by %s moves those edges apart by more than the \u00b1%s of the tolerance '
+            'block. Check K with a test bend and set it in the rule in Fusion (Sheet Metal tab, Modify, Sheet Metal Rules Library, '
+            'right-click the rule, Edit)' % ('1 bend lies' if count == 1 else '%d bends lie' % count,
+                            ('%.2f' % (math.ceil(off * 100 - 1e-9) / 100)).lstrip('0'), A._row_value(row, inch)))
 
 
 def side_unknown(st):

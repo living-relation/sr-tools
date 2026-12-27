@@ -27,7 +27,7 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. Left: RB1 to RB3 (the roll-back fix from the strip) and the
    few points still listed (`docs/TEST-VERSION-CHECKS.md`).
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
-   in, and seen in work Fusion), the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
+   in, and seen in work Fusion), the bend line in Checks (ADR-371: in, points K1 to K3 to look at), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
 3. [done 2026-12-27] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, tried in work Fusion). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).

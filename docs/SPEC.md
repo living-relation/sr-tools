@@ -137,6 +137,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   A bend's inside radius prints once, in the note; bends with different radii each have an `R INSIDE` callout on the formed views, and the outside radius never prints (ADR-327).
   Then the bend table gives each bend's own inside radius and allowance, read from the bent model. Hole leaders on the flat pattern keep off bend lines and words (ADR-329).
   MATERIAL prints the model's own words; a radius nobody read prints NOT READ and a K the model did not give is marked assumed (ADR-313).
+  K lives only in Fusion's sheet metal rule. Checks says when the bends between two edges could use up the tolerance block if K is a little off, and where to change it; it never stops a save (ADR-371).
   Every size prints with the decimals typed in Fusion, else the model's exact number with no zero added, else 1 place in mm and 2 in inches (ADR-295, ADR-331). A place on a flat pattern that depends
   on a bend always prints those normal places. The engineer can add zeros to any one size for a tighter row of the tolerance block; the number stays the model's (ADR-326).
   When nobody can tell the side, the editor asks; until it is stated, bend directions print a dash (ADR-274).

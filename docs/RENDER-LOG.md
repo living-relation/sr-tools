@@ -10,6 +10,9 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 ## 2026-12-27 · ADR-352 · a new drawing's revision table says A, Initial before its first save
 - No picture kept: one row's words changed, from "(NO REV LOG)" to "A Initial" with BY and DATE blank; looked at on the sample sheet. No line, view or size changed (`tests/test_no_letter_before_approval.py`).
 
+## 2026-12-26 · ADR-371 · Checks says when the bends between two edges could use up the tolerance block
+- No picture: one new line in the Checks tab; no line, view, size or word on a sheet changed. Tried on made-up strips with one to eight bends and from a bent model with no flat pattern (`tests/test_bend_k_note.py`). Look in work Fusion to come (points K1 to K3).
+
 ## 2026-12-26 · ADR-352 · REV in the title block is blank until approval, on the screen and the check print too
 - No picture: one box of the title block is empty on a draft and on a rev not yet approved, as the PDF of Save to vault already had it; no line, view or size changed. The revision table and the triangles keep the letter (`tests/test_no_letter_before_approval.py`). Look in work Fusion to come (points N1 to N4).
 

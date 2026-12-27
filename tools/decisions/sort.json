@@ -274,6 +274,7 @@
   "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
   "358": {"tests": ["test_sheet_checks.py"]},
   "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"},
+  "371": {"tests": ["test_bend_k_note.py"], "rule": "Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop"},
   "376": {"tests": ["test_split_tests.py"], "rule": "GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when one failed or a test ran nowhere"}
  },
  "replaced": {

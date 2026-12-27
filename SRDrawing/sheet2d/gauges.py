@@ -59,6 +59,10 @@ MATERIALS = {
                                 '5052-H32'),
     'copper': dict(name='COPPER', k=None, ri_v=None, table=[]),
 }
+# How far a rule-of-thumb K factor is taken to be off (ADR-371): the spread of the usual values above, .40 to .45. Our pick, in this
+# one place; it only decides when a line shows in Checks and changes nothing printed or cut. Published K runs from .33 to .50, average
+# .4468 (The Fabricator, "Analyzing the k-factor in sheet metal bending").
+K_SPREAD = 0.05
 # The standard of a grade: what names it, the metal, the sheet standard, the bar standard. A grade not here prints alone.
 GRADES = ((r'\bA1011\b', 'steel_hr', 'ASTM A1011', ''), (r'\bA1008\b', 'steel_cr', 'ASTM A1008', ''),
           (r'\bA653M?\b', 'galv', 'ASTM A653', ''), (r'\b(SS|AISI|TYPE)?304L?\b', 'stainless', 'ASTM A240', ''),
