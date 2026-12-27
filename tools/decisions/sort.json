@@ -272,7 +272,8 @@
   "350": {"tests": ["test_rev_letter_rule.py"]},
   "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"},
   "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
-  "358": {"tests": ["test_sheet_checks.py"]}
+  "358": {"tests": ["test_sheet_checks.py"]},
+  "376": {"tests": ["test_split_tests.py"], "rule": "GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when one failed or a test ran nowhere"}
  },
  "replaced": {
   "1": [24],
@@ -356,6 +357,7 @@
   "284": "how the tools update themselves",
   "301": "the standing rule behind all others: new code has to follow it, and no test can hold that",
   "334": "the owner's rules for the vault, no test here",
-  "366": "how the tools update themselves, and which rule check to follow"
+  "366": "how the tools update themselves, and which rule check to follow",
+  "375": "how the work is ordered and worded (one test version, the finish list, the workflow first); no test can hold that"
  }
 }
