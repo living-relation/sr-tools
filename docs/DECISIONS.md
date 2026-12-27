@@ -356,7 +356,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-347: A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured
   solid and stops Save to vault; the model is never changed by the program.
 - ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
-- ADR-349: A rule is done only when a check holds it.
+- ADR-349: A rule is done only when a check holds it. Changed in part by ADR-366.
 - ADR-350: SR Drawing says early that a released part made another way is another part.
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
@@ -413,7 +413,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 
 ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-020 by ADR-065; ADR-024 by ADR-037, ADR-072; ADR-032 by ADR-043, ADR-056; ADR-042 by
 ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311; ADR-065 by ADR-070; ADR-085 by ADR-108;
-ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213.
+ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213; ADR-284 by ADR-366.
 
 <!-- end of the short list -->
 
@@ -979,3 +979,19 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
 - No test: this is how the work is ordered and worded, not what the program does. The checks that hold it are the state lint (a next step in STATE.md) and
   the read of BACKLOG.md's finish list at session start.
 - Reopen if: Daniel says so in words.
+
+## ADR-366: Daniel's yes of ADR-284 is the answer each time the workstation files are behind, and this repo's own rule check is the one to follow (2026-12-26, Claude Code, coordinator; changes ADR-284, adds to ADR-349)
+- Context: ADR-284 turned `auto_update` on. Both plugins dropped that switch the same day: nothing read the line, and each new version asked one question
+  instead. So the files here fell behind and nobody brought them in. Since 2026-12-27 both plugins update without a question again, on Daniel's words "All the updates are supposed to be automatic." The update that came with this entry also brings a general check of the kind ADR-349 already has here.
+- Decision:
+  - Daniel's answer in ADR-284 is the answer to that question every time, for both plugins: yes. No thread asks him again. The thread that sees the notice tells the coordinator, who starts one
+    update, in a small pull request of its own with every check passed.
+  - The `auto_update` line is out of `repo-profile.json`; `template_id` there says which version the files match.
+  - Two checks now look at new decisions and at the rule files: `.github/pr-closeout-check.py` (shipped, the same in every repo) and `tools/rules/rules_check.py` (ours, ADR-349). Follow ours:
+    it asks for more on every point (a test file that is there, the HB line, rules that are alike and not only word for word, smaller files). Run `python tools/rules/rules_check.py` before a push;
+    read the shipped one only when the `closeout` check on GitHub names something.
+  - The shipped copies are never edited here: the next update would stop on them.
+- Rejected: cutting our check down to what only this repo has (the rule would then stand in two places); asking Daniel at every version.
+- HB: not a drawing rule.
+- No test: an update is a step an agent takes when the notice comes, and no test here can see a notice. `tests/test_rules_check.py` holds our check; workstation-core tests its own.
+- Reopen if: Daniel says "turn automatic updates off", or the shipped check asks for something ours lets through.
