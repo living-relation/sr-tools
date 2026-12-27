@@ -15,6 +15,7 @@ import json
 import threading
 import time
 
+import vault_lock
 from drawing_editor import window
 from srdp_lifecycle import checkout, flow, strip, vault_client
 
@@ -127,6 +128,8 @@ class Strip(object):
         out['busy'], out['said'] = self.doing, self.said
         if number == top and self.lock is not None and design is not None and self.lock.seen(design.parentDocument):
             out['lock']['save'] = strip.VIEW_ONLY
+        elif number == top and design is not None and (known['item'] or {}).get('checked_out_by_me') and vault_lock.behind(design):
+            out['lock']['save'] = strip.OLDER
         if self.problem:
             out['stale'] = 'sparkCAD did not answer. Shown as of %s.' % known['asked']
         return out

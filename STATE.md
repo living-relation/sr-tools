@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try the roll-back fix (RB) in work Fusion, then join the other finished updates and send one pull request to main.
+- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try RB1 to RB3 (the roll-back fix from the strip) in work Fusion, then join the other finished updates and send one pull request to main.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

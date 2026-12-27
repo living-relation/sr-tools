@@ -4801,6 +4801,10 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   the engineer checked the item out, the vault's version is made the newest again first, as Fusion's own Save As Latest does, and opens. Open from vault does it, and so do Start change and Check out in
   the strip. Fusion keeps the versions between in the file's history. Work saved during this check-out is never put aside, and a model with unsaved changes on screen stops it. Not done when sparkCAD
   does not say when it was checked out.
+  Tried in work Fusion the same night: from the vault window it works, the model is open in about 5 seconds. From the strip Fusion kept giving the window opened before, so that window is closed first when
+  nothing in it was changed. One with changes is view only from then on: saved, it would be the newest for good. Accepted: an engineer's own Fusion save that never went to the vault is put aside too when
+  the item was checked in and out again (the vault's version counts; Fusion's history keeps the save, the message says so), and each new check-out without a save adds one copy of the same version.
+  Not covered: a change started on sparkCAD's page and the model then opened from Fusion's own file panel.
 - Rejected: opening the vault's own F3D (one of an assembly with linked parts cannot be opened again); lifting view only when the item is checked out later (what is on screen may be
   an older rev); closing the engineer's other windows of the same file.
 - Tests: `tests/test_view_only.py`, `tests/test_vault_strip.py`.

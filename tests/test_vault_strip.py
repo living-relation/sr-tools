@@ -345,6 +345,17 @@ def test_the_strip_says_when_a_change_starts_from_an_older_model(monkeypatch):
     assert got == [{'number': 'PRT-0036', 'file': 'urn:one'}] and shown(s)['said'] == 'The vault has version 3'
 
 
+def test_the_strip_does_not_promise_a_save_in_an_older_version():
+    doc = design('PRT-0036 FLANGE')
+    doc.parentDocument.dataFile = NS(versionNumber=6, latestVersionNumber=7)
+    s = make(doc, {'PRT-0036': held(FLANGE, 'Me', mine=True)}, lock=NS(identity=lambda d: ('PRT-0036', False), seen=lambda d: None))
+    s.came_up()
+    assert shown(s)['lock']['save'] == strip.OLDER
+    doc.parentDocument.dataFile.versionNumber = 7
+    s.show(force=True)
+    assert shown(s)['lock']['save'] == 'You can save changes.'
+
+
 def test_check_out_refused_by_sparkcad_is_said_in_the_strip_and_a_reader_gets_no_button():
     s = make(design('PRT-0036 FLANGE'), {'PRT-0036': dict(FLANGE, item_id='i1', working={'files': [PDF]})})
     s.came_up()
