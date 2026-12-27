@@ -1,10 +1,10 @@
-"""Test only (work PC): the required Fusion settings of sr-tools PR 470 (ADR-374) in the running work Fusion.
+"""Test only (work PC; run as a file, so that __file__ is there): the required Fusion settings of sr-tools PR 470 (ADR-374) in the running work Fusion.
 Beside this file: fusion_settings.py from the branch. mode.txt picks the step. Result: tl-<mode>.json. Never touches a design it did not make.
 settings = read, set, read back, time it, also from inside a Fusion event | again = only read (after a restart)
 make = two made-up parts and an assembly of them, saved in SRDP_SCRATCH_R | edit = edit one part in place, who gets a new version
 close = close this kit's files unsaved (an empty second design is opened first: closing the last one crashed Fusion)"""
 import adsk.core, adsk.fusion, importlib.util, json, os, time, traceback
-HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else r'C:\Users\Administrator\Projects\_scratch\timeless'
+HERE = os.path.dirname(os.path.abspath(__file__))
 IDS = ('EIPContextType2', 'DefaultNewComponentType', 'NewComponentRelationshipBehavior')
 TAG = 'TIMELESS TRY '
 OUT, KEEP = {}, []
