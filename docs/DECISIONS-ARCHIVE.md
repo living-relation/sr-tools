@@ -5918,6 +5918,30 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: CAD rule 27 differs. There the material on the drawing and in the BOM counts and Fusion's is only a file property; here the model's counts, and one typed in the editor goes into the model first.
 - Reopen if: Fusion's own window is to count as a confirmation, or the vault is to refuse a made part without a material.
 
+## ADR-371: Checks says when the bends between two edges could use up the tolerance block; the K factor stays in Fusion's sheet metal rule (2026-12-26, Daniel in words in handbuilt-cad's project; the limit is the agents' pick; adds to ADR-313, ADR-326)
+- Context: Daniel, asked where the K factor of a bent part should live: "I would like to stick with a general rule of thumb but allow the user to change it as needed. I don't know where to store that value or if there's some sort of
+  user editable table. For my personal projects it doesn't really matter. But for the PDM system at spark robotic it should probably be more closely tied to the general tolerance block we have so that we're not accidentally bending
+  things outside of our stated general tolerances". Also: "we don't have any predefined k values".
+- What was read first:
+  - Fusion makes the flat pattern, and so the shop file, with the K factor of the part's sheet metal rule (Autodesk help, "Sheet metal rule reference": unfold method, K-factor). Its Sheet Metal Rules Library keeps Shared rules for the
+    whole hub that the team edits ("Sheet metal rules library", "Edit sheet metal rules"). That is the table an engineer can edit. SR Drawing reads that K and prints it in the bend table; it puts no K of its own into the shop file (ADR-127).
+  - A bend's allowance is pi/180 x angle x (inside radius + K x thickness). So a K that is off moves each bend by pi/180 x angle x thickness x the difference, and it adds up over the bends between two edges: .0079 in for one
+    90 degree bend in 1/8 in sheet with K off by .04.
+- Decision:
+  - **No second K table.** Fusion's sheet metal rule is the one place for K. The drawing keeps printing the K it read (ADR-313).
+  - **One line in Checks, never a stop.** For the two corners of the blank that a wrong K moves apart the most, SR Drawing works out how far K may be off before that size leaves its tolerance. Under the limit, Checks says how many
+    bends lie between two edges, the K difference that uses the tolerance up, and where to change K in Fusion (Sheet Metal tab, Modify, Sheet Metal Rules Library, right-click the rule, Edit). Nothing printed or cut changes.
+  - **The tolerance is read from the block in force**, the row of the decimals a size across a bend prints with (ADR-326): the drawing's own rows when it has them, else the rows for how the part is made. No value of a block
+    is written into the check, so a block with new values needs no change here. A part drawn as modeled has no rows and gets no line.
+  - **The limit is .05**, in one place (`K_SPREAD`): the spread of the usual rule-of-thumb values, .40 to .45. Published K runs from .33 to .50, average .4468 (The Fabricator, "Analyzing the k-factor in sheet metal bending"). It is the
+    agents' pick, not Daniel's number; it only decides when the line shows.
+  - What it means with .XX at ±.03: one bend in 1/8 in sheet stays quiet, four speak up (K off by .04), and so do two in 1/4 in.
+- Rejected: a K table of our own (a second home for one value, and the shop file would not follow it); a stop (Daniel's word is "accidentally", and no words of his ask for one); the worst published case, .11, as the limit (it
+  would show on nearly every U shape in 1/8 in).
+- HB: not a drawing rule (a line in Checks; handbuilt-cad's project passed the question on and sends the block's new values itself).
+- Tests: `tests/test_bend_k_note.py` (also against the same part unfolded with another K).
+- Reopen if: Daniel gives his own limit, asks for a stop, or the shop measures its own K values.
+
 ## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)
 - Context: Daniel: "why do full github checks take so long? 40 plus minutes?" The 20 full runs before this took 28 to 44 minutes, 41 in the middle, and nearly
   all of it was one list of 3000 tests on one machine. Each push also left the run of the push before it going, so one pull request held up to four machines.

@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 94797fb
+Last_Verified_SHA: 1e199cb
 Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351, 355, 357, 359, 360, 362, 364, 365, 367, 370, 377, 378). Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try RB1 to RB3 (the roll-back fix from the strip) in work Fusion, then join the other finished updates and send one pull request to main.
+- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try RB1 to RB3 (the roll-back fix from the strip) in work Fusion, then join the other finished updates and send one pull request to main. In: the bend line in Checks (371).
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
