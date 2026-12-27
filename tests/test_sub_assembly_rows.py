@@ -216,11 +216,10 @@ def test_an_exploded_view_keeps_the_sub_assembly_in_one_piece(monkeypatch):
     plan = {'variants': [{'id': 'all', 'paths': paths}, {'id': 'parts', 'paths': paths}, {'id': 'g:1', 'label': 'Frame:1', 'paths': paths[:4], 'partIds': ['p0', 'p1', 'p2', 'p3']}]}
     monkeypatch.setattr(first_explode, 'names_apart', lambda _step, _doc, n: list(n))
     monkeypatch.setattr(first_explode, 'solid_boxes', lambda _glb: [((0, 0, 0), (1, 1, 1))] * len(names))
-    ses = NS(doc=doc, step='x', explode=NS(plan=plan, copy={'names': names, 'glb': ''}))
+    ses = NS(doc=doc, step='x', explode=NS(plan=plan, copy={'names': names, 'glb': ''}, pieces=lambda: []))
+    assert [(v['variant'], len(v['items'])) for v in first_explode._views(ses)] == [('parts', 2)]      # every row its own way
+    del plan['variants'][1]                                         # no sub-assembly with parts in the list: one view does it
     assert [(v['variant'], len(v['items'])) for v in first_explode._views(ses)] == [('all', 2)]
-    for row in doc['bom']:
-        row.pop('sub', None)
-    assert [v['variant'] for v in first_explode._views(ses)] == ['parts']
 
 
 def test_a_sub_assembly_in_a_weldment_has_no_stock_of_one_of_its_pieces():
@@ -233,15 +232,13 @@ def test_a_sub_assembly_in_a_weldment_has_no_stock_of_one_of_its_pieces():
 
 # ---- the exploded view of a drawing from before ----
 def _parts_plan(ses, *more):
-    """The page's plan: every part moves up by its number; with one-piece sub-assemblies when it was told of any."""
+    """The page's plan: every part moves up by its number, but what the page was told is one piece stays put."""
     box = ses.scene()['explode']
     paths = [['p%d' % i, [[0, 0, 40.0 * i]]] for i in range(box['parts'])]
     held = {p for w in box['whole'] for p in w['parts']}
     none = {'lines': {'simple': [], 'all': []}, 'holds': [], 'partIds': None}
     variants = [dict(none, id='all', label='Exploded', paths=[[p, [] if p in held else s] for p, s in paths],
                      blocks=[{'id': w['id'], 'partIds': w['parts']} for w in box['whole']])]
-    if held:
-        variants.append(dict(none, id='parts', label='Exploded, every part', paths=paths, blocks=[]))
     return {'plan': {'version': 1, 'model': 'k', 'parts': box['parts'], 'variants': variants, 'whole': box['whole']}}
 
 
@@ -280,21 +277,24 @@ def test_the_exploded_view_of_an_older_drawing_keeps_the_frame_whole_once_the_li
     assert view['label'] == explode_panel.LABEL and view['explode']['variant'] == 'all' and not view['explode']['blocks']
     ses._refresh_bom()
     box = ses.scene()['explode']
-    assert box['whole'] == [{'id': box['whole'][0]['id'], 'parts': ['p0', 'p1', 'p2', 'p3']}] and not box['planned']
-    ses.command('explode_plan', _parts_plan(ses))                   # the page plans again
-    assert ses.scene()['explode']['planned']
-    view['explode']['step'] = 'an older model'                      # the model changed: the list still has every part, so has the view
+    assert box['whole'] == [] and box['planned']                    # its list still has every part, so the view may move each
+    view['explode']['step'] = 'an older model'                      # the model changed
     ses.command('replan_exploded')
     view, = _exploded(ses)
-    assert view['explode']['variant'] == 'parts' and not view['explode']['blocks'] and view['explode']['moves']['3'] == [0, 0, 120.0]
-    before = json.dumps(ses.doc, sort_keys=True)
+    assert not view['explode']['blocks'] and view['explode']['moves']['3'] == [0, 0, 120.0]
+    before, steps = json.dumps(ses.doc, sort_keys=True), len(ses.undo_stack)
     ses.command('take_bom')
+    box = ses.scene()['explode']
+    assert box['whole'] == [{'id': 'p0', 'parts': ['p0', 'p1', 'p2', 'p3']}] and not box['planned']
+    ses.command('explode_plan', _parts_plan(ses))                   # the page plans again
+    assert ses.scene()['explode']['stale'] == [view['id']]
+    ses.command('replan_exploded')
     view, = _exploded(ses)
     assert view['label'] == explode_panel.LABEL and view['explode']['variant'] == 'all'
     assert [view['explode']['moves'][str(i)] for i in range(5)] == [[0, 0, 0]] * 4 + [[0, 0, 160.0]]
-    assert ses.scene()['explode']['planned']                        # the same sub-assemblies: nothing to plan again
+    assert len(ses.undo_stack) == steps + 1
     ses.command('undo')
-    assert json.dumps(ses.doc, sort_keys=True) == before and _exploded(ses)[0]['explode']['variant'] == 'parts'
+    assert json.dumps(ses.doc, sort_keys=True) == before
 
 
 @pytest.mark.parametrize('rebuilt', [False, True])
@@ -329,7 +329,7 @@ def test_the_new_list_taken_before_the_page_has_planned_still_changes_the_explod
     assert json.dumps(ses.doc, sort_keys=True) == before and ses.scene()['explode']['stale'] == []
 
 
-def test_steps_the_engineer_changed_stay_when_the_list_is_taken(tree_step, tmp_path, monkeypatch):
+def test_a_row_the_engineer_took_apart_moves_as_one_when_the_list_is_taken(tree_step, tmp_path, monkeypatch):
     planner = tmp_path / 'explode-planner.js'
     planner.write_text('// test stand-in\n')
     monkeypatch.setenv('SRDP_EXPLODE_PLANNER', str(planner))
@@ -340,10 +340,18 @@ def test_steps_the_engineer_changed_stay_when_the_list_is_taken(tree_step, tmp_p
     ses.command('explode_plan', _parts_plan(ses))
     ses._refresh_bom()
     ses.command('explode_plan', _parts_plan(ses))
-    _exploded(ses)[0]['explode']['edited'] = {'1': 'Leg'}
-    was = json.dumps(_exploded(ses)[0]['explode'], sort_keys=True)
+    ex = _exploded(ses)[0]['explode']
+    names = ses.explode.copy['names']
+    ex['edited'] = {'1': names[1], '6': names[6]}
+    ex['paths'].update({'1': [[0, 70.0, 0]], '6': [[0, 0, 33.0]]})
+    ex['moves'].update({'1': [0, 70.0, 0], '6': [0, 0, 33.0]})
     ses.command('take_bom')
-    assert json.dumps(_exploded(ses)[0]['explode'], sort_keys=True) == was and ses.scene()['explode']['stale'] == []
+    ses.command('explode_plan', _parts_plan(ses))
+    ses.command('replan_exploded')
+    ex = _exploded(ses)[0]['explode']                               # the frame goes where the engineer put its leg (ADR-348)
+    assert [ex['moves'][str(i)] for i in range(5)] == [[0, 70.0, 0]] * 4 + [[0, 0, 160.0]] and ex['moves']['6'] == [0, 0, 33.0]
+    assert ex['lines_stale']
+    assert ses.explode.taken_apart(ses.doc) == []
 
 
 def test_a_drawing_made_before_the_split_gives_the_new_file_its_balloon_and_its_title(tmp_path, monkeypatch):

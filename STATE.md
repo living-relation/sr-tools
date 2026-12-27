@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 27ad01c
-Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342); typed number of another file (344); parts list reads bottom to top (353, replaces 346); LUG 01, 02 keep numbers (350); every leader is bent (354)
+Last_Verified_SHA: c20bcea
+Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); copies (337); every save confirms (339); duplicates (342); typed number of another file (344); made another way said early (350); parts list bottom to top (353); every leader is bent (354)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -19,12 +19,12 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save 
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] Release 4: PRs 458, 457 and 456, then the bent leaders (PR 462), then a look in work Fusion. After it scales (357), engraved text (355), slots (359), holes (360), decimals (356) and HB's template copy (351).
+- [NEXT] Release 4: outside fasteners (347, PR 457) and rules held by checks (349, PR 456), then REV blank until approval (352), then a look in work Fusion. After it scales (357), slots (359), engraved text (355), holes (360), decimals (356) and HB's template copy (351).
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
-- Latest_ADR: ADR-358 (a crossed leader stops no save), ADR-354 (bent leaders), ADR-353 (the parts list reads bottom to top)
+- Latest_ADR: ADR-358 (a crossed leader stops no save), ADR-354 (bent leaders), ADR-348 (exploded views move the rows of the parts list)
 - Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
