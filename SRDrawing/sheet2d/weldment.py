@@ -30,6 +30,7 @@ COLS_COMPACT = (9, 8, 39, 40, 16, 14, 14)
 H, SYM = 2.3, 3.4                                # text and symbol height (sheet mm)
 TEXT_AT = 2.3                                    # a size sits this far off the reference line (mm)
 REF_LEN = 28.0
+GAP_H, ANGLE_H, CLEAR = 2.0, 2.3, 0.6            # a butt weld's root gap and groove angle, and the space round them (90a)
 KEY_W, KEY_H = 122.0, 42.0
 
 
@@ -343,12 +344,13 @@ def clean_symbol(args, props):
                     ('gap', 'the gap between welds')):
         if f in args:
             out[f] = None if args[f] in (None, '') else _positive(args[f], what) * k
-    if 'root_gap' in args:                      # groove welds: in the weld table only (handbuilt-cad DRAWING-RULES 103)
+    if 'root_gap' in args:                      # of a butt weld, printed inside its symbol (handbuilt-cad DRAWING-RULES 90a)
         out['root_gap'] = None if args['root_gap'] in (None, '') else _positive(args['root_gap'], 'the root gap') * k
-    if 'angle' in args:
-        out['angle'] = None if args['angle'] in (None, '') else _positive(args['angle'], 'the groove angle')
-        if out['angle'] and out['angle'] >= 180:
-            raise ValueError('the groove angle is under 180 degrees')
+    for f in ('angle', 'other_angle'):
+        if f in args:
+            out[f] = None if args[f] in (None, '') else _positive(args[f], 'the groove angle')
+            if out[f] and out[f] >= 180:
+                raise ValueError('the groove angle is under 180 degrees')
     for f in ('count', 'places'):
         if f in args:
             out[f] = None if args[f] in (None, '') else int(_positive(args[f], f))
@@ -358,6 +360,48 @@ def clean_symbol(args, props):
     if 'process' in args:
         out['process'] = _process(args['process']) or None
     return out
+
+
+def check_groove(el, given):
+    """Refuse what ISO 2553 gives no weld of this kind (handbuilt-cad DRAWING-RULES 90a): a fillet has no groove angle or root gap, a
+    square butt no angle, and only a weld on both sides has a second angle. given: the fields asked for just now; an older
+    value that no longer fits, after a change of kind or side, is taken off."""
+    kind, both = el.get('kind') or 'fillet', el.get('side') == 'both'
+    for fields, wrong, why in (
+            (('angle', 'other_angle', 'root_gap'), kind == 'fillet', 'a fillet weld has no groove angle or root gap'),
+            (('angle', 'other_angle'), kind == 'square', 'a square butt weld has no groove angle; it can have a root gap'),
+            (('other_angle',), not both, 'only a weld on both sides has an other side angle')):
+        if wrong and any(given.get(f) for f in fields):
+            raise ValueError(why)
+        if wrong:
+            given.update({f: None for f in fields if el.get(f)})
+    if given.get('other_angle') and not el.get('angle'):
+        raise ValueError("give the arrow side's groove angle too")
+
+
+def groove(el, props):
+    """({side: angle text}, root gap text, symbol height, half its width, how much wider than plain): the numbers a butt weld's symbol
+    carries (90a). The angle is on each welded side, the gap once; a symbol with a gap grows until the number stands clear inside it."""
+    kind = el.get('kind') or 'fillet'
+    half = {'square': 0.8, 'V': SYM * 0.55}.get(kind, SYM / 2)
+    if kind == 'fillet':
+        return {}, '', SYM, half, 0.0
+    sides = {'arrow': (-1,), 'other': (1,)}.get(el.get('side') or 'arrow', (-1, 1))
+    angles = {sg: _deg(el.get('other_angle') if sg > 0 and len(sides) == 2 and el.get('other_angle') else el['angle'])
+              for sg in sides} if el.get('angle') and kind != 'square' else {}
+    gap, high, wide = '', SYM, half
+    if el.get('root_gap'):
+        gap = num(el['root_gap'], props.get('units') or 'mm')
+        w = text_width_mm(gap, GAP_H)
+        if kind == 'square':
+            wide = max(half, w / 2 + CLEAR)
+        elif kind == 'V':
+            high = max(SYM, (w + 2 * CLEAR * 1.15) / 1.1 + GAP_H)
+            wide = high * 0.55
+        else:
+            high = max(SYM, w + CLEAR + CLEAR * 1.42 + GAP_H)
+            wide = high / 2
+    return angles, gap, high, wide, wide - half
 
 
 def texts(el, props):
@@ -386,9 +430,13 @@ def _frame(el, props):
     a, b, length, tail = texts(el, props)
     x = float(el['x'])
     direction = 1 if float(el.get('ax') if el.get('ax') is not None else x - 1) <= x else -1
-    left = 2.6 + max(text_width_mm(a, H), text_width_mm(b, H)) + SYM / 2 + 1.0
-    right = SYM / 2 + 4 + (text_width_mm(length, H) + 1.4 if length else 0)
+    angles, _gap, _high, _wide, grow = groove(el, props)
+    wa = max((text_width_mm(t, ANGLE_H) for t in angles.values()), default=0.0) / 2
+    left = 2.6 + max(text_width_mm(a, H), text_width_mm(b, H)) + SYM / 2 + grow + 1.0
+    right = SYM / 2 + grow + 4 + (text_width_mm(length, H) + 1.4 if length else 0)
     before, after = (left, right) if direction > 0 else (right, left)       # size left, length right, always
+    if angles:                  # the angle stands clear of the field flag at the arrow's end and of the tail
+        before, after = max(before, wa + (4.4 if el.get('field') else 2.4)), max(after, wa + 2.0)
     total = max(REF_LEN, before + after)
     xm = x + direction * max(before, min(total / 2, total - after))
     return direction, xm, x + direction * total, (a, b, length, tail)
@@ -399,7 +447,14 @@ def box(el, props):
     direction, _xm, xe, (_a, _b, _l, tail) = _frame(el, props)
     x, y = float(el['x']), float(el['y'])
     far = xe + (direction * (3.2 + text_width_mm(tail, 2.2)) if tail else 0.0)
-    return (min(x, far) - 1.4, y - SYM - 1.6, max(x, far) + 1.4, y + (5.4 if el.get('field') else SYM + 1.6))
+    angles, _gap, high, _wide, _grow = groove(el, props)
+    sides = {'arrow': (-1,), 'other': (1,)}.get(el.get('side') or 'arrow', (-1, 1))
+
+    def reach(sg):                 # how far the symbol goes up or down from its line
+        if sg not in sides:
+            return SYM + 1.6
+        return high + 1.6 + (CLEAR + ANGLE_H if sg in angles else 0.0)
+    return (min(x, far) - 1.4, y - reach(-1), max(x, far) + 1.4, y + max(5.4 if el.get('field') else 0.0, reach(1) if 1 in sides or not el.get('field') else 0.0))
 
 
 def draw_symbol(sh, el, props):
@@ -412,24 +467,31 @@ def draw_symbol(sh, el, props):
             leader(sh, [(ax, ay), (x, y)])
     sh.line((x, y), (xe, y), 'vis')
     kind = el.get('kind') or 'fillet'
-    for sg in {'arrow': (-1,), 'other': (1,)}.get(el.get('side') or 'arrow', (-1, 1)):
-        top = y + sg * SYM
+    angles, gap, high, wide, grow = groove(el, props)
+    sides = {'arrow': (-1,), 'other': (1,)}.get(el.get('side') or 'arrow', (-1, 1))
+    for sg in sides:
+        top = y + sg * high
         if kind == 'fillet':            # the upright leg is always on the left
             sh.pl([(xm - SYM / 2, y), (xm - SYM / 2, top), (xm + SYM / 2, y)], 'vis')
         elif kind == 'square':
-            for dx in (-0.8, 0.8):
+            for dx in (-wide, wide):
                 sh.line((xm + dx, y), (xm + dx, top), 'vis')
         elif kind == 'V':
-            sh.pl([(xm - SYM * 0.55, top), (xm, y), (xm + SYM * 0.55, top)], 'vis')
+            sh.pl([(xm - wide, top), (xm, y), (xm + wide, top)], 'vis')
         else:
-            sh.pl([(xm - SYM / 2, top), (xm - SYM / 2, y), (xm + SYM / 2, top)], 'vis')
+            sh.pl([(xm - wide, top), (xm - wide, y), (xm + wide, top)], 'vis')
         if el.get('flat'):
-            sh.line((xm - SYM * 0.7, top + sg), (xm + SYM * 0.7, top + sg), 'vis')
+            sh.line((xm - SYM * 0.7 - grow, top + sg), (xm + SYM * 0.7 + grow, top + sg), 'vis')
+        if gap and sg == sides[-1]:             # once: above the line on a weld on both sides
+            at = CLEAR + GAP_H / 2 if kind == 'square' else high - GAP_H / 2
+            sh.txt(xm - wide + CLEAR + text_width_mm(gap, GAP_H) / 2 if kind == 'bevel' else xm, y + sg * at, gap, h=GAP_H)
+        if sg in angles:
+            sh.txt(xm, top + sg * ((1.0 if el.get('flat') else 0.0) + CLEAR + ANGLE_H / 2), angles[sg], h=ANGLE_H)
         size = a if sg < 0 else b
         if size:
-            sh.txt(xm - SYM / 2 - 1.0, y + sg * TEXT_AT, size, h=H, ha='right')
+            sh.txt(xm - SYM / 2 - grow - 1.0, y + sg * TEXT_AT, size, h=H, ha='right')
         if length:
-            sh.txt(xm + SYM / 2 + 1.4, y + sg * TEXT_AT, length, h=H, ha='left')
+            sh.txt(xm + SYM / 2 + grow + 1.4, y + sg * TEXT_AT, length, h=H, ha='left')
     if el.get('all_around'):
         sh.circle((x, y), 1.4, 'vis')
     if el.get('field'):
@@ -446,8 +508,8 @@ def draw_symbol(sh, el, props):
 
 # ---------------------------------------------------------------- the weld table (ADR-221, handbuilt-cad DRAWING-RULES 103)
 NUMBERS = 'weld_numbers'        # in the properties `props_of` hands out: {weld symbol id: 'W1'}
-WELD_HEADS = ('WELD', 'TYPE', 'SIDE', 'SIZE', 'LENGTH', 'QTY', 'PROCESS', 'ANGLE', 'ROOT GAP')
-WELD_COLS = (12, 34, 22, 24, 28, 10, 16, 13, 17)
+WELD_HEADS = ('WELD', 'TYPE', 'SIDE', 'SIZE', 'LENGTH', 'QTY', 'PROCESS')
+WELD_COLS = (12, 34, 22, 24, 28, 10, 16)
 WELD_ROW_H = 4.6                # `flatsheet.ROW_H`
 
 
@@ -456,13 +518,13 @@ def table_on(props):
 
 
 def _same_weld(el):
-    """What makes two welds one row: kind, side, sizes, length, process, contour, groove angle, root gap, all-around and
+    """What makes two welds one row: kind, side, sizes, length, process, contour, groove angles, root gap, all-around and
     field marks."""
     def r(v):
         return round(float(v), 3) if v else None
     return (el.get('kind') or 'fillet', el.get('side') or 'arrow', el.get('letter'), r(el.get('size')),
             r(el.get('other_size')), r(el.get('length')), el.get('count'), r(el.get('gap')), el.get('process'),
-            bool(el.get('all_around')), bool(el.get('field')), bool(el.get('flat')), r(el.get('angle')), r(el.get('root_gap')))
+            bool(el.get('all_around')), bool(el.get('field')), bool(el.get('flat')), r(el.get('angle')), r(el.get('other_angle')), r(el.get('root_gap')))
 
 
 def _welds(doc):
@@ -487,7 +549,7 @@ def props_of(doc):
 
 def weld_rows(doc):
     """The weld table's rows, one per number: WELD, TYPE, SIDE, SIZE, LENGTH (FULL for a continuous weld), QTY (the
-    places added up), PROCESS."""
+    places added up), PROCESS. Groove angle and root gap are on the symbol only (90a); welds that differ in one get a number each."""
     numbers, plain = weld_numbers(doc), doc.properties
     rows, at = [], {}
     for el in _welds(doc):
@@ -503,9 +565,7 @@ def weld_rows(doc):
                  if on]
         at[n] = len(rows)
         rows.append([n, ', '.join([kind] + marks), SIDES[side].upper(), size or '-', length or 'FULL',
-                     max(1, int(el.get('places') or 1)), process_of(el, plain) or '-',
-                     _deg(el['angle']) if el.get('angle') else '-',
-                     num(el['root_gap'], plain.get('units') or 'mm') if el.get('root_gap') else '-'])
+                     max(1, int(el.get('places') or 1)), process_of(el, plain) or '-'])
     return [[str(c) for c in row] for row in rows]
 
 
@@ -516,7 +576,7 @@ def table_size(doc):
 
 def draw_weld_table(sh, el, doc):
     from .flatsheet import draw_table
-    rows = weld_rows(doc) or [['-', 'NO WELD SYMBOL YET', '', '', '', '', '', '', '']]
+    rows = weld_rows(doc) or [['-', 'NO WELD SYMBOL YET', '', '', '', '', '']]
     draw_table(sh, float(el['x']), float(el['y']), WELD_COLS, list(WELD_HEADS), rows, title='WELD TABLE')
 
 
@@ -641,7 +701,7 @@ def symbols(doc, sheet):
         if el.get('type') == 'weld':
             row = {k: el.get(k) for k in ('id', 'kind', 'side', 'letter', 'count', 'places', 'all_around', 'field', 'flat',
                                           'process', 'x', 'y')}
-            row['angle'] = el.get('angle')
+            row.update(angle=el.get('angle'), other_angle=el.get('other_angle'))
             for k in ('size', 'other_size', 'length', 'gap', 'root_gap'):
                 row[k] = None if not el.get(k) else round(el[k] / IN, 4) if inch else round(el[k], 3)
             row['box'] = [round(v, 3) for v in box(el, props_of(doc))]

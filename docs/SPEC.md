@@ -117,7 +117,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - The engineer ticks Welded assembly. The BOM table becomes a cut list (stock, length, two cut angles) read from the
   model, the tolerance box holds the weldment values (ADR-218), and the weld notes and weld symbol key are added.
-- Weld process and weld quality are typed on the Sheet tab; empty ones print nowhere (ADR-313).
+- Weld process and weld quality are typed on the Sheet tab; empty ones print nowhere (ADR-313). A butt weld's groove angle and root gap print on its symbol, not in the weld table (ADR-364).
 - Weld symbols (ISO 2553 system B) are placed with a tool like Note: arrow on the joint, then the symbol, then its fields.
 
 ### Sheet metal parts (ADR-158)

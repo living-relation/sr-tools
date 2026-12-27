@@ -164,20 +164,25 @@ handbuilt-cad DRAWING-RULES 58): the unit, `TOLERANCES:`, a row per number of de
 Until the engineer picks a new part's process the box prints `TOLERANCES: NOT SET`, `PROCESS NOT PICKED`, and Save to vault stops (ADR-301).
 The values follow how the part is made (the process note); a note that names several ways takes the loosest of each row.
 
-| Made by | Read from | `X` (inch `.X`) | `X.X` (inch `.XX`) | `X.XX` (inch `.XXX`) |
+| Made by | Rows | `X` (inch `.X`) | `X.X` (inch `.XX`) | `X.XX` (inch `.XXX`) |
 | --- | --- | --- | --- | --- |
-| nothing named, assembly, milled, turned, routed, laser, CO2 laser, punched, circuit board | ISO 2768-m | ±2 (.1) | ±0.3 (.01) | ±0.20 (.008) |
-| waterjet; press brake; MJF, SLS, SLA or other print; machined plastic or wood | ISO 2768-c | ±4 (.2) | ±0.8 (.03) | ±0.50 (.020) |
-| FDM / FFF print; plasma | ISO 2768-v | ±8 (.3) | ±1.5 (.06) | ±1.00 (.039) |
-| welded | ISO 13920-B | ±6 (.2) | ±2.0 (.08) | ±1.00 (.039) |
+| nothing named, assembly, milled, turned, routed, laser or CO2 laser under 1/4 in, punched up to .13 in | `CAD` | ±2 (.1) | ±0.3 (.01) | ±0.13 (.005) |
+| circuit board | `PCB` | ±2 (.1) | ±0.3 (.01) | ±0.20 (.008) |
+| laser or CO2 laser 1/4 in and thicker; waterjet; machined plastic or wood | `CUT .010` | ±2 (.1) | ±0.5 (.02) | ±0.25 (.010) |
+| punched over .13 in | `PUNCH .015` | ±2 (.1) | ±0.5 (.02) | ±0.38 (.015) |
+| press brake | `BENT` | ±2 (.1) | ±0.8 (.03) | ±0.50 (.020) |
+| welded sheet metal; plasma; sawn | `ROUGH` | ±2 (.1) | ±1.5 (.06) | ±0.76 (.030) |
+| large weldment | `LARGE WELDMENT` | ±5 (.2) | ±3.2 (.13) | ±1.60 (.063) |
+| MJF, SLS, SLA or other print | ISO 2768-c | ±4 (.2) | ±0.8 (.03) | ±0.50 (.020) |
+| FDM / FFF print | ISO 2768-v | ±8 (.3) | ±1.5 (.06) | ±1.00 (.039) |
 
-As of handbuilt-cad 0108 (ADR-222): every row is a value from the standard's own table, in mm (`X.XX`: over 6 up to 30 mm,
-`X.X`: over 30 up to 120 mm, `X`: over 2000 up to 4000 mm); the inch block prints them converted. The values are locked: they
-change only in handbuilt-cad, and only to follow a different standard. The block is the loose, general tolerance; a tighter
+The values are the ones people normally use, from shops' and makers' own pages that handbuilt-cad names (ADR-378). A note or a weldment that
+says welded and not which kind has no rows until it is said. The mm rows are kept; the inch block prints them converted. The values are locked: they
+change only in handbuilt-cad, with a named source and the owner's yes. The block is the loose, general tolerance; a tighter
 one is written beside the dimension that needs it (own tolerance on a dimension, ADR-190), never in the block. The block
 names no standard. The handbuilt-cad template id this copy matches is in `hb-drawing-template.json` in this folder.
 
-Metal cut over .13 thick takes the ISO 2768-c row at least; a bend longer than 24 in makes the angles ±2°. A harness has length rows
+A bend longer than 24 in makes the angles ±2°. A harness has length rows
 of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the first row
 unless it is a harness or a circuit board. With no unit read the block has no length rows and the drawing check says so. The
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first.

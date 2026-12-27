@@ -10,6 +10,10 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 ## 2026-12-27 · ADR-352 · a new drawing's revision table says A, Initial before its first save
 - No picture kept: one row's words changed, from "(NO REV LOG)" to "A Initial" with BY and DATE blank; looked at on the sample sheet. No line, view or size changed (`tests/test_no_letter_before_approval.py`).
 
+## 2026-12-27 · ADR-364 · groove angle and root gap on the weld symbol
+- Folder: `2026-12-27-hb-template-copy/`: `weld-symbols.png` (made-up welds on the editor page in Chromium: V, bevel and square butt with a gap, a plain V, a fillet).
+- Result: the gap stands clear inside each symbol, the angle beyond it; the plain V and the fillet are as before. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-378 · new tolerance block values, and the kind of a weldment
 - Folder: `2026-12-27-hb-template-copy/`: `weldment-question.png` (the editor page in Chromium on a made-up weldment, asking its kind), `weldment-block.png` (its sheet after `WELDED SHEET METAL`).
 - Result: only the numbers in the tolerance block change; its lines, place and size are the same. Cloud; work Fusion next.

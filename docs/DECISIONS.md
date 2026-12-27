@@ -210,7 +210,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-220: The sparkCAD strip starts a change or checks out, by sparkCAD's own rules.
 - ADR-221: More of handbuilt-cad's template: inches to 2 places, the parts list on top of the title block, overall sizes as
   ordinates, SIZE in hole tables, asking how a part is made, the weld table, a sheet size list. Changed in part by ADR-222,
-  ADR-229, ADR-279, ADR-281, ADR-282, ADR-295, ADR-301, ADR-314, ADR-346.
+  ADR-229, ADR-279, ADR-281, ADR-282, ADR-295, ADR-301, ADR-314, ADR-346, ADR-364.
 - ADR-222: handbuilt-cad 0104 to 0108 and the next editor items: tolerance block values from ISO tables, no caption under an
   exploded view, a check for a face with no size, labels that name a wire, a long MATERIAL on two lines, views laid out again
   after a sheet size change. Changed in part by ADR-228, ADR-333, ADR-378.
@@ -372,6 +372,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length.
 - ADR-360: THRU means all the way through, and a hole is called out only where it is seen.
 - ADR-362: A scan or a mesh gets no part drawing.
+- ADR-364: Groove angle and root gap print on the weld symbol, and leave the weld table.
 - ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around.
 - ADR-367: The MATERIAL box prints the model's material.
 - ADR-368: A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to

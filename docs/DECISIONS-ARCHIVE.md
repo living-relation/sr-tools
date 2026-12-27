@@ -5959,3 +5959,14 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 58, the same. HB: rule 92, the same; there the drawing is not made until the kind is said, here it opens with an empty block.
 - Tests: `tests/test_process_blocks.py`, `tests/test_cut_only_block.py`, `tests/test_weldment.py`, `tests/test_sheet_metal.py`.
 - Reopen if: handbuilt-cad changes a value; it changes there first.
+
+## ADR-364: Groove angle and root gap print on the weld symbol, and leave the weld table (2026-12-27, Daniel in words; follows handbuilt-cad 30969c9195b8, rules 90a, 103; changes ADR-221)
+- Context: Daniel, in handbuilt-cad's project: "On the weld symbol only". Both stood only in the weld table, and the table came with the first of them. handbuilt-cad read ISO 2553:2019 (6.2, 6.3, Tables 7 and 8) for their places.
+- Decision:
+  - The root gap prints inside a butt weld's symbol, the groove angle beyond its open end. The symbol grows until the gap's number stands clear inside it. A symbol with neither is drawn as before.
+  - A weld on both sides has its angle on both sides, each its own when the engineer gives two, and the gap once, above the line.
+  - A fillet weld has neither, a square butt weld no angle: the editor shows only the boxes the weld can have, and a change of kind or side takes off what no longer fits.
+  - The weld table has no ANGLE and ROOT GAP columns and comes only when the engineer turns it on. Welds that differ only in one of the two still get a number each.
+- HB: rule 90a, the same. HB: rule 103, the same.
+- Tests: `tests/test_weldment.py`.
+- Reopen if: Daniel says so in words.

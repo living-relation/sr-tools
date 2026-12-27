@@ -3855,7 +3855,7 @@ function weldDelete() {
 }
 
 var WELD_NUMBERS = {'weld-size': 'size', 'weld-other': 'other_size', 'weld-length': 'length', 'weld-count': 'count',
-                    'weld-gap': 'gap', 'weld-places': 'places', 'weld-angle': 'angle', 'weld-root': 'root_gap'};
+                    'weld-gap': 'gap', 'weld-places': 'places', 'weld-angle': 'angle', 'weld-angle2': 'other_angle', 'weld-root': 'root_gap'};
 var WELD_CHECKS = {'weld-around': 'all_around', 'weld-field': 'field', 'weld-flat': 'flat'};
 
 function weldOpen(id, at, tip) {
@@ -3880,22 +3880,24 @@ function weldOpen(id, at, tip) {
 
 function weldBoth() {
   var both = $('weld-side').value === 'both';
-  document.querySelectorAll('[data-weld=both]').forEach(function (el) { el.hidden = !both; });
+  var butt = $('weld-kind').value !== 'fillet', angle = butt && $('weld-kind').value !== 'square';
+  var on = {both: both, angle: angle, angle2: angle && both, root: butt};        // only what this weld can have
+  document.querySelectorAll('[data-weld]').forEach(function (el) { el.hidden = !on[el.getAttribute('data-weld')]; });
 }
 
 $('weld-side').addEventListener('change', weldBoth);
-$('weld-kind').addEventListener('change', function () { $('weld-letter').value = $('weld-kind').value === 'fillet' ? 'z' : 's'; });
+$('weld-kind').addEventListener('change', function () { $('weld-letter').value = $('weld-kind').value === 'fillet' ? 'z' : 's'; weldBoth(); });
 function weldSave() {
   var a = {kind: $('weld-kind').value, side: $('weld-side').value, letter: $('weld-letter').value}, bad = '';
   Object.keys(WELD_NUMBERS).forEach(function (k) {
     if (!$(k).checkValidity()) bad = 'Check the numbers.';
-    a[WELD_NUMBERS[k]] = $(k).value === '' ? null : parseFloat($(k).value);
+    a[WELD_NUMBERS[k]] = $(k).value === '' || $(k).hidden ? null : parseFloat($(k).value);
   });
   Object.keys(WELD_CHECKS).forEach(function (k) { a[WELD_CHECKS[k]] = $(k).checked; });
-  if (a.side !== 'both') a.other_size = null;
   a.process = $('weld-process').value.trim() === scene.weldment.process ? '' : $('weld-process').value;
   if (a.kind === 'fillet' && !a.size) bad = 'A fillet weld needs a size.';
   if ((a.count || a.gap) && !a.length) bad = 'Intermittent welds need a length.';
+  if (a.other_angle && !a.angle) bad = 'Give the groove angle of the arrow side too.';
   $('weld-bad').hidden = !bad;
   $('weld-bad').textContent = bad;
   if (bad) return;

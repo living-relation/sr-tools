@@ -939,8 +939,9 @@
       <label for="weld-length" title="Leave blank to weld the whole joint">Length</label><input id="weld-length" type="number" min="0" step="any">
       <label for="weld-count" title="Intermittent weld: how many">Number of welds</label><input id="weld-count" type="number" min="1" step="1">
       <label for="weld-gap" title="Intermittent weld: the gap between two welds">Gap</label><input id="weld-gap" type="number" min="0" step="any">
-      <label for="weld-angle" title="Groove angle in degrees. It prints in the weld table only">Groove angle</label><input id="weld-angle" type="number" min="0" max="179" step="any">
-      <label for="weld-root" title="Root gap of a groove weld. It prints in the weld table only">Root gap</label><input id="weld-root" type="number" min="0" step="any">
+      <label for="weld-angle" data-weld="angle" title="In degrees. It prints beyond the open end of the symbol">Groove angle</label><input id="weld-angle" data-weld="angle" type="number" min="0" max="179" step="any">
+      <label for="weld-angle2" data-weld="angle2" title="Leave blank when both sides have the same angle">Other side angle</label><input id="weld-angle2" data-weld="angle2" type="number" min="0" max="179" step="any">
+      <label for="weld-root" data-weld="root" title="It prints inside the symbol">Root gap</label><input id="weld-root" data-weld="root" type="number" min="0" step="any">
       <label for="weld-places" title="The same weld in this many places">Places</label><input id="weld-places" type="number" min="1" step="1">
       <label for="weld-process" title="ISO 4063 process number: 135 MAG, 141 TIG">Process</label><input id="weld-process" type="text" maxlength="3">
     </div>
