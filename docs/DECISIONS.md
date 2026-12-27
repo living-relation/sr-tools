@@ -230,7 +230,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-236: A detail of an exploded view shows its explode lines.
 - ADR-237: A graphics window that does not open is an error, never a wrong view.
 - ADR-238: Checks keeps many missing part numbers on one line and names balloons that touch.
-- ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313.
+- ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313,
+  ADR-354.
 - ADR-240: Checks names a step too small to read, and the detail it needs.
 - ADR-241: Title block text stays inside its own box. Changed in part by ADR-258.
 - ADR-242: No engine release that a server would refuse.
@@ -351,7 +352,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-342: A model is compared by its measured shape: an unchanged copy is no new part, and a color alone takes no letter.
 - ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
-- ADR-345: A balloon makes room for another one.
+- ADR-345: A balloon makes room for another one. Changed in part by ADR-354.
 - ADR-347: A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured
   solid and stops Save to vault; the model is never changed by the program.
 - ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
@@ -359,6 +360,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-350: SR Drawing says early that a released part made another way is another part.
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
+- ADR-354: Every leader is bent and ends level at the side of its text.
+- ADR-358: A leader that crosses another annotation never stops a save.
 
 ### Replaced or finished: kept as history
 

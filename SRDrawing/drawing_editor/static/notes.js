@@ -163,19 +163,18 @@ function notesDown(svg, e) {
   return true;
 }
 
+// The leader as it will print: off the feature at an angle, then level into the side of the balloon, flag or text (ADR-354, sheet2d/leads.py).
 function leaderGhost(svg, at, tip) {
-  var H = scene.sheet.height;
+  var H = scene.sheet.height, side = at.x >= tip[0] ? 1 : -1, half = at.r || (at.box ? (at.box[2] - at.box[0]) / 2 : 0);
   clearGuides();
-  var a = {x: at.x, y: H - at.y}, b = {x: tip[0], y: H - tip[1]}, d = Math.hypot(b.x - a.x, b.y - a.y);
-  if (at.r) {
-    secSvg('circle', {'class': 'guide lead', cx: a.x, cy: a.y, r: at.r}, svg);
-    if (d > at.r) { a.x += (b.x - a.x) / d * at.r; a.y += (b.y - a.y) / d * at.r; }
-  } else if (at.box) {
-    // from the side of the text or flag that faces the tip
-    var w = (at.box[2] - at.box[0]) / 2;
-    if (Math.abs(b.x - a.x) > w) a.x += b.x > a.x ? w : -w;
+  if (at.r) secSvg('circle', {'class': 'guide lead', cx: at.x, cy: H - at.y, r: at.r}, svg);
+  var end = at.x - side * half, knee = end - side * 4, run = (knee - tip[0]) * side, rise = Math.abs(at.y - tip[1]);
+  if (run > 0 && rise > 0 && rise / run < Math.tan(Math.PI / 6)) {
+    knee = tip[0] + side * rise / Math.tan(Math.min(Math.PI / 4, Math.asin(Math.min(1, rise / 4))));
+    if ((end - knee) * side < 4) knee = end - side * 4;
   }
-  secSvg('line', {'class': 'guide lead', x1: a.x, y1: a.y, x2: b.x, y2: b.y}, svg);
+  secSvg('polyline', {'class': 'guide lead', fill: 'none',
+                      points: [[end, at.y], [knee, at.y], tip].map(function (p) { return p[0] + ',' + (H - p[1]); }).join(' ')}, svg);
 }
 
 function notesMove(svg, e) {

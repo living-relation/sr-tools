@@ -20,7 +20,7 @@ from . import sheetmetal as SM
 from .canvas import DIM_GAP
 from .features import DIA, num
 from .font import text_width_mm
-from . import bendplaces, cutouts, ordlines, ownsize
+from . import bendplaces, cutouts, leads, ordlines, ownsize
 from .annotate import with_own_text
 from .units import at_hole, bent, degrees_text, tight, worked
 
@@ -452,7 +452,7 @@ def _radius_notes(st, el=None, props=None):
 
 
 def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, lines=()):
-    """[(line, tip, (x, y), (kind, numbers, parts))]: one leader note per hole size, slot size and corner radius, on free paper. apart: a note also stays
+    """[(line, its leader, (x, y), (kind, numbers, parts))]: one leader note per hole size, slot size and corner radius, on free paper. apart: a note also stays
     off the leaders placed before it (rule 13a); a drawing from before ADR-266 keeps its look till its next issue. lines: the ordinates' lines, which
     the words keep off wherever there is room, a slot's on two lines if need be (rule 62a)."""
     from .anchors import to_sheet
@@ -484,7 +484,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
             # the hole's own rim is no obstacle to its leader (it made a leader leave through the row of sizes below)
             others = [b for b in occupied if max(abs(b[0] - tip[0]), abs(b[2] - tip[0]), abs(b[1] - tip[1]), abs(b[3] - tip[1])) > r + 2 * EDGE]
             for t in dict.fromkeys((text, text.replace(' OVERALL THRU', '\nOVERALL THRU'))) if lines else (text,):
-                got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light)
+                got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light, rad=r)
                 if got and (best is None or got[0] + 15 < best[0]):         # one more line, or another hole of the size, for a much nearer place
                     best = got + (t, tip, r, poly)
         if best:
@@ -495,16 +495,18 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
             x, y = tip[0] + 10.0, tip[1] + 10.0
         words = text.split('\n')
         occupied.append(_text_box(words, x, y, tip[0] <= x))
-        L = max(math.hypot(x - tip[0], y - tip[1]), 1e-9)       # the arrow meets the rim, pointing at the centre
-        tip = cutouts.edge_toward(poly, tip, (x, y)) if poly else (tip[0] + (x - tip[0]) / L * r, tip[1] + (y - tip[1]) / L * r)
-        placed.append((text, tip, (x, y), key))
+        path = leads.bent(tip, (x, y), 1 if tip[0] <= x else -1, r)       # the arrow meets the rim, pointing at the centre
+        if poly:
+            path[0] = cutouts.edge_toward(poly, tip, path[1])
+        placed.append((text, path, (x, y), key))
         if apart:
             a, b, c, d = occupied[-1]       # in level strips: a leader through the words costs several lines, not one
             occupied += [(a, b + (d - b) * i / 5, c, b + (d - b) * (i + 1) / 5) for i in range(5)]
-            n = max(1, int(L / 3.0))
-            spots = [(tip[0] + (x - tip[0]) * i / n, tip[1] + (y - tip[1]) * i / n) for i in range(n + 1)]
-            occupied += [(min(p[0], q[0]) - EDGE, min(p[1], q[1]) - EDGE, max(p[0], q[0]) + EDGE, max(p[1], q[1]) + EDGE)
-                         for p, q in zip(spots, spots[1:])]
+            for p, q in leads.legs(path):
+                n = max(1, int(math.dist(p, q) / 3.0))
+                spots = [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n + 1)]
+                occupied += [(min(a[0], b[0]) - EDGE, min(a[1], b[1]) - EDGE, max(a[0], b[0]) + EDGE, max(a[1], b[1]) + EDGE)
+                             for a, b in zip(spots, spots[1:])]
     return placed
 
 
@@ -610,10 +612,10 @@ def _marks(sh, doc, sheet, st, place, el):
             occupied += [((x0 + x1) / 2 - half, top + 5.0 + i, (x0 + x1) / 2 + half, top + 6.0 + i) for i in range(5)]
         _PLACED[key] = _callouts(st, place, occupied, (12.0, 64.0, TABLE_X - 3.0, 266.0), st['bend_ends'], el, doc.properties, lines)
     from .autodims import _text_box
-    for text, tip, (x, y), (k, p, numbers) in _PLACED[key]:
+    for text, path, (x, y), (k, p, numbers) in _PLACED[key]:
         words = text.split('\n')
-        ownsize.hit(sh, el, k, p, text.replace('\n', ' / '), _text_box(words, x, y, tip[0] <= x), numbers)
-        draw_hole_callout(sh, {'x': x, 'y': y, 'ax': tip[0], 'ay': tip[1]}, words)
+        ownsize.hit(sh, el, k, p, text.replace('\n', ' / '), _text_box(words, x, y, path[1][0] <= x), numbers)
+        draw_hole_callout(sh, {'x': x, 'y': y, 'ax': path[0][0], 'ay': path[0][1], 'path': path}, words)
 
 
 def _problem_box(sh, c, number, tip=None):
@@ -621,7 +623,8 @@ def _problem_box(sh, c, number, tip=None):
     r = 2.6
     if tip is not None:
         from .canvas import leader
-        leader(sh, [tip, (c[0] - r, c[1] - r)])
+        side = 1 if c[0] >= tip[0] else -1
+        leader(sh, leads.bent(tip, (c[0] - side * r, c[1]), side) if sh.leads == 'bent' else [tip, (c[0] - r, c[1] - r)])
     sh.pl([(c[0] - r, c[1] - r), (c[0] + r, c[1] - r), (c[0] + r, c[1] + r), (c[0] - r, c[1] + r)], 'vis', closed=True)
     sh.txt(c[0], c[1], str(number), h=2.6, bold=True)
 

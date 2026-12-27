@@ -205,6 +205,13 @@ def _draw_piece(sh, x, base, text, run, line_h, base_h):
     return x
 
 
+def leader_of(el, box=None):
+    """The bent leader of a note (`leads.bent`): level out of the side of its first line, on the side of the tip."""
+    from .leads import on_round
+    (x, y), knee = leader_start(el, box)
+    return on_round(el, (x, y), 1 if knee[0] < x else -1)
+
+
 def leader_start(el, box=None):
     """Where the leader leaves the text: the end of the shoulder beside the first line, on the side of the tip."""
     lines, box = layout(el) if box is None else (None, box)
@@ -230,5 +237,5 @@ def draw_text_note(sh, el):
         (sx, sy), (ex, ey) = leader_start(el, box)
         ax, ay = float(el['ax']), float(el['ay'])
         from .canvas import leader
-        leader(sh, [(ax, ay), (ex, ey), (sx, sy)])
+        leader(sh, leader_of(el, box) if sh.leads == 'bent' else [(ax, ay), (ex, ey), (sx, sy)])
     return box

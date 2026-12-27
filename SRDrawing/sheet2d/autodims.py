@@ -11,6 +11,7 @@ Plain Python.
 """
 import math
 
+from . import leads
 from .annotate import scale_value
 from .canvas import dimension_layout
 from .features import num
@@ -338,10 +339,8 @@ def _drawn_circle(geom, c, radii, tol):
 
 
 def _text_box(lines, x, y, left):
-    from .font import text_width_mm
-    w = max([text_width_mm(t, TEXT_H) for t in lines] or [0]) + 2.0
-    tall = 0.6 + TEXT_H * 1.6 * max(1, len(lines))
-    return (x, y, x + w, y + tall) if left else (x - w, y, x, y + tall)
+    from .canvas import side_box
+    return side_box(x, y, '\n'.join(lines), 1 if left else -1)
 
 
 def _hits(a, b):
@@ -358,12 +357,12 @@ def _seg_hits(p, q, r):
     return any(crosses(p, q, a, b) for a, b in edges)
 
 
-def place_text(lines, tip, right, occupied, bounds, min_dy=0.0):
-    """(x, y) of a callout's shelf start: the cheapest free spot near the tip (handbuilt-cad `place_leaders`:
+def place_text(lines, tip, right, occupied, bounds, min_dy=0.0, rad=0.0):
+    """(x, y) where a callout's leader meets its text: the cheapest free spot near the tip (handbuilt-cad `place_leaders`:
     distance, a 10 mm penalty for the other side, 0.2 per mm up or down, 1000 per item the text covers, 150 per
     item the leader crosses). occupied: rectangles; bounds: (x0, y0, x1, y1) the text must stay inside. min_dy: the
-    text sits at least this far above or below the tip, so the leader slants."""
-    best = best_text(lines, tip, right, occupied, bounds, min_dy)
+    text sits at least this far above or below the tip. rad: the paper radius of the hole whose middle is the tip."""
+    best = best_text(lines, tip, right, occupied, bounds, min_dy, rad=rad)
     return best[1:] if best else (tip[0] + 10.0, tip[1] + 10.0)
 
 
@@ -395,8 +394,8 @@ class Grid:
         return sum(1 for r in near if not (r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]) and _seg_hits(p, q, r))
 
 
-def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None):
-    """(cost, x, y) of `place_text`'s spot, or None when the text fits nowhere inside the bounds.
+def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None, rad=0.0):
+    """(cost, x, y) of `place_text`'s spot, or None when the text fits nowhere inside the bounds, or nowhere with a bent leader (`leads`).
     light: a Grid of rectangles the text keeps off too, that a leader may cross for LIGHT each, and of views it stays beside
     where it can (ON_VIEW)."""
     spots = sorted(((math.hypot(dx, dy) + (0 if go_right == right else 10) + abs(dy) * 0.2, dx, dy, go_right)
@@ -404,25 +403,35 @@ def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None):
                    key=lambda spot: spot[0])
     blocks = [r for r in occupied if r[2] - r[0] < 200 and not (r[0] <= tip[0] <= r[2] and r[1] <= tip[1] <= r[3])]
     best = None
+    x0, y0, x1, y1 = _text_box(lines, 0.0, 0.0, True)
+    wide, n_lines = x1 - x0, max(1, len(lines))
     for cost, dx, dy, go_right in spots:       # nearest first, so nothing after the best one needs a look
         if best is not None and cost >= best[0]:
             break
         tx = tip[0] + (dx if go_right else -dx)
         ty = tip[1] + dy
-        box = _text_box(lines, tx, ty, go_right)
+        path = leads.bent(tip, (tx, ty), 1 if go_right else -1, rad)
+        if leads.problem(path):
+            continue
+        cost += leads.cost(path)
+        if best is not None and cost >= best[0]:
+            continue
+        half_h = TEXT_H * 0.8 * n_lines
+        box = (tx, ty - half_h, tx + wide, ty + half_h) if go_right else (tx - wide, ty - half_h, tx, ty + half_h)
         if box[0] < bounds[0] or box[1] < bounds[1] or box[2] > bounds[2] or box[3] > bounds[3]:
             continue
         grown = (box[0] - 1.5, box[1] - 1.5, box[2] + 1.5, box[3] + 1.5)
-        cost += 1000 * sum(1 for r in occupied if _hits(grown, r)) + (1000 if light and light.covers((box[0], box[1] - 1.0) + box[2:]) else 0)      # nor its shelf on an edge
+        cost += 1000 * sum(1 for r in occupied if _hits(grown, r)) + (1000 if light and light.covers(box) else 0)
         if light and any(_hits(grown, r) for r in light.views):
             cost += ON_VIEW
         if best is not None and cost >= best[0]:
             continue
+        runs = leads.legs(path)
         leader = (min(tip[0], tx), min(tip[1], ty), max(tip[0], tx), max(tip[1], ty))
         cost += 150 * sum(1 for r in blocks if r[0] <= leader[2] and leader[0] <= r[2] and r[1] <= leader[3]
-                          and leader[1] <= r[3] and _seg_hits(tip, (tx, ty), r))
+                          and leader[1] <= r[3] and any(_seg_hits(p, q, r) for p, q in runs))
         if light and (best is None or cost < best[0]):
-            cost += LIGHT * light.crossed(tip, (tx, ty))
+            cost += LIGHT * sum(light.crossed(p, q) for p, q in runs)
         if best is None or cost < best[0]:
             best = (cost, tx, ty)
     return best
