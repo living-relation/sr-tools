@@ -36,7 +36,9 @@ def mark(design, records, comps, solids_of, part_id, file_of, point=None):
         solids = solids_of(comps[rec['id']])
         has = None
         if len(solids) == 1:
-            has = sr_fasteners.judge(rec, _measure(solids[0], point))
+            look = _measure(solids[0], point)
+            rec['solid_read'] = bool(look)      # then this rule has said what there is to say, and no word check comes after it
+            has = sr_fasteners.judge(rec, look)
         elif 1 < len(solids) <= MOST_SOLIDS and part_numbers.classify(rec)['source'] == 'made':
             has = _first_inside(solids, point)
         if has:

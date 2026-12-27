@@ -1176,14 +1176,19 @@ ADR-311; ADR-211 by ADR-213.
     is in Checks and in SR BOM too. The model is never changed by the program.
   - Allowed, with one warning in Checks: the same size in a kind the catalog lacks, as its description, name or part number says (316, brass, Torx, fine thread, captive, drilled). This is also the way out when a stop is wrong: say what it is in the
     Description. The material set in Fusion counts only when the words name none, and never aluminum or plastic, which a file has when nobody chose.
+  - A steel grade that is only a number (316, 347, 420) counts in the Description or the material, or with the word for steel beside it ("316 SS", "SS316", "AISI 316"). In a file name it may
+    be a job number: a file named "... 347 OUTSIDE SCREW" went through as 347 stainless in the trial.
   - A washer's or coupling nut's size under another word (spacer, ring, standoff) is only pointed out.
   - Screws inside a bought unit are its maker's and stay. A screw drawn as one more solid of a made part is found by that solid.
-  - A stopped fastener takes no vault number, is not split into a file of its own, and nothing else about it is asked.
+  - A stopped fastener takes no vault number, is not split into a file of its own, and nothing else about it is asked, also not for its BOM row. When it sits in this design and in linked files, the
+    line says to put it right in both.
+  - Checks says one thing about a part whose solid was measured. The older line by words (ADR-201, `BOM item n: insert with SR Fastener`) stays only for a part with no solid to measure.
 - Not caught: a sheet metal screw or a dog point set screw so short that the point is most of it (6 of the 1,070 sizes tried, unless words name it); a part whose file was deleted from the hub, since no solid is left to measure (`lost_parts` says that one); a
   press-in part without its maker's number in the words.
 - Rejected: by name or part number only ("TERMINAL BLOCK, SCREW" would stop, a file named Component1 would not). A box to tick "this is another kind": the description must say it anyway.
 - Files: `SRDrawing/fastener_shape.py` (measures), `SRDrawing/fastener_read.py` (goes through the design), `srdp_lifecycle/sr_fasteners.py` (the rule and the lines).
 - Tests: `tests/test_fasteners_from_sr_fastener.py`, on real solids (`tests/fastener_solids.py`).
+- Tried in work Fusion on 2026-12-26 with made-up designs: 17 parts in one design, then a frame with a linked arm, an outside screw file linked into both, and that screw file opened by itself.
 - Reopen if: a stop is wrong on a real part and its description can't fairly say what it is.
 
 ## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")

@@ -114,6 +114,17 @@ def test_a_kind_sr_fastener_does_not_have_is_allowed_and_said(name, material):
     assert got['level'] == OTHER and got['why']
 
 
+@pytest.mark.parametrize('name, description, level', [
+    ('SRDP_SCRATCH 347 OUTSIDE SCREW', 'SCREW, SOCKET HEAD, M6 X 16', BLOCK), ('JOB 316 SHCS M6X16', '', BLOCK), ('420-12 SCREW', 'SCREW, M6 X 16', BLOCK),
+    ('SHCS_M6X16_316', '', BLOCK), ('SHCS_M6X16_316SS', '', OTHER), ('SS316 SHCS M6X16', '', OTHER), ('AISI 316 SHCS', '', OTHER),
+    ('SRDP_SCRATCH 347 OUTSIDE SCREW', 'SCREW, SOCKET HEAD, M6 X 16, 316', OTHER), ('SCREW 7', 'SCREW, SOCKET HEAD, M6 X 16, 304', BLOCK),
+])
+def test_a_number_in_a_file_name_is_no_steel_grade(name, description, level):
+    """Seen in work Fusion 2026-12-26: a file named "... 347 OUTSIDE SCREW" went through as 347 stainless. A bare grade counts in
+    the Description, where the engineer is told to write it, or with the word for steel beside it."""
+    assert _level(cap_screw(), name, description=description) == level
+
+
 @pytest.mark.parametrize('name, material', [
     ('Socket Head Cap Screw, ISO 4762, M6x1 x 16 mm, 18-8 SS', 'Aluminum 6061'), ('SHCS M6 x 16', 'Aluminum 6061'), ('SHCS M6 x 16', 'ABS Plastic'),
     ('SHCS M6 x 16, 304 Stainless Steel', 'Steel'), ('SHCS M6 x 16 Class 12.9 Alloy Steel', 'Brass'),
@@ -171,8 +182,38 @@ def _design():
 def test_save_to_vault_names_the_fastener_where_it_sits_and_what_to_place():
     line, way_out = flow.vault_blockers({'records': _design()})
     assert line == ('SHCS M6X16 (2x in the file SUB-0004 ARM file, 1x in this design): this fastener is not from SR Fastener, which has it. Delete it and place '
-                    'Socket Head Screw, M6 x 1, 16 mm long with SR Fastener. Do that in SUB-0004 ARM file, save it, then update it here')
+                    'Socket Head Screw, M6 x 1, 16 mm long with SR Fastener. Do that in this design and in SUB-0004 ARM file; save that file, then update it here')
     assert 'write that in its Description' in way_out
+    records = _design()
+    next(r for r in records if r['name'] == 'SHCS M6X16')['sits_in'] = [{'in': '', 'file': 'SUB-0004 ARM file', 'count': 2}]
+    assert flow.vault_blockers({'records': records})[0].endswith('with SR Fastener. Do that in SUB-0004 ARM file, save it, then update it here')
+
+
+def test_checks_says_one_thing_about_a_measured_fastener():
+    """Seen in work Fusion 2026-12-26: with 316 written, Checks said "not in SR Fastener" and also "BOM item 3: insert with SR
+    Fastener" (the older check by words, ADR-201); and a screw that must go was asked for a part number."""
+    from drawing_editor.sheetchecks import _typed_fasteners, fastener_rows, no_number, vault_stops
+    from sheet2d.commands import execute
+    from sheet2d.model import DrawingDocument
+
+    def checks(description, **more):
+        comp = Comp('s', 'OUTSIDE SCREW', *more.pop('solids', [solid(cap_screw())]))
+        lost = Comp('g', 'GONE')
+        records = [_rec(Comp('r', 'ASY-0001 FRAME'), is_root=True, has_children=True, part_number='ASY-0001', description='FRAME'),
+                   _rec(comp, description=description), _rec(lost, description='SCREW, BUTTON HEAD, M5 X 10')]
+        _read(records, [comp], [_occ(comp, None, True)])
+        doc = execute(None, 'add_sheet', {'id': 's1'})['document']
+        rows = [{'component_name': r['name'], 'description': r['description'], 'qty': 1} for r in records[1:]]
+        doc = DrawingDocument.from_dict(execute(doc, 'load_bom_components', {'components': rows})['document'])
+        must_go, measured = fastener_rows(records)
+        return ([c['text'] for c in no_number(doc, must_go)], [c['text'] for c in _typed_fasteners(doc, measured)],
+                [t for t in vault_stops(doc, must_go) if 'no part number' in t])
+
+    numbers, words, stops = checks('SCREW, SOCKET HEAD, M6 X 16')                   # it must go: nothing else is asked about it
+    assert len(numbers) == 1 and 'BOM item 2 ' in numbers[0] and words == ['BOM item 2: insert with SR Fastener'] and 'BOM item 2:' in stops[0]
+    numbers, words, stops = checks('SCREW, SOCKET HEAD, M6 X 16, 316 STAINLESS')    # another kind: a bought part like any other
+    assert len(numbers) == 2 and words == ['BOM item 2: insert with SR Fastener'] and 'BOM items 1, 2:' in stops[0]
+    # the part whose file is gone has no solid to measure: there the words are all there is
 
 
 def test_checks_and_sr_bom_say_it_before_anything_is_saved():

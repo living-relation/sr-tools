@@ -74,10 +74,16 @@ OTHER_KIND = re.compile(
     r'weld|cage|anchor|barrel|t[- ]?slot|t[- ]?nut|sliding|wood|drywall|concrete|carriage|elevator|plow|keps|k[- ]lock|(?<!nylon[- ])insert|helicoil|rivet|'
     r'sems|shcs-?t|swivel|leveling|ball[- ](?:screw|nut)|lead ?screw|jack ?screw|binding post)\b|\bT\d{1,2}\b(?! ?x)', re.I)
 OTHER_METAL = re.compile(
-    r'\b(?:3(?:16|03|04|21|47)L?(?:SS)?|A[45](?:[- ]?\d{2,3}L?)?|4(?:10|16|20|30|40)C?|17-4|brass|bronze|copper|monel|inconel|hastelloy|titanium|Ti-?6\w*|alumin(?:i?um)|'
+    r'\b(?:A[45](?:[- ]?\d{2,3}L?)?|17-4|brass|bronze|copper|monel|inconel|hastelloy|titanium|Ti-?6\w*|alumin(?:i?um)|'
     r'nylon(?![- ]?insert)|polyamide|PA66|PEEK|PTFE|PVDF|polypropylene|polycarbonate|acetal|delrin|plastic|fiberglass|ceramic|'
     r'gr(?:ade)?[-. ]?[2359]|class ?(?:[4568]\.\d|14\.9|5|8)|[4568]\.8|hot[- ]dip\w*|dacromet|geomet|cadmium|nickel|chrome)\b', re.I)
-SAME_AS_18_8 = re.compile(r'\b30[34]L?\b', re.I)     # 303 and 304 are 18-8 stainless
+# A steel grade is only a number, and so is a job number in a file name ("JOB 347 SCREW"). It counts as a grade in the Description,
+# in the material, or anywhere with the word for steel beside it ("316 SS", "SS316", "AISI 316", "316 stainless").
+_GRADE = r'(?P<grade>3(?:16|03|04|21|47)L?|4(?:10|16|20|30|40)C?)'
+STEEL_GRADE = re.compile(r'\b(?:SS|SST|SUS|AISI|stainless(?: steel)?|inox|type|alloy)[- ]?%s\b|\b%s[- ]?(?:SS|SST|stainless|steel)\b' % (
+    _GRADE, _GRADE.replace('grade', 'grade2')), re.I)
+BARE_GRADE = re.compile(r'(?<![\w.])%s(?![\w.])' % _GRADE, re.I)
+SAME_AS_18_8 = re.compile(r'^30[34]L?$', re.I)     # 303 and 304 are 18-8 stainless
 # A part with one of these words is what the word says, unless its solid is a screw down to the drive.
 OTHER_THING = re.compile(
     r'\b(?:spacers?|stand[- ]?offs?|shims?|bush(?:ing)?s?|collars?|pins?|dowels?|sleeves?|bearings?|rings?|gaskets?|seals?|ferrules?|fittings?|adapters?|'
@@ -125,8 +131,19 @@ def words_of(rec):
     return ' | '.join(dict.fromkeys(f for f in found if f))
 
 
-def read_words(text, material=''):
-    """{'kind', 'types', 'size', 'other' (what SR Fastener does not have), 'thing' (it says it is something else)}."""
+def _other_metal(text, described, material):
+    """The metal the words name that SR Fastener does not have, '' for none. described: the Description alone."""
+    found = OTHER_METAL.search(text + ' | ' + material)
+    if found:
+        return found.group(0).strip()
+    grades = [m.group('grade') or m.group('grade2') for m in STEEL_GRADE.finditer(text + ' | ' + material)] + \
+        [m.group('grade') for m in BARE_GRADE.finditer(described + ' | ' + material)]
+    return next((g for g in grades if not SAME_AS_18_8.match(g)), '')
+
+
+def read_words(text, material='', described=''):
+    """{'kind', 'types', 'size', 'other' (what SR Fastener does not have), 'thing' (it says it is something else)}.
+    described: the Description by itself, where a bare steel grade counts."""
     kind = next((k for k, rx in KINDS if rx.search(text)), '')
     types = next((codes for rx, codes in TYPES if rx.search(text)), [])
     if types and not kind:
@@ -136,9 +153,10 @@ def read_words(text, material=''):
         types = [c for c in types if c[0] == first]
     if OUR_METAL.search(text) or SHOP_DEFAULTS.search(material):
         material = ''
-    other = OTHER_KIND.search(text) or next((m for m in OTHER_METAL.finditer(text + ' | ' + material) if not SAME_AS_18_8.search(m.group(0))), None)
+    other = OTHER_KIND.search(text)
+    other = other.group(0).strip() if other else _other_metal(text, described, material)
     thing = None if kind else OTHER_THING.search(text)
-    return {'kind': kind, 'types': types, 'size': thread_words(text), 'other': other.group(0).strip() if other else '',
+    return {'kind': kind, 'types': types, 'size': thread_words(text), 'other': other,
             'thing': thing.group(0) if thing else ''}
 
 
@@ -308,7 +326,7 @@ def judge(rec, look):
     if not look:
         return None
     text = words_of(rec)
-    said = read_words(text, '' if rec.get('material_soft') else rec.get('material') or '')
+    said = read_words(text, '' if rec.get('material_soft') else rec.get('material') or '', rec.get('description') or '')
     found = pressed_match(text, look) or catalog_matches(look, (said['kind'],) if said['kind'] else ('screw', 'nut', 'washer'))
     fitting = [m for m in found if m[1] in core()[1]['press_in'] or _fits(m[1], m[2], said)]
     size = said['size']
@@ -357,6 +375,18 @@ def _name(rec):
     return rec.get('name') or rec.get('fusion_name') or 'a part with no name'
 
 
+def _elsewhere(rec):
+    """Where else the work is, when the fastener also sits in linked files: each is opened, put right and saved by itself."""
+    found = rec.get('sits_in') or []
+    away = list(dict.fromkeys(p['file'] for p in found if p['file']))
+    if not away:
+        return ''
+    files, one = ' and '.join(away[:MOST]), len(away) == 1
+    if any(not p['file'] for p in found):
+        return '. Do that in this design and in %s; save %s, then update %s here' % (files, 'that file' if one else 'those files', 'it' if one else 'them')
+    return '. Do that in %s, save it, then update it here' % files
+
+
 def lines(records):
     """One line per fastener that must be replaced: which, where it sits, and what to take instead."""
     out = []
@@ -367,10 +397,9 @@ def lines(records):
         if rec.get('is_root'):
             out.append('This design is a fastener SR Fastener has (%s). It needs no file and no vault item: place it with SR Fastener where it is used' % _or(has['use']))
             continue
-        away = list(dict.fromkeys(p['file'] for p in rec.get('sits_in') or [] if p['file']))
         out.append('%s%s: this fastener is not from SR Fastener, which has it. Delete it and place %s with SR Fastener%s' % (
             'The solid "%s" in %s' % (has['solid'], _name(rec)) if has.get('solid') else _name(rec), ' (%s)' % where if where else '', _or(has['use']),
-            '. Do that in %s, save it, then update it here' % ' and '.join(away[:MOST]) if away else ''))
+            _elsewhere(rec)))
     return out + ([WAY_OUT] if out else [])
 
 
