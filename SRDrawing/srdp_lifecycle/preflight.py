@@ -21,6 +21,8 @@ from .part_numbers import (PLACEHOLDER_RE, REV_WORD_RE, VERSION_RE, bom_cells, c
 
 BLOCK = 'block'
 WARN = 'warn'
+OLDER_LINK = ('this design holds an older version of this part, and the drawing shows that one. To take the newest: right-click '
+              'it in Fusion\'s browser, Get Latest, then Rebuild')
 NO_NUMBER = ('no part number', 'no maker number', 'no customer number')
 
 
@@ -98,6 +100,8 @@ def check(records):
             add(rec, says_another(rec), WARN)
         if sr_fasteners.remade_line(rec):       # an SR Fastener is what its number says (ADR-368)
             add(rec, sr_fasteners.remade_line(rec))
+        if rec.get('link_older'):               # allowed, but the drawing and the BOM show the older part
+            add(rec, OLDER_LINK, WARN)
         if rec.get('vault_material'):           # changed on sparkCAD's Data Card (ADR-224, ADR-260)
             add(rec, _card_line('material', rec['vault_material'], rec), WARN)
         if rec.get('vault_material_note'):      # a name Fusion's libraries do not have cannot be set

@@ -378,10 +378,11 @@ def built_blockers(records):
     if root.get('configured'):
         out.append('%s: this file has configurations. The vault takes one design per file: save each configuration '
                    'as a Fusion file of its own' % (root.get('name') or ''))
-    if root.get('design_type') == HYBRID and root.get('has_children'):
-        out.append('%s: this is a Hybrid design that holds components. Change it to an Assembly design in Fusion and '
-                   'link each part in from its own file' % (root.get('name') or ''))
     inside = [r for r in records[1:] if r.get('in_file') and not r.get('fastener_pn')]
+    if root.get('design_type') == HYBRID and root.get('has_children'):
+        out.append('%s: this is a Hybrid design that holds components. Change it to an Assembly design in Fusion%s'
+                   % (root.get('name') or '', ' and link each part in from its own file' if inside else
+                      ': Document Settings in the browser, the pencil next to Hybrid Design. Its parts are linked already'))
     if inside:
         names = [r.get('name') or r.get('fusion_name') or '' for r in inside]
         out.append('%d part%s only inside this file: %s. Every part and sub-assembly must be a Fusion file of its '
