@@ -91,7 +91,7 @@ def _views(doc, sheet):
     """Scale controls: the sheet scale, each view's own scale, and the standard list."""
     from .model import resolved_view, sheet_scale
     from .engines import PRESETS, default_quality, mode_label, small_part_pct
-    from .viewsheet import STD_SCALES, min_line_mm, small_feature_mm
+    from .viewsheet import PICKED, min_line_mm, small_feature_mm
     sc = sheet_scale(doc, sheet)
     rows = []
     for el in sheet.get('elements') or []:
@@ -108,7 +108,7 @@ def _views(doc, sheet):
         })
     return {
         'sheet_scale': sc,
-        'options': [label for _v, label in STD_SCALES],
+        'options': [label for _v, label in PICKED],
         'views': rows,
         'min_line_mm': min_line_mm(doc.properties),
         'small_feature_mm': small_feature_mm(doc.properties),

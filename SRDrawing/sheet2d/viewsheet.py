@@ -27,13 +27,15 @@ from .canvas import PH, PW, VIEW_CAPTION_H, caption_height, draw_center_mark, re
 from .model import DrawingDocument, find_element
 from .project import is_view_name
 
-# Largest first. handbuilt-cad dwg.STD_SCALES, plus 1:20 to 1:200 for machines and lines of them.
+# Largest first. handbuilt-cad's (rule 44a, ADR-357) plus 1:30; past 1:200 it goes on in 1-2-5 steps, so an assembly of any size has one.
 STD_SCALES = (
     (10.0, '10:1'), (8.0, '8:1'), (5.0, '5:1'), (4.0, '4:1'), (3.0, '3:1'), (2.0, '2:1'),
     (1.5, '1.5:1'), (1.0, '1:1'), (2.0 / 3.0, '1:1.5'), (0.5, '1:2'), (0.4, '1:2.5'),
     (1.0 / 3.0, '1:3'), (0.25, '1:4'), (0.2, '1:5'), (0.1, '1:10'), (0.05, '1:20'),
     (1.0 / 30.0, '1:30'), (0.02, '1:50'), (0.01, '1:100'), (0.005, '1:200'),
-)
+) + tuple((1.0 / n, '1:%d' % n) for n in (k * 10 ** e for e in range(2, 9) for k in (5, 10, 20)))
+NO_ROOM = (0.005, '1:200')        # where nothing fits because the room itself is gone: drawn all the same, and Checks says what it lies on
+PICKED = STD_SCALES[:[label for _v, label in STD_SCALES].index('1:10000') + 1]      # the ones to pick from; any other is typed
 VIEW_NAMES = ('front', 'top', 'right', 'trimetric')
 MIN_LINE_MM = 0.3       # a line smaller than this across on paper is not drawn
 SMALL_FEATURE_MM = 3.0  # a feature smaller than this on paper keeps only its outline
@@ -400,6 +402,13 @@ def scale_label(value):
     return ('1:%g' % round(1.0 / value, 4))
 
 
+def scale_text(text):
+    """A scale as it prints: a ratio just as it was typed, 3:4 or 1:12.5; anything else by its value."""
+    from .annotate import scale_value
+    tidy = str(text).upper().replace('SCALE', '').replace(' ', '').replace('/', ':')
+    return tidy if ':' in tidy and scale_value(tidy) else scale_label(scale_value(text))
+
+
 def _overlap(a, b):
     return a[0] < b[0] + b[2] - 1e-6 and b[0] < a[0] + a[2] - 1e-6 and \
         a[1] < b[1] + b[3] - 1e-6 and b[1] < a[1] + a[3] - 1e-6
@@ -578,25 +587,36 @@ def _spread(frames, region, part):
 STAMP_MM = 60.0         # a 3D view smaller than this on paper shows nothing
 
 
+def _small(s):
+    """A scale under this is no place for a view beside others at s: too small to show anything."""
+    return min(NO_ROOM[0], s / 5.0) - 1e-15
+
+
+def pictorial_scale(extents, s, rev_rect, region=REGION, gap=GAP, projection='third', keep=None):
+    """The largest (scale, label) the 3D view has a place at, beside flat views at s; None without one."""
+    for s2, label2 in STD_SCALES if 'trimetric' in extents else ():
+        if s2 < _small(s):
+            break
+        scales = {'front': s, 'top': s, 'right': s, 'trimetric': s2}
+        if not arrange(extents, scales, s, rev_rect, region, gap, projection, keep)['problems']:
+            return s2, label2
+    return None
+
+
 def auto_scales(extents, rev_rect, region=REGION, gap=GAP, projection='third', keep=None):
     """(sheet scale, trimetric scale) as (value, label): the default before anyone picks. The largest the flat views fit
     at; one or two steps less when the 3D view is a stamp beside them and that at least doubles it (ADR-252)."""
     std = [n for n in ('front', 'top', 'right')]
 
     def pictorial(s):
-        """The largest scale the 3D view has a place at, beside flat views at s."""
-        for s2, label2 in STD_SCALES if 'trimetric' in extents else ():
-            scales = dict({n: s for n in std}, trimetric=s2)
-            if not arrange(extents, scales, s, rev_rect, region, gap, projection, keep)['problems']:
-                return s2, label2
-        return None
+        return pictorial_scale(extents, s, rev_rect, region, gap, projection, keep)
     fits = [(s, label) for s, label in STD_SCALES if not arrange(
         {n: extents[n] for n in std}, {n: s for n in std}, s, rev_rect, region, gap, projection, keep)['problems']]
     if not fits:
         raise ValueError('the views do not fit on one size B sheet at any standard scale')
     best, tri = fits[0], pictorial(fits[0][0])
     if 'trimetric' in extents and not tri:      # no place at all beside the flat views (a long parts list): they give way (ADR-292)
-        best, tri = next(((f, p) for f, p in ((f, pictorial(f[0])) for f in fits[1:]) if p), (best, tri))
+        best, tri = next(((f, p) for f, p in ((f, pictorial(f[0])) for f in fits[1:] if f[0] >= _small(fits[0][0])) if p), (best, tri))
     if tri and max(_size(extents['trimetric'])) * tri[0] < STAMP_MM and tri[0] < best[0]:
         for less in [f for f in fits if f[0] < best[0]][:2]:
             bigger = pictorial(less[0])
@@ -685,8 +705,8 @@ def sheet_room(doc, sheet):
 
 def fit_sheet(doc, sheet_id=None):
     """Lay out a sheet's generated views again after its size changed. When they no longer fit at their scales, the
-    sheet takes the largest standard scale at which they do, every view moving the same number of steps (ADR-209).
-    Returns the problems left."""
+    sheet takes the largest standard scale at which they do, every view moving the same number of steps (ADR-209),
+    unless the engineer gave the scale (ADR-357). Returns the problems left."""
     from . import family
     from .annotate import scale_value
     from .model import projection_of, sheet_scale
@@ -702,16 +722,50 @@ def fit_sheet(doc, sheet_id=None):
     if not all(n in views for n in ('front', 'top', 'right')):
         return problems
     region, rev = sheet_room(doc, sheet)
-    try:
-        (value, label), tri = auto_scales({n: v[1] for n, v in views.items()}, rev, region,
-                                          projection=projection_of(doc), keep=parts_list_rect(doc, sheet))
-    except ValueError:
-        return problems
-    if value < (scale_value(sheet_scale(doc, sheet)) or 1.0) - 1e-12:
-        family.set_sheet_scale(doc, sheet, label)
-    if tri and 'trimetric' in views:            # the pictorial view takes the largest scale that still has a place
-        views['trimetric'][0]['scale'] = None if abs(tri[0] - value) < 1e-12 else tri[1]
+    extents, how = {n: v[1] for n, v in views.items()}, {'projection': projection_of(doc), 'keep': parts_list_rect(doc, sheet)}
+    pictorial, value = views['trimetric'][0] if 'trimetric' in views else None, scale_value(sheet_scale(doc, sheet)) or 1.0
+    typed = pictorial and pictorial.get('own_scale') and (pictorial.get('scale') or sheet_scale(doc, sheet))
+    # a scale the engineer gave is never swapped for another, the sheet's or the 3D view's: Checks says what has room (ADR-357)
+    if any(views[n][0].get('own_scale') for n in ('front', 'top', 'right')):
+        tri = pictorial_scale(extents, value, rev, region, **how)
+    else:
+        try:
+            (best, label), tri = auto_scales(extents, rev, region, **how)
+        except ValueError:
+            return problems
+        if best < value - 1e-12:
+            family.set_sheet_scale(doc, sheet, label)
+        value = best
+    if typed:
+        pictorial['scale'] = None if abs(scale_value(typed) - value) < 1e-12 else typed
+    elif tri and pictorial:                     # the pictorial view takes the largest scale that still has a place
+        pictorial['scale'] = None if abs(tri[0] - value) < 1e-12 else tri[1]
     return relayout(doc, sheet.get('id'))
+
+
+def largest_scale(doc, sheet, el):
+    """The label of the largest standard scale view `el` has room for on its sheet; None when there is none (ADR-357)."""
+    from .annotate import scale_value
+    from .model import projection_of, sheet_scale
+    geom = view_geometry(el.get('geom'))
+    views = {}
+    for other in sheet.get('elements') or []:
+        g = view_geometry(other.get('geom')) if other.get('type') == 'view' else None
+        if g and g.get('name') in VIEW_NAMES:
+            views[g['name']] = (other, g['extent'])
+    region, rev = sheet_room(doc, sheet)
+    if any(el is v[0] for v in views.values()) and all(n in views for n in ('front', 'top', 'right')):
+        extents, how = {n: v[1] for n, v in views.items()}, {'projection': projection_of(doc), 'keep': parts_list_rect(doc, sheet)}
+        if el is views.get('trimetric', (None,))[0]:
+            found = pictorial_scale(extents, scale_value(sheet_scale(doc, sheet)) or 1.0, rev, region, **how)
+        else:
+            try:
+                found = auto_scales({n: extents[n] for n in ('front', 'top', 'right')}, rev, region, **how)[0]
+            except ValueError:
+                found = None
+        return found and found[1]
+    w, h = _size(geom['extent'])
+    return next((label for s, label in STD_SCALES if w * s <= region[2] - region[0] and h * s <= region[3] - region[1] - CAPTION_ROOM), None)
 
 
 def clear_parts_list(doc):

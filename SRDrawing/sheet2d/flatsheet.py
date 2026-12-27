@@ -92,7 +92,7 @@ def build(doc):
     """Add, refresh or remove the flat pattern sheet. The view keeps its place and scale while the blank keeps its
     size. Returns True when the drawing has the sheet."""
     from .annotate import scale_value
-    from .viewsheet import STD_SCALES
+    from .viewsheet import NO_ROOM, STD_SCALES
     st = SM.state(doc.properties)
     old = next((s for s in doc.sheets if s.get('id') == SHEET), None)
     if st is None or st['blank'] is None:
@@ -110,7 +110,7 @@ def build(doc):
     x0, y0, x1, y1 = REGION
     top = lambda s: min(y1, TITLE_TOP - _title_room(st, s))       # the title goes over the numbers above the blank and stays inside the frame
     if view is None or not s or abs(view['w'] - w * s) > 0.01 or abs(view['h'] - h * s) > 0.01 or view['y'] + view['h'] > max(top(s), view['h'] + y0) + 0.01:
-        s, label = next(((v, t) for v, t in STD_SCALES if w * v <= x1 - x0 and h * v <= top(v) - y0), STD_SCALES[-1])
+        s, label = next(((v, t) for v, t in STD_SCALES if w * v <= x1 - x0 and h * v <= top(v) - y0), NO_ROOM)
         old['scale'] = label
         if view is None:
             view = {'id': VIEW, 'type': 'view', 'kind': 'flat', 'label': 'FLAT PATTERN'}

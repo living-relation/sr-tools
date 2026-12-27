@@ -927,12 +927,14 @@ def _settled(doc, sheet, view, placements, radius, own, only=None):
 
 
 def make_room(doc, view_id, ids):
-    """The program's balloons `ids` of a view that are on another balloon or its line, because no spot was free for them: each gets
-    a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
-    from .callouts import bends, tangled
+    """The program's balloons `ids` of a view that are on another balloon or its line, or on the view's caption, because no spot was free for
+    them: each gets a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
+    from .callouts import bends, on_box, tangled
     from .canvas import balloon_radius
+    from .layoutcheck import caption_box
     from .partpick import balloon_tip
     sheet, view = find_element(doc, view_id)
+    caption = caption_box(doc, sheet, view)
     all_ = [b for b in sheet.get('elements') or [] if b.get('type') == 'balloon' and b.get('view') == view_id and not b.get('off')]
     ours = [b for b in all_ if b.get('auto') and not b.get('by_hand')]
     own = [b for b in all_ if b not in ours]
@@ -941,7 +943,7 @@ def make_room(doc, view_id, ids):
 
     def bad(b):
         p, r = at[b['id']], size[b['id']]
-        return not bends(p, r) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
+        return not bends(p, r) or bool(caption and on_box(p, r, caption)) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
     only = [i for i, b in enumerate(ours) if b['id'] in ids and bad(b)]
     if only:
         for b, p in zip(ours, _settled(doc, sheet, view, [at[b['id']] for b in ours], max(size.values()), own, only)):
@@ -1431,13 +1433,12 @@ def _cmd_view_caption(doc, args):
 
 def _scale_text(value):
     from .annotate import scale_value
-    from .viewsheet import scale_label
+    from .viewsheet import scale_text
     if value in (None, '', 'sheet', 'SHEET'):
         return None
-    v = scale_value(value)
-    if v is None:
+    if scale_value(value) is None or not any(sign in str(value) for sign in ':/'):
         raise ValueError('scale must be a ratio like 1:30 or 2:1, got %r' % (value,))
-    return scale_label(v)
+    return scale_text(value)
 
 
 def _cmd_set_view_scale(doc, args):

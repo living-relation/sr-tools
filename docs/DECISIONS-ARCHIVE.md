@@ -5760,3 +5760,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 27a, the same (its template 99baebb22610).
 - Tests: `tests/test_sheet_checks.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-357: Any typed scale, and standard scales for an assembly of any size (2026-12-26, Daniel in words; follows handbuilt-cad 21ad221584f5, rules 44a, 44b; changes ADR-209, ADR-298)
+- Context: Daniel, in handbuilt-cad's project: "Yes we need enough scale sizes to allow Giant or Assemblies of any size to be able to be displayed we also need the ability to allow users to enter manual scales as needed".
+  Tried on made-up models: an assembly 100 m long got no drawing, the list ended at 1:200. A typed 3:4 printed as 1:1.3333. A Rebuild that laid the sheet out again took the scale typed for the 3D view away.
+- Decision:
+  - Past 1:200 the standard scales go on in 1-2-5 steps (1:500, 1:1000, 1:2000 and so on) without end for any real machine. The list to pick from ends at 1:10000; any other is typed.
+  - A typed scale is any ratio, for a sheet or for one view, and prints as it was typed: 3:4, 1:12.5. 12, 1:0 and words are refused. Projected views, sections and details take the same text.
+  - A scale the engineer gave, typed or picked, is never swapped for another, by a Rebuild or a smaller sheet: the sheet's, the 3D view's, an exploded view's. Where it has no room Checks names the largest standard scale
+    that fits. A scale the program chose still gives way (ADR-298).
+  - Right after a new scale the program's balloons move clear of each other, of the view's caption, and to where their leaders bend. The engineer's own stay.
+- Kept difference: 1:30, which handbuilt-cad's list does not have.
+- HB: rule 44a and rule 44b, the same (its template 21ad221584f5), but for 1:30.
+- Tests: `tests/test_typed_scales.py`.
+- Reopen if: Daniel says so in words.

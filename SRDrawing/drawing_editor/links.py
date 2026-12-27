@@ -25,7 +25,7 @@ from sheet2d import family
 from sheet2d.annotate import scale_value
 from sheet2d.commands import execute
 from sheet2d.model import DrawingDocument, projection_of, resolved_view, sheet_scale
-from sheet2d.viewsheet import GAP, PROJECTED_SIDE, scale_label, view_geometry
+from sheet2d.viewsheet import GAP, PROJECTED_SIDE, scale_text, view_geometry
 
 SIDES = ('left', 'right', 'top', 'bottom')
 OPPOSITE = {'left': 'right', 'right': 'left', 'top': 'bottom', 'bottom': 'top'}
@@ -167,7 +167,7 @@ def _shown_scale(doc, sheet, el):
 def shown_scales(doc):
     """{view id: the scale it is drawn at, as text} for a drawing dict."""
     model = DrawingDocument.from_dict(doc)
-    return {el['id']: scale_label(scale_value(resolved_view(model, sheet, el).get('scale') or sheet_scale(model, sheet)) or 1.0)
+    return {el['id']: scale_text(resolved_view(model, sheet, el).get('scale') or sheet_scale(model, sheet))
             for sheet in model.sheets for el in views(sheet)}
 
 
@@ -330,7 +330,7 @@ def fit_lone_views(doc):
             vid = el['id']
             u0, u1, v0, v1 = view_geometry(el.get('geom'))['extent']
             now = _shown_scale(doc, sheet, el)
-            if (u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6:
+            if not el.get('own_scale') and ((u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6):        # one the engineer gave stays (ADR-357)
                 fits = [label for s, label in STD_SCALES
                         if s < now - 1e-9 and (u1 - u0) * s <= x1 - x0 and (v1 - v0) * s <= y1 - y0]
                 if fits:

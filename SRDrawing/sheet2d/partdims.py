@@ -1098,7 +1098,7 @@ def _dimensioned(what):
 def _frames(sizes, projection, table_w, bare=()):
     """(scale, label, {name: (x, y, w, h)}): the chosen views in projection, each with its own margins, at the
     largest standard scale that fits beside the hole tables. bare: views with no size on them, which need less room."""
-    from .viewsheet import STD_SCALES
+    from .viewsheet import NO_ROOM, STD_SCALES
     x0, y0, x1, y1 = AREA
     x1 -= table_w
     full = {GRID[n] for n in sizes if n not in bare}
@@ -1106,8 +1106,8 @@ def _frames(sizes, projection, table_w, bare=()):
     for c, r in (GRID[n] for n in sizes):
         left[c], side[c] = (MARGIN, CALLOUT) if any(g[0] == c for g in full) else (BARE, BARE)
         under[r], over[r] = (MARGIN, ABOVE) if any(g[1] == r for g in full) else (BARE, 0.0)
-    for s, label in STD_SCALES:
-        last = (s, label) == STD_SCALES[-1]     # nothing smaller to try: draw it anyway, the drawing check says so
+    for n_try, (s, label) in enumerate(STD_SCALES + (NO_ROOM,)):
+        last = n_try == len(STD_SCALES)         # nothing smaller to try: draw it anyway, the drawing check says so
         wh = {n: (w * s, h * s) for n, (w, h) in sizes.items()}
         col, row = {}, {}
         for n, (w, h) in wh.items():

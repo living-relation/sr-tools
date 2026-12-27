@@ -195,7 +195,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-207: A design keeps the part numbers it was given, saved or not.
 - ADR-208: A tolerance block for every process. Changed in part by ADR-218.
 - ADR-209: A parent view drives its children; each sheet has its own scale; the title block has a DATE box. Changed in part by
-  ADR-289, ADR-306, ADR-332.
+  ADR-289, ADR-306, ADR-332, ADR-357.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
 - ADR-212: The PC remembers the sparkCAD sign-in, so the password is typed once.
 - ADR-213: Save to vault takes only a file built the vault's way; the preferences are put back silently.
@@ -297,7 +297,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-297: The part number tells a drawing's BOM rows apart; the name counts only where a part has no number. Changed in part by
   ADR-296.
 - ADR-298: Rebuild (Ctrl+B) in the editor brings the drawing up to date with the open model, and never by itself; Save to vault
-  stops when the model changed since it was read.
+  stops when the model changed since it was read. Changed in part by ADR-357.
 - ADR-299: A picked screw gives its thread's size, and the washer goes in first.
 - ADR-300: A press-in part takes the closest PEM size; a hole outside the maker's tolerance gets a warning, never a stop.
 - ADR-302: Sizes go only where the feature is parallel to the screen, and drawing practice is looked up first.
@@ -361,6 +361,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
 - ADR-354: Every leader is bent and ends level at the side of its text.
+- ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save.
 
 ### Replaced or finished: kept as history

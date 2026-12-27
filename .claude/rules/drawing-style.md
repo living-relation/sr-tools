@@ -23,6 +23,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - DRAWN and BY are a person's initials, never an agent's or a tool's (ADR-082, ADR-289).
 - MATERIAL says `SEE BOM` only when the drawing has a BOM; a long one breaks onto two lines before it shrinks (ADR-121, ADR-222).
 - The SCALE box of every sheet prints that sheet's ratio, never words; a view at another scale prints its own (ADR-332).
+- A scale the engineer typed or picked prints as given and is never swapped; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
 - Text stays inside its box, 0.5 mm clear, and shrinks only when it is too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table and no tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
 - Tolerance block: one simple block, rows by the way the part is made, all locked; it names no standard and has no rows by feature (ADR-218, ADR-222, ADR-333).

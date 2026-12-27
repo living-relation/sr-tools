@@ -928,7 +928,11 @@ class Session(object):
 
     def _scaled(self, doc, result, scale, **what):
         """The engineer gave the sheet or one view a scale: a Rebuild leaves it (grown.fit_again), unless it follows the sheet again."""
-        return self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
+        doc, result = self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
+        doc = _reanchored(doc)              # the balloons on their view's new lines first
+        for vid in links.rescaled(self.doc, doc):       # the program's balloons keep their lines bent and apart (ADR-357)
+            doc = grown.with_room(doc, vid, [b['id'] for b in grown._balloons(doc, vid)])
+        return doc, result
 
     def _rescaled(self, doc, result):
         """After a scale change: details are drawn again at their new scale (ADR-165)."""
