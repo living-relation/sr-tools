@@ -16,7 +16,7 @@ from .canvas import (
     tol_lines,
     tol_max_lines,
 )
-from .processes import kind as process_kind
+from .processes import kind as process_kind, weld_kind_open
 from .revs import (
     REVLOG_MAX_ROWS,
     RevEntry,
@@ -302,8 +302,11 @@ def process_steps(doc):
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
     (ADR-166, ADR-168). An assembly mixes part types, so it gets the general block whatever its note says, unless it is a
-    harness or a circuit board (ADR-208)."""
+    harness or a circuit board (ADR-208). A weldment keeps its note: it says which kind of weldment it is (ADR-378)."""
+    from .weldment import data_of
     text = process_text(doc)[0]
+    if data_of(doc.properties) is not None:
+        return dict(doc.properties, process=text)
     if len(doc.bom) > 1 or any(float(row.get('qty') or 1) > 1 or row.get('sub') for row in doc.bom):      # one row placed once is a part
         return dict(doc.properties, process=text if process_kind(text) in ('harness', 'pcb') else 'ASSEMBLY')
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
@@ -662,22 +665,35 @@ def _bom_warnings(doc, warnings):
 
 
 def process_open(properties):
-    """True while a part's first drawing still waits for the engineer to say how the part is made (ADR-221,
-    handbuilt-cad DRAWING-RULES 58a). Only a drawing made with the question carries the mark; older ones never ask. A
-    weldment and a sheet metal part have their own process, so they never wait. While it waits the tolerance block has no
-    rows and Save to vault stops (ADR-301)."""
+    """True while the engineer still has to say how the part is made (ADR-221, handbuilt-cad DRAWING-RULES 58a). properties:
+    `props_with_process`. A part's first drawing carries a mark until it is said; a sheet metal part has its own process. A
+    weldment, and a part whose note says welded, waits until the note says which kind (ADR-378). While it waits the
+    tolerance block has no rows and Save to vault stops (ADR-301)."""
     from .weldment import data_of
     props = properties or {}
-    return props.get('process_confirmed') is False and not props.get('sheet_metal') and data_of(props) is None
+    welded = data_of(props) is not None
+    return weld_kind_open(props.get('process'), welded) or (
+        props.get('process_confirmed') is False and not props.get('sheet_metal') and not welded)
 
 
 PROCESS_OPEN = 'How the part is made is not picked, so the tolerance block is empty and Save to vault stops. Pick it on the Sheet tab, or type it.'
+WELD_KIND_OPEN = ('Welded, but not said which kind, so the tolerance block is empty and Save to vault stops. Pick welded sheet metal or a large '
+                  'weldment on the Sheet tab, or type it in the process note.')
+
+
+def process_problem(doc):
+    """The line that asks how the part is made, '' when it is said."""
+    from .weldment import data_of
+    props = props_with_process(doc)
+    if not process_open(props):
+        return ''
+    return WELD_KIND_OPEN if weld_kind_open(props.get('process'), data_of(props) is not None) else PROCESS_OPEN
 
 
 def document_warnings(doc):
     warnings = []
-    if process_open(doc.properties):
-        warnings.append(PROCESS_OPEN)
+    if process_problem(doc):
+        warnings.append(process_problem(doc))
     rows = table_rows(doc.revlog, REVLOG_MAX_ROWS)
     try:
         check_letter_matches(doc.properties.get('rev') or '', rows)

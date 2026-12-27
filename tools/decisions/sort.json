@@ -284,7 +284,8 @@
   "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"},
   "370": {"tests": ["test_parts_list_place.py"]},
   "376": {"tests": ["test_split_tests.py"], "rule": "GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when one failed or a test ran nowhere"},
-  "377": {"tests": ["test_ordinate_lines.py"]}
+  "377": {"tests": ["test_ordinate_lines.py"]},
+  "378": {"tests": ["test_process_blocks.py", "test_cut_only_block.py", "test_weldment.py"]}
  },
  "replaced": {
   "1": [24],

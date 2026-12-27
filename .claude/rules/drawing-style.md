@@ -27,7 +27,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A scale the engineer typed or picked prints as given and is never swapped; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
 - Text stays inside its box, 0.5 mm clear, and shrinks only when it is too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table and no tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
-- Tolerance block: one simple block, rows by the way the part is made, all locked; it names no standard and has no rows by feature (ADR-218, ADR-222, ADR-333).
+- Tolerance block: one simple block, rows by the way the part is made, all locked; it names no standard and has no rows by feature (ADR-218, ADR-378).
 - Nothing is drawn over a table, the title block, the tolerance block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered and upper case, and belong to one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
 - No torque, threadlocker or edge-break note, and no other assembly instruction (`tests/test_standing_rules.py`; edge breaks: DRAWING-RULES 19).

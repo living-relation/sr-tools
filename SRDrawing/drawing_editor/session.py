@@ -2146,26 +2146,32 @@ class Session(object):
 
     def _process(self):
         """How the part is made, a drawing note (ADR-166): its text now, and what the model suggests while there is none.
-        None for an assembly and a weldment. A sheet metal part answers how it is cut on its own, so here it only adds
+        None for an assembly. A weldment is asked which kind it is (ADR-378). A sheet metal part answers how it is cut on its own, so here it only adds
         what else is done to it, such as milling after the bends (ADR-314)."""
         props = self.doc.get('properties') or {}
         part = self._kind() == 'PRT' if self.work else not self.doc.get('bom')
-        if not part or props.get('weldment'):
+        from sheet2d.weldment import data_of
+        welded = data_of(props) is not None
+        if not part and not welded:
             return None
         from sheet2d.model import process_steps, process_text
-        from sheet2d.processes import kind, split
+        from sheet2d.processes import keys, kind, split
         from srdp_lifecycle import processnote
-        from sheet2d.model import process_open
-        text, own = process_text(DrawingDocument.from_dict(self.doc))
+        from sheet2d.model import process_open, props_with_process
+        drawing = DrawingDocument.from_dict(self.doc)
+        text, own = process_text(drawing)
         # a part's first drawing asks how it is made until the engineer says so (ADR-221)
-        ask = {'ask': process_open(props), 'choices': [list(c) for c in processnote.CHOICES],
-               'steps': process_steps(DrawingDocument.from_dict(self.doc))}
+        ask = {'ask': process_open(props_with_process(drawing)), 'choices': [list(c) for c in processnote.CHOICES],
+               'steps': process_steps(drawing)}
         if props.get('sheet_metal'):
             ask['also'] = True
             ask['choices'] = [c for c in ask['choices'] if kind(c[0]) == 'machined']
+        if welded or kind(text) == 'welded':
+            ask['choices'] = [list(c) for c in processnote.WELD_CHOICES] + ask['choices']
+            ask['steps'] = [s for s in ask['steps'] if keys(s) != ['weldment']]      # the kind takes the place of plain "welded"
         if text:
             return dict({'text': text, 'own': own, 'suggested': '', 'why': ''}, **ask)
-        if props.get('sheet_metal'):
+        if props.get('sheet_metal') or welded:
             return dict({'text': '', 'own': False, 'suggested': '', 'why': ''}, **ask)
         box = self._features.get(self.step)          # read in the background; never waited for here
         found = processnote.suggest(self._model_record(), ((box and box['value']) or {}).get('flat')) or {}
@@ -2322,7 +2328,7 @@ class Session(object):
         """What a part's own sheets leave open, for the Checks tab (ADR-160, ADR-221): holes with no callout, the process
         question, everything the sheet metal checks (ADR-269) and the weldment checks say (ADR-161). They only tell: a save is
         stopped elsewhere. A colon would read as a part's name in the Checks list. A face with no size is in sheet_checks, with the view a click selects (ADR-234)."""
-        from sheet2d.model import PROCESS_OPEN, process_open
+        from sheet2d.model import process_problem
         from sheet2d.partdims import warnings as part_warnings
         from sheet2d.sheetmetal import warnings as metal_warnings
         from sheet2d.weldment import warnings as weld_warnings
@@ -2330,7 +2336,7 @@ class Session(object):
         from sheet2d.modelrule import outside_threads
         from srdp_lifecycle.shopfiles import blockers
         shop = [t + '. Save to vault waits for it' for t in blockers(self._shop())] if not self.view_only() else []
-        said = (([PROCESS_OPEN] if process_open(drawing.properties) else shop) + metal_warnings(drawing.properties, drawing) +
+        said = (([process_problem(drawing)] if process_problem(drawing) else shop) + metal_warnings(drawing.properties, drawing) +
                 weld_warnings(drawing) + part_warnings(drawing, faces=False) +
                 outside_threads(drawing))
         said += [t for t in [self.rev_problem()] if t]

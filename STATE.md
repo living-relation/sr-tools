@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 2c393dd
-Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351, 355, 357, 359, 360, 362, 365, 367, 370, 377). Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
+Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351, 355, 357, 359, 360, 362, 365, 367, 370, 377, 378). Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-377 (location lines stop at the first feature), ADR-375 (one test version and the finish list), ADR-368 (a material counts once an engineer confirmed it)
+- Latest_ADR: ADR-378 (new tolerance block values), ADR-377 (location lines stop at the first feature), ADR-375 (one test version and the finish list)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

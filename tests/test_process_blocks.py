@@ -17,21 +17,24 @@ from sheet2d.model import DrawingDocument, props_with_process
     ('CNC MACHINED, LASER ENGRAVED', ['mill', 'laser_engrave'], 'machined', False),
     ('LASER CUT, PRESS BRAKE', ['laser', 'press_brake'], 'bent', True),
     ('PLASMA CUT, BENT, WELDED', ['plasma', 'press_brake', 'weldment'], 'welded', False),
+    ('LASER CUT, WELDED SHEET METAL', ['laser', 'welded_sheet'], 'welded', False), ('sheet metal weldment', ['welded_sheet'], 'welded', False),
+    ('LARGE WELDMENT, A36', ['large_weldment'], 'welded', False),
     ('LASER ENGRAVED', ['laser_engrave'], 'generic', False), ('INJECTION MOLDED', [], '', False), (None, [], '', False)])
 def test_the_note_names_its_processes(note, keys, kind, plate):
     assert (P.keys(note), P.kind(note), P.is_plate_cut(note)) == (keys, kind, plate)
 
 
-A_, M, C, V, W = (.1, .01, .005), (.1, .01, .008), (.2, .03, .020), (.3, .06, .039), (.2, .08, .039)    # CAD, ISO 2768-m, -c, -v, ISO 13920-B in inches
+A_, M, C, V = (.1, .01, .005), (.1, .01, .008), (.2, .03, .020), (.3, .06, .039)     # CAD, PCB, ISO 2768-c, -v in inches
+T, N, B, R, L = (.1, .02, .010), (.1, .02, .015), (.1, .03, .020), (.1, .06, .030), (.2, .13, .063)   # cut, punch, bent, rough, large weldment (ADR-378)
 
 
 @pytest.mark.parametrize('note, material, t_mm, rows', [
-    (None, None, None, A_), ('ASSEMBLY', None, None, A_), ('CNC MILLED', '6061-T6', None, A_), ('CNC TURNED', None, None, A_), ('SAW CUT', None, None, A_), ('CNC MILLED', 'DELRIN', None, C),
-    (None, 'BIRCH PLYWOOD', None, C), ('PCB', None, None, M), ('WATERJET', None, 2.0, C), ('LASER CUT', None, 2.0, M),
-    ('LASER CUT', None, 6.0, C), ('CNC ROUTED', None, 12.0, M), ('LASER CUT, CNC MILLED', None, 10.0, C),
-    ('LASER CUT, CNC MILLED', None, 2.0, M), ('CNC MILLED', '6061-T6', 10.0, A_), ('LASER CUT, PRESS BRAKE', None, 2.0, C),
-    ('MJF, PA12', None, None, C), ('FDM', None, None, V), ('PLASMA CUT', None, 6.0, V), ('WELDED', None, None, W),
-    ('PLASMA CUT, BENT, WELDED', None, None, (.3, .08, .039))])
+    (None, None, None, A_), ('ASSEMBLY', None, None, A_), ('CNC MILLED', '6061-T6', None, A_), ('CNC TURNED', None, None, A_), ('SAW CUT', None, None, R), ('CNC MILLED', 'DELRIN', None, T),
+    (None, 'BIRCH PLYWOOD', None, T), ('PCB', None, None, M), ('WATERJET', None, 2.0, T), ('LASER CUT', None, 2.0, A_),
+    ('LASER CUT', None, 6.34, A_), ('LASER CUT', None, 6.35, T), ('CO2 LASER CUT', None, 6.35, T), ('PUNCHED', None, 3.302, A_), ('PUNCHED', None, 3.4, N),
+    ('CNC ROUTED', None, 12.0, A_), ('LASER CUT, CNC MILLED', None, 10.0, T), ('LASER CUT, CNC MILLED', None, 2.0, A_), ('CNC MILLED', '6061-T6', 10.0, A_), ('LASER CUT, PRESS BRAKE', None, 2.0, B),
+    ('MJF, PA12', None, None, C), ('FDM', None, None, V), ('PLASMA CUT', None, 6.0, R), ('WELDED SHEET METAL', None, None, R),
+    ('PLASMA CUT, LARGE WELDMENT', None, None, L), ('LASER CUT, BENT, WELDED SHEET METAL', None, None, R)])
 def test_each_process_has_its_row_values_and_several_take_the_loosest(note, material, t_mm, rows):
     assert P.dec_rows(note, material, t_mm) == pytest.approx(rows)
 
@@ -45,16 +48,16 @@ def test_every_block_reads_the_same():
         '  ANGLES \u00b11\u00b0', A.ASME_LINE]
     assert A.block_text({'units': 'in', 'process': 'FDM'}).split('\n')[2:5] == [
         '  .X    \u00b1.3', '  .XX   \u00b1.06', '  .XXX  \u00b1.039']
-    # handbuilt-cad 0108: the mm block prints the standard's own values, each with its row's decimals
-    assert A.block_text({'units': 'mm', 'process': 'WELDED'}).split('\n')[2:5] == [
-        '  X     \u00b16', '  X.X   \u00b12.0', '  X.XX  \u00b11.00']
+    # the mm block prints its own values, each with its row's decimals
+    assert A.block_text({'units': 'mm', 'process': 'LARGE WELDMENT'}).split('\n')[2:5] == [
+        '  X     \u00b15', '  X.X   \u00b13.2', '  X.XX  \u00b11.60']
     assert A.block_text({'units': 'mm', 'process': 'PCB'}).split('\n')[3:5] == ['  X.X   \u00b10.3', '  X.XX  \u00b10.20']
-    for note in (None, 'FDM', 'PCB', 'MJF', 'WELDED', 'PLASMA CUT', 'LASER CUT, PRESS BRAKE', 'WATERJET'):
+    for note in (None, 'FDM', 'PCB', 'MJF', 'WELDED SHEET METAL', 'LARGE WELDMENT', 'PLASMA CUT', 'LASER CUT, PRESS BRAKE', 'WATERJET'):
         for units in ('in', 'mm'):
             values = [t['value'] for t in A.block_tiers({'units': units, 'process': note})]
             assert values == sorted(set(values), reverse=True)          # no two rows share a value; finer is tighter
     for units in ('in', 'mm'):
-        for note in (None, 'FDM', 'PCB', 'WIRE HARNESS', 'MJF', 'PLASMA CUT, BENT, WELDED', 'CNC MILLED, LASER ENGRAVED'):
+        for note in (None, 'FDM', 'PCB', 'WIRE HARNESS', 'MJF', 'PLASMA CUT, BENT, LARGE WELDMENT', 'CNC MILLED, LASER ENGRAVED'):
             props = {'units': units, 'process': note}
             text = A.block_text(props)
             assert 'ISO' not in text and A.tol_units(text) == {units} and text.endswith(A.ASME_LINE)
@@ -63,11 +66,30 @@ def test_every_block_reads_the_same():
             assert '  .XX   \u00b1.02\n  ANGLES' in A.block_text(dict(props, units='in', tol_tiers=[{'decimals': 2, 'value': .02}]))
 
 
+@pytest.mark.parametrize('note', ['WELDED', 'PLASMA CUT, BENT, WELDED', 'WELDMENT'])
+def test_welded_without_its_kind_has_no_rows_and_stops_the_save(note):
+    """ADR-378: the two kinds have different blocks, so the program asks and never guesses."""
+    from drawing_editor.session import Session
+    from drawing_editor.sheetchecks import vault_stops
+    doc = execute(execute(None, 'add_sheet', {'id': 's1'})['document'], 'set_title', {'field': 'units', 'value': 'in'})['document']
+    ses = Session(execute(doc, 'set_process', {'text': note, 'confirm': True})['document'])
+
+    def now():
+        d = DrawingDocument.from_dict(ses.doc)
+        return A.block_text(props_with_process(d)), [t for t in vault_stops(d) if 'Welded' in t], ses.scene()['process']
+    block, stops, process = now()
+    assert 'PROCESS NOT PICKED' in block and '\u00b1' not in block and len(stops) == 1 and process['ask']
+    assert [c[0] for c in process['choices'][:2]] == ['WELDED SHEET METAL', 'LARGE WELDMENT'] and not {'WELDED', 'WELDMENT'} & set(process['steps'])
+    ses.command('set_process', {'processes': process['steps'] + ['LARGE WELDMENT'], 'confirm': True})
+    block, stops, process = now()
+    assert '\u00b1.063' in block and not stops and not process['ask']
+
+
 def test_the_rows_in_force_follow_the_process():
     assert A.block_tiers({'units': 'in', 'process': 'FDM'}) == [
         {'decimals': 1, 'value': .3}, {'decimals': 2, 'value': .06}, {'decimals': 3, 'value': .039}]
     assert A.block_tiers({'units': 'mm', 'process': 'PLASMA CUT'}) == [
-        {'decimals': 0, 'value': 8.0}, {'decimals': 1, 'value': 1.5}, {'decimals': 2, 'value': 1.0}]
+        {'decimals': 0, 'value': 2.0}, {'decimals': 1, 'value': 1.5}, {'decimals': 2, 'value': .76}]
     assert A.block_value({'units': 'mm'}, 1) == .3 and A.block_value({'units': 'mm'}, 0) == 2.0
     assert A.block_tiers({'process': 'FDM'}) == []          # no unit read: no rows, no guess
     assert A.block_tiers({'units': 'in', 'part_type': 'print_mjf'})[2]['value'] == .02     # an older drawing's part type

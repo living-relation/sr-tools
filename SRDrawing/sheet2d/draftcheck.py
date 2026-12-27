@@ -514,7 +514,8 @@ def _decimals(doc, sizes, canvases):
     where nothing tells which feature it is prints the fewer. No zero is added to a size nobody typed, so it is listed (ADR-331).
     A saved drawing that keeps its words (ADR-330) is judged by what it prints: a size this version would write otherwise is left out."""
     from .annotate import block_tiers
-    out, tiers = [], block_tiers(doc.properties)
+    from .model import props_with_process
+    out, tiers = [], block_tiers(props_with_process(doc))
     if doc.words:
         sizes &= {n for sh in canvases for (first, el), (end, _next) in zip(sh.drawn, sh.drawn[1:]) if el and el.get('type') not in ('view', 'notes')
                   for it in sh.items[first:end] if it[0] == 'tx' for n in re.findall(r'\d*\.?\d+', it[3])}

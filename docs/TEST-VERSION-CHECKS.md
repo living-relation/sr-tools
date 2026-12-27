@@ -40,6 +40,8 @@ engineer and a read-only login. No crash. Faults:
 - T5 (ADR-359): a slot reads width X distance `CENTER TO CENTER` on a flat pattern; end radius and both centers on a milled part.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
+- T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
+  A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
 - M (ADR-368): a part's material counts only once an engineer confirmed it. Passed in work Fusion on 2026-12-26 (the names window, Save to

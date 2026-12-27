@@ -238,4 +238,4 @@ so, and the add-in has one button only:
 
 ## Tolerances and values
 
-- The tolerance block's values come from cited tables, one set for each way a part is made (`SRDrawing/sheet2d/processes.py`, ADR-208, ADR-218, ADR-222).
+- The tolerance block's values come from cited tables, one set for each way a part is made (`SRDrawing/sheet2d/processes.py`, ADR-218, ADR-378). A weldment has no values until its process note says welded sheet metal or large weldment.

@@ -5944,3 +5944,18 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 62b, the same.
 - Tests: `tests/test_ordinate_lines.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is (2026-12-27, Daniel in words; follows handbuilt-cad 91f0370cab3f, rules 58, 58a, 58b, 77, 92; changes ADR-208, ADR-218, ADR-222, ADR-301, ADR-333)
+- Context: Daniel, in handbuilt-cad's project: "I found most tolerance blocks were too loose in general." Then: "I'm trying to set defaults in general that people normally use. At my old job every drawing used something like this: X.X +/- 0.1 IN,
+  X.XX +/- 0.01 IN, X.XXX +/- 0.005 IN. Regardless of the part size." and "Don't quote my numbers exactly because I don't remember". The other rows were Daniel's picks there, from shops' and makers' own pages; handbuilt-cad's DECISIONS names them.
+- Decision (inches `.X / .XX / .XXX`, then mm `X / X.X / X.XX`; the looser value on each row where a part is made in several steps, as before):
+  - Milled, turned, routed, laser cut under 1/4 in, punched up to .13 in, assemblies, and no process named: `.1 / .01 / .005`, `2 / 0.3 / 0.13`.
+  - Laser cut 1/4 in and thicker (1/4 itself too), waterjet, machined plastic or wood: `.1 / .02 / .010`, `2 / 0.5 / 0.25`. Punched over .13 in: `.1 / .02 / .015`, `2 / 0.5 / 0.38`.
+  - Bent sheet metal: `.1 / .03 / .020`, `2 / 0.8 / 0.50`. Welded sheet metal, plasma cut, sawn: `.1 / .06 / .030`, `2 / 1.5 / 0.76`. A large weldment: `.2 / .13 / .063`, `5 / 3.2 / 1.60`.
+  - Circuit boards, harnesses, engraved marks, angles and 3D prints keep theirs; 3D prints get rows per print method once handbuilt-cad has them.
+  - A weldment, and a part whose note says welded, must say which kind: `WELDED SHEET METAL` or `LARGE WELDMENT`. Until then the block has no rows, Checks says so and Save to vault stops, as for a part whose process nobody picked (ADR-301).
+    The editor asks it in the same question and the same Process note field; no new button or window. No source says where large starts, so nothing guesses it.
+  - The rows the engineer types on a drawing still win.
+- HB: rule 58, the same. HB: rule 92, the same; there the drawing is not made until the kind is said, here it opens with an empty block.
+- Tests: `tests/test_process_blocks.py`, `tests/test_cut_only_block.py`, `tests/test_weldment.py`, `tests/test_sheet_metal.py`.
+- Reopen if: handbuilt-cad changes a value; it changes there first.

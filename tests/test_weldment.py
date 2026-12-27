@@ -4,7 +4,7 @@ import pytest
 from sheet2d import weldment as W
 from sheet2d.annotate import block_text
 from sheet2d.commands import execute
-from sheet2d.model import DrawingDocument, document_warnings, notes_with_auto, resolved_title
+from sheet2d.model import DrawingDocument, document_warnings, notes_with_auto, props_with_process, resolved_title
 
 IN = 25.4
 CUTS = {'UPRIGHT': {'length': 304.8, 'angles': [0.0, 45.0], 'shape': 'square_tube', 'dims': [38.1, 38.1, 3.048]},
@@ -45,10 +45,27 @@ def test_the_cut_list_comes_from_the_model_and_replaces_the_bom_columns():
     assert W.table(_assembly()['properties']) is None
 
 
-def test_the_tolerance_block_follows_the_drawing_units():
-    inch, mm = block_text(_weldment()['properties']), block_text(_weldment('mm')['properties'])
-    assert inch.split('\n')[2:6] == ['  .X    ±.2', '  .XX   ±.08', '  .XXX  ±.039', '  ANGLES ±1°'] and 'INCHES' in inch
-    assert mm.split('\n')[2:5] == ['  X     ±6', '  X.X   ±2.0', '  X.XX  ±1.00'] and 'MILLIMETERS' in mm and '13920' not in inch + mm
+def _said(doc, words):
+    return props_with_process(DrawingDocument.from_dict(execute(doc, 'set_process', {'text': words, 'confirm': True})['document']))
+
+
+def test_the_tolerance_block_follows_the_kind_of_weldment_and_the_drawing_units():
+    inch, mm = block_text(_said(_weldment(), 'LASER CUT, WELDED SHEET METAL')), block_text(_said(_weldment('mm'), 'LARGE WELDMENT'))
+    assert inch.split('\n')[2:6] == ['  .X    ±.1', '  .XX   ±.06', '  .XXX  ±.030', '  ANGLES ±1°'] and 'INCHES' in inch
+    assert mm.split('\n')[2:5] == ['  X     ±5', '  X.X   ±3.2', '  X.XX  ±1.60'] and 'MILLIMETERS' in mm
+
+
+def test_a_weldment_asks_which_kind_it_is():
+    """ADR-378: welded sheet metal and a large weldment have different blocks; a weldment that says neither has none."""
+    from drawing_editor.session import Session
+    ses = Session(_weldment())
+    asked = ses.scene()['process']
+    assert asked['ask'] and [c[0] for c in asked['choices'][:2]] == ['WELDED SHEET METAL', 'LARGE WELDMENT']
+    assert any('which kind' in t for t in ses.scene()['model_checks'])
+    assert 'PROCESS NOT PICKED' in block_text(props_with_process(DrawingDocument.from_dict(ses.doc)))
+    ses.command('set_process', {'processes': ['WELDED SHEET METAL'], 'confirm': True})
+    assert not ses.scene()['process']['ask'] and not any('which kind' in t for t in ses.scene()['model_checks'])
+    assert Session(_assembly()).scene()['process'] is None
 
 
 def test_marking_places_notes_and_key_on_free_paper_and_unmarking_takes_them_back():
@@ -130,7 +147,7 @@ def test_the_checks_tab_lists_what_the_weldment_leaves_open():
     from drawing_editor.session import Session
 
     def said(doc):
-        return [t for t in Session(doc).scene()['model_checks'] if 'weld' in t]
+        return [t for t in Session(doc).scene()['model_checks'] if 'weld' in t and 'which kind' not in t]
     assert said(_weldment()) == ['This weldment has no weld symbol yet']
     assert said(execute(_weldment(), 'place_weld', dict(SYMBOL, size=0.125))['document']) == []
     assert said(_assembly()) == []

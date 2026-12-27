@@ -45,23 +45,23 @@ def test_a_plasma_cut_plate_prints_the_plasma_values(plate):
     doc = _drawing('in', 'PROCESS: PLASMA CUT, A36')
     assert thinnest_mm(doc) == pytest.approx(6.35)
     assert A.block_text(props_with_process(doc)).split('\n') == [
-        'DIMENSIONS ARE IN INCHES', 'TOLERANCES:', '  .X    ±.3', '  .XX   ±.06', '  .XXX  ±.039', '  ANGLES ±1°', A.ASME_LINE]
-    assert '±1.00' in A.block_text(props_with_process(_drawing('mm', 'PROCESS: PLASMA CUT')))
-    assert '±.020' in A.block_text(props_with_process(_drawing('in', 'PROCESS: LASER CUT')))     # thick: never tighter
-    assert '±.008' in A.block_text(props_with_process(_drawing('in', 'PROCESS: TUBE LASER CUT')))      # a tube is no plate
+        'DIMENSIONS ARE IN INCHES', 'TOLERANCES:', '  .X    ±.1', '  .XX   ±.06', '  .XXX  ±.030', '  ANGLES ±1°', A.ASME_LINE]
+    assert '±0.76' in A.block_text(props_with_process(_drawing('mm', 'PROCESS: PLASMA CUT')))
+    assert '±.010' in A.block_text(props_with_process(_drawing('in', 'PROCESS: LASER CUT')))     # 1/4 in itself is thick (ADR-378)
+    assert '±.005' in A.block_text(props_with_process(_drawing('in', 'PROCESS: TUBE LASER CUT')))      # a tube is no plate
 
 
-@pytest.mark.parametrize('note', ['LASER CUT, CNC MILLED', 'CNC MILLED, LASER CUT', 'LASER CUT, SAW CUT, CNC TURNED'])
+@pytest.mark.parametrize('note', ['LASER CUT, CNC MILLED', 'CNC MILLED, LASER CUT', 'LASER CUT, CNC MILLED, CNC TURNED'])
 def test_a_second_step_never_tightens_a_thick_cut(plate, note):
     """ADR-314: the looser value on each row. The thick plate's cut keeps its rows when milling is added."""
     got = A.block_text(props_with_process(_drawing('mm', 'PROCESS: ' + note)))
     assert got == A.block_text(props_with_process(_drawing('mm', 'PROCESS: LASER CUT')))
-    assert [ln.split()[-1] for ln in got.split('\n')[2:5]] == ['±4', '±0.8', '±0.50']
+    assert [ln.split()[-1] for ln in got.split('\n')[2:5]] == ['±2', '±0.5', '±0.25']
 
 
 def test_no_thickness_known_keeps_the_thin_value(plate):
     doc = _drawing('in', 'PROCESS: LASER CUT', views=('front',))
-    assert thinnest_mm(doc) is None and '±.008' in A.block_text(props_with_process(doc))
+    assert thinnest_mm(doc) is None and '±.005' in A.block_text(props_with_process(doc))
 
 
 def test_the_engineers_own_rows_and_angle_win(plate):

@@ -130,12 +130,12 @@ def overlap_stops(found):
 
 def vault_stops(doc, skip=()):
     """What on the drawing stops Save to vault, one line each: words or limits that say something else than the model
-    (ADR-319), a part whose process nobody picked, so its tolerance block is empty (ADR-301), and a BOM row with no part
+    (ADR-319), a part whose process or kind of weldment nobody picked, so its tolerance block is empty (ADR-301, ADR-378), and a BOM row with no part
     number (ADR-227). skip: as for `no_number`."""
     from sheet2d.bomlink import rows_without_number
-    from sheet2d.model import PROCESS_OPEN, process_open
+    from sheet2d.model import process_problem
     from sheet2d.modelrule import problems
-    out = problems(doc) + ([PROCESS_OPEN.rstrip('.')] if process_open(doc.properties) else [])
+    out = problems(doc) + [t.rstrip('.') for t in [process_problem(doc)] if t]
     rows = [row for row in rows_without_number(doc) if (row.get('desc') or '').strip() not in skip]
     if not rows:
         return out
