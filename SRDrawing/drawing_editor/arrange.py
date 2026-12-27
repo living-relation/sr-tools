@@ -7,9 +7,9 @@ from sheet2d.commands import execute
 from . import links
 
 # What can be moved together with views: these stand at x, y; a tied leader tip stays on its edge.
-MOVES = ('balloon', 'text_note', 'note_flag', 'rev_mark', 'weld', 'notes', 'weld_key', 'weld_table')
+MOVES = ('balloon', 'text_note', 'note_flag', 'rev_mark', 'weld', 'gdt', 'notes', 'weld_key', 'weld_table')
 DELETES = {'balloon': 'delete_balloon', 'text_note': 'delete_text_note', 'dim': 'delete_dimension',
-           'hole': 'delete_hole_callout', 'weld': 'delete_weld', 'rev_mark': 'delete_rev_mark',
+           'hole': 'delete_hole_callout', 'weld': 'delete_weld', 'gdt': 'delete_gdt', 'rev_mark': 'delete_rev_mark',
            'note_flag': 'delete_note_flag'}
 LINE_UP = ('left', 'center', 'right', 'top', 'middle', 'bottom', 'spread_h', 'spread_v')
 GAP = 5.0       # sheet mm kept clear around a view that lands on another sheet

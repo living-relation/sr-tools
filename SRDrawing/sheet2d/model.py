@@ -743,6 +743,8 @@ def document_warnings(doc):
     warnings.extend(sheet_metal_warnings(doc.properties, doc))
     from .weldment import warnings as weldment_warnings
     warnings.extend(weldment_warnings(doc))
+    from .gdt import warnings as gdt_warnings
+    warnings.extend(gdt_warnings(doc))
     from .partdims import warnings as part_dim_warnings
     warnings.extend(part_dim_warnings(doc))
     if doc.properties.get('units_from') == 'unknown' or not doc.properties.get('units'):

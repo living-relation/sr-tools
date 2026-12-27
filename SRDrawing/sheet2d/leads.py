@@ -16,7 +16,7 @@ FLAT, STEEP = 15.0, 80.0    # degrees from level: outside these the angled part 
 GOOD = (30.0, 65.0)         # what a placer looks for first
 
 KEY = 'leaders'             # the drawing file's word for it: 'bent', or 'straight' in a drawing saved before ADR-354
-TYPES = ('balloon', 'note_flag', 'hole', 'dim', 'text_note', 'flat_item', 'part_dims')
+TYPES = ('balloon', 'note_flag', 'hole', 'dim', 'text_note', 'flat_item', 'part_dims', 'gdt')
 
 
 def style(doc):
@@ -101,6 +101,7 @@ def on_round(el, end, side):
 def of_sheet(doc, sheet):
     """[(element, its bent leader)] of everything on the sheet that was put there one by one: balloons, flags, notes, callouts."""
     from .canvas import balloon_radius, note_flag_shape
+    from .gdt import leader_path
     from .model import item_of, note_number
     from .partpick import balloon_tip
     from .richtext import leader_of
@@ -122,6 +123,10 @@ def of_sheet(doc, sheet):
                 out.append((el, on_round(el, (x, y), 1 if ax <= x else -1)))
             elif kind == 'text_note' and el.get('ax') is not None:
                 out.append((el, leader_of(el)))
+            elif kind == 'gdt':
+                path = leader_path(el, doc.properties)          # a datum's line is square to its edge: no bent leader (ADR-381)
+                if path:
+                    out.append((el, path))
             elif kind == 'dim' and el.get('measure') in ('diameter', 'radius', 'chamfer'):
                 x, y, tx, ty = num('x1', 'y1', 'tx', 'ty')
                 out.append((el, bent((x, y), (tx, ty), 1 if tx >= x else -1, 0.0 if el['measure'] == 'chamfer' else float(el.get('r') or 0.0))))
