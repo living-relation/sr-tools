@@ -3,6 +3,10 @@
 Every render run gets one entry: date, model, engine path, every setting, code version, machine, time, result, defects.
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 
+## 2026-12-26 · ADR-353 · the parts list reads bottom to top on every sheet
+- Folder: `2026-12-26-parts-list-bottom-to-top/`: `both-sheets.png` (a made-up list of 70 rows on two sheets).
+- Result: item 1 stands on the header at the bottom of sheet 1, item 40 on the header of sheet 2, later items upward on both. Cloud; work Fusion next.
+
 ## 2026-12-26 · ADR-348 · exploded views by the rows of the parts list
 - Folder: `2026-12-26-explode-by-bom-row/`: `machine-before-after.png` and `enclosure-before-after.png` (a machine of 6 rows and 145 solids, an enclosure of 7 rows and 148 solids; sheet 2, the real editor page), `gantry-own-drawing.png` (one of the machine's sub-assemblies on its own drawing, 16 rows).
 - Result: before, two sub-assemblies stayed on the machine's frame, and the enclosure's wire ducts, filter and covers came apart. Now each row is one piece, off the frame or box and clear of the others on the paper, at the same

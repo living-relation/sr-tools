@@ -5365,3 +5365,15 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Nothing SR Drawing places by itself was on a table in any drawing of the tests, so no placement changed.
 - Tests: `tests/test_sheet_checks.py`.
 - Reopen if: a good drawing is stopped.
+
+## ADR-346: The parts list reads down on every sheet (2026-12-26, handbuilt-cad DRAWING-RULES 102a, template e921ecd1da68, PR 254; changes ADR-221)
+- Context: on the first sheet the header stood at the bottom and the items went up; on the next sheet the same list went down. One list read two ways.
+- Decision:
+  - Every table has its header row on top, item 1 under it and later items below, and the next sheet carries on in order. A weldment's cut list too, since it is the same table.
+  - `BOM CONTINUED ON SHEET 2` prints under the last row when the list goes on on another sheet (`CUT LIST CONTINUED ON SHEET 2` on a weldment). The row that has no room beside it goes to the next sheet.
+  - The table stays on top of the title block, takes room upward and ends 25 mm under the rev log. Columns, widths and typed cells stay.
+  - A drawing saved before this keeps its order, and has no such line, until Rebuild or Update views (ADR-330). A file of an earlier version is known by saying nothing about the order.
+- Kept for that: the code that draws a list upward, for saved drawings only.
+- Not taken over: the title of a later table stays `BILL OF MATERIALS (CONT.)`; handbuilt-cad names the sheet it comes from.
+- Tests: `tests/test_parts_list_up.py`.
+- Reopen if: no saved drawing with the old order is left; then that code goes.

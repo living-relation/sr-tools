@@ -3,6 +3,7 @@
   "matched": "2026-12-26",
   "copy": "SRDrawing",
   "kept_differences": [
+    "Rule 102a (ADR-353): the parts list reads bottom to top on every sheet, Daniel's own words of 2026-12-26; handbuilt-cad's template still said top to bottom at 9f6186cb347b",
     "Rule 44a (ADR-332): SR Drawing makes no install step sheets; two exploded views of different subassemblies on one sheet stay as large as each fits, the box prints the first one's scale and the other prints its own",
     "Rule 31a (handbuilt-cad 75761c6f6eae): SR Drawing makes no install step sheets, so there are no steps to add up",
     "Rule 109 on assemblies (ADR-263, ADR-340): Checks lists text over text and lines through a text; the overall sizes come from the model and a view drawn twice is the engineer's choice, so those two are not listed",
