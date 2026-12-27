@@ -3,8 +3,17 @@ on:
   pull_request:
   push:
     branches: [main]
+# A newer push to a pull request stops the run of the older one: nobody needs its answer, and it holds the machines others wait for.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  checks:
+  # The main tests, shared out over 8 machines; part 1 also does all the other checks (ADR-376). More machines: only this list changes.
+  part:
+    strategy:
+      fail-fast: false      # one failure must not hide the others
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,9 +24,41 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y libosmesa6
       - run: pip install pytest vtk cadquery-ocp
-      - run: python tools/check.py
+      - run: python tools/check.py --part ${{ matrix.part }}/${{ strategy.job-total }} --report part-${{ matrix.part }}.json
         env:
           CHECK_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-part-${{ matrix.part }}
+          path: part-${{ matrix.part }}.json
+          if-no-files-found: error
+          overwrite: true      # a part that is run again
+  # The one GitHub requires (ADR-171). `always()`: a skipped job counts as passed, so this one must run and fail by itself.
+  checks:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest
+      - name: every part passed
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: |
+          echo "parts: $RESULT"
+          [ "$RESULT" = "success" ]
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: tests-part-*
+          path: parts
+      - name: every test ran on one of the machines, and none failed
+        if: always()
+        run: python tools/check.py --joined parts
   windows-depth-window:
     runs-on: windows-latest
     steps:

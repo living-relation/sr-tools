@@ -263,9 +263,9 @@ class _Side(object):
         from lifecycle_fusion import has_material
         return has_material(self.design, name)
 
-    def write_material(self, cid, name, replace=False):
+    def write_material(self, cid, name):
         from lifecycle_fusion import write_material
-        return write_material(self.design, cid, name, replace)
+        return write_material(self.design, cid, name)
 
     def export_step(self, path):
         from lifecycle_fusion import export_step
