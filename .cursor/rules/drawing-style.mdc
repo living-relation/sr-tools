@@ -143,7 +143,9 @@ answer. Name a standard only for text you read. Where a source differs, these ru
 - Every part has a BOM row with a Spark part number or at least a maker's number (Daniel 2026-12-23, ADR-227;
   `sheet2d.bomlink.numberless`). A row with neither is red in the editor, listed in Checks, and stops Save to vault.
 - Stainless is the default for every screw, nut and washer; Checks lists another finish (ADR-263, DRAWING-RULES 104).
-- A finished sub-assembly is one item and one balloon in its parent (ADR-034).
+- A finished sub-assembly is one item and one balloon in its parent, and moves in one piece in the parent's exploded views; its
+  own drawing takes it apart, by its own parts list. The same for every row of the list (Daniel 2026-12-26, ADR-034, ADR-348;
+  `ExplodePanel.taken_apart`): Checks lists a view that breaks this, and it stops Save to vault.
 - Every annotation leader ends in the one filled arrowhead, 3.0 x 1.0 mm, never a dot or a bare end; draw it with
   `canvas.leader` (ADR-239, handbuilt-cad DRAWING-RULES 108).
 - Leaders end on a visible line of their own part, never cross linework where avoidable, never overlap.

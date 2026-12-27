@@ -327,10 +327,10 @@ var SRExplode = (() => {
           continue;
         }
         const l0 = len(v0);
-        const unit = [v0[0] / l0, v0[1] / l0, v0[2] / l0];
-        if (l0 > 0 && vs.every((v) => len(v) > 0 && v[0] * unit[0] + v[1] * unit[1] + v[2] * unit[2] > 0.999 * len(v))) {
+        const unit2 = [v0[0] / l0, v0[1] / l0, v0[2] / l0];
+        if (l0 > 0 && vs.every((v) => len(v) > 0 && v[0] * unit2[0] + v[1] * unit2[1] + v[2] * unit2[2] > 0.999 * len(v))) {
           const m = Math.min(...vs.map((v) => len(v)));
-          common.push([unit[0] * m, unit[1] * m, unit[2] * m]);
+          common.push([unit2[0] * m, unit2[1] * m, unit2[2] * m]);
         }
         break;
       }
@@ -588,8 +588,8 @@ var SRExplode = (() => {
     }
   };
   var Planner = class {
-    constructor(model, up, samples, hidden, trace) {
-      this.up = up;
+    constructor(model, up2, samples, hidden, trace) {
+      this.up = up2;
       this.samples = samples;
       this.hidden = hidden;
       this.trace = trace;
@@ -865,7 +865,7 @@ var SRExplode = (() => {
       };
       const footOf = (p, a) => tall(a.box) && !tall(p.box) && span(p.box, this.up)[0] < span(a.box, this.up)[0] - this.eps;
       const screwed = (p) => (held().get(p) ?? []).some((s) => remaining.has(s));
-      const covered = (p, k) => {
+      const covered2 = (p, k) => {
         if (p.head) return false;
         const d = dirs(p)[k];
         const mid = boxCenter(p.box);
@@ -887,7 +887,7 @@ var SRExplode = (() => {
           dirs(p).forEach((d, k) => {
             if (p.head && dot(d, p.head) < -0.99) return;
             if (blockedBy(p, k, loose)) return;
-            if (cover && covered(p, k)) return;
+            if (cover && covered2(p, k)) return;
             let score = 0;
             const o = opposite(p, k);
             if (o >= 0 && blockedBy(p, o, loose)) score = 4;
@@ -1011,8 +1011,8 @@ var SRExplode = (() => {
         let steps;
         if (p.head && seatSteps.length > 0) {
           const [s0, s1] = span(p.box, d);
-          const back = Math.min(travel * 0.5, need2 + 0.5 * (s1 - s0));
-          steps = [scale(d, back), ...seatSteps, scale(d, travel - back)];
+          const back2 = Math.min(travel * 0.5, need2 + 0.5 * (s1 - s0));
+          steps = [scale(d, back2), ...seatSteps, scale(d, travel - back2)];
         } else steps = [...seatSteps, scale(d, travel)];
         stepsOf.set(p, steps);
         if (p.head && on) {
@@ -1097,7 +1097,7 @@ var SRExplode = (() => {
       const [u, v] = basis(d);
       const [u0, u1] = span(box, u);
       const [v0, v1] = span(box, v);
-      const back = lo - (hi - lo) - 10 * this.eps - 1;
+      const back2 = lo - (hi - lo) - 10 * this.eps - 1;
       const targets = q.partIds.map((id) => ({ r: this.ray(id), o: this.off(id) }));
       const N = 9;
       let top = -Infinity;
@@ -1105,12 +1105,12 @@ var SRExplode = (() => {
         for (let j = 0; j < N; j++) {
           const a = u0 + (i + 0.5) / N * (u1 - u0);
           const b = v0 + (j + 0.5) / N * (v1 - v0);
-          const ox = u[0] * a + v[0] * b + d[0] * back;
-          const oy = u[1] * a + v[1] * b + d[1] * back;
-          const oz = u[2] * a + v[2] * b + d[2] * back;
+          const ox = u[0] * a + v[0] * b + d[0] * back2;
+          const oy = u[1] * a + v[1] * b + d[1] * back2;
+          const oz = u[2] * a + v[2] * b + d[2] * back2;
           for (const t of targets) {
             const h = t.r.first(ox - t.o[0], oy - t.o[1], oz - t.o[2], d, this.eps, true);
-            if (h && back + h.t > top) top = back + h.t;
+            if (h && back2 + h.t > top) top = back2 + h.t;
           }
         }
       }
@@ -1361,7 +1361,6 @@ var SRExplode = (() => {
 
   // tools/explode_bundle/iap/data/explode-file.ts
   var EXPLODE_FILE_VERSION = 1;
-  var STORED_UP = [0, 0, 1];
   function modelKey(model) {
     let h1 = 2166136261;
     let h2 = 16777619;
@@ -1374,16 +1373,6 @@ var SRExplode = (() => {
     };
     for (const p of model.parts) feed(`${p.id}|${p.name}|${p.positions.length}|${p.index.length};`);
     return `${model.parts.length}-${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
-  }
-  function toStored(plan) {
-    return plan ? { offsets: [...plan.offsets], paths: [...plan.paths], holds: [...plan.holds] } : null;
-  }
-  function buildExplodeFile(model) {
-    const t0 = Date.now();
-    const opts = { up: STORED_UP };
-    const whole = toStored(planExplode(model, opts));
-    const groups = autoGroups(model).map((g) => ({ id: g.id, partIds: g.partIds, plan: toStored(planExplode(subModel(model, g.partIds), opts)) }));
-    return { version: EXPLODE_FILE_VERSION, model: modelKey(model), up: STORED_UP, whole, groups, seconds: Math.round((Date.now() - t0) / 100) / 10 };
   }
 
   // tools/explode_bundle/iap/data/explode-steps.ts
@@ -1428,13 +1417,13 @@ var SRExplode = (() => {
       const la = Math.hypot(a[0], a[1], a[2]), lb = Math.hypot(b[0], b[1], b[2]);
       return la > 0 && lb > 0 && Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) > 0.999 * la * lb;
     };
-    const covered = /* @__PURE__ */ new Set();
+    const covered2 = /* @__PURE__ */ new Set();
     for (const [s, held] of holds) {
       const sp = byId.get(s);
       if (!sp) continue;
       for (const h of held) {
         const hp = byId.get(h);
-        if (hp && h !== s && along(hp.steps[hp.steps.length - 1], sp.steps[0])) covered.add(h);
+        if (hp && h !== s && along(hp.steps[hp.steps.length - 1], sp.steps[0])) covered2.add(h);
       }
     }
     const r = (x) => Math.round(x * 2) / 2;
@@ -1442,7 +1431,7 @@ var SRExplode = (() => {
     const keys = new Map(live.map((p) => [p.id, keyOf(p.steps)]));
     const lines = [];
     for (const p of live) {
-      if (covered.has(p.id)) continue;
+      if (covered2.has(p.id)) continue;
       let cut = 0;
       if (!holds.has(p.id)) {
         const full = keys.get(p.id);
@@ -1576,70 +1565,238 @@ var SRExplode = (() => {
     };
   }
 
-  // tools/explode_bundle/drawing.ts
-  var solidOf = (id) => id.replace(/\.\d+$/, "");
-  function inOnePiece(paths, blocks, model) {
-    const out = new Map(paths);
-    for (const b of blocks) {
-      const mine = new Set(b.partIds);
-      let steps = [];
-      let size = 0;
-      for (const p of model.parts) {
-        const mm = mine.has(p.id) ? modelSize({ ...model, parts: [p] }) : 0;
-        if (mm > size) [steps, size] = [paths.get(p.id) ?? [], mm];
+  // tools/explode_bundle/apart.ts
+  var LOOK = [1, -1, 0.85];
+  var CELLS = 110;
+  var COVERED = 0.05;
+  var ROOM = 5;
+  var REACH = 1.6;
+  var AXES = [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1]];
+  var unit = (v) => {
+    const n = Math.hypot(...v);
+    return [v[0] / n, v[1] / n, v[2] / n];
+  };
+  var dot2 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var sum = (steps) => steps.reduce((a, s) => [a[0] + s[0], a[1] + s[1], a[2] + s[2]], [0, 0, 0]);
+  var back = unit(LOOK);
+  var right = unit([-back[1], back[0], 0]);
+  var up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
+  function outline(p, cell) {
+    const n = p.positions.length / 3;
+    const u = new Float64Array(n);
+    const v = new Float64Array(n);
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n; i++) {
+      const at = [p.positions[3 * i], p.positions[3 * i + 1], p.positions[3 * i + 2]];
+      u[i] = dot2(at, right) / cell;
+      v[i] = dot2(at, up) / cell;
+      x0 = Math.min(x0, u[i]);
+      x1 = Math.max(x1, u[i]);
+      y0 = Math.min(y0, v[i]);
+      y1 = Math.max(y1, v[i]);
+    }
+    const [x, y] = [Math.floor(x0), Math.floor(y0)];
+    const [w, h] = [Math.floor(x1) - x + 1, Math.floor(y1) - y + 1];
+    const hit = new Uint8Array(w * h);
+    for (let t = 0; t < p.index.length; t += 3) {
+      const [a, b, c] = [p.index[t], p.index[t + 1], p.index[t + 2]];
+      const long = Math.max(Math.abs(u[a] - u[b]), Math.abs(v[a] - v[b]), Math.abs(u[b] - u[c]), Math.abs(v[b] - v[c]), Math.abs(u[a] - u[c]), Math.abs(v[a] - v[c]));
+      const k = Math.ceil(long * 1.5) || 1;
+      for (let i = 0; i <= k; i++) for (let j = 0; i + j <= k; j++) {
+        const [f, g] = [i / k, j / k];
+        hit[(Math.floor(v[a] + f * (v[b] - v[a]) + g * (v[c] - v[a])) - y) * w + Math.floor(u[a] + f * (u[b] - u[a]) + g * (u[c] - u[a])) - x] = 1;
       }
-      for (const id of b.partIds) if (paths.has(id)) out.set(id, steps);
+    }
+    const on = new Uint8Array(w * h).fill(1);
+    const line = (from, by, count) => {
+      let [a, b] = [0, count - 1];
+      while (a < count && !hit[from + a * by]) on[from + a++ * by] = 0;
+      while (b >= a && !hit[from + b * by]) on[from + b-- * by] = 0;
+    };
+    for (let r = 0; r < h; r++) line(r * w, 1, w);
+    for (let c = 0; c < w; c++) line(c, w, h);
+    return { x, y, w, h, on, area: on.reduce((s, o) => s + o, 0) };
+  }
+  function wider(s) {
+    const [w, h] = [s.w + 2 * ROOM, s.h + 2 * ROOM];
+    const on = new Uint8Array(w * h);
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.on[y * s.w + x]) {
+      for (let r = 0; r <= 2 * ROOM; r++) on.fill(1, (y + r) * w + x, (y + r) * w + x + 2 * ROOM + 1);
+    }
+    return { x: s.x - ROOM, y: s.y - ROOM, w, h, on, area: s.area };
+  }
+  function covered(a, da, b, db) {
+    const [ax, ay, bx, by] = [a.x + da[0], a.y + da[1], b.x + db[0], b.y + db[1]];
+    let n = 0;
+    for (let y = Math.max(ay, by); y < Math.min(ay + a.h, by + b.h); y++) for (let x = Math.max(ax, bx); x < Math.min(ax + a.w, bx + b.w); x++) {
+      n += a.on[(y - ay) * a.w + x - ax] & b.on[(y - by) * b.w + x - bx];
+    }
+    return n / Math.max(1, Math.min(a.area, b.area));
+  }
+  var boxOf = (p) => {
+    const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < p.positions.length; i++) {
+      b[i % 3] = Math.min(b[i % 3], p.positions[i]);
+      b[3 + i % 3] = Math.max(b[3 + i % 3], p.positions[i]);
+    }
+    return b;
+  };
+  var moved = (b, d) => [b[0] + d[0], b[1] + d[1], b[2] + d[2], b[3] + d[0], b[4] + d[1], b[5] + d[2]];
+  var swept = (b, d) => [
+    Math.min(b[0], b[0] + d[0]),
+    Math.min(b[1], b[1] + d[1]),
+    Math.min(b[2], b[2] + d[2]),
+    Math.max(b[3], b[3] + d[0]),
+    Math.max(b[4], b[4] + d[1]),
+    Math.max(b[5], b[5] + d[2])
+  ];
+  var meet = (a, b, gap) => a[0] < b[3] - gap && b[0] < a[3] - gap && a[1] < b[4] - gap && b[1] < a[4] - gap && a[2] < b[5] - gap && b[2] < a[5] - gap;
+  function clearOnPaper(model, listed, own, paths) {
+    const out = new Map(paths);
+    const size = modelSize(model);
+    const cell = size / CELLS;
+    const flat = (d) => [Math.round(dot2(d, right) / cell), Math.round(dot2(d, up) / cell)];
+    const shapes = new Map(listed.parts.map((p) => [p.id, outline(p, cell)]));
+    const solid = new Map(model.parts.map((p) => [p.id, boxOf(p)]));
+    const boxes = new Map(listed.parts.map((p) => [p.id, own(p.id).map((id) => solid.get(id))]));
+    const at = (id) => sum(out.get(id) ?? []);
+    const frame = (skip, d) => {
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [id, s] of shapes) {
+        const [x, y] = flat(id === skip ? d : at(id));
+        x0 = Math.min(x0, s.x + x);
+        y0 = Math.min(y0, s.y + y);
+        x1 = Math.max(x1, s.x + x + s.w);
+        y1 = Math.max(y1, s.y + y + s.h);
+      }
+      return [x1 - x0, y1 - y0];
+    };
+    const clear = (id, d, mine = shapes.get(id)) => {
+      const here = flat(d);
+      for (const [other, s] of shapes) if (other !== id && s.area >= mine.area && covered(mine, here, s, flat(at(other))) > COVERED) return false;
+      return true;
+    };
+    const moving = [...shapes].filter(([id]) => out.get(id)?.length).sort((a, b) => b[1].area - a[1].area).map(([id]) => id);
+    for (const id of moving) {
+      const steps = out.get(id);
+      const end = at(id);
+      if (clear(id, end)) continue;
+      const roomy = wider(shapes.get(id));
+      const mine = boxes.get(id).map((b) => moved(b, end));
+      const rest = [...boxes].filter(([o]) => o !== id).flatMap(([o, bs]) => bs.map((b) => moved(b, at(o)))).filter((b) => !mine.some((m) => meet(m, b, cell / 10)));
+      const last = unit(steps[steps.length - 1]);
+      const [w, h] = frame();
+      let best = null;
+      for (const axis of AXES) {
+        const along = dot2(axis, last);
+        if (steps.some((step) => dot2(axis, unit(step)) < -0.9)) continue;
+        for (let k = 0.04; k <= REACH; k += 0.04) {
+          const d = [axis[0] * k * size, axis[1] * k * size, axis[2] * k * size];
+          if (mine.some((m) => rest.some((b) => meet(swept(m, d), b, cell / 10)))) break;
+          const to = [end[0] + d[0], end[1] + d[1], end[2] + d[2]];
+          if (!clear(id, to, roomy)) continue;
+          const [fw, fh] = frame(id, to);
+          const cost = k * 0.5 + 2 * (Math.max(fw / w, 1) * Math.max(fh / h, 1) - 1) + (along > 0.9 ? 0 : 0.1);
+          if (!best || cost < best.cost) {
+            const final = steps[steps.length - 1];
+            best = { cost, way: along > 0.9 ? [...steps.slice(0, -1), [final[0] + d[0], final[1] + d[1], final[2] + d[2]]] : [...steps, d] };
+          }
+          break;
+        }
+      }
+      if (best) out.set(id, best.way);
     }
     return out;
   }
-  var toMap = (pairs) => new Map(pairs ?? []);
-  function planDrawing(bytes, fileName, hardware = [], onePiece = []) {
+
+  // tools/explode_bundle/drawing.ts
+  var solidOf = (id) => id.replace(/\.\d+$/, "");
+  var idsUnder = (n) => [...n.partIds, ...n.children.flatMap(idsUnder)];
+  function joined(parts) {
+    const positions = new Float32Array(parts.reduce((n, p) => n + p.positions.length, 0));
+    const index = new Uint32Array(parts.reduce((n, p) => n + p.index.length, 0));
+    const faces = [];
+    let at = 0;
+    let from = 0;
+    for (const p of parts) {
+      positions.set(p.positions, at);
+      for (let i = 0; i < p.index.length; i++) index[from + i] = p.index[i] + at / 3;
+      for (const f of p.faces) faces.push({ ...f, first: f.first + from / 3, last: f.last + from / 3 });
+      at += p.positions.length;
+      from += p.index.length;
+    }
+    return { ...parts[0], positions, normals: null, index, faces };
+  }
+  function asListed(model, pieces) {
+    const unit2 = /* @__PURE__ */ new Map();
+    for (const p of pieces) for (const s of p.parts) unit2.set(s, p.parts[0]);
+    const of = (id) => unit2.get(solidOf(id)) ?? solidOf(id);
+    const all = /* @__PURE__ */ new Map();
+    for (const p of model.parts) all.set(of(p.id), [...all.get(of(p.id)) ?? [], p]);
+    const members = new Map([...all].filter(([, ps]) => ps.length > 1).map(([id, ps]) => [id, ps.map((p) => p.id)]));
+    if (!members.size) return { model, members };
+    const placed = /* @__PURE__ */ new Set();
+    const walk = (n) => {
+      const children = n.children.map(walk).filter((c) => c.partIds.length || c.children.length);
+      const here = /* @__PURE__ */ new Map();
+      for (const id of idsUnder(n)) here.set(of(id), (here.get(of(id)) ?? 0) + 1);
+      const partIds = [...here].filter(([id, k]) => !placed.has(id) && k === all.get(id).length).map(([id]) => id);
+      for (const id of partIds) placed.add(id);
+      return { ...n, children, partIds };
+    };
+    return { model: { ...model, root: walk(model.root), parts: [...all].map(([id, ps]) => ps.length > 1 ? { ...joined(ps), id } : ps[0]) }, members };
+  }
+  var SAMPLES = 240;
+  var SAMPLES_MOST = 2e3;
+  var SAMPLES_ALL = 48e3;
+  function planDrawing(bytes, fileName, hardware = [], pieces = []) {
     const t0 = Date.now();
     const model = readViewCopy(bytes, fileName);
-    const file = buildExplodeFile(model);
+    const { model: listed, members } = asListed(model, pieces);
+    const samples = members.size ? Math.min(SAMPLES_MOST, Math.max(SAMPLES, Math.round(SAMPLES_ALL / listed.parts.length))) : SAMPLES;
+    const own = (ids) => ids.flatMap((id) => members.get(id) ?? [id]);
     const home = centres(model);
     const near = modelSize(model) * 0.04;
     const hw = new Set(hardware);
-    const subs = autoGroups(model);
-    const allIds2 = model.parts.map((p) => p.id);
+    const subs = autoGroups(listed);
+    const allIds2 = listed.parts.map((p) => p.id);
     const variants = [];
-    const whole = (shown, moved = []) => {
-      const held = new Set(moved.flatMap((g) => g.partIds));
-      const free = shown.filter((id) => !held.has(id));
-      return onePiece.map((g) => ({ id: g.id, solids: new Set(g.parts) })).map((g) => ({ id: g.id, partIds: free.filter((id) => g.solids.has(solidOf(id))) })).filter((g) => g.partIds.length >= 2 && g.partIds.length < shown.length);
-    };
-    const add2 = (id, label, plan, shown, groups, ones, partIds) => {
-      if (!plan) return;
-      const blocks = [...groups, ...ones];
-      let paths = toMap(plan.paths);
-      if (groups.length) paths = rigidPaths(paths, groups);
-      if (ones.length) paths = inOnePiece(paths, ones, model);
+    const plan = (m) => planExplode(m, { up: [0, 0, 1], samples });
+    const add2 = (id, label, got2, shown, groups, all) => {
+      if (!got2) return;
+      const steps = groups.length ? rigidPaths(got2.paths, groups) : got2.paths;
+      const inGroup = new Set(groups.flatMap((g) => g.partIds));
+      const blocks = [
+        ...groups.map((g) => ({ id: g.id, partIds: own(g.partIds) })),
+        ...shown.filter((p) => members.has(p) && !inGroup.has(p)).map((p) => ({ id: p, partIds: members.get(p) }))
+      ];
+      const paths = /* @__PURE__ */ new Map();
+      for (const p of shown) if (steps.has(p)) for (const m of own([p])) paths.set(m, steps.get(p));
       const keep = new Set(shown);
-      const holds = (plan.holds ?? []).filter(([pid]) => keep.has(pid));
+      const holds = [...got2.holds].filter(([p]) => keep.has(p));
       variants.push({
         id,
         label,
-        partIds,
-        paths: [...paths].filter(([pid]) => keep.has(pid)),
-        lines: linesOf(paths, shown, home, near, toMap(plan.holds), blocks),
+        partIds: all ? null : own(shown),
+        paths: [...paths],
+        lines: linesOf(paths, own(shown), home, near, new Map(holds), blocks),
         holds,
-        blocks: blocks.map((g) => ({ id: g.id, partIds: [...g.partIds] }))
+        blocks
       });
     };
-    const alone = whole(allIds2, subs);
-    add2("all", "Exploded", file.whole, allIds2, subs, alone, null);
-    if (subs.length || alone.length) add2("parts", "Exploded, every part", file.whole, allIds2, [], [], null);
-    for (const g of file.groups) {
-      const sub = subs.find((s) => s.id === g.id);
-      if (!sub || !listedGroup(sub, (id) => hw.has(solidOf(id)), () => false)) continue;
-      add2(`g:${g.id}`, `Exploded: ${sub.name}`, g.plan, g.partIds, [], whole(g.partIds), g.partIds);
+    const got = plan(listed);
+    const whole = got && members.size ? { ...got, paths: clearOnPaper(model, listed, (id) => own([id]), got.paths) } : got;
+    add2("all", "Exploded", whole, allIds2, subs, true);
+    if (subs.length) add2("parts", "Exploded, every item", whole, allIds2, [], true);
+    for (const sub of subs) {
+      if (!listedGroup(sub, (id) => hw.has(solidOf(id)), () => false)) continue;
+      add2(`g:${sub.id}`, `Exploded: ${sub.name}`, plan(subModel(listed, sub.partIds)), [...sub.partIds], [], false);
     }
     return {
       version: EXPLODE_FILE_VERSION,
       model: modelKey(model),
       parts: model.parts.length,
       seconds: Math.round((Date.now() - t0) / 100) / 10,
-      file,
       variants
     };
   }

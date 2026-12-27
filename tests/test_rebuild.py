@@ -140,6 +140,7 @@ def _texts_drawn(ses):
 def _plan(ses, *also):
     """The page plans the exploded views of the model the editor has now; it does so by itself, a moment later."""
     ses.explode.start(wait=True)
+    ses.explode.copy['names'] = ['Plate']       # the test's STEP writer names a body after its file, Fusion does not
     variants = [{'id': vid, 'label': vid, 'partIds': ['p0'], 'paths': [['p0', [[0, 0, 20]]]], 'lines': {'simple': [], 'all': []}}
                 for vid in ('all',) + also]
     ses.command('explode_plan', {'plan': {'version': 1, 'model': ses.explode.sha, 'parts': 1, 'variants': variants}})
@@ -180,6 +181,76 @@ def test_the_exploded_views_new_plan_belongs_to_the_rebuild(tmp_path, monkeypatc
     assert typed or planned_for() == new
 
 
+def _own_steps(tmp_path, monkeypatch):
+    """An exploded view with a step the engineer made, and Fusion's model changed under it."""
+    planner = tmp_path / 'explode-planner.js'
+    planner.write_text('// stand-in')
+    monkeypatch.setenv('SRDP_EXPLODE_PLANNER', str(planner))
+    monkeypatch.setenv('SRDP_CACHE', str(tmp_path / 'cache'))
+    ses, fusion = _open(tmp_path)
+    _plan(ses)
+    vid = ses.command('place_exploded_view', {'variant': 'all', 'x': 200.0, 'y': 150.0})['id']
+    ses.command('set_explode_steps', {'id': vid, 'paths': {'0': [[0, 0, 33]]}, 'edited': {'0': 'Plate'},
+                                      'lines': {'simple': [], 'all': []}})
+    _change(fusion, 's2', hole_x=60)
+    return ses, vid, lambda: links.find_view(ses.doc, vid)[1]['explode']
+
+
+def _page(ses):
+    """What the page does by itself after every answer: the smart lines of a view that kept the engineer's steps."""
+    done = 0
+    while ses.scene()['explode']['relines'] and done < 3:
+        vid = ses.scene()['explode']['relines'][0]
+        data = ses.command('explode_editor_data', {'id': vid})
+        ses.command('explode_relines', {'id': vid, 'paths': data['paths'], 'lines': {'simple': [[[0, 0, 0], [0, 0, 33]]], 'all': []}})
+        done += 1
+    return done
+
+
+def test_one_undo_takes_back_a_rebuild_that_kept_the_engineers_explode_steps(tmp_path, monkeypatch):
+    """Seen in work Fusion (2026-12-26): half a second after each Undo the page saved the view's lines again as a new step, so
+    Undo went nowhere and Redo was gone."""
+    ses, vid, ex = _own_steps(tmp_path, monkeypatch)
+    before, steps = json.dumps(ses.doc, sort_keys=True), len(ses.undo_stack)
+    ses.command('rebuild')
+    _plan(ses)
+    assert ex()['lines_stale'] and _page(ses) == 1 and 'lines_stale' not in ex() and ex()['moves']['0'] == [0, 0, 33.0]
+    assert len(ses.undo_stack) == steps + 1 == len(ses.geom_undo) == len(ses.from_undo)
+    after = json.dumps(ses.doc, sort_keys=True)
+    ses.command('undo')
+    assert json.dumps(ses.doc, sort_keys=True) == before
+    assert _page(ses) == 0 and ses.scene()['can_redo']
+    ses.command('redo')
+    assert _page(ses) == 0 and json.dumps(ses.doc, sort_keys=True) == after
+
+
+def test_an_undo_before_the_new_explode_plan_stays_and_redo_takes_the_plan(tmp_path, monkeypatch):
+    ses, vid, ex = _own_steps(tmp_path, monkeypatch)
+    old, before = ex()['step'], json.dumps(ses.doc, sort_keys=True)
+    ses.command('rebuild')
+    ses.command('undo')                         # while the page still plans
+    _plan(ses)
+    assert _page(ses) == 0 and json.dumps(ses.doc, sort_keys=True) == before and ses.scene()['can_redo']
+    ses.command('redo')
+    assert ex()['step'] != old and _page(ses) == 1 and _hole_x(ses) == 60.0
+    ses.command('undo')
+    assert _page(ses) == 0 and json.dumps(ses.doc, sort_keys=True) == before
+    _note(ses)                                  # the engineer goes on from here: a Rebuild still brings the plan in
+    ses.command('rebuild')
+    _plan(ses)
+    assert ex()['step'] != old and not ses.scene()['explode']['stale']
+
+
+def test_lines_for_a_view_that_changed_meanwhile_are_dropped(tmp_path, monkeypatch):
+    ses, vid, ex = _own_steps(tmp_path, monkeypatch)
+    ses.command('rebuild')
+    _plan(ses)
+    late = {'id': vid, 'paths': {'0': [[0, 0, 12]]}, 'lines': {'simple': [], 'all': []}}
+    assert ses.command('explode_relines', late) == {'taken': False} and ex()['lines_stale']
+    ses.command('delete_view', {'id': vid})
+    assert ses.command('explode_relines', late) == {'taken': False}
+
+
 def test_a_plan_without_the_view_makes_no_step_to_undo(tmp_path, monkeypatch):
     planner = tmp_path / 'explode-planner.js'
     planner.write_text('// stand-in')
@@ -193,6 +264,7 @@ def test_a_plan_without_the_view_makes_no_step_to_undo(tmp_path, monkeypatch):
     steps = len(ses.undo_stack)
     _plan(ses)                                  # the sub-assembly is gone from the model
     assert ses.scene()['explode']['stale'] == [vid] and len(ses.undo_stack) == steps
+    assert ses.command('rebuild')['said'] == 'Nothing changed in the model.' and len(ses.undo_stack) == steps
 
 
 def test_undo_of_a_change_in_the_properties_only_is_behind_too_and_rebuild_brings_it_back(tmp_path):
