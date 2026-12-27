@@ -3,8 +3,7 @@
 A finished line gets `[closed <date>, why]` in front; the next clean-up moves it to `archives/` word for word.
 
 ## Open questions
-None. Waiting for Daniel's answers in handbuilt-cad's project, where he is asked, not here (2026-12-26): how a balloon and a hole's distance stand in exploded and angled views (ADR-340, ADR-343), views laid out again
-after a Rebuild (ADR-298), and whose scale the SCALE box shows when a sheet has more than one (ADR-332). They stay as built until then.
+None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3D views stay as built, ADR-340, ADR-343.)
 
 ## Queue
 
