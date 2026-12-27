@@ -143,7 +143,9 @@ def choose(number, design_id, client):
     """{'path', 'notes'}: the drawing to open, or path None when a new one is to be made. `client` is the signed-in
     vault client, or None. A drawing nobody worked on yet is made new. A copy from sparkCAD is used when this PC has none, or has only an unchanged older one."""
     link, gone = local(number, design_id)
-    if link and not link.get('vault_sha256') and link.get('made_sha256') == sha256_file(link['path']):
+    from drawing_editor.docio import has_unsaved
+    kept = bool(link) and has_unsaved(link['path'])     # closed without saving: that is work too (ADR-223)
+    if link and not kept and not link.get('vault_sha256') and link.get('made_sha256') == sha256_file(link['path']):
         link = None     # made by an earlier click and never touched: a fresh one loses nothing and is up to date
     notes = []
     vault = None
@@ -157,7 +159,7 @@ def choose(number, design_id, client):
                      % (number, vault['held_by']))
     if vault:
         mine = sha256_file(link['path']) if link else None
-        if link is None or (mine != vault['sha256'] and mine == link.get('vault_sha256')):
+        if link is None or (not kept and mine != vault['sha256'] and mine == link.get('vault_sha256')):
             try:
                 return {'path': _download(client, number, design_id, vault), 'notes': notes}
             except (VaultError, OSError) as e:

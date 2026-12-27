@@ -67,11 +67,12 @@ class PageWatch(object):
     """Knows whether an editor page is open: each page holds one connection to /api/alive for as long as it is open.
 
     `over` says when the server may end: no page has been open for a minute (a reload is not a close; ten minutes when
-    none ever opened) and the drawing is saved. Changes left unsaved are kept for 12 hours, in case the page is opened again."""
+    none ever opened) and the drawing is saved. With changes left unsaved, ten minutes: they are kept in a file first (ADR-223).
+    Changes that can't be kept in a file stay in memory for 12 hours."""
     GRACE_S = 60.0
     FIRST_S = 600.0
     UNSAVED_S = 12 * 3600.0
-    UPDATE_S = 600.0
+    KEEP_S = 600.0
     BEAT_S = 5.0
 
     def __init__(self, clock=time.monotonic):
@@ -118,13 +119,10 @@ class PageWatch(object):
             self._open -= 1
             self._closed_at = self._clock()
 
-    def over(self, unsaved, update_waiting=False):
-        """update_waiting: SR Tools has a new version that only waits for this server (ADR-223). Then ten minutes
-        without a page are enough; the caller keeps the unsaved changes in a file first."""
+    def over(self, unsaved, in_memory=False):
+        """unsaved: there are changes, which the caller keeps in a file before it ends. in_memory: that did not work."""
         with self._lock:
-            wait = self.UNSAVED_S if unsaved else self.GRACE_S if self._seen else self.FIRST_S
-            if update_waiting:
-                wait = min(wait, self.UPDATE_S)
+            wait = self.UNSAVED_S if in_memory else self.KEEP_S if unsaved else self.GRACE_S if self._seen else self.FIRST_S
             return not self._open and self._clock() - self._closed_at >= wait
 
 
@@ -138,15 +136,16 @@ def _update_waiting():
 
 def end_when_closed(httpd, session, poll=5.0, sleep=time.sleep, update_waiting=_update_waiting):
     """Stop `httpd` once its page is closed. Never in the middle of a command (a save to the vault, for example).
-    When only an SR Tools update makes it end with changes left unsaved, they are kept in a file beside the drawing
-    and come back the next time it is opened (ADR-223)."""
+    Changes left unsaved are kept in a file beside the drawing and come back the next time it is opened: the server of a big
+    drawing holds hundreds of MB, so it does not stay for them (ADR-223). A waiting SR Tools update ends it even when
+    they can't be kept."""
     while True:
         sleep(poll)
         if httpd.busy.acquire(blocking=False):
             try:
-                if httpd.page.over(session.dirty, update_waiting()):
-                    if session.dirty:
-                        session.keep_unsaved()
+                dirty = session.dirty
+                if httpd.page.over(dirty) and (not dirty or session.keep_unsaved() or update_waiting() or
+                                               httpd.page.over(dirty, in_memory=True)):
                     httpd.shutdown()
                     return
             finally:

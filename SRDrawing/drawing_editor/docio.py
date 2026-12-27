@@ -69,7 +69,7 @@ def _write_srdrawing(doc, path, source):
                                           outside=bool(source.get('outside')))
 
 
-UNSAVED = '.unsaved'       # beside the drawing: changes the editor kept when it ended for an SR Tools update (ADR-223)
+UNSAVED = '.unsaved'       # beside the drawing: changes the editor kept when it ended with them not saved (ADR-223)
 
 
 def keep_unsaved(doc, path, source=None):
@@ -78,6 +78,14 @@ def keep_unsaved(doc, path, source=None):
         return None
     _write_srdrawing(doc, path + UNSAVED, source)
     return path + UNSAVED
+
+
+def has_unsaved(path):
+    """True when changes are kept for the drawing at `path` that are newer than the drawing itself."""
+    try:
+        return os.path.getmtime(path + UNSAVED) >= os.path.getmtime(path)
+    except OSError:
+        return False
 
 
 def take_unsaved(path):

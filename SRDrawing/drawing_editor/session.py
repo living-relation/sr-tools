@@ -140,7 +140,10 @@ class Session(object):
         self._follow_model()
 
     def keep_unsaved(self):
-        """The editor ends for an SR Tools update with changes not saved: keep them beside the drawing (ADR-223)."""
+        """The editor ends with changes not saved: keep them beside the drawing (ADR-223). None when they can't be kept, or
+        when it is view only: those files go with the editor (ADR-303)."""
+        if self.view_only():
+            return None
         try:
             return docio.keep_unsaved(self.doc, self.path, self.source)
         except Exception:
