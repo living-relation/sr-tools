@@ -23,7 +23,7 @@ Order of work (Daniel 2026-12-26 11:54 PM ET): first the workflow from Fusion to
 in the real screens; drawing standards second. So after batch 4 only ADR-368 (it changes Save to vault) joins; the other drawing rules of line 2 wait, unmerged,
 until the full workflow run of line 1, the shared assembly (line 3) and the vault's upload checks are done. What breaks in that run is fixed first.
 
-1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. Left: the try in Fusion of the roll-back fix and the
+1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. Left: RB1 to RB3 (the roll-back fix from the strip) and the
    few points still listed (`docs/TEST-VERSION-CHECKS.md`).
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
    in, and seen in work Fusion), the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above

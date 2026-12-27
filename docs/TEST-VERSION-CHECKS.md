@@ -8,12 +8,14 @@ Cross a point off here when it passed; a fault goes to its thread and stays here
 ## The workflow run (done 2026-12-27 on the test server, all 14 steps tried; Daniel 2026-12-26: the workflow comes before drawing standards)
 Seen: a part and an assembly with sub-assemblies from Fusion to approved, view only, start change, reject, Rev B, roll back, a copied part, cancel, a second
 engineer and a read-only login. No crash. Faults:
-- Revision table said "(NO REV LOG)" before the first save: fixed, seen in tests only.
-- Two holes that became one size kept two "2X" notes after Rebuild: fixed, seen in tests only.
-- RB: after a roll back a new change opened the newer model under the older drawing: fixed (ADR-303), NOT tried in Fusion yet. Try it with Open from vault and
-  with Start change in the strip: the model that opens is the approved one, the old versions stay in Fusion's history, work saved in this check-out stays.
-- Vault's side (platform repo): the "Released after this assembly" notice after a roll back, and Delete offered to an engineer who may not delete.
-- F2: a screw from elsewhere gave a warning in one test assembly where a stop was expected. Read its Description first: a material SR Fastener lacks makes it a warning.
+- Revision table said "(NO REV LOG)" before the first save, and two holes that became one size kept two "2X" notes: fixed, seen in work Fusion.
+- RB: after a roll back a new change opened the newer model under the older drawing: fixed (ADR-303). Seen in work Fusion: Open from vault brings the approved
+  model back in about 5 seconds, the old versions stay in the history, an own save in this check-out stays. Left, fixed after that try:
+  - RB1: Start change in the strip with the newer model open and unchanged: that window closes and the approved model opens by itself.
+  - RB2: the same with an unsaved change: the message says Save As or close, and a save over the file is refused.
+  - RB3: a window with an older version: the strip says it cannot be saved, and the refused save has no "check it out" button.
+- Vault's side (platform repo): the "Released after this assembly" notice after a roll back, and Delete offered to an engineer who may not delete: fixed, seen.
+- F2: no fault. The screw's Description says 316 stainless, which SR Fastener lacks, so it is a warning by rule (ADR-347).
 
 ## Batch 4 (in the integration branch since 2026-12-26; what the workflow run passed is crossed off)
 - R2 (rest, ADR-342): an unchanged model under change gets no new letter.
