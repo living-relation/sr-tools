@@ -256,6 +256,11 @@
   #sm-accepted { list-style: none; padding: 0; }
   #sm-accepted li.lost { border-left: 3px solid #c98400; padding-left: 6px; }
   #weld-form { display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; }
+  #gdt-dialog fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 8px; padding: 6px 10px; }
+  .gdt-form { display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; }
+  .gdt-form input[type=text] { width: 110px; }
+  .gdt-form input.tiny { width: 44px; }
+  .gdt-form span { white-space: nowrap; }
   #weld-form input[type=number], #weld-form input[type=text] { width: 80px; }
   #wm-notes textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; margin: 3px 0; }
   #wm-notes textarea.lost { border-color: #c98400; }
@@ -403,6 +408,9 @@
   <symbol id="i-bolt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-dasharray="4 2"/><circle class="solid" cx="12" cy="4.5" r="2.2"/><circle class="solid" cx="5.5" cy="15.8" r="2.2"/><circle class="solid" cx="18.5" cy="15.8" r="2.2"/><path d="M12 10v4M10 12h4"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M3 21l6-7M3 21l1-4M3 21l4-1.500M9 14h12M12 4h8M16 4v7"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M3 6h12l6 6-6 6H3z"/><path d="M8.5 9.5l1.7-1v7"/></symbol>
+  <symbol id="i-gdt" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM10 8v8M16 8v8M3.500 12h5M6 9.500v5"/><circle cx="6" cy="12" r="1.700"/></symbol>
+  <symbol id="i-datum" viewBox="0 0 24 24"><path d="M7 3h10v9H7zM12 12v5M8 21h8l-4-5zM10 10l2-5 2 5M10.700 8.500h2.600"/></symbol>
+  <symbol id="i-finish" viewBox="0 0 24 24"><path d="M5 12l4.500 8L18 5h4M5 12h9"/></symbol>
   <symbol id="i-weld" viewBox="0 0 24 24"><path d="M3 20l6-8h12M12 12v6l6-6"/></symbol>
   <symbol id="i-balloon" viewBox="0 0 24 24"><circle cx="15" cy="8.5" r="6"/><path d="M10.8 12.8 3 21M13.8 7l1.6-1.300V11.5"/></symbol>
   <symbol id="i-new-rev" viewBox="0 0 24 24"><path d="M10 4 2.5 18h15zM19 3v6M16 6h6"/><path d="M8.5 15h3M8 16l2-6 2 6"/></symbol>
@@ -470,6 +478,9 @@
     <button id="note-tool" type="button" title="Note. Click an edge, corner or hole for the leader (or empty sheet for none), then where the text goes. Double-click a note to edit it"><svg class="ic"><use href="#i-note"/></svg><span>Note</span></button>
     <button id="num-note" type="button" title="Numbered notes of this sheet. The flag beside a note puts its number on a view"><svg class="ic"><use href="#i-flag"/></svg><span>Numbered</span></button>
     <button id="weld-tool" type="button" disabled title="Weld symbol. Click the joint for the arrow, then where the symbol goes. Double-click a symbol to change it. Turn on Welded assembly in the Sheet tab first"><svg class="ic"><use href="#i-weld"/></svg><span>Weld symbol</span></button>
+    <button id="gdt-frame" type="button" data-gdt="frame" title="Geometric tolerance. Click an edge for the leader, then where the frame goes. Click a dimension to put the frame under it, or empty sheet for no leader. Double-click a frame to change it"><svg class="ic"><use href="#i-gdt"/></svg><span>Tolerance</span></button>
+    <button id="gdt-datum" type="button" data-gdt="datum" title="Datum symbol. Click the edge, then where the letter goes. Double-click it to change the letter"><svg class="ic"><use href="#i-datum"/></svg><span>Datum</span></button>
+    <button id="gdt-finish" type="button" data-gdt="finish" title="Surface finish. Click the edge, then the same spot to stand the symbol on it, or another spot for a leader. Double-click it to change it"><svg class="ic"><use href="#i-finish"/></svg><span>Surface finish</span></button>
     <button id="view-balloon" type="button" title="Balloons. Click parts on any view: each click adds a balloon with that part's BOM item number"><svg class="ic"><use href="#i-balloon"/></svg><span>Balloon</span></button>
     <button id="bolt-circle" type="button" title="Bolt circle centerline. Click 3 or more holes of one view, then Enter or double-click. Esc takes the last hole back"><svg class="ic"><use href="#i-bolt"/></svg><span>Bolt circle</span></button>
   </div>
@@ -636,6 +647,13 @@
         <div class="actions">
           <button id="weld-edit" type="button" title="Or double-click the symbol"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit</span></button>
           <button id="weld-delete" type="button" title="Delete key"><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></button>
+        </div>
+      </div>
+      <div id="gdt-tools" hidden>
+        <div class="prop-head"><b id="gdt-name"></b></div>
+        <div class="actions">
+          <button id="gdt-edit" type="button" title="Or double-click the symbol"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit</span></button>
+          <button id="gdt-delete" type="button" title="Delete key"><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></button>
         </div>
       </div>
       <div id="rev-mark-tools" hidden>
@@ -934,6 +952,38 @@
     <div class="actions">
       <button id="bom-dialog-ok" type="button" class="primary">Use the new list</button>
       <button value="cancel">Keep the old list</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="gdt-dialog">
+  <form method="dialog">
+    <h2 id="gdt-title"></h2>
+    <div data-gdt-of="frame">
+      <div id="gdt-rows"></div>
+      <label title="A second tolerance under the first"><input id="gdt-two" type="checkbox"> Second row</label>
+      <label id="gdt-composite-row" title="Both rows share one symbol box: the second row refines the first"><input id="gdt-composite" type="checkbox"> Composite</label>
+      <div class="gdt-form">
+        <label for="gdt-above">Text above</label><input id="gdt-above" type="text" maxlength="40">
+        <label for="gdt-below">Text below</label><input id="gdt-below" type="text" maxlength="40">
+      </div>
+    </div>
+    <div data-gdt-of="datum" class="gdt-form">
+      <label for="gdt-letter" title="I, O and Q are not used: they read as numbers">Letter</label><input id="gdt-letter" type="text" class="tiny" maxlength="2">
+    </div>
+    <div data-gdt-of="finish" class="gdt-form">
+      <label for="gdt-finish-kind">Symbol</label><select id="gdt-finish-kind"></select>
+      <label for="gdt-ra" title="The largest roughness allowed, as it prints">Roughness</label><input id="gdt-ra" type="text" maxlength="24">
+      <label for="gdt-ra-min" title="Leave blank when only the largest counts">Smallest roughness</label><input id="gdt-ra-min" type="text" maxlength="24">
+      <label for="gdt-method" title="Such as GRIND. It prints on the line of the symbol">Process</label><input id="gdt-method" type="text" maxlength="24">
+      <label for="gdt-lay" title="The direction of the marks the tool leaves">Lay</label><select id="gdt-lay"></select>
+      <label for="gdt-sampling" title="It prints under the line of the symbol">Sampling length</label><input id="gdt-sampling" type="text" maxlength="24">
+      <label for="gdt-allowance" title="How much material the machining takes off">Material to remove</label><input id="gdt-allowance" type="text" maxlength="24">
+    </div>
+    <div data-gdt-of="frame finish" class="gdt-form"><label for="gdt-around" title="All around: the outline of this view. All over: the whole part">Applies to</label><select id="gdt-around"></select></div>
+    <p id="gdt-bad" class="bad" hidden></p>
+    <div class="actions">
+      <button id="gdt-ok" type="button" class="primary">OK</button>
+      <button value="cancel">Cancel</button>
     </div>
   </form>
 </dialog>

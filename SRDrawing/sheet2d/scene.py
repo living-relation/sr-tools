@@ -374,6 +374,7 @@ def _readouts(doc, sheet):
             'box': [round(float(v), 3) for v in box] if box else None,
             'lost': any(a.get('lost') for a in (el.get('anchors') or {}).values()),
             'tied': bool(el.get('anchors')),
+            'view': (el.get('bind') or {}).get('view') or el.get('view'),
         }
         parts = size_parts(doc, el)
         common['parts'] = part_rows(el, parts)
