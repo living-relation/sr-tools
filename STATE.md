@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try RB1 to RB3 (the roll-back fix from the strip) in work Fusion, then join the other finished updates and send one pull request to main. In: the bend line in Checks (371).
+- [NEXT] Finish list: one pull request to main with batches 4 and 5, once sparkCAD on the test server takes the new date format; then the one full run (line 6).
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
