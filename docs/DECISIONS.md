@@ -363,6 +363,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-354: Every leader is bent and ends level at the side of its text.
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save.
+- ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put.
 
 ### Replaced or finished: kept as history
 

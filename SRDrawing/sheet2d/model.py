@@ -469,7 +469,18 @@ def _capacity(doc, sheet, el):
         return height - 2 * FRAME_MARGIN
     if anchor == 'above_title':
         return _rev_floor(doc, sheet) - FRAME_MARGIN - title_height(doc, sheet) - (7.0 if doc.draft else 0.0)
+    if el.get('ybase') is not None:        # a list the engineer dragged grows upward from where its header stands (ADR-370)
+        return max(0.0, _grow_top(doc, sheet, el) - float(el['ybase']))
     return 0.0
+
+
+def _grow_top(doc, sheet, el):
+    """The highest y a dragged table may grow to: under the rev log where it stands below it, the border elsewhere."""
+    from .canvas import REVLOG_COLS
+    width, height = _sheet_wh(doc, sheet)
+    floor = _rev_floor(doc, sheet)
+    under = float(el.get('x1') or 0) > width - FRAME_MARGIN - sum(REVLOG_COLS) and float(el['ybase']) < floor
+    return floor if under else height - FRAME_MARGIN
 
 
 def _place(doc, sheet, el, colw, used):
@@ -481,6 +492,8 @@ def _place(doc, sheet, el, colw, used):
     if anchor == 'above_title':
         base = FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0)
         return width - FRAME_MARGIN, base + used
+    if el.get('ybase') is not None and float(el.get('max_height') or 0) <= 0:
+        return float(el.get('x1') or 0), float(el['ybase']) + used
     return float(el.get('x1') or 0), float(el.get('ytop') or 0)
 
 
@@ -627,7 +640,7 @@ def _bom_warnings(doc, warnings):
             if el.get('type') != 'bom':
                 continue
             seg = seg_by_id.get(el.get('id'))
-            if bom_anchor(el) == 'free' and float(el.get('max_height') or 0) <= 0:
+            if bom_anchor(el) == 'free' and float(el.get('max_height') or 0) <= 0 and el.get('ybase') is None:
                 warnings.append('BOM region %s has no height' % el.get('id'))
                 continue
             if not seg or not seg['rows']:

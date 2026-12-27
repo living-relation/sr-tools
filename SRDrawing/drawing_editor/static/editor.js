@@ -544,7 +544,7 @@ function onUp(e) {
   if (done.mode === 'balloon') {
     run('move_balloon', {id: done.id, x: done.x + dx, y: done.y + dy, ax: done.ax, ay: done.ay});
   } else {
-    run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy});
+    run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy, free: e.altKey});      // Alt: no line-up, as for views
   }
 }
 

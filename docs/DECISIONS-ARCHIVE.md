@@ -5774,3 +5774,19 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 44a and rule 44b, the same (its template 21ad221584f5), but for 1:30.
 - Tests: `tests/test_typed_scales.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put (2026-12-26, Daniel in words; adds to ADR-221, ADR-228, ADR-353)
+- Context: Daniel, in handbuilt-cad's project: "inside the drawing editor the engineer can always drag the bom anywhere they want including in the middle of a sheet but as it gets dragged closer to the
+  title block borders it snaps to it so it helps us align it but we can still move it around. So by default if it's auto-generated yes it should be snapped to the same position generally always unless there's no
+  room or the layout demands that it be somewhere else". Tried the same day on a made-up list of 9 rows: it went anywhere, nothing lined it up, and a dragged list kept the height it had when it was dragged, so a
+  tenth part went alone onto a new sheet.
+- Decision:
+  - The engineer drags the parts list anywhere on the sheet. Let go within 4 mm of the border or of the title block (its top line, its left end, the left end of the tolerance block), it lines up with that line.
+    Alt held while letting go: no line-up, as for views.
+  - Set down where the program puts it (on the title block, against the right border), it is the program's list again.
+  - Anywhere else its header stays where it was put and the list grows upward with new rows, up to the border, or to the room under the rev log where it stands below it. Rows that do not fit go on as before.
+  - A piece cut off with Split keeps the height the engineer gave it. A table saved with a top and a height stays as it is.
+- Not in this entry: the room between the title block and a list the program places. handbuilt-cad decides it (rule 102a); it comes with the template copy.
+- HB: not a drawing rule; handbuilt-cad has no editor.
+- Tests: `tests/test_parts_list_place.py`.
+- Reopen if: Daniel says so in words.

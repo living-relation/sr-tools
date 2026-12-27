@@ -84,7 +84,7 @@ COMMAND_DOCS = {
     'bom_from_components': 'Build the BOM from the assembly component list (one row per part, qty summed) and place it. Anchor bottom_left, or above_title. continue_sheets: stop above the views on this sheet and add sheets for the rows that do not fit.',
     'auto_balloons': 'Balloons with leaders on one view (trimetric unless view is set). Item numbers match the BOM. Layout follows SOLIDWORKS Auto Balloon.',
     'place_bom': 'Place or move a BOM region. Rows flow into regions and continue when one fills.',
-    'move_bom': 'Move a BOM region. Same fields as place_bom; id is required.',
+    'move_bom': 'Move a BOM region. Same fields as place_bom; id is required. x1 with ybase: the header stands there and the table grows upward.',
     'remove_bom': 'Remove a BOM region. Missing id is a no-op. Rows stay on the drawing.',
     'layout_bom': 'Which rows land in each region, and which do not fit.',
     'place_balloon': 'Place or move an item balloon. It stores a BOM key, not a frozen number.',
@@ -647,9 +647,16 @@ def _bom_fields(args, existing):
         if args['anchor'] not in BOM_ANCHORS:
             raise ValueError('anchor must be one of %s' % ', '.join(BOM_ANCHORS))
         fields['anchor'] = args['anchor']
-    for key in ('x1', 'ytop', 'max_height', 'text_h'):
+    for key in ('x1', 'ytop', 'ybase', 'max_height', 'text_h'):
         if key in args and args[key] is not None:
             fields[key] = float(args[key])
+    if 'ybase' in fields:       # where the header stands; the table grows upward from there (ADR-370)
+        if 'ytop' in fields or 'max_height' in fields:
+            raise ValueError('give ybase, or ytop and max_height, not both')
+        if 'x1' not in fields and (existing is None or existing.get('x1') is None):
+            raise ValueError('x1 is required with ybase')
+        fields['anchor'] = 'free'
+        return fields
     if 'colw' in args and args['colw'] is not None:
         from .canvas import BOM_HEADS
         fields['colw'] = [float(c) for c in args['colw']]
@@ -677,7 +684,10 @@ def _cmd_place_bom(doc, args):
     sheet_id = args.get('sheet') or (existing_sheet.get('id') if existing_sheet else None)
     if not sheet_id:
         raise ValueError('sheet is required')
-    el = _upsert(doc, sheet_id, 'bom', args.get('id'), _bom_fields(args, existing), ())
+    fields = _bom_fields(args, existing)
+    el = _upsert(doc, sheet_id, 'bom', args.get('id'), fields, ())
+    for gone in (('ytop', 'max_height') if 'ybase' in fields else ('ybase',) if set(fields) & {'ytop', 'max_height', 'anchor'} else ()):
+        el.pop(gone, None)          # one way to say where a table stands
     layout = bom_layout(doc)
     segment = next(seg for seg in layout['segments'] if seg['id'] == el['id'])
     return {'id': el['id'], 'segment': segment, 'overflow': layout['overflow']}

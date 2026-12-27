@@ -81,6 +81,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 ## BOM and balloons
 - The BOM always reads bottom to top, on every sheet: header at the bottom, item 1 just above it, later items upward (ADR-353).
 - The drawing carries its own BOM on top of the title block; it continues on added sheets, every row once (ADR-089, ADR-221).
+- A dragged BOM goes anywhere, lines up within 4 mm of the border or the title block, and grows upward with new rows (ADR-370).
 - Columns: ITEM, QTY, PART NUMBER, DESCRIPTION, MFR P/N, MATERIAL / FINISH; every cell but MFR P/N is locked to the part files (ADR-088, ADR-134).
 - Every row has a Spark or a maker's part number; one with neither stops Save to vault (ADR-226, ADR-227).
 - One place decides what a BOM row is; a sub-assembly that is its own file is one row and one balloon (ADR-317).

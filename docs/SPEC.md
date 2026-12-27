@@ -75,6 +75,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - Pre-populated views can be dragged and dropped onto sheets.
 - A view that lies on the BOM table drags off with the mouse, from a BOM row too; a click there still picks the row (ADR-336).
+- The BOM table drags anywhere on the sheet; let go within 4 mm of the border or the title block it lines up with it (Alt: off), and where it was put it grows upward with new rows (ADR-370).
 - Any view can generate projected views. A projected view is a child of the view it came from.
 - Children move with the parent. The parent can be dragged anywhere.
 - A left or right child, dragged directly, moves only left-right. A top or bottom child only up-down.

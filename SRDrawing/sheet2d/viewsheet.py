@@ -794,7 +794,7 @@ def _free_box(doc, el):
             return (x, y, x + float(el.get('width') or 136), y)
         if kind == 'bom':
             from .canvas import BOM_COLS
-            x1, ytop = float(el['x1']), float(el['ytop'])
+            x1, ytop = float(el['x1']), float(el['ybase'] if el.get('ytop') is None else el['ytop'])
             return (x1 - sum(BOM_COLS), ytop, x1, ytop)
         return element_box(doc, el)
     except (KeyError, TypeError, ValueError):
@@ -862,10 +862,10 @@ def carry_free(doc, sheet, old_wh, before):
         shift(views[vid], dx, dy, (('x', 'y'),))
     for el in elements:
         kind = el.get('type')
-        if kind == 'bom' and bom_anchor(el) == 'free' and el.get('x1') is not None and el.get('ytop') is not None:
+        if kind == 'bom' and bom_anchor(el) == 'free' and el.get('x1') is not None and (el.get('ytop') is not None or el.get('ybase') is not None):
             box = _free_box(doc, el)
             if box:
-                shift(el, *corner(box), keys=(('x1', 'ytop'),))
+                shift(el, *corner(box), keys=(('x1', 'ybase' if el.get('ytop') is None else 'ytop'),))
         elif kind in CARRIED and not el.get('bind'):
             box = _free_box(doc, el)
             if box:

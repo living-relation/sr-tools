@@ -2462,11 +2462,9 @@ class Session(object):
             a = dict(a, step=self.step)
         if name in ('place_text_note', 'place_rev_mark', 'place_weld', 'add_note', 'place_note_flag') and not a.get('sheet'):
             a = dict(a, sheet=self.sheet_id)
-        if name == 'move_bom' and not a.get('max_height'):
-            layout = layout_bom(DrawingDocument.from_dict(self.doc))
-            seg = next((s for s in layout['segments'] if s.get('id') == a.get('id')), None)
-            if seg is not None and float(seg['ytop']) - float(seg['bottom']) > 0:
-                a['max_height'] = round(float(seg['ytop']) - float(seg['bottom']), 3)
+        if name == 'move_bom' and not a.get('max_height') and a.get('ybase') is None:
+            from sheet2d.bomplace import dropped
+            a = dropped(self.doc, a)         # a drag: lines up near the border and the title block, grows with new rows (ADR-370)
         elif name == 'split_table':
             for key, value in SPLIT_AT.items():
                 a.setdefault(key, value)
