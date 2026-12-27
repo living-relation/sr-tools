@@ -323,6 +323,8 @@ The drawing rules are in `.claude/rules/drawing-style.md`, one line each.
 
 `crop_view`, `uncrop_view`, `break_view` and `unbreak_view` keep `crop`, `breaks`, `break_gap` and `break_line` on the view (`sheet2d/viewcuts.py`), in true model units. Only the step from model to sheet closes the gap (`fold`), and the way back opens it (`unfold`): anchors, sizes, picks and sections never see it. `settle` runs after every command and gives the view the lines it should show at its scale now; its lines record carries the whole view as `whole`, so both can be changed or taken off with no model open. What points at something left out waits in the view's `away`. Rebuild draws the whole views and then cuts them again (`opened`, `closed`). The page's part is `static/cuts.js`.
 
+`broken_out` and `remove_broken_out` keep `breakout` on the view (`sheet2d/brokenout.py`): the shape in model units and where the cut stops, `at` (clicked in another view) or `depth` (typed). `project_display` sends such a view to `vieweng.xq.render_broken_out`, which cuts the solids with a prism and hatches the faces where the removed piece ended. The lines record says what it was made for (`breakout_sig`), so a changed one is drawn again like a changed display mode, and how deep each stands (`breakouts`). Lines on the drawn shape are thin, marked `breakout`, and take no size.
+
 ## Tolerance frames, datums and surface finish (ADR-381)
 
 `place_gdt`, `move_gdt` and `delete_gdt` keep one element, `gdt`, whose `what` is `frame`, `datum` or `finish` (`sheet2d/gdt.py`). Numbers are kept as typed, with the units they were typed in. `box` is measured from what draws, so the editor's click box and the layout checks never differ from the print.

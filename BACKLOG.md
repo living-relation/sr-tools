@@ -34,7 +34,7 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 3. [done 2026-12-27] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, tried in work Fusion). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).
 4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").
-5. [open] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07: built, ADR-381); broken and crop views (built, ADR-382); broken-out views
+5. [closed 2026-12-27, all built] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07: built, ADR-381); broken, crop and broken-out views (built, ADR-382)
    (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08: built, ADR-380).
 6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test (`docs/DANIEL-TEST-STEPS.md`; update it from that run).
 7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.
@@ -53,7 +53,7 @@ when it is needed); the Fusion crash hunt (below); edits to the RTR V2 files (Da
 - 2026-11-22 (fusion-data): data file still to prove on a real hub design: sub-assemblies, linked components, counterbores, saved views; filter each component's holes by the body they cut.
 - 2026-11-22 (real test): sidecar lacks occurrence visibility (light bulb); needed for per-view hide lists. sr-export change, ask Daniel (H29).
 - 2026-11-22 (ideas): Fusion attributes on faces/edges for annotations that survive edits; Fusion Compute MCP for PDM re-export at approval; handbuilt-cad tools/viewer.py as a no-install 3D viewer for the vault (PDM project).
-- 2026-11-23 (Daniel): view palette like the SOLIDWORKS View Palette; exploded views with trail lines; auxiliary, section, detail, broken, broken-out and crop views. Methods in docs/RESEARCH.md; build in M2/M3.
+- [closed 2026-12-27, built: ADR-117, ADR-123, ADR-165, ADR-192, ADR-382] 2026-11-23 (Daniel): view palette like the SOLIDWORKS View Palette; exploded views with trail lines; auxiliary, section, detail, broken, broken-out and crop views. Methods in docs/RESEARCH.md; build in M2/M3.
 - 2026-11-23 (compliance): sr-export bom.json lacks named views and the top assembly's own part number; sr-export changes with visibility (H29a).
 - 2026-11-23 (render tests, sr-export): `write_sidecar` took 419 s on the cabinet's 1,117 occurrences, longer than one Fusion MCP call waits. Likely the high-accuracy physical properties per component; an sr-export change (other repo).
 - 2026-11-24 (render tests, incident): Fusion MCP `document open` on custom-pdm-enclosure-v2c-F1 (lineage J8aZ...) timed out after 140 s, the next read timed out too, and Fusion froze; Daniel restarted it (no Application event logged). Four DingoPDM documents were open, three with unsaved changes. Before that, `document open` and `app.data.findFileById` returned "file not found" for every H43 lineage id from document search. Rule candidate: before a live open, ask Daniel to save or close his open documents; open one design per call and poll.

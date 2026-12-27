@@ -123,6 +123,8 @@ Help text goes in a tooltip, not a paragraph.
   and Edit cut line. Commands `add_section_view`, `set_section`.
 - **Crop, Break** (ADR-382): select a view, then draw round what it shows, or click where the length left out starts and ends. Click the crop's
   edge or a break line to drag it, Delete takes it off. Shape, edge, gap, break line and "Views in line too" are in Properties.
+- **Broken-out** (ADR-382): draw a shape on a view, then click in another view how deep to cut (the middle of a hole), or type the depth in Properties.
+  Click its edge to drag it, change the depth or delete it.
 - **Tolerance, Datum, Surface finish** (ADR-381): three buttons under Annotate. Click the edge, surface or size it belongs to, then the place
   for the box; its window takes the symbol, value, modifiers and datums. Drag moves it, a double-click edits it, Delete takes it away.
 - **Notes** (ADR-141): Note, click the note's place, then an edge for its leader (Enter: no leader). Bold, italic,

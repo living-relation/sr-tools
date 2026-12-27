@@ -227,7 +227,8 @@ def linked_out_of_date(doc, el):
     pgeom = view_geometry(key)
     if pgeom is None:
         return False  # never drawn: the empty frame, as before
-    return display_of(pgeom) != display_of(parent) or \
+    from .brokenout import right
+    return display_of(pgeom) != display_of(parent) or not right(pgeom, parent) or \
         geometry_pct(pgeom) != small_part_pct(doc.properties.get('small_part_pct'))
 
 

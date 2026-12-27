@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: ed8c11d
-Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); explode lines by hand, tolerance frames, cropped and broken views are in the editor (ADR-380 to ADR-382). Question IDs: no whole letter is free, the coordinator hands them out
+Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); explode lines by hand, tolerance frames, cropped, broken and broken-out views are in the editor (ADR-380 to ADR-382). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-382 (cropped and broken views), ADR-381 (tolerance frames and finish symbols), ADR-375 (one test version and the finish list)
+- Latest_ADR: ADR-382 (cropped and broken-out views), ADR-381 (tolerance frames and finish symbols), ADR-375 (one test version and the finish list)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

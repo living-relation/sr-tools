@@ -100,7 +100,9 @@ def register_view_geometry(key, view):
                   'explode_lines': view.get('explode_lines'),  # exploded views (ADR-123)
                   'explode_sig': view.get('explode_sig'),
                   'clip': view.get('clip'),  # a detail view's boundary (ADR-165): its hatch is cut to it too
-                  'detail_sig': view.get('detail_sig')}
+                  'detail_sig': view.get('detail_sig'),
+                  'breakout_sig': view.get('breakout_sig'),    # its broken-out sections (ADR-382) and how deep each stands
+                  'breakouts': view.get('breakouts')}
     for field in ('cut', 'whole', 'breaks'):    # a cropped or broken view: what of it shows, and all of it (viewcuts, ADR-382)
         if view.get(field):
             _GEOM[key][field] = view[field]
@@ -143,6 +145,11 @@ def project_display(step, name, el, small_pct=None):
     file's fingerprint, so only the view itself is drawn again."""
     from .engines import display_of, get_engine
     style, quality = display_of(el)
+    if el.get('breakout'):
+        from .brokenout import project
+        from .engines import small_part_pct
+        from .project import basis_of
+        return dict(project(step, basis_of(name), el, small_pct=small_part_pct(small_pct), style=style, quality=quality), name=name)
     views, _timing = get_engine('xq').project_views((name,), step=step, styles={name: style},
                                                     qualities={name: quality}, small_pct=small_pct)
     view = dict(views[name])
@@ -339,7 +346,7 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
         else:
             pts = line['pts']
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], sty)
-    if el.get('center_marks', True) and geom.get('name') in ORTHO_VIEWS + ('flat',) and not geom.get('hatch'):
+    if el.get('center_marks', True) and geom.get('name') in ORTHO_VIEWS + ('flat',) and (not geom.get('hatch') or geom.get('breakouts')):
         for (mu, mv), r, _arc in center_marks(lines, s) + [(viewcuts.fold(viewcuts.breaks_of(geom), *c), r, True) for c, r in geom.get('marks') or []]:
             draw_center_mark(sh, cx + (mu - uc) * s, cy + (mv - vc) * s, r * s)
     for pts in viewcuts.marks(el, geom, s) if geom.get('cut') else ():     # its break lines and the crop's edge (ADR-382)
@@ -1079,7 +1086,8 @@ def refresh_views(doc, step, workers=None):
     if isinstance(doc, dict):
         doc = DrawingDocument.from_dict(doc)
     pct = small_part_pct(doc.properties.get('small_part_pct'))
-    todo = []
+    from .brokenout import right as cut_right
+    todo, alone = [], []
     for sheet in doc.sheets:
         for el in sheet.get('elements') or []:
             if el.get('type') != 'view' or el.get('kind') in ('detail', 'exploded') or not el.get('geom'):
@@ -1089,10 +1097,15 @@ def refresh_views(doc, step, workers=None):
             name = (geom or {}).get('name') or str(el['geom']).rsplit(':', 1)[-1]
             if not is_view_name(name):
                 continue
-            if geom is None or display_of(geom) != want or geometry_pct(geom) != pct:
-                todo.append((el, name, want))
+            if geom is None or display_of(geom) != want or geometry_pct(geom) != pct or not cut_right(geom, el):
+                (alone if el.get('breakout') else todo).append((el, name, want))
+    done = []
+    for el, name, _want in alone:       # a broken-out section is cut for its own view (ADR-382)
+        mark_view_stale(el['geom'])
+        register_view_geometry(el['geom'], project_display(step, name, el, pct))
+        done.append(el['id'])
     if not todo:
-        return refresh_linked(doc, step, workers)
+        return done + refresh_linked(doc, step, workers)
     names = tuple(dict.fromkeys(name for _el, name, _w in todo))
     styles = {name: want[0] for _el, name, want in todo}
     qualities = {name: want[1] for _el, name, want in todo}
@@ -1100,7 +1113,6 @@ def refresh_views(doc, step, workers=None):
         mark_view_stale(el['geom'])
     views, _timing = get_engine('xq').project_views(names, step=step, styles=styles,
                                                     qualities=qualities, workers=workers, small_pct=pct)
-    done = []
     for el, name, _want in todo:
         view = dict(views[name])
         view['name'] = name

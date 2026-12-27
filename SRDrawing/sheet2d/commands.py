@@ -195,6 +195,11 @@ COMMAND_DOCS['break_view'] = (
     'along it); in_line (true): the views in line break there too; set: change that break (or move its two lines: from_by, to_by, sheet mm); gap (sheet mm, 5) and line (zigzag, curve, straight) of '
     'the view\'s breaks.')
 COMMAND_DOCS['unbreak_view'] = 'Take a break off a view and the views it goes through. id; set (without it: every break).'
+COMMAND_DOCS['broken_out'] = (
+    'Cut a view open inside a drawn shape, down to a depth, with the cut faces hatched (ADR-382). id; cx, cy, r (a circle, sheet mm) or points '
+    '(smooth: a closed curve through them); depth (mm behind the front of the part) or to {view, x, y}: a point in another view that shows it; '
+    'out: change that one. Its lines come from the model: refresh_views draws them.')
+COMMAND_DOCS['remove_broken_out'] = 'Take a broken-out section off a view. id; out (without it: every one).'
 COMMAND_DOCS['part_dimensions'] = (
     'Dimensions sheet of a part drawing (ADR-160). step: make or refresh it from the model (ordinates, hole callouts, '
     'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), name (null restores '
@@ -2136,6 +2141,13 @@ def _cmd_view_cut(name):
     return run
 
 
+def _cmd_broken_out(name):
+    def run(doc, args):
+        from . import brokenout
+        return getattr(brokenout, name)(doc, args)
+    return run
+
+
 def _cmd_delete_gdt(doc, args):
     return _delete_element(doc, args.get('id'), 'gdt')
 
@@ -2182,6 +2194,8 @@ COMMANDS = {
     'uncrop_view': _cmd_view_cut('uncrop'),
     'break_view': _cmd_view_cut('break_view'),
     'unbreak_view': _cmd_view_cut('unbreak'),
+    'broken_out': _cmd_broken_out('broken_out'),
+    'remove_broken_out': _cmd_broken_out('remove_broken_out'),
     'move_gdt': _cmd_move_gdt,
     'delete_gdt': _cmd_delete_gdt,
     'add_sheet': _cmd_add_sheet,

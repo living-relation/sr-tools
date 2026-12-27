@@ -195,7 +195,7 @@ def rescaled(old, new):
 def _lines_for(doc, name):
     for sheet in doc.get('sheets') or []:
         for el in views(sheet):
-            if view_name(el) == name:
+            if view_name(el) == name and not view_geometry(el['geom']).get('breakout_sig'):
                 return whole(el['geom'])
     return None
 

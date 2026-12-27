@@ -89,7 +89,7 @@ def detail_signature(doc, el):
     pts = b.get('points') or [b.get('center'), (b.get('r'), 0.0)]
     return '|'.join([
         src.get('kind') or 'view', str(sgeom.get('name')), str(sgeom.get('basis')), str(sgeom.get('cut_sig')),
-        str(sgeom.get('explode_sig')), ','.join('%.4f' % v for v in w['center']), '%.4f' % w['ext'][0],
+        str(sgeom.get('explode_sig')) + (sgeom.get('breakout_sig') or ''), ','.join('%.4f' % v for v in w['center']), '%.4f' % w['ext'][0],
         '%.6f' % w['scale'], ';'.join('%.4f,%.4f' % (float(p[0]), float(p[1])) for p in pts),
         '%s,%s' % detail_display(doc, el), str(small_part_pct(doc.properties.get('small_part_pct'))),
         str(bool(el.get('real_threads')))])
@@ -132,6 +132,10 @@ def project_detail(step, doc, el, workers=None):
         view = section_view(step, doc, dict(own, real_threads=bool(el.get('real_threads'))), workers, window)
     elif kind == 'exploded':
         view = exploded_view(step, doc, own, workers, window)
+    elif src.get('breakout') and is_view_name(sgeom.get('name') or ''):        # cut open as its parent is (ADR-382)
+        from .brokenout import project
+        view = project(step, parent_basis(sgeom), src, window, small_pct=small_part_pct(doc.properties.get('small_part_pct')), style=style, quality=quality,
+                       workers=workers)
     elif sgeom.get('basis') or is_view_name(sgeom.get('name') or ''):
         view, _timing = render_detail(step, parent_basis(sgeom), window,
                                       small_pct=small_part_pct(doc.properties.get('small_part_pct')),

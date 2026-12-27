@@ -182,6 +182,8 @@ class SnapIndex(object):
         self.size = max(u1 - u0, v1 - v0, 1e-6)
         self.extent = (u0, u1, v0, v1)
         for li, line in enumerate(lines):
+            if line.get('breakout'):
+                continue        # the edge of a broken-out section is drawn by hand: no size starts there (ADR-382)
             kind = line.get('kind')
             style = line.get('style') or 'vis'
             if kind == 'circle':
