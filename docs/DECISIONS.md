@@ -964,3 +964,31 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
 - Tests: `tests/test_fusion_settings.py`.
 - HB: not a drawing rule.
 - Reopen if: Autodesk gives the preferences an API, or a Timeless edit is seen changing an assembly.
+
+## ADR-375: One test version, everything built before Daniel's one test, the workflow first (2026-12-26, Daniel in words)
+- Status: accepted
+- Context: Daniel, 2026-12-26, in the project chat. 11:41 PM ET: "you don't need to be editing the RTR files to this degree this is way out of scope and has
+  nothing to do with actually completing the project of PDM". 11:42 PM: "Focus on the goals on the to-do list and see if there's any old stuff you can get off
+  of the list so we stop drifting farther away from the goal". 11:49 PM, on whether new drawing rules come after go-live: "We're trying to get this ready to go
+  live I haven't even tested it yet that's why we're making these rules so that I can test them and push it live". 11:50 PM: "I want everything to get built
+  ... so I can test it once it's built and it's tested on the staging server all that's required for it to go live is for staging to get pushed to production",
+  and "I don't even think we're at a formal release number it's still in development". 11:52 PM: the list must be in the repo, as the workstation rules say.
+  11:54 PM: "Rather than getting bogged down and mired in the drawing standards themselves how about we focus on the functionality in the workflow overall
+  from Fusion to the vault and finishing up the other app module changes I asked for that is priority number one testing it on the staging server in the UI".
+  8:44 PM: everything in the vault on the test server is only for testing.
+- Decision:
+  - The goal: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system.
+  - The project has one to-do list, the finish list. Its home is the platform repo's GO-LIVE.md; this repo's part is in BACKLOG.md, "Finish list". Work that
+    is not on it is not started; a line's state is kept current there. Nothing the project relies on lives only in a chat, a card or a project file.
+  - Everything Daniel asked for is built and on the test server before Daniel's one test. New drawing rules are part of that; never plan them for after go-live.
+  - Order of work: the workflow from Fusion to the vault and the app changes Daniel asked for, tried in the real screens, come first; drawing standards second.
+  - There is no formal SR Tools release until Daniel has tested it and says it is good. Until then it is one test version, joined in batches. Say "test
+    version" in everything Daniel reads, never "release N". After a batch check what it changed; one full run from Fusion to approved when everything is in.
+  - Nothing on the test server is real: plan nothing to keep, carry over or rebuild what is saved there.
+  - No edits to the RTR V2 files. They take their numbers at their first real save.
+- Rejected: a full look in work Fusion and a numbered release for every batch (it was done for four batches; it reads as releases Daniel never tested);
+  parking the new drawing rules until after go-live.
+- HB: not a drawing rule; nothing to copy from or to handbuilt-cad.
+- No test: this is how the work is ordered and worded, not what the program does. The checks that hold it are the state lint (a next step in STATE.md) and
+  the read of BACKLOG.md's finish list at session start.
+- Reopen if: Daniel says so in words.
