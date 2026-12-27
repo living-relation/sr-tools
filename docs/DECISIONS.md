@@ -362,6 +362,8 @@ The decisions below this list are in full because no test holds them yet, or bec
   own words change it.
 - ADR-354: Every leader is bent and ends level at the side of its text.
 - ADR-358: A leader that crosses another annotation never stops a save.
+- ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
+  one failed or a test ran nowhere.
 
 ### Replaced or finished: kept as history
 

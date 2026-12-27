@@ -272,7 +272,8 @@
   "350": {"tests": ["test_rev_letter_rule.py"]},
   "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"},
   "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
-  "358": {"tests": ["test_sheet_checks.py"]}
+  "358": {"tests": ["test_sheet_checks.py"]},
+  "376": {"tests": ["test_split_tests.py"], "rule": "GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when one failed or a test ran nowhere"}
  },
  "replaced": {
   "1": [24],
