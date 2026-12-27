@@ -5760,3 +5760,21 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 27a, the same (its template 99baebb22610).
 - Tests: `tests/test_sheet_checks.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)
+- Context: Daniel: "why do full github checks take so long? 40 plus minutes?" The 20 full runs before this took 28 to 44 minutes, 41 in the middle, and nearly
+  all of it was one list of 3000 tests on one machine. Each push also left the run of the push before it going, so one pull request held up to four machines.
+- Decision:
+  - `checks.yml` starts 8 machines. Each finds the whole list of tests, runs only its own part (`tools/split_tests.py`) and sends a report: the whole list,
+    and what it ran. Part 1 also does everything else `tools/check.py` does.
+  - The job GitHub requires keeps its name, `checks` (ADR-171). It waits for all parts, always runs, and is green only when every part is green and the reports
+    together show every test on the list, run on one of the machines, none failed. A skipped job would count as passed, so it is never skipped.
+  - No test is dropped, shortened or marked slow for this. `python tools/check.py` on one PC still runs everything in one go.
+  - `tools/test_seconds.json` only makes the parts equally long. A new test needs nothing: it runs without a time. When the parts in the `checks` job's log are
+    far apart, download the reports of that run and use `python tools/split_tests.py seconds <folder>`.
+  - A new push to a pull request stops the run of the push before it. GitHub gives an account 20 machines at a time.
+- Rejected: leaving slow tests out of pull requests (a fault would show only later); several tests at once on one machine (the view tests already use every
+  core, and two of them measure time); a ready-made add-on for splitting (it does not prove that every test ran).
+- HB: not a drawing rule.
+- Tests: `tests/test_split_tests.py`.
+- Reopen if: a full run takes more than 15 minutes again, or machines wait in line.
