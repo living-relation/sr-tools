@@ -333,6 +333,18 @@ def test_start_change_from_the_strip_checks_out_and_tells_the_lock():
     assert shown(s)['lock']['tone'] == 'mine' and shown(s)['action'] is None and not shown(s)['busy']
 
 
+def test_the_strip_says_when_a_change_starts_from_an_older_model(monkeypatch):
+    """After a roll back Fusion's newest model is the rev that was taken back (ADR-303)."""
+    s = make(design('PRT-0036 FLANGE'), {'PRT-0036': dict(FLANGE, item_id='i1')})
+    got = []
+    s.put_right = lambda wanted: got.append(wanted) or 'The vault has version 3'
+    monkeypatch.setattr(vault_strip.flow, 'ask_vault', lambda client, number: {'number': number})
+    monkeypatch.setattr(vault_strip.flow, 'model_wanted', lambda answer: dict(answer, file='urn:one'))
+    s.came_up()
+    s.from_page('start')
+    assert got == [{'number': 'PRT-0036', 'file': 'urn:one'}] and shown(s)['said'] == 'The vault has version 3'
+
+
 def test_check_out_refused_by_sparkcad_is_said_in_the_strip_and_a_reader_gets_no_button():
     s = make(design('PRT-0036 FLANGE'), {'PRT-0036': dict(FLANGE, item_id='i1', working={'files': [PDF]})})
     s.came_up()

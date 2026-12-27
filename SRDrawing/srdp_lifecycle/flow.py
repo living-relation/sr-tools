@@ -510,7 +510,7 @@ def ask_vault(client, part_number):
         raise VaultUnavailable('no vault is set up (SR Drawing settings, vault.json)')
     held = checkout_problem(client, number, 'open it again')
     if not held:
-        return dict(client.open_item(number), number=number, view_only={})
+        return dict(client.open_item(number), number=number, view_only={}, checked_out_at=_since(client, number))
     answer = client.view_item(number) if hasattr(client, 'view_item') else None
     if answer is None:                          # a sparkCAD that cannot show an item without a check-out yet
         raise vault_client.NotCheckedOut(held)
@@ -519,16 +519,27 @@ def ask_vault(client, part_number):
     return dict(answer, number=number, view_only=seen)
 
 
+def _since(client, number):
+    """When the item was checked out, in seconds since 1970; None when sparkCAD does not say."""
+    try:
+        stamp = (client.cards([number]).get(number) or {}).get('checked_out_at')
+        at = datetime.datetime.fromisoformat(str(stamp).replace('Z', '+00:00'))
+    except (AttributeError, ValueError, VaultError):
+        return None
+    return (at if at.tzinfo else at.replace(tzinfo=datetime.timezone.utc)).timestamp()
+
+
 def model_wanted(answer):
     """What Fusion must open for this item: {'number', 'file': Fusion's file id, 'version', 'unsaved', 'view_only': '' or
-    why it is only for looking at}. The model is the engineers' own Fusion file, at the version the vault's copy was read
-    from; the vault's F3D of an assembly with linked parts cannot be opened again (ADR-303)."""
+    why it is only for looking at, 'since': when it was checked out, if known}. The model is the engineers' own Fusion file,
+    at the version the vault's copy was read from; the vault's F3D of an assembly with linked parts cannot be opened again (ADR-303)."""
     record, number = answer['handover'], answer['number']
     if not record.get('fusion_file'):
         raise VaultError('sparkCAD does not know which Fusion file %s was saved from, so the model cannot be opened from '
                          'here. Open it from Fusion\'s own file panel' % number)
     seen = answer['view_only']
-    return {'number': number, 'file': record['fusion_file'], 'version': record.get('fusion_version') or 0,
+    since = {'since': answer['checked_out_at']} if answer.get('checked_out_at') else {}
+    return {**since, 'number': number, 'file': record['fusion_file'], 'version': record.get('fusion_version') or 0,
             'unsaved': bool(record.get('fusion_unsaved')), 'view_only': checkout.look_only(seen) if seen else ''}
 
 
