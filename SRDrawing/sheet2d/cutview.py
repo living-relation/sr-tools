@@ -66,7 +66,7 @@ def hidden(doc, step, features, angled=()):
         toward = A.view_basis({'geom': {'name': name}})[0]
         if tuple(round(c) for c in toward) in done or not any(_dot(w, toward) > 0.9999 for i in left if holes[i]['axis'] for w in _open_ends(holes[i])):
             continue
-        geom = view_geometry(register_view_geometry(PROBE + name, project_display(step, name, front, small_part_pct(doc.properties.get('small_part_pct')))))
+        geom = view_geometry(register_view_geometry(PROBE + name, project_display(step, name, dict(front, breakout=None), small_part_pct(doc.properties.get('small_part_pct')))))
         left -= _shown(features, {'geom': geom}, A.view_basis({'geom': geom}))
     clear_view_geometry(PROBE)
     return left

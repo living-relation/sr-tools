@@ -451,7 +451,12 @@ NOT = {'detail': 'a detail view has its own boundary: draw it around what you ne
 
 
 def refused(doc, sheet, el):
-    """Why this view takes no crop and why it takes no break: {'crop': words or None, 'break': words or None}."""
+    """Why this view takes no crop, no break and no broken-out section: {'crop', 'break', 'out': words or None}."""
+    from .brokenout import refused as no_out
+    return dict(_refused(doc, sheet, el), out=no_out(doc, sheet, el))
+
+
+def _refused(doc, sheet, el):
     from . import anchors as A
     if el.get('kind') in NOT:
         return {'crop': NOT[el['kind']] + ', so it is not cropped', 'break': NOT[el['kind']] + ', so it is not broken'}
@@ -464,7 +469,7 @@ def refused(doc, sheet, el):
 
 
 def _allowed(doc, sheet, el, what):
-    why = refused(doc, sheet, el)[what]
+    why = _refused(doc, sheet, el)[what]
     if why:
         raise ValueError(why)
 
@@ -722,23 +727,28 @@ def closed(doc, kept):
             _reshape(doc, sheet, el, place, lambda: el.update(fields))
 
 
+def outline(place, c):
+    """A drawn shape where it stands on the sheet: {'cx', 'cy', 'r'} or {'points', 'smooth'}."""
+    from . import anchors as A
+    if c['boundary'] == 'circle':
+        x, y = A.to_sheet(place, *c['center'])
+        return {'cx': round(x, 4), 'cy': round(y, 4), 'r': round(c['r'] * place['s'], 4)}
+    return {'points': [[round(v, 4) for v in A.to_sheet(place, *p)] for p in c['points']], 'smooth': bool(c.get('smooth'))}
+
+
 def handles(doc, sheet, el):
     """What the editor draws and drags on a cropped or broken view (sheet mm): {'crop': {...}, 'breaks': [...], 'gap', 'line'}."""
     from . import anchors as A
-    if el.get('type') != 'view' or not (el.get('crop') or el.get('breaks')):
+    if el.get('type') != 'view' or not (el.get('crop') or el.get('breaks') or el.get('breakout')):
         return None
     place = A.view_place(doc, sheet, el)
     if place is None:
         return None
-    out = {'gap': el.get('break_gap') or GAP_MM, 'line': el.get('break_line') or LINES[0], 'breaks': []}
+    from .brokenout import handles as outs
+    out = {'gap': el.get('break_gap') or GAP_MM, 'line': el.get('break_line') or LINES[0], 'breaks': [], 'outs': outs(place, el)}
     c = el.get('crop')
     if c:
-        out['crop'] = {'outline': c.get('outline', True)}
-        if c['boundary'] == 'circle':
-            x, y = A.to_sheet(place, *c['center'])
-            out['crop'].update(cx=round(x, 4), cy=round(y, 4), r=round(c['r'] * place['s'], 4))
-        else:
-            out['crop'].update(points=[[round(v, 4) for v in A.to_sheet(place, *p)] for p in c['points']], smooth=bool(c.get('smooth')))
+        out['crop'] = dict(outline(place, c), outline=c.get('outline', True))
     for b in el.get('breaks') or []:
         k = 'uv'.index(b['axis'])
         ends = [A.to_sheet(place, *((p, place['vc']) if k == 0 else (place['uc'], p)))[k] for p in (b['a'], b['b'])]

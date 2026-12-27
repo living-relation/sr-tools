@@ -4405,6 +4405,7 @@ function sheetMenu(svg, e) {
       add('Show ' + (o.name ? o.name + ' ' : '') + o.text, function () { run('part_dimensions', {id: o.id, axis: o.axis, at: o.at, hidden: false}); });
     });
     add('Crop view…', function () { run('select_view', {id: vid}, function () { cutStart('crop'); }); }, !!cutNo(vid, 'crop'));
+    add('Broken-out section…', function () { run('select_view', {id: vid}, function () { cutStart('out'); }); }, !!cutNo(vid, 'out'));
     add('Break view…', function () { run('select_view', {id: vid}, function () { cutStart('break'); }); }, !!cutNo(vid, 'break'));
     add('Break alignment', function () { run('break_link', {id: vid}); }, !(f.link && f.link.linked));
     scene.sheets.forEach(function (s) {

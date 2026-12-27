@@ -190,10 +190,11 @@ def symbols(geom, basis, props, scale=1.0, section=None):
         return []
     toward, right, up = basis
     lines = geom.get('lines') or []
-    cut = bool(geom.get('hatch'))
+    opened = bool(geom.get('breakouts'))        # part of the view is cut open, the rest looks from outside (ADR-382)
+    cut = bool(geom.get('hatch')) and not opened
     marks = [line for line in lines if line['style'] == 'thr']
     rounds = [line for line in lines if line['kind'] in ('circle', 'arc') and line['style'] == 'vis']
-    walls = [line for line in lines if line['kind'] == 'poly' and line['style'] == ('vis' if cut else 'hid')
+    walls = [line for line in lines if line['kind'] == 'poly' and line['style'] in (('vis', 'hid') if opened else ('vis',) if cut else ('hid',))
              and len(line['pts']) > 1 and 'thread' not in line]
     mouths = props.get(OPEN) or []
     out = []

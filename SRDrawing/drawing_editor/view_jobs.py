@@ -69,9 +69,10 @@ class ViewJobs(object):
     @staticmethod
     def _shows(doc, el):
         """True when a standard view's lines match its display and small-part cutoff."""
+        from sheet2d.brokenout import right
         from sheet2d.engines import display_of, small_part_pct
         geom = view_geometry(el.get('geom'))
-        return geom is None or (display_of(geom) == display_of(el) and not view_stale(el.get('geom'))
+        return geom is None or (display_of(geom) == display_of(el) and right(geom, el) and not view_stale(el.get('geom'))
                                 and geometry_pct(geom) == small_part_pct(doc.properties.get('small_part_pct')))
 
     @staticmethod
@@ -82,9 +83,9 @@ class ViewJobs(object):
         from sheet2d.engines import display_of
         from sheet2d.exploded import explode_signature
         from sheet2d.section import cut_signature
-        from sheet2d import auxview
+        from sheet2d import auxview, brokenout
         sign = {'section': cut_signature, 'exploded': explode_signature, 'detail': detail_signature, 'auxiliary': auxview.is_aux(el) and auxview.signature}.get(el.get('kind'))
-        return json.dumps([el.get('kind'), sign(doc, el) if sign else None, list(display_of(el)),
+        return json.dumps([el.get('kind'), sign(doc, el) if sign else None, list(display_of(el)), brokenout.signature(el),
                            doc.properties.get('small_part_pct')], default=str)
 
     def _failed(self, doc, el):

@@ -1167,7 +1167,7 @@ def views_behind(doc, step, features, rounds):
         if not missed and not text:
             continue
         src = next(e for e in doc.sheets[0]['elements'] if e.get('id') == 'v_' + name)
-        view = project_display(step, other, src, small_part_pct(doc.properties.get('small_part_pct')))
+        view = project_display(step, other, dict(src, breakout=None), small_part_pct(doc.properties.get('small_part_pct')))
         key = register_view_geometry('%s:%s' % (str(src['geom']).rsplit(':', 1)[0], other), view)
         geom = view_geometry(key)
         still = shown(geom, _facts(doc, features, rounds, view_basis({'geom': geom})))['missed_at']

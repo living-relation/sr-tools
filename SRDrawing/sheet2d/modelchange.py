@@ -41,7 +41,7 @@ def update_views(doc, step, workers=None, features=None):
     from .project import is_view_name
     from .section import project_section, section_plane
     from .partpick import balloon_tip, put_back, rejoin
-    from .viewsheet import mark_view_stale, register_view_geometry, view_geometry
+    from .viewsheet import mark_view_stale, project_display, register_view_geometry, view_geometry
     take_new_words(doc)
     cut = viewcuts.opened(doc)          # every view whole while it is drawn and its sizes find their places again (ADR-382)
     pct = small_part_pct(doc.properties.get('small_part_pct'))
@@ -53,7 +53,7 @@ def update_views(doc, step, workers=None, features=None):
         for el in sheet.get('elements') or []:
             if el.get('type') == 'balloon' and el.get('link'):
                 el['ax'], el['ay'] = (round(c, 4) for c in balloon_tip(doc, el))      # its bubble keeps this distance (partpick.rejoin)
-    todo = {}
+    todo, alone = {}, []
     for vid, (sheet, el) in frames.items():
         geom = view_geometry(el.get('geom'))
         old_sizes[vid] = _size(geom)
@@ -64,7 +64,10 @@ def update_views(doc, step, workers=None, features=None):
         name = (geom or {}).get('name') or str(el['geom']).rsplit(':', 1)[-1]
         if not is_view_name(name):
             continue
-        todo.setdefault(el['geom'], (name, display_of(el), []))[2].append(vid)
+        if el.get('breakout'):          # cut for its own view (ADR-382)
+            alone.append((vid, name, el))
+        else:
+            todo.setdefault(el['geom'], (name, display_of(el), []))[2].append(vid)
     batches = []
     for key, (name, display, vids) in todo.items():
         for batch in batches:
@@ -74,6 +77,10 @@ def update_views(doc, step, workers=None, features=None):
         else:
             batches.append({name: (key, display, vids)})
     redrawn = []
+    for vid, name, el in alone:
+        mark_view_stale(el['geom'], 'model changed')
+        register_view_geometry(el['geom'], project_display(step, name, el, pct))
+        redrawn.append(vid)
     for batch in batches:
         for key, _d, _v in batch.values():
             mark_view_stale(key, 'model changed')

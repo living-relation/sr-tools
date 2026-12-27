@@ -90,7 +90,7 @@ class ModelViews(object):
                     continue
                 geom = whole_of(view_geometry(el.get('geom')))
                 name = (geom or {}).get('name')
-                if name in names and name not in done and display_of(geom) == display \
+                if name in names and name not in done and not geom.get('breakout_sig') and display_of(geom) == display \
                         and geometry_pct(geom) == pct:
                     done[name] = self._register(name, geom)
         self.ready.update(done)

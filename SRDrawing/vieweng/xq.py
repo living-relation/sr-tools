@@ -4916,6 +4916,155 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     return view, timing
 
 
+BROKEN_OUT_TAG = 'bro1'
+
+
+def _broken_out(solids, threads_of, basis, breakouts, cutoff, defl):
+    """Broken-out sections (ADR-382): `solids` with everything in front of each depth, inside its drawn shape, taken away.
+    breakouts: [{'points': the shape in the view's (u, v), 'at': where the cut stops along `toward`, or 'depth': how far
+    behind the point nearest the viewer}]. Small parts (fasteners) stay whole, as in a section view.
+    Returns (solids, hatch, threads left, [{'at', 'front', 'back', 'nothing': True when it met no material}], which solids are left)."""
+    import numpy as np
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.gp import gp_Pnt, gp_Vec
+    t, r, u = (np.asarray(v, float) for v in basis)
+    spans = [_along(solid, t) for solid in solids]
+    front, back = max(s[1] for s in spans), min(s[0] for s in spans)
+    solids, small = list(solids), [_is_small(solid, cutoff) for solid in solids]
+    threads = [list(threads_of(solid)) for solid in solids]
+    hatch, told = [], []
+    for spec in breakouts:
+        at = float(spec['at']) if spec.get('at') is not None else front - float(spec['depth'])
+        told.append({'at': at, 'front': front, 'back': back, 'nothing': True})      # until something is cut
+        if at >= front - 1e-6:
+            continue
+        pts = [p[0] * r + p[1] * u + at * t for p in spec['points']]
+        poly = BRepBuilderAPI_MakePolygon()
+        for p in pts:
+            poly.Add(gp_Pnt(*(float(c) for c in p)))
+        poly.Close()
+        out = t * (front - at + 1.0)
+        cutter = BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(poly.Wire(), True).Face(), gp_Vec(*(float(c) for c in out))).Shape()
+        flat = np.asarray(spec['points'], float)
+        for i, solid in enumerate(solids):
+            if solid is None or small[i] or _along(solid, t)[1] <= at + 1e-6:
+                continue
+            corners = _corners(*_bbox(solid))
+            if any(c.max() < flat[:, k].min() or c.min() > flat[:, k].max() for k, c in enumerate((corners @ r, corners @ u))):
+                continue
+            taken = BRepAlgoAPI_Common(solid, cutter)
+            if not taken.IsDone() or _empty(taken.Shape()):
+                continue
+            cut = BRepAlgoAPI_Cut(solid, cutter)
+            if not cut.IsDone():
+                continue
+            piece = cut.Shape()
+            # The faces the cut made are where what was taken away ended; a floor the part has at that depth is no cut face.
+            loops = _cut_faces(taken.Shape(), at * t, t, r, u, defl)
+            if loops and threads[i]:
+                loops = _hatch_to_outline(loops, threads[i], at * t, t, r, u)
+            if loops:
+                hatch.append({'part': i, 'loops': loops})
+            told[-1]['nothing'] = False
+            threads[i] = _threads_left(threads[i], cutter, t)
+            solids[i] = None if _empty(piece) else piece
+    kept = [i for i, solid in enumerate(solids) if solid is not None]
+    return [solids[i] for i in kept], hatch, [th for i in kept for th in threads[i]], told, kept
+
+
+def _along(solid, t):
+    """(nearest the back, nearest the viewer) of a solid along the direction t."""
+    import numpy as np
+    if max(abs(float(c)) for c in t) > 1.0 - 1e-9:
+        d = _corners(*_bbox(solid)) @ t
+        return float(d.min()), float(d.max())
+    from OCP.gp import gp_Ax3, gp_Dir, gp_Pnt, gp_Trsf
+    from OCP.TopLoc import TopLoc_Location
+    turn = gp_Trsf()
+    turn.SetTransformation(gp_Ax3(gp_Pnt(0, 0, 0), gp_Dir(*(float(c) for c in np.asarray(t, float)))))
+    lo, hi = _bbox(solid.Moved(TopLoc_Location(turn)))
+    return float(lo[2]), float(hi[2])
+
+
+def _on_shape(lines, breakouts, tol):
+    """The drawn shape shows where it meets the part, as a thin line (the break line of a broken-out section, ASME Y14.3): the edges of
+    the cut's own walls, which are seen edge-on, change to it."""
+    import numpy as np
+    rings = [np.asarray(b['points'] + b['points'][:1], float) for b in breakouts]
+
+    def on(p):
+        p = np.asarray(p, float)
+        for ring in rings:
+            a, d = ring[:-1], ring[1:] - ring[:-1]
+            k = np.clip(((p - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-18), 0.0, 1.0)
+            if np.linalg.norm(a + d * k[:, None] - p, axis=1).min() <= tol:
+                return True
+        return False
+    out = []
+    for line in lines:
+        kind = line.get('kind')
+        if line.get('style') != 'vis' or kind not in ('poly', 'arc', 'circle'):
+            out.append(line)
+        elif kind == 'poly':        # an outline can run on along the shape: it changes where they meet
+            pts = [tuple(p) for p in line['pts']]
+            at = [on(p) for p in pts]
+            flags = [a and b and on(((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)) for a, b, p, q in zip(at, at[1:], pts, pts[1:])]
+            if not any(flags):
+                out.append(line)
+                continue
+            first = 0
+            for i in range(1, len(flags) + 1):
+                if i == len(flags) or flags[i] != flags[first]:
+                    run = dict({k: v for k, v in line.items() if k != 'closed'}, pts=pts[first:i + 1])
+                    out.append(dict({k: v for k, v in run.items() if k != 'tangent'}, style='thin', breakout=True) if flags[first] else run)
+                    first = i
+        else:
+            a0, a1 = (float(line['a0']), float(line['a1'])) if kind == 'arc' else (0.0, 2 * np.pi)
+            same = all(on((line['c'][0] + line['r'] * np.cos(a), line['c'][1] + line['r'] * np.sin(a))) for a in np.linspace(a0, a1, 9))
+            out.append(dict(line, style='thin', breakout=True) if same else line)
+    return out
+
+
+def render_broken_out(step, basis, breakouts, small_pct=None, style='visible', quality=None, workers=None, mode='exact', window=None):
+    """A standard or named view with broken-out sections in it (ADR-382): (view, timing). See `_broken_out`. `window` draws only a detail
+    view's window of it at the detail's scale."""
+    import hashlib
+    import time
+    import numpy as np
+    t0 = time.perf_counter()
+    sha = _hash(step)
+    shape, _read_s, _from_step, names = load_shape(step, sha)
+    shape = _solids(shape)
+    lo, hi = _bbox(shape)
+    pct = small_part_pct(small_pct)
+    cutoff = pct / 100.0 * float(np.max(hi - lo))
+    t, r, u = (tuple(float(c) for c in v) for v in basis)
+    scale = float(window['scale']) if window else _rough_scale(lo, hi, ('section',), {'section': (t, r, u)})
+    defl = PAPER_DEFL / max(scale, 1e-6)
+    solids, hatch, threads, told, kept = _broken_out(_solid_list(shape) or [shape], _find_threads, (t, r, u), breakouts, cutoff, defl)
+    names = [names[i] if i < len(names) else '' for i in kept]
+    if window:
+        solids = _in_window(solids, r, u, window) or solids
+        names = []
+    text = '%s|%s|%s|%s|%s' % (sha, BROKEN_OUT_TAG, ['%.6f' % c for v in (t, r, u) for c in v], pct,
+                               [['%.4f' % told[i]['at']] + ['%.4f,%.4f' % tuple(p) for p in b['points']] for i, b in enumerate(breakouts)])
+    key = hashlib.sha256(text.encode()).hexdigest()
+    given = {'shape': _compound(solids), 'key': _window_key(key, window) if window else key, 'bases': {'section': (t, r, u)},
+             'threads': threads, 'cutoff': cutoff, 'window': window, 'names': names}
+    views, timing = _render(step, ('section',), workers=workers, mode=mode, styles={'section': style}, qualities={'section': quality} if quality else None,
+                            small_pct=pct, given=given)
+    view = views['section']
+    view['lines'] = _on_shape(view['lines'], breakouts, 2.0 * defl)
+    view['hatch'], view['breakouts'] = hatch, told
+    if not window and max(abs(c) for c in t) > 1.0 - 1e-9:      # the frame stays the whole part's
+        a, b, e = _corners(lo, hi) @ np.asarray(r), _corners(lo, hi) @ np.asarray(u), view['extent']
+        view['extent'] = (min(e[0], float(a.min())), max(e[1], float(a.max())), min(e[2], float(b.min())), max(e[3], float(b.max())))
+    timing['broken_out_s'] = round(time.perf_counter() - t0, 3)
+    return view, timing
+
+
 def _threads_left(threads, cutter, toward):
     """The threads the cut leaves something of. One wholly in the half that is taken away has nothing in front of it, so
     its symbol was drawn over the hatching (ADR-245)."""

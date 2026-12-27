@@ -652,6 +652,7 @@ class Session(object):
         """Make each view's lines match its display (ADR-074). Without the model a view whose
         lines have to change raises ValueError naming the view. Returns the ids redone."""
         from sheet2d.engines import display_of, small_part_pct
+        from sheet2d.brokenout import right as cut_right
         from sheet2d.viewsheet import geometry_pct
         pct = small_part_pct(self._small_pct(doc))
         done = []
@@ -665,11 +666,11 @@ class Session(object):
                     continue  # a section is made from its cut, an exploded view from its plan (_sync_sections)
                 want = display_of(el)
                 have = display_of(geom)
-                if want == have and geometry_pct(geom) == pct:
+                if want == have and geometry_pct(geom) == pct and cut_right(geom, el):
                     continue
                 if self.step is not None:
                     self.views.display(el, geom.get('name'), pct)
-                elif want == have:
+                elif want == have and cut_right(geom, el):
                     raise ValueError('%s: a new small-part cutoff needs new lines from the model. Open the design '
                                      'in Fusion, then click Rebuild.'
                                      % (el.get('label') or el['id']))
@@ -969,13 +970,23 @@ class Session(object):
         return links.project_view(doc, vid, side, lambda name, key=None: self.make_geometry(
             name, key, dict(NEW_VIEW_FRAME, **look)))
 
+    def _broken_out(self, name, a):
+        """A broken-out section drawn, changed or taken off (ADR-382): the view is cut again from the model."""
+        if self.step is None:
+            raise ValueError('a broken-out section is cut from the model: open the design in Fusion, then click Rebuild')
+        return self._redrawn(name, a)
+
     def _set_view_display(self, a):
         """One view's display mode and quality, and with it the views that follow it (ADR-209); their lines are
-        made again to match. Undo puts the old lines back."""
+        made again to match."""
+        return self._redrawn('set_view_style', a)
+
+    def _redrawn(self, name, a):
+        """An edit whose views ('redraw') need new lines from the model. Undo puts the old lines back."""
         kept = {}
 
         def change(doc):
-            out = execute(doc, 'set_view_style', a)
+            out = execute(doc, name, a)
             doc = out['document']
             due = out['result']['redraw']
             if due:
@@ -1508,6 +1519,8 @@ class Session(object):
                 self._sync_sections(fitted)
                 return self._rescaled(fitted, out['result'])
             return self._edit(change)
+        if name in ('broken_out', 'remove_broken_out'):
+            return self._broken_out(name, a)
         if name in ENGINE_EDITS:
             return self._engine(name, self._engine_args(name, a))
         if name in READ_ONLY:
@@ -2340,6 +2353,7 @@ class Session(object):
         from sheet2d.partdims import warnings as part_warnings
         from sheet2d.sheetmetal import warnings as metal_warnings
         from sheet2d.gdt import warnings as gdt_warnings
+        from sheet2d.brokenout import warnings as out_warnings
         from sheet2d.viewcuts import warnings as cut_warnings
         from sheet2d.weldment import warnings as weld_warnings
         drawing = DrawingDocument.from_dict(self.doc)
@@ -2347,7 +2361,7 @@ class Session(object):
         from srdp_lifecycle.shopfiles import blockers
         shop = [t + '. Save to vault waits for it' for t in blockers(self._shop())] if not self.view_only() else []
         said = (([process_problem(drawing)] if process_problem(drawing) else shop) + metal_warnings(drawing.properties, drawing) +
-                weld_warnings(drawing) + gdt_warnings(drawing) + cut_warnings(drawing) + part_warnings(drawing, faces=False) +
+                weld_warnings(drawing) + gdt_warnings(drawing) + cut_warnings(drawing) + out_warnings(drawing) + part_warnings(drawing, faces=False) +
                 outside_threads(drawing))
         said += [t for t in [self.rev_problem()] if t]
         return [t[:1].upper() + t[1:].replace(': ', '; ') for t in said]

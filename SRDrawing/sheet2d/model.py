@@ -747,6 +747,8 @@ def document_warnings(doc):
     warnings.extend(gdt_warnings(doc))
     from .viewcuts import warnings as cut_warnings
     warnings.extend(cut_warnings(doc))
+    from .brokenout import warnings as out_warnings
+    warnings.extend(out_warnings(doc))
     from .partdims import warnings as part_dim_warnings
     warnings.extend(part_dim_warnings(doc))
     if doc.properties.get('units_from') == 'unknown' or not doc.properties.get('units'):
