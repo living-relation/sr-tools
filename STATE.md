@@ -7,7 +7,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
 - Everything Daniel asked for is built and on the test server before Daniel's one test; then the test server's state is pushed to production.
-- The one to-do list is the finish list: BACKLOG.md "Finish list" (this repo's part), the platform repo's GO-LIVE.md (all of it). Add no work that is not on it.
+- The one to-do list is the finish list: BACKLOG.md "Finish list" (this repo's part), the platform repo's FINISH-LIST.md (all of it). Add no work that is not on it.
 - Order: the workflow from Fusion to the vault in the real screens first, drawing standards second. Say "test version", never "release N".
 - Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts: docs/DECISIONS-ARCHIVE.md, one entry at a time); docs/SPEC.md
 
@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list line 1: one run of the whole workflow in work Fusion and on the test server with the current test version (docs/TEST-VERSION-CHECKS.md, "The workflow run"); fix what breaks first.
+- [NEXT] Finish list line 1: the workflow run is done (2026-12-27); try the roll-back fix (RB) in work Fusion, then join the other finished updates and send one pull request to main.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

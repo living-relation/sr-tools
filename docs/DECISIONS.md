@@ -957,7 +957,7 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
   The PDF of Save to vault was right already. The editor's check print and the sheet on the screen had the letter in REV before approval.
 - Decision:
   - REV is blank on every PDF and on the screen while the drawing is a draft or its rev is not approved, a decimal rev too. sparkCAD stamps it at approval, as before (ADR-126).
-  - The row in the revision table and the triangles show the letter all the time.
+  - The row in the revision table and the triangles show the letter all the time; a new drawing says A, Initial before its first save too, BY and DATE blank (seen missing in work Fusion 2026-12-27).
   - The Save to vault window calls its letter "Rev once approved". The sparkCAD strip, the list of Open from vault and the view only words name the approved rev only, none for a part never approved.
 - Rejected: leaving the letter out of the row and the triangles too, for sparkCAD to write in at approval. It was built, and taken out before it was used, on Daniel's second message.
 - HB: not a drawing rule of handbuilt-cad's: it is about approval in the Spark vault. Daniel said it in that project, for the vault.
