@@ -19,7 +19,7 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] Release 3 and the parts list bottom to top (353) are on main (90a4aa4). In the integration branch since: 350, 348, 349, 347 and bent leaders (354, 358), no letter before approval (352), workstation files (366). Next: the open pull requests, then a look in work Fusion. The duplicate stop (342) waits for vault step 0324.
+- [NEXT] Release 3 and the parts list bottom to top (353) are on main. In the integration branch since: 350, 348, 349, 347 354, 358, 352, 366. Next: the open pull requests, then a look in work Fusion. The duplicate stop (342) waits for vault step 0324.
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
