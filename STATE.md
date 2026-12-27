@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 7850267d
-Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); plain circuit boards (ADR-383), crossed leaders (358); the editor's last tools (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
+Last_Verified_SHA: ad25018e
+Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); plain circuit boards (ADR-383), crossed leaders (358); the editor's last tools (ADR-380 to ADR-382); the full run passed, all 14 steps. Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish docs/DANIEL-TEST-STEPS.md from the full run's report (finish list line 6), then one pull request to main with its fixes, then Daniel's own test.
+- [NEXT] Second look at H4, L4 and C1 in work Fusion (docs/TEST-VERSION-CHECKS.md), then one pull request to main, then Daniel's own test (docs/DANIEL-TEST-STEPS.md).
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
