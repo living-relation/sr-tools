@@ -393,6 +393,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse.
 - ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor.
 - ADR-382: A view can be cropped, broken and cut open in the drawing editor, and its sizes stay the true ones.
+- ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
 
 ### Replaced or finished: kept as history
 

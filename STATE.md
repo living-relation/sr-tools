@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 471bee3e
-Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); the editor's last tools are in (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
+Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); plain circuit boards (ADR-383); the editor's last tools (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,13 +16,13 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list: one pull request to main with batches 4 and 5, once sparkCAD on the test server takes the new date format; then the one full run (line 6).
+- [NEXT] Finish list line 6: part 2 of the one full run on the work PC (batches 4 and 5 are in main since pull request 485).
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-382 (cropped and broken-out views), ADR-381 (tolerance frames and finish symbols), ADR-375 (one test version and the finish list)
+- Latest_ADR: ADR-383 (plain circuit boards), ADR-382 (cropped and broken-out views), ADR-375 (one test version and the finish list)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8
