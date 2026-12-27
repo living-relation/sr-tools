@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: ad25018e
+Last_Verified_SHA: 4650eb58
 Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); plain circuit boards (ADR-383), crossed leaders (358); the editor's last tools (ADR-380 to ADR-382); the full run passed, all 14 steps. Question IDs: the coordinator hands them out
 
 ## Current Goal

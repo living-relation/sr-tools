@@ -429,11 +429,19 @@ def test_an_engineers_own_unsaved_work_is_kept_and_not_marked():
 
 
 @pytest.mark.parametrize('kept, newest, unsaved, opens, says', [
-    (0, 4, False, 4, 'before SR Drawing kept the version'), (4, 4, False, 4, ''), (3, 4, True, 4, 'next version saved'),
+    (0, 4, False, 4, 'before SR Drawing kept the version'), (4, 4, False, 4, ''), (3, 4, True, 4, ''), (3, 6, True, 4, 'newest in Fusion is version 6'),
     (4, 4, True, 4, 'never saved in Fusion'), (2, 4, False, 2, 'newest in Fusion is version 4')])
 def test_which_version_is_shown_and_what_is_said_about_it(kept, newest, unsaved, opens, says):
     version, note = vault_open._version(kept, newest, unsaved)
     assert version == opens and says in note and bool(says) == bool(note)
+
+
+@pytest.mark.parametrize('newest, says', [(4, ''), (5, 'which is version 4')])
+def test_the_version_save_to_vault_saved_is_the_vaults_and_not_a_newer_one(newest, says):
+    """Read from version 3 with changes, saved as version 4 by Save to vault (ADR-298; seen in work Fusion 2026-12-27)."""
+    app = App(newest)
+    said = vault_open.open_model(app, _lock(app), _wanted(unsaved=True, view_only=''))
+    assert app.activeDocument.dataFile.versionNumber == newest and says in said and bool(says) == ('newer' in said)
 
 
 def test_a_file_that_is_gone_or_not_opened_is_said():

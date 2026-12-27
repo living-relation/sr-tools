@@ -4604,7 +4604,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - 2026-12-27: Save to vault saves the design in Fusion as well, when it was read with changes Fusion had not saved. The part number and the confirmed material sat only in the open design; once the
   part was approved Fusion could not save them any more, and the assembly was then stopped for a material nobody had confirmed (seen in work Fusion). It comes after every check, follows the rule of Fusion's own
   Save button, and saves nothing when the design was saved since the read, so Fusion's newest version stays the vault's (ADR-303). When Fusion cannot save it, the save to the vault goes on and
-  its message says so.
+  its message says so. A save may take a minute, since a big file takes long; one that went well was at first reported as "Fusion did not answer in time", and Open from vault then called that
+  saved version newer than the vault's copy (both seen in work Fusion the same day, fixed).
 - After a save that stopped because the model changed, Rebuild never says "Nothing changed in the model": when no view, BOM row or property differs it says that nothing this drawing shows changed.
   Nor does it say so when it draws the views again: new sizes may follow in the same message.
 - Tests: `tests/test_rebuild.py`, `tests/test_rebuild_fusion.py`, `tests/test_grown.py`.

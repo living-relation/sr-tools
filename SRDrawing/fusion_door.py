@@ -19,6 +19,7 @@ EVENT = 'srDrawingFusionDoor'
 ASKS = ('rebuild', 'stamp', 'save', 'open_model')      # what Fusion's main thread answers (SRDrawing.py `_asked`)
 FILE = 'fusion'                 # <settings>/fusion.json
 WAIT_S = 6.0                    # how long the main thread may take to pick a request up
+SAVE_S = 60.0                   # a save runs in Fusion's main thread until its cloud has taken the file over
 SAVES_KEPT = 200
 STANDS_KEPT = 10
 LINE = 200                      # callers that may wait while a question in Fusion stops this add-in; Python's own 5 are soon full
@@ -62,8 +63,8 @@ class Door(object):
             if ask.state == 'waiting':      # nobody took it: it must not run later
                 ask.state = 'taken back'
                 return {'busy': True}
-        ask.done.wait(self.wait_s)          # being answered right now
-        return ask.answer or {'busy': True}
+        ask.done.wait(SAVE_S if what == 'save' else self.wait_s)        # being answered right now
+        return {'busy': True} if ask.answer is None else ask.answer
 
     def tell(self, state, text='', **more):
         """Where the running Rebuild stands. Read by the editor without waiting for Fusion's main thread."""
