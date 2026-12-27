@@ -27,6 +27,27 @@ class Group(object):
             self.values[name] = value
 
 
+class Commands(object):
+    """Fusion's text commands Options.Get and Options.Set, with the answers in Fusion's own words."""
+
+    def __init__(self, stuck=(), **values):
+        self.values = dict({'EIPContextType2': 'Virtual', 'DefaultNewComponentType': '1',
+                            'NewComponentRelationshipBehavior': 'CreateAutomatically'}, **values)
+        self.stuck, self.written = set(stuck), []
+
+    def __call__(self, text):
+        verb, option, *value = text.split(' ')
+        if option not in self.values:
+            return 'no option %s' % option
+        if verb == 'Options.Set':
+            self.written.append(option)
+            if option not in self.stuck:
+                self.values[option] = value[0]
+            return ''
+        assert verb == 'Options.Get'
+        return 'Option id %s (name Some name) has value %s\n' % (option, self.values[option])
+
+
 def prefs(general=None, design=None, stuck=()):
     g = Group(stuck, defaultDesignType=2, isAutomaticSaveOnCloseEnabled=True, userInterfaceTheme=1, panZoomOrbitShortcuts=3)
     d = Group(stuck, isAllowReferencesDuringEditInPlace=False, isJointPreviewAnimated=True)
@@ -89,7 +110,8 @@ def test_fusion_without_design_preferences_is_reported():
 
 def test_every_connection_checks_again_and_a_lost_setting_comes_back_without_a_word():
     p, g, _d = prefs()
-    watch = fs.Watch(lambda: p)
+    lost = Commands(EIPContextType2='Legacy', DefaultNewComponentType='0', NewComponentRelationshipBehavior='Ask')
+    watch = fs.Watch(lambda: p, lost)
     assert set(states(watch.check()).values()) == {'put_back'} and watch.missing() == []
     assert set(states(watch.check()).values()) == {'ok'}
     g.values['defaultDesignType'] = 2                           # Fusion lost it after an update
@@ -99,7 +121,7 @@ def test_every_connection_checks_again_and_a_lost_setting_comes_back_without_a_w
 
 def test_a_preference_fusion_refuses_is_tried_every_time_and_kept_for_the_save():
     p, g, _d = prefs(stuck=['defaultDesignType'])
-    watch = fs.Watch(lambda: p)
+    watch = fs.Watch(lambda: p, Commands())
     watch.check()
     line, = watch.missing()
     assert line.startswith('Preferences > General > Default design type = Part Design')
@@ -108,3 +130,24 @@ def test_a_preference_fusion_refuses_is_tried_every_time_and_kept_for_the_save()
     g.stuck.clear()
     watch.check()
     assert watch.missing() == [] and g.defaultDesignType == 0
+
+
+def test_the_reference_type_becomes_timeless_and_is_read_back():
+    """ADR-374: editing a part never changes the assembly's file. Fusion stores Timeless as Virtual."""
+    fusion = Commands(EIPContextType2='Legacy', DefaultNewComponentType='0')
+    assert states(fs.enforce_by_command(fusion)) == {'reference_type': 'put_back', 'new_components': 'put_back',
+                                                     'new_relationship': 'ok'}
+    assert fusion.values['EIPContextType2'] == 'Virtual' and fusion.values['DefaultNewComponentType'] == '1'
+    assert fusion.written == ['EIPContextType2', 'DefaultNewComponentType']
+
+
+def test_a_fusion_that_does_not_offer_timeless_is_named_for_the_save():
+    p, _g, _d = prefs()
+    watch = fs.Watch(lambda: p, Commands(stuck=['EIPContextType2'], EIPContextType2='Legacy'))
+    watch.check()
+    assert watch.missing() == ['Preferences > General > Design > Assembly and Hybrid Designs > Assembly reference type = Timeless']
+
+
+def test_an_answer_that_cannot_be_read_never_counts_as_right():
+    results = fs.enforce_by_command(lambda text: '')
+    assert set(states(results).values()) == {'failed'}
