@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-drawing-pack
 Branch: living-relation/project-thread-bb8y11
-Last_Verified_SHA: none
+Last_Verified_SHA: 44c2829
 Updated: 2026-12-27 -- Claude Code: strip half of the roll-back fix
 
 ## Current Goal
