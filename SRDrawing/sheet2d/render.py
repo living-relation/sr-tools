@@ -141,7 +141,7 @@ def render_sheets(doc):
             elif kind == 'rev_mark':
                 from .revmarks import draw_rev_mark, mark_xy   # ADR-148: follows what it marks
                 mx, my = mark_xy(doc, sheet, el)
-                draw_rev_mark(canvas, mx, my, el.get('rev') or '')
+                draw_rev_mark(canvas, mx, my, el.get('rev') or '', bool(el.get('small')))
             elif kind == 'note_flag':
                 number = note_number(doc, el.get('note_key'))
                 if number is not None:

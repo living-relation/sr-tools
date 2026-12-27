@@ -5,8 +5,10 @@ Text width for wrapping uses the same 0.82*height estimate as the drawings this
 matches. The PDF writer centres text with real Helvetica widths.
 """
 import math
+import re
 
 from . import leads
+from .revs import to_mmddyyyy
 
 PW, PH = 431.8, 279.4
 TH = 3.0
@@ -80,7 +82,10 @@ def tol_max_lines():
     return int((TOL_TOP - _cap_mm(TOL_H, False) - 1.0) // (TOL_H * 1.6)) + 1
 
 
-REVLOG_COLS = (9, 66, 18, 15)
+# ECR, REV, DESCRIPTION, BY, DATE: 108 mm. The short ones are their longest text and 1 mm on each side: ECR-999999, the head
+# REV, three initials, MM/DD/YYYY; DESCRIPTION has the rest (handbuilt-cad DRAWING-RULES 8, ADR-372).
+REVLOG_COLS = (17, 8, 58, 9, 16)
+REVLOG_DESC = 2       # DESCRIPTION: left-aligned, its own text height
 REVLOG_RH = 4.2
 REVLOG_H = (1.8, 1.7)
 REVLOG_HMIN = 1.3
@@ -206,11 +211,13 @@ def revlog_layout(rows, max_h=REVLOG_MAX_H):
         cells = []
         hts = []
         for e in (rows or [None]):
-            c = ('A', 'Initial', '', '') if e is None else (e.rev, e.desc, e.by, e.date)
+            c = ('', 'A', 'Initial', '', '') if e is None else (e.ecr, e.rev, e.desc, e.by, to_mmddyyyy(e.date))
             ls = []
             for k, x in enumerate(c):
-                if k in (1, 2):
-                    ls.append(_wrap(x, REVLOG_COLS[k], hd if k == 1 else ho))
+                if k == 0:
+                    ls.append([t for t in re.split(r'[,;\s]+', str(x).strip()) if t] or [''])        # several numbers: one on a line
+                elif k in (REVLOG_DESC, REVLOG_DESC + 1):
+                    ls.append(_wrap(x, REVLOG_COLS[k], hd if k == REVLOG_DESC else ho))
                 else:
                     ls.append([str(x)])
             n = max(len(line) for line in ls)
@@ -229,7 +236,7 @@ def revlog_rect(rows, x1=PW - 10, y1=PH - 10):
 
 
 def revlog_table(sh, rows, x1=PW - 10, y1=PH - 10):
-    """Rev | Description | By | Date in the top-right corner. Returns the rect."""
+    """ECR | Rev | Description | By | Date in the top-right corner. Returns the rect."""
     cells, hts, (hd, ho), tot = revlog_layout(rows)
     x0, y0 = x1 - sum(REVLOG_COLS), y1 - tot
     rh = REVLOG_RH
@@ -238,21 +245,21 @@ def revlog_table(sh, rows, x1=PW - 10, y1=PH - 10):
     sh.line((x0, y1 - rh), (x1, y1 - rh), 'thin')
     sh.items.append(('tx', (x0 + x1) / 2, y1 - rh / 2, 'REVISIONS', 2.2, 'center', 'center', 0, True, False, 'TEXT'))
     yt = y1 - rh
-    for k, hdr in enumerate(('REV', 'DESCRIPTION', 'BY', 'DATE')):
+    for k, hdr in enumerate(('ECR', 'REV', 'DESCRIPTION', 'BY', 'DATE')):
         sh.items.append(('tx', (xs[k] + xs[k + 1]) / 2, yt - rh / 2, hdr, 1.8, 'center', 'center', 0, True, False, 'TEXT'))
     yt -= rh
     sh.line((x0, yt), (x1, yt), 'thin')
     for ls, r in zip(cells, hts):
         for k, lines in enumerate(ls):
-            h = hd if k == 1 else ho
+            h = hd if k == REVLOG_DESC else ho
             lp = max(hd, ho) * REVLOG_LP
             ytop = yt - r / 2 + (len(lines) - 1) * lp / 2
             for i, t in enumerate(lines):
                 y = ytop - i * lp
-                if k == 1:
+                if k == REVLOG_DESC:
                     sh.items.append(('tx', xs[k] + 1, y, t, h, 'left', 'center', 0, False, False, 'TEXT'))
                 else:
-                    sh.items.append(('tx', (xs[k] + xs[k + 1]) / 2, y, t, h, 'center', 'center', 0, k == 0, False, 'TEXT'))
+                    sh.items.append(('tx', (xs[k] + xs[k + 1]) / 2, y, t, h, 'center', 'center', 0, k == REVLOG_DESC - 1, False, 'TEXT'))
         yt -= r
         if yt > y0 + 1e-6:
             sh.line((x0, yt), (x1, yt), 'thin')

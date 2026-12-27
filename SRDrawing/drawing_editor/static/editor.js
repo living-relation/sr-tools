@@ -4224,6 +4224,16 @@ function revPanel() {
   table.innerHTML = '';
   info.rows.slice().reverse().forEach(function (row) {
     var tr = document.createElement('tr');
+    var c0 = document.createElement('td');
+    var ecr = document.createElement('input');
+    ecr.type = 'text';
+    ecr.className = 'ecr';
+    ecr.value = row.ecr || '';
+    ecr.placeholder = 'ECR';
+    ecr.title = 'The change request this rev comes from, like ECR-12. Blank when there is none';
+    ecr.addEventListener('change', function () { run('edit_rev_desc', {rev: row.rev, ecr: ecr.value}); });
+    c0.appendChild(ecr);
+    tr.appendChild(c0);
     var c1 = document.createElement('td'); c1.innerHTML = '<b>' + esc(row.rev) + '</b>'; tr.appendChild(c1);
     var c2 = document.createElement('td');
     if (row.rev === 'A') {
@@ -4282,7 +4292,7 @@ function revStart() {
   var svg = $('sheet').querySelector('svg');
   if (svg) svg.classList.add('revmark-on');
   $('rev-mark-tool').classList.add('on');
-  say('Rev marker: click beside each thing that changed for Rev ' + esc($('rev-mark-letter').value) + '. Esc stops.');
+  say('Rev marker: click each view that changed for Rev ' + esc($('rev-mark-letter').value) + ', and the parts list if it did. Esc stops.');
 }
 
 function revStop() {
@@ -4298,7 +4308,8 @@ function revClick(svg, e) {
   run('place_rev_mark', {x: round4(p.x), y: round4(H - p.y), rev: $('rev-mark-letter').value}, function (r) {
     pickOnly('rev', r.id);
     draw();
-    say('Rev ' + esc(r.rev) + ' marker placed. Click the next thing that changed, or Esc to stop.');
+    say(r.already ? 'Rev ' + esc(r.rev) + ' already has its marker there. One is enough: the description in the revision table says what changed.' :
+      'Rev ' + esc(r.rev) + ' marker placed. Click the next view that changed, or Esc to stop.');
   });
 }
 
@@ -4336,6 +4347,7 @@ function newRevForm() {
   $('new-rev-letter').textContent = info.next;
   $('new-rev-by').value = info.by || '';
   $('new-rev-desc').value = info.next === 'A' ? 'Initial' : '';
+  $('new-rev-ecr').value = '';
   $('new-rev-desc').disabled = info.next === 'A';      // rev A is always "Initial"
   $('new-rev-form').hidden = false;
   showTab('sheet', true);
@@ -4349,13 +4361,13 @@ $('new-rev-ok').addEventListener('click', function () {
     $('new-rev-by').focus();
     return;
   }
-  run('new_rev', {by: $('new-rev-by').value.trim(), desc: $('new-rev-desc').value}, function (r) {
+  run('new_rev', {by: $('new-rev-by').value.trim(), desc: $('new-rev-desc').value, ecr: $('new-rev-ecr').value}, function (r) {
     $('new-rev-form').hidden = true;
     tabBack();
     if (r.needs_marker) {
       $('rev-mark-letter').value = r.rev;
       revStart();
-      say('Rev ' + esc(r.rev) + ' started. Click beside each thing that changed. Esc stops.');
+      say('Rev ' + esc(r.rev) + ' started. Click each view that changed, and the parts list if it did. Esc stops.');
     } else {
       say('Rev ' + esc(r.rev) + ' started.');
     }

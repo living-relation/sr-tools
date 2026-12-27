@@ -68,7 +68,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-097: Title block signs DRAWN and APPROVED BY, carries the company logo, and uses the company's saved formats. Changed in
   part by ADR-204, ADR-209.
 - ADR-098: New Rev starts the rev log row and the rev marker tool; a note flag points at something on its own sheet; a note
-  belongs to a sheet. Changed in part by ADR-099, ADR-100.
+  belongs to a sheet. Changed in part by ADR-099, ADR-100, ADR-361, ADR-369, ADR-372.
 - ADR-099: Plain text callouts, with or without a leader; every leader snaps to any edge or vertex. Changed in part by ADR-100,
   ADR-141, ADR-180.
 - ADR-100: Every leader is linked to the thing it points at and follows it; rev markers have no leader. Changed in part by
@@ -101,7 +101,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-124: Views reuse finished work and run faster with the same math.
 - ADR-125: Doubtful line bits are checked again on the true faces; contact lines and fillet curves are kept. Changed in part by
   ADR-165.
-- ADR-126: The engine says where the vault stamps REV, APPROVED BY and its date. Changed in part by ADR-306.
+- ADR-126: The engine says where the vault stamps REV, APPROVED BY and its date. Changed in part by ADR-306, ADR-369.
 - ADR-127: The engine writes no DXF; the shop DXF is Fusion's own export. Changed in part by ADR-151, ADR-311.
 - ADR-128: Only sparkCAD Engineers use the drawing editor; sign in once, kept in memory for 12 hours. Changed in part by ADR-130,
   ADR-132, ADR-212.
@@ -131,7 +131,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-146: A dimension's own tolerance in the editor, including ISO 286 fits. Changed in part by ADR-190, ADR-295, ADR-326.
 - ADR-147: Parts never turn in an exploded view.
 - ADR-148: Rev markers are never missing, stay on the sheet, follow what they mark; the rev-log date is the approval date. Changed
-  in part by ADR-153, ADR-306.
+  in part by ADR-153, ADR-306, ADR-361.
 - ADR-149: Title block top row is the company: a logo picture or plain text; no PROJECT box. Changed in part by ADR-204.
 - ADR-150: Block tolerance is one industry standard: ISO 2768-1 on metric drawings, the common inch rows on inch drawings. Changed
   in part by ADR-155, ADR-168, ADR-218, ADR-222.
@@ -372,15 +372,18 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-358: A leader that crosses another annotation never stops a save.
 - ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length.
 - ADR-360: THRU means all the way through, and a hole is called out only where it is seen.
+- ADR-361: One revision triangle near each view that changed and one beside the parts list, however much changed there.
 - ADR-362: A scan or a mesh gets no part drawing.
 - ADR-364: Groove angle and root gap print on the weld symbol, and leave the weld table.
 - ADR-365: A weldment's cut list reads bottom to top, and the engineer can turn it around.
 - ADR-367: The MATERIAL box prints the model's material.
 - ADR-368: A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to
   vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself.
+- ADR-369: The revision table prints its dates as month, day and year: MM/DD/YYYY.
 - ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put.
 - ADR-371: Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in
   Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop.
+- ADR-372: The revision table starts with the ECR number, and its short columns are as wide as their longest text.
 - ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
   one failed or a test ran nowhere.
 - ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.

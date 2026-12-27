@@ -33,12 +33,12 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Tolerance block: one simple block, rows by the way the part is made, all locked; it names no standard and has no rows by feature (ADR-218, ADR-378).
 - Nothing is drawn over a table, the title block, the tolerance block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered and upper case, and belong to one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
-- No torque, threadlocker or edge-break note, and no other assembly instruction (`tests/test_standing_rules.py`; edge breaks: DRAWING-RULES 19).
+- No torque, threadlocker or edge-break note, and no assembly instruction (`tests/test_standing_rules.py`; DRAWING-RULES 19).
 
 ## Revs
-- Rev-log rows come only from New Rev, dates dd/mm/yy, newest 6 shown, Rev A = `Initial`; never filled from the vault's history (ADR-098, ADR-148, ADR-179).
+- Rev table: ECR (may be blank), REV, DESCRIPTION, BY, DATE as MM/DD/YYYY; rows from New Rev, newest 6, Rev A = `Initial` (ADR-179, ADR-369, ADR-372).
 - A clerical rev (C.01) is for layout and spelling only: no row, no triangles. Anything else takes a letter, and sparkCAD says which (ADR-153, ADR-318, ADR-319).
-- Every rev after A has at least one triangle, old ones stay, and none touches a line or text; a missing one stops Save to vault (ADR-148).
+- After Rev A: a triangle near each changed view, one by a changed parts list, off views, lines, text; old ones stay; one missing stops the save (ADR-148, ADR-361).
 - New rev is refused while nothing that takes a letter changed; a started rev can be removed until it is approved (ADR-191).
 - Each annotation has its own shape: balloon a circle, rev a triangle, note flag a flag pentagon (ADR-154).
 

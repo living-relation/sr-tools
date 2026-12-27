@@ -90,8 +90,10 @@ _EMPTY_PROPS = {
 
 
 def _entry_dict(e, drafts=()):
-    e = e if isinstance(e, RevEntry) else RevEntry(e['rev'], e.get('desc', ''), e.get('by', ''), e.get('date', ''))
+    e = e if isinstance(e, RevEntry) else _as_entry(e)
     out = {'rev': e.rev, 'desc': e.desc, 'by': e.by, 'date': e.date}
+    if e.ecr:
+        out['ecr'] = e.ecr
     if e.rev in drafts:
         out['draft'] = True        # the date is New Rev's; sparkCAD's approval date replaces it (ADR-148)
     return out
@@ -100,7 +102,8 @@ def _entry_dict(e, drafts=()):
 def _as_entry(e):
     if isinstance(e, RevEntry):
         return e
-    return RevEntry(str(e.get('rev') or ''), str(e.get('desc') or ''), str(e.get('by') or ''), str(e.get('date') or ''))
+    return RevEntry(str(e.get('rev') or ''), str(e.get('desc') or ''), str(e.get('by') or ''), str(e.get('date') or ''),
+                    str(e.get('ecr') or ''))
 
 
 class DrawingDocument(object):

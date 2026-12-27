@@ -29,8 +29,8 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
    in, and seen in work Fusion), the bend line in Checks (ADR-371: in, points K1 to K3 to look at), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
-   Built, in pull request 466, joins after the workflow run: ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks, weld symbols, no threads on assemblies (ADR-351 to 379).
-   Left, each once handbuilt-cad has merged it: one slot callout for every part, the revision table and dates, revision triangles, radius leaders, 3D print tolerance rows, "not shown".
+   Built, in pull request 466, joins after the workflow run: ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks, weld symbols, no threads on assemblies, the revision table and dates, revision triangles (ADR-351 to 379).
+   Left, each once handbuilt-cad has merged it: one slot callout for every part, radius leaders, 3D print tolerance rows, "not shown".
 3. [done 2026-12-27] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, tried in work Fusion). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).
 4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").

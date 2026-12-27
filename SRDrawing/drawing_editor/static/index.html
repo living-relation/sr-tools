@@ -143,6 +143,7 @@
   .rev-rows { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
   .rev-rows td { border-bottom: 1px solid #ddd; padding: 2px 3px; vertical-align: middle; }
   .rev-rows input { width: 100%; font-size: 12px; }
+  .rev-rows input.ecr { width: 5.5em; }
   .rev-rows .draft { color: #8a6d00; }
   .revhit { fill: #000; fill-opacity: 0; stroke: none; cursor: move; }
   .revhit.sel { fill: #f5c400; fill-opacity: 0.25; stroke: #c99a00; stroke-width: 0.3; }
@@ -485,7 +486,7 @@
   </div>
   <div class="group" data-name="Revisions">
     <button id="new-rev" type="button" title="Start a change: adds the next rev-log row with today's date (a draft date until sparkCAD approves it) and your initials, then turns on the rev marker"><svg class="ic"><use href="#i-new-rev"/></svg><span>New rev</span></button>
-    <button id="rev-mark-tool" type="button" title="Rev marker. Click beside each thing that changed: a balloon, BOM row, note or a spot on a view. Esc stops"><svg class="ic"><use href="#i-rev-mark"/></svg><span>Rev marker</span></button>
+    <button id="rev-mark-tool" type="button" title="Rev marker. Click each view that changed, and the parts list or the notes if they did: one marker each. Esc stops"><svg class="ic"><use href="#i-rev-mark"/></svg><span>Rev marker</span></button>
     <select id="rev-mark-letter" title="Which rev the marker shows" aria-label="Rev the marker shows"></select>
   </div>
 </nav>
@@ -707,6 +708,7 @@
           <div class="row"><span>Rev</span><b id="new-rev-letter"></b></div>
           <label class="row" title="Your initials: BY in the rev log"><span>By</span><input id="new-rev-by" class="short" type="text" maxlength="4"></label>
           <label class="row"><span>Description</span><input id="new-rev-desc" type="text"></label>
+          <label class="row" title="The change request this rev comes from, as the ECR app shows it. Blank when there is none"><span>ECR</span><input id="new-rev-ecr" class="short" type="text" placeholder="ECR-12"></label>
           <div class="actions">
             <button id="new-rev-ok" type="button" class="primary">Add rev</button>
             <button id="new-rev-cancel" type="button">Cancel</button>

@@ -173,11 +173,11 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - Fully functioning revision table. Model and drawing revision must match.
 - New Rev (editor action, ADR-098) adds a row: rev letter, date and initials fill automatically; the description
-  cell is free text, editable any number of times. It also turns on the rev-marker tool (triangle with the rev
-  letter, as many as needed). The rev log is never filled from the vault's history (comments only).
+  cell is free text, editable any number of times, and so is the ECR number, which may be blank (ADR-372). Dates print
+  MM/DD/YYYY (ADR-369). It also turns on the rev-marker tool (a triangle with the rev letter). The rev log is never filled from the vault's history (comments only).
 - No missing rev markers (ADR-148): every rev after A has at least one marker on the drawing; old markers stay; Save to
-  vault refuses a drawing with a missing one. Markers follow the balloon, BOM row, note or view they mark and sit
-  clear of every line and text. The row's date is a draft until sparkCAD stamps the approval date; New rev
+  vault refuses a drawing with a missing one. One marker near each view that changed, one beside the parts
+  list, one for the notes, however much changed there (ADR-361); each follows what it marks and sits clear of every line, text and view. The row's date is a draft until sparkCAD stamps the approval date; New rev
   asks sparkCAD for that date and writes it into the drawing (ADR-178).
 - The drawing never has another rev letter than its model, and nothing from the model can be changed on the drawing (ADR-319). A changed shape, material, BOM part number or quantity (sparkCAD
   says so, ADR-318), thread, flat pattern, tolerance, process, weld, finish or note meaning takes the next letter on both; the save stops without it. Layout and spelling go out as the next
