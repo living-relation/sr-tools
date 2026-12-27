@@ -1739,6 +1739,7 @@ function processRows() {
   var p = scene.process;
   $('vault-material').textContent = scene.vault ? scene.vault.material_warning : '';
   if (scene.vault) vaultShop();        // the note decides if there is one
+  vaultStopsAgain();                   // the note is one of the things a save waits for
   Array.prototype.forEach.call(document.querySelectorAll('.process-row'), function (row) {
     row.hidden = !p;
     if (!p) return;
@@ -1829,6 +1830,20 @@ function partTypeChanged() {
   run('set_part_type', {part_type: $('vault-part-type').value});
 }
 
+var vaultWaits = '';     // what the window said it waits for: gone or shorter as soon as the engineer put it right in this window
+
+function vaultStops(v) {
+  return v.checkout.text ? v.checkout.text : v.blocked.length ? 'This cannot be saved to the vault yet. ' + (v.rename ? v.rename + '.' :
+    v.fix_in_fusion ? 'Fix it in Fusion, save the design, then click Rebuild.' : '') + '\n' + v.blocked.slice(0, 5).join('\n') +
+    (v.blocked.length > 5 ? '\nThe rest is in the Checks tab' : '') : '';
+}
+
+function vaultStopsAgain() {              // any other message in the window stays
+  if (!$('vault-dialog').open || !scene.vault || !vaultWaits || $('vault-msg').textContent !== vaultWaits) return;
+  vaultWaits = vaultStops(scene.vault);
+  vaultMessage(vaultWaits, true);
+}
+
 function openVault() {
   if (!scene.vault) return;
   // sparkCAD's list is read again first, so the window never shows an old one (ADR-162).
@@ -1843,9 +1858,8 @@ function openVault() {
     vaultConfirm(v.confirm);
     vaultShop();
     vaultBought();
-    vaultMessage(v.checkout.text ? v.checkout.text : v.blocked.length ? 'This cannot be saved to the vault yet. ' + (v.rename ? v.rename + '.' :
-      v.fix_in_fusion ? 'Fix it in Fusion, save the design, then click Rebuild.' : '') + '\n' + v.blocked.slice(0, 5).join('\n') +
-      (v.blocked.length > 5 ? '\nThe rest is in the Checks tab' : '') : '', true);
+    vaultWaits = vaultStops(v);
+    vaultMessage(vaultWaits, true);
     vaultBusy(false, !!v.checkout.text);       // not checked out: the window says so and offers no save
     vaultOpen(v.checkout.url);
     if (!$('vault-dialog').open) $('vault-dialog').showModal();

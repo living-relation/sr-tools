@@ -25,8 +25,8 @@ until the full workflow run of line 1, the shared assembly (line 3) and the vaul
 
 1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. Left: the try in Fusion of the roll-back fix and the
    few points still listed (`docs/TEST-VERSION-CHECKS.md`).
-2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368),
-   the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
+2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
+   in, and seen in work Fusion), the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
    Built, in pull request 466, joins after the workflow run: ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks (ADR-351 to 378).
    Left, each once handbuilt-cad has merged it: one slot callout for every part, the revision table and dates, revision triangles, radius leaders, 3D print tolerance rows, weld symbols, "not shown".

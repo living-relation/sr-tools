@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 2c393dd
+Last_Verified_SHA: 1e199cb
 Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351, 355, 357, 359, 360, 362, 365, 367, 370, 377, 378). Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal

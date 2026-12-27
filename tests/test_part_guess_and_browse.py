@@ -349,3 +349,15 @@ def test_a_plate_with_through_holes_is_flat_and_a_pocket_or_a_block_is_not():
     assert _solid(lambda: _box(100, 60, 5, (4, -1))) == 5.0
     assert _solid(lambda: _box(100, 60, 5, (4, 2))) is None
     assert _solid(lambda: _box(30, 30, 10)) is None and _solid(lambda: _box(200, 200, 20)) is None
+
+
+def test_the_save_window_drops_a_stop_the_engineer_just_put_right_in_it():
+    """Seen in work Fusion, 2026-12-27: the process note was typed in the Save to vault window and its red line stayed."""
+    import drawing_editor.server as srv
+    with open(os.path.join(os.path.dirname(srv.__file__), 'static', 'editor.js'), encoding='utf-8') as f:
+        js = f.read()
+    rows = js.split('function processRows() {')[1].split('\n}')[0]
+    assert 'vaultStopsAgain();' in rows, 'every answer of the editor goes through here'
+    again = js.split('function vaultStopsAgain() {')[1].split('\n}')[0]
+    assert "$('vault-msg').textContent !== vaultWaits) return;" in again and 'vaultMessage(vaultWaits, true)' in again, 'another message stays'
+    assert 'vaultWaits = vaultStops(v);' in js.split('function openVault() {')[1].split('\n}')[0]
