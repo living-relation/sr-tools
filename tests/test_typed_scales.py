@@ -70,10 +70,39 @@ def test_a_new_scale_leaves_no_line_crossed_or_straight_and_a_rebuild_keeps_it(m
     assert _caption(ses.doc, 'v_trimetric') == (['SCALE ' + view] if view else []) and _wrong(ses) == [] and len(_balloons(ses)) == 5
 
 
-def test_a_typed_scale_with_no_place_left_steps_down_and_checks_says_so(models, tmp_path, monkeypatch):  # noqa: F811
+def _room(ses):
+    return [c['text'] for c in ses.scene()['sheet_checks'] if 'has no room at scale' in c['text']]
+
+
+@pytest.mark.parametrize('model, names, line', [
+    ('was', OLD, 'TRIMETRIC has no room at scale 2:1: the largest that fits is 1:1'),
+    ('more', ALL, 'TRIMETRIC has no room at scale 2:1: the largest that fits is 1:1.5')])
+def test_a_typed_scale_with_no_room_stays_and_checks_names_the_largest_that_fits(models, tmp_path, monkeypatch, model, names, line):  # noqa: F811
     ses, lock = _drawing(models, tmp_path, monkeypatch)
     ses.command('set_view_scale', {'id': 'v_trimetric', 'scale': '2:1'})
-    _rebuild(ses, lock, models['was'], OLD)
-    assert _wrong(ses) == [] and links.shown_scales(ses.doc)['v_trimetric'] == '1:1'
-    assert _caption(ses.doc, 'v_trimetric') == []
-    assert any('from scale 2:1 to 1:1' in c['text'] for c in ses.scene()['sheet_checks'])
+    _rebuild(ses, lock, models[model], names)
+    now = links.shown_scales(ses.doc)
+    assert now['v_trimetric'] == '2:1' and _room(ses) == [line]
+    assert now['v_front'] == ('1:1' if model == 'was' else '1:2')           # nobody gave the sheet a scale: it still takes one that fits
+    ses.command('set_view_scale', {'id': 'v_trimetric', 'scale': line.split()[-1]})
+    assert _room(ses) == []
+
+
+def test_a_typed_sheet_scale_stays_when_the_model_outgrows_it(models, tmp_path, monkeypatch):  # noqa: F811
+    ses, lock = _drawing(models, tmp_path, monkeypatch)
+    ses.command('set_sheet_scale', {'sheet': 's1', 'scale': '1:1'})
+    assert _room(ses) == []
+    _rebuild(ses, lock, models['more'], ALL)
+    assert _box(ses.doc, 's1') == '1:1' == links.shown_scales(ses.doc)['v_front']
+    assert any(t.startswith('FRONT has no room at scale 1:1') for t in _room(ses)) and len(_room(ses)) <= 2
+
+
+def test_a_smaller_sheet_leaves_an_exploded_views_typed_scale():
+    doc = _view(_go(_go(None, 'add_sheet', id='s1'), 'add_sheet', id='s2'), 's2', 'e')
+    doc = links.set_view_scale(doc, 'e', '3:1')[0]
+    e = next(x for x in doc['sheets'][1]['elements'] if x['id'] == 'e')
+    e['own_scale'] = True
+    doc = _go(doc, 'set_sheet_size', size='A')
+    assert links.shown_scales(links.fit_lone_views(doc)[0])['e'] == '3:1'
+    del next(x for x in doc['sheets'][1]['elements'] if x['id'] == 'e')['own_scale']
+    assert links.shown_scales(links.fit_lone_views(doc)[0])['e'] != '3:1'

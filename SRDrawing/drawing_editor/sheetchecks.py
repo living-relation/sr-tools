@@ -305,6 +305,28 @@ def naming_checks(doc):
     return out
 
 
+def typed_scales(document, doc):
+    """A line for each scale the engineer gave that its view has no room for: it is never swapped for another (ADR-357). One for a sheet's."""
+    from sheet2d.annotate import scale_value
+    from sheet2d.viewsheet import largest_scale, view_geometry
+
+    from .grown import SCALED, _clashes
+    from .links import shown_scales
+    out, now = [], None
+    for sheet in doc.sheets:
+        flat = False
+        for el in sheet.get('elements') or []:
+            geom = view_geometry(el.get('geom')) if el.get('type') == 'view' and el.get(SCALED) and el.get('kind') not in ('detail', 'section') else None
+            on_sheet = geom and geom.get('name') in ('front', 'top', 'right')
+            if geom is None or on_sheet and flat or not _clashes(document, sheet['id'], el['id']):
+                continue
+            flat, now, best = flat or on_sheet, now or shown_scales(document), largest_scale(doc, sheet, el)
+            if best and scale_value(best) < scale_value(now[el['id']]) - 1e-12:
+                out.append({'text': '%s has no room at scale %s: the largest that fits is %s' % (_name(doc, sheet, el), now[el['id']], best),
+                            'sheet': sheet['id'], 'id': el['id'], 'kind': 'view'})
+    return out
+
+
 def sheet_checks(ses, printed=()):
     """[{text, sheet, id, kind}]: one line per problem; id and kind name the item a click selects. printed: `on_blocks` of the
     drawing; each is listed, once."""
@@ -325,6 +347,7 @@ def sheet_checks(ses, printed=()):
     for sheet, el, typed in lost(doc):
         out.append({'text': '%s was typed on a size the model no longer has, so it does not print: type it again where it belongs' % typed,
                     'sheet': sheet['id'], 'id': el.get('id'), 'kind': el['type']})
+    out += typed_scales(ses.doc, doc)
     if ses.rescaled:            # until the engineer gives the view another scale (ADR-332)
         from .links import shown_scales
         now = shown_scales(ses.doc)

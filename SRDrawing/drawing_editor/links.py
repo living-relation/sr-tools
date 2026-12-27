@@ -330,7 +330,7 @@ def fit_lone_views(doc):
             vid = el['id']
             u0, u1, v0, v1 = view_geometry(el.get('geom'))['extent']
             now = _shown_scale(doc, sheet, el)
-            if (u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6:
+            if not el.get('own_scale') and ((u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6):        # one the engineer gave stays (ADR-357)
                 fits = [label for s, label in STD_SCALES
                         if s < now - 1e-9 and (u1 - u0) * s <= x1 - x0 and (v1 - v0) * s <= y1 - y0]
                 if fits:
