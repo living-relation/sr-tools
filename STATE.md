@@ -25,6 +25,6 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
 - Latest_ADR: ADR-368 (a material counts once an engineer confirmed it), ADR-358 (a crossed leader stops no save), ADR-352 (REV blank until approval)
-- Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
-- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
+- Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7b63200b7814
+- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
