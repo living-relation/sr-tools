@@ -156,7 +156,7 @@ def test_a_slot_whose_place_was_hidden_is_listed():
     doc = _drawing('slot')
     assert _lines(doc) == []
     doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 92.0, 'hidden': True})['document']
-    assert _lines(doc) == ['The slot 6 X 18 in the top view has no size to the center of each end: show its ordinates again (sheet 2)']
+    assert _lines(doc) == ['The slot 6 wide and 12 between its radius centers in the top view has no size to each of them: show its ordinates again (sheet 2)']
 
 
 def test_a_slot_end_cut_into_two_faces_is_still_a_slot():

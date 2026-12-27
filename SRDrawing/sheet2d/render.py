@@ -12,7 +12,7 @@ from .model import (
 from .engines import SHADED
 from .pdf import write_pdf
 from .section import draw_section_mark, section_out_of_date
-from .exploded import exploded_out_of_date, view_trails
+from .exploded import as_one, exploded_out_of_date, view_trails
 from . import auxview, ordlines
 from .detailview import detail_out_of_date
 from .viewsheet import draw_view_lines, geometry_pct, min_line_mm, small_feature_mm, view_geometry, view_stale
@@ -88,7 +88,7 @@ def render_sheets(doc):
                     from .tapsymbol import for_view     # threads only marked in Fusion (ADR-235)
                     draw_view_lines(canvas, shown, geom, vscale, caption,
                                     min_line_mm(doc.properties), small_feature_mm(doc.properties),
-                                    extra=for_view(doc, el, geom, vscale or 1.0), trails=view_trails(doc, el, geom))
+                                    extra=for_view(doc, el, geom, vscale or 1.0), trails=as_one(view_trails(doc, el, geom), 0.3 / (vscale or 1.0)))
                 else:
                     draw_view_box(canvas, shown, caption)
                 if el.get('kind') == 'detail' and el.get('detail'):

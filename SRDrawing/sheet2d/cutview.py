@@ -32,12 +32,11 @@ def _open_ends(rec):
 
 
 def _shown(features, place, basis):
-    """The model's holes this view shows whole, with an equal one behind that the callout also gives."""
+    """The model's holes this view shows whole."""
     holes = holes_in_view(features, basis)
     wide = lambda h: not h['rec'].get('angled') and _drawn_circle(place['geom'], (h['u'], h['v']), [h['r'], h['rmax'] or h['r']] + rims(h['rec']), 0.05)
     seen = [h for h in holes if not h.get('far') and (auxview.rim(place, h) or wide(h))]
-    both = [(h['u'], h['v']) for h in seen if h['rec'].get('both')]
-    return {h['index'] for h in seen} | {h['index'] for h in holes if h.get('twin') and any(math.dist((h['u'], h['v']), p) < 0.05 for p in both)}
+    return {h['index'] for h in seen}
 
 
 def hidden(doc, step, features, angled=()):

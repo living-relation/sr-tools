@@ -13,7 +13,7 @@ Every function changes the DrawingDocument it is given.
 """
 from .annotate import scale_value
 from .model import find_element, resolved_view, sheet_scale
-from .viewsheet import STD_SCALES, scale_label, view_geometry
+from .viewsheet import STD_SCALES, scale_label, scale_text, view_geometry
 
 SAME = 1e-6
 
@@ -64,10 +64,10 @@ def shown_value(doc, sheet, el):
     return scale_value(resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet)) or 1.0
 
 
-def _own_text(doc, sheet, value):
-    """The scale a view keeps for itself: None when it is the sheet's."""
+def _own_text(doc, sheet, value, typed=None):
+    """The scale a view keeps for itself: None when it is the sheet's. typed: as the engineer wrote it."""
     have = scale_value(sheet_scale(doc, sheet))
-    return None if have and abs(have - value) < SAME * value else scale_label(value)
+    return None if have and abs(have - value) < SAME * value else scale_text(typed) if typed else scale_label(value)
 
 
 def step_value(value, old, new):
@@ -119,11 +119,11 @@ class _Frames(object):
 def _follow_scale(doc, vid):
     """Give every view driven by `vid` its scale; their own details step along. Returns the ids changed."""
     sheet, el = find_element(doc, vid)
-    want = shown_value(doc, sheet, el)
+    want, typed = shown_value(doc, sheet, el), resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet)
     changed = []
     for s, child in followers(doc, vid):
         have = shown_value(doc, s, child)
-        child['scale'] = _own_text(doc, s, want)
+        child['scale'] = _own_text(doc, s, want, typed)
         if abs(have - want) > SAME * want:
             changed.append(child['id'])
             _step_details(doc, child['id'], have, want)
@@ -169,13 +169,13 @@ def set_view_scale(doc, sheet, el, text):
         # The title block follows the main view; what followed the sheet scale before keeps its size.
         stay = [(o, shown_value(doc, sheet, o)) for o in views_on(sheet) if o is not el and driver_of(o) is None
                 and (o.get('kind') != 'detail' or (o.get('detail') or {}).get('scale_mode') == 'sheet')]
-        _put_sheet_scale(doc, sheet, scale_label(now))
+        _put_sheet_scale(doc, sheet, scale_text(text or now))
         for other, value in stay:
             if other.get('kind') == 'detail':
                 other['detail'].update(scale_mode='custom', scale=scale_label(value))
             else:
                 other['scale'] = _own_text(doc, sheet, value)
-    el['scale'] = _own_text(doc, sheet, now)
+    el['scale'] = _own_text(doc, sheet, now, text)
     if abs(was - now) > SAME * now:
         _step_details(doc, el['id'], was, now)
     changed = _follow_scale(doc, el['id'])

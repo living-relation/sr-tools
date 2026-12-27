@@ -228,17 +228,21 @@ def _flat_item(doc, st):
 
 
 def _move_cut_words(doc, st):
-    """What the engineer typed on a slot's callout on a formed view goes to the same slots on the flat pattern sheet (rule 81a)."""
+    """What the engineer typed on a slot's callout on a formed view goes to the same slots on the flat pattern sheet (rule 81a). A tolerance
+    on an end radius is none on the width the flat pattern gives: it stays, and Checks tells (`draftcheck._left_slots`)."""
     from . import flatsheet, partdims
+    from .annotate import TEXT_FIELDS
     item = _flat_item(doc, st)
     for el in [e for s in partdims.dims_sheets(doc) for e in s['elements'] if e.get('type') == 'part_dims' and e.get('own')] if item and st['cuts'] else []:
-        for own in [o for o in el['own'] if o['k'] == 'slot']:
+        for own in [o for o in el['own'] if o['k'] in ('slot', 'slot_end')]:
+            whole = own['k'] == 'slot'          # typed before ADR-359, on its width and length
+            sizes = own['p'] if whole else [2 * own['p'][0]]
             same = {key for (key, _parts, _note), _cs in flatsheet._cut_groups(st, None, doc.properties)
-                    if key and max(abs(a - b) for a, b in zip(key[:2], own['p'])) < NEAR}
-            typed = {k: v for k, v in own.items() if k not in ('k', 'p')}
+                    if key and max(abs(a - b) for a, b in zip(key[:2], sizes)) < NEAR}
+            typed = {k: v for k, v in own.items() if (k not in ('k', 'p') if whole else k in TEXT_FIELDS)}
             for key in same:
                 flatsheet.ownsize.put(item, {'k': 'cutout', 'p': list(key)}, lambda new: new.update(typed))
-            if same:
+            if same and typed:
                 flatsheet.ownsize.put(el, own, lambda old: [old.pop(k) for k in typed])
 
 

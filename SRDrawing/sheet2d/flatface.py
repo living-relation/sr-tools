@@ -86,7 +86,7 @@ def hole_calls(st, taps):
     {'calls': [None | {'rec': the hole as the side shown reads it, 'see': nobody can tell which hole it is and that changes the words}] in
     the order of st['blank']['holes'], 'told': [[middle, way]] of the holes whose size and place the sheet gives}. A hole is found by its place on the blank from the model, else by its size alone.
     taps: Fusion's tapped holes (`tapped`)."""
-    from .features import _seen_from, hole_note, rims
+    from .features import _seen_from, hole_note, one_sheet, rims
     from .sheetmetal import flat_placer
     from .tapped import KEY, with_threads
     own = st['unfolded']
@@ -110,8 +110,8 @@ def hole_calls(st, taps):
             found = [[(i, over) for i in through for over in (sides if own['holes'][i]['c'] else (False, True))
                       if any(abs(r - hole['d'] / 2) < .05 for r in rims(read(i, over)))]]
         found = sum(found, [])
-        words = {tuple(hole_note(read(i, over))) for i, over in found}
-        calls.append({'rec': read(*found[0]), 'see': len(words) > 1} if found else None)
+        words = {tuple(hole_note(one_sheet(read(i, over), hole['d']))) for i, over in found}
+        calls.append({'rec': one_sheet(read(*found[0]), hole['d']), 'see': len(words) > 1} if found else None)
         ids = frozenset(i for i, _over in found)
         if len(words) > 1:
             see |= ids

@@ -553,3 +553,14 @@ def test_equal_screws_in_one_component_are_pieces_of_their_own_only_when_the_lis
     assert [p['parts'] for p in pieces(rows, tree)] == [['p2', 'p3']]          # a duct and its cover: one part
     assert [p['parts'] for p in pieces([dict(rows[0], qty=1), rows[1]], tree)] == [['p0', 'p1'], ['p2', 'p3']]
 
+
+
+def test_explode_lines_on_top_of_each_other_print_as_one():
+    """Two dotted lines on one place fill each other's gaps and read as a solid line (handbuilt-cad DRAWING-RULES 25b, ADR-351)."""
+    from sheet2d.exploded import as_one
+    alone, corner = [(0, 5), (10, 5)], [(20, 0), (20, 8), (30, 8)]
+    assert as_one([alone, corner], 0.3) == [alone, corner]
+    got = as_one([[(0, 0), (10, 0)], alone, [(25, 0.1), (5, 0.1)]], 0.3)
+    assert got[0] == alone and len(got) == 2
+    assert [tuple(round(c, 1) for c in p) for p in got[1]] == [(0.0, 0.0), (25.0, 0.0)]
+    assert len(as_one([[(0, 0), (10, 0)], [(0, 1), (10, 1)], [(0, 0), (0, 9)]], 0.3)) == 3

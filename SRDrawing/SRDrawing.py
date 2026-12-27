@@ -320,7 +320,9 @@ def begin(note='', info=''):
         if _untouched(design):          # the empty Untitled Fusion shows when no model is open
             _from_vault('')
             return None
-        _message('There is nothing to draw yet: this design has no bodies. Open or model a part, then click SR Drawing '
+        from lifecycle_fusion import only_mesh
+        from vieweng.scanbody import MESH_ONLY
+        _message(MESH_ONLY if only_mesh(design) else 'There is nothing to draw yet: this design has no bodies. Open or model a part, then click SR Drawing '
                  'again.')
         return None
     if _lock:
@@ -415,7 +417,9 @@ def _asked(what, body):
         return {'problem': 'A command is open in Fusion. Finish or cancel it there, then click Rebuild.'}, None
     from lifecycle_fusion import has_bodies
     if not has_bodies(design):
-        return {'problem': 'The design in Fusion has no bodies now, so there is nothing to draw.'}, None
+        from lifecycle_fusion import only_mesh
+        from vieweng.scanbody import MESH_ONLY
+        return {'problem': MESH_ONLY if only_mesh(design) else 'The design in Fusion has no bodies now, so there is nothing to draw.'}, None
     _door.begin(body.get('id'), 'reading the model')
     return {'started': True}, lambda: _rebuild(design, body)
 

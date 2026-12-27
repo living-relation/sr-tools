@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'SRDrawing'))
 pytest.importorskip('OCP')
 
 from vieweng import xq  # noqa: E402
+from sheet2d import threads  # noqa: E402
 from sheet2d.engines import normalize_lines  # noqa: E402
 
 
@@ -130,11 +131,32 @@ def test_thread_teeth_silhouettes_are_dropped_from_the_side():
     assert list(xq._thread_zone(segs, [SCREW], [0])) == [True, False, False]
 
 
-def test_no_end_circle_where_a_chamfer_already_draws_one():
+def test_the_thread_circle_is_drawn_where_a_chamfer_has_an_edge_too():
     rim = {'o': (0.0, 0.0, 10.0), 'r': 3.05}
     lines, _infos = xq._thread_lines([THREAD], (0, 0, 1), (1, 0, 0), (0, 1, 0), None, None, 1.0, 0.01, 0.01,
                                      wire=True, analytic=[rim])
-    assert lines == []
+    arc, = lines
+    assert (arc['thread_part'], arc['style'], arc['end']) == ('arc', 'thr', [0.0, 0.0, 2.5, 3.0])
+    edge = {'kind': 'circle', 'style': 'vis', 'c': (0.0, 0.0), 'r': 3.05}
+    drawn = threads.on_paper([edge, arc], [], 1.0)          # on the sheet: the arc alone, clear of the bore
+    assert len(drawn) == 1 and np.allclose(np.hypot(*np.array(drawn[0]['pts']).T), 3.5, atol=2e-3)
+
+
+def test_side_threads_keep_their_two_lines_apart_on_paper():
+    """handbuilt-cad DRAWING-RULES 16b (ADR-351)."""
+    def thin(thread, scale):
+        lines, infos = xq._thread_lines([thread], (0, -1, 0), (1, 0, 0), (0, 0, 1), None, None, 1.0, 0.01, 0.01, wire=True)
+        return sorted(_mean_x(line) for line in threads.on_paper(lines, infos, scale) if line['style'] == 'thr')
+    root = max(thin(SCREW, 10.0))
+    assert max(thin(SCREW, 1.0)) == pytest.approx(3.0 - threads.GAP_MM) and root > 2.0
+    assert max(thin(THREAD, 1.0)) == pytest.approx(2.5 + threads.GAP_MM) and max(thin(THREAD, 10.0)) == pytest.approx(3.0)
+    assert thin(SCREW, 0.5) == thin(THREAD, 0.5) == []      # a crest under 1.6 mm on paper: no room, no symbol
+
+
+def test_a_tilted_view_draws_a_threaded_hole_as_a_plain_one():
+    t = np.array([0.0, -0.8, 0.6])
+    lines, _infos = xq._thread_lines([THREAD], t, (1, 0, 0), np.cross(t, (1, 0, 0)), None, None, 1.0, 0.01, 0.01, wire=True)
+    assert [line for line in lines if line['thread_part'] == 'arc'] == []
 
 
 def test_thread_lines_keep_their_style():

@@ -329,6 +329,11 @@ def runs_into(p, box):
     return _cuts(a[0], a[1], box) or _cuts(a[1], a[2], box)
 
 
+def on_box(p, r, box):
+    """True when the balloon of p, r in radius, lies on the rectangle."""
+    return math.hypot(p[0] - min(max(p[0], box[0]), box[2]), p[1] - min(max(p[1], box[1]), box[3])) < r
+
+
 def untangle(placed, passes=200):
     """Swap the balloons of any two tips whose straight lines cross. Two of those swapped never cross and are
     shorter together, so this ends. placed: (x, y, ax, ay, side) tuples; the tips stay, the balloons move."""
@@ -442,7 +447,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
         return tangled(p, o, clear)
 
     def bad(p, rest):
-        return not bends(p, clear - 1.2) or bool(text and runs_into(p, text)) or any(clash(p, o) for o in rest)
+        return not bends(p, clear - 1.2) or bool(text and (runs_into(p, text) or on_box(p, clear - 1.2, text))) or any(clash(p, o) for o in rest)
 
     def over(p):
         return any(runs_into(p, box) for box in others)

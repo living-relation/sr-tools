@@ -61,7 +61,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
 # What the page and the chat may say in the commands that also take facts about the model. The editor gives those facts
 # itself, from the model it has (ADR-319).
 SAID = {'sheet_metal': ('key', 'value', 'notes', 'note', 'text'),
-        'weldment': ('on', 'weld_table', 'notes', 'note', 'text', 'process', 'quality'),
+        'weldment': ('on', 'weld_table', 'cut_list_down', 'notes', 'note', 'text', 'process', 'quality'),
         'part_dimensions': ('id', 'axis', 'at', 'name', 'hidden', 'added')}
 # Commands that read the drawing and change nothing: no undo step.
 READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks')
@@ -511,11 +511,11 @@ class Session(object):
         if studs is not None and as_saved(props.get('studs')) != as_saved(studs):      # no view shows them (ADR-319)
             props['studs'] = studs
             self.dirty = True
-        text = read.get('letters')
-        if text is not None and as_saved(props.get('letters') or []) != as_saved(text):      # which faces are letters (ADR-341)
-            props['letters'] = text
-            self.source.pop('model_sha256', None)
-            self.dirty = True
+        for key in ('letters', 'texts'):        # which faces are letters, and what they say (ADR-341, ADR-355)
+            if read.get(key) is not None and as_saved(props.get(key) or []) != as_saved(read[key]):
+                props[key] = read[key]
+                self.source.pop('model_sha256', None)
+                self.dirty = True
         from srdp_lifecycle.shopfiles import own_sketch
         cut = own_sketch((self.read_work or {}).get('shop'))
         if cut is not None and cut != (props.get('cut_sketch') or ''):     # not in the STEP either (ADR-319)
@@ -928,7 +928,11 @@ class Session(object):
 
     def _scaled(self, doc, result, scale, **what):
         """The engineer gave the sheet or one view a scale: a Rebuild leaves it (grown.fit_again), unless it follows the sheet again."""
-        return self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
+        doc, result = self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
+        doc = _reanchored(doc)              # the balloons on their view's new lines first
+        for vid in links.rescaled(self.doc, doc):       # the program's balloons keep their lines bent and apart (ADR-357)
+            doc = grown.with_room(doc, vid, [b['id'] for b in grown._balloons(doc, vid)])
+        return doc, result
 
     def _rescaled(self, doc, result):
         """After a scale change: details are drawn again at their new scale (ADR-165)."""
@@ -2142,26 +2146,32 @@ class Session(object):
 
     def _process(self):
         """How the part is made, a drawing note (ADR-166): its text now, and what the model suggests while there is none.
-        None for an assembly and a weldment. A sheet metal part answers how it is cut on its own, so here it only adds
+        None for an assembly. A weldment is asked which kind it is (ADR-378). A sheet metal part answers how it is cut on its own, so here it only adds
         what else is done to it, such as milling after the bends (ADR-314)."""
         props = self.doc.get('properties') or {}
         part = self._kind() == 'PRT' if self.work else not self.doc.get('bom')
-        if not part or props.get('weldment'):
+        from sheet2d.weldment import data_of
+        welded = data_of(props) is not None
+        if not part and not welded:
             return None
         from sheet2d.model import process_steps, process_text
-        from sheet2d.processes import kind, split
+        from sheet2d.processes import keys, kind, split
         from srdp_lifecycle import processnote
-        from sheet2d.model import process_open
-        text, own = process_text(DrawingDocument.from_dict(self.doc))
+        from sheet2d.model import process_open, props_with_process
+        drawing = DrawingDocument.from_dict(self.doc)
+        text, own = process_text(drawing)
         # a part's first drawing asks how it is made until the engineer says so (ADR-221)
-        ask = {'ask': process_open(props), 'choices': [list(c) for c in processnote.CHOICES],
-               'steps': process_steps(DrawingDocument.from_dict(self.doc))}
+        ask = {'ask': process_open(props_with_process(drawing)), 'choices': [list(c) for c in processnote.CHOICES],
+               'steps': process_steps(drawing)}
         if props.get('sheet_metal'):
             ask['also'] = True
             ask['choices'] = [c for c in ask['choices'] if kind(c[0]) == 'machined']
+        if welded or kind(text) == 'welded':
+            ask['choices'] = [list(c) for c in processnote.WELD_CHOICES] + ask['choices']
+            ask['steps'] = [s for s in ask['steps'] if keys(s) != ['weldment']]      # the kind takes the place of plain "welded"
         if text:
             return dict({'text': text, 'own': own, 'suggested': '', 'why': ''}, **ask)
-        if props.get('sheet_metal'):
+        if props.get('sheet_metal') or welded:
             return dict({'text': '', 'own': False, 'suggested': '', 'why': ''}, **ask)
         box = self._features.get(self.step)          # read in the background; never waited for here
         found = processnote.suggest(self._model_record(), ((box and box['value']) or {}).get('flat')) or {}
@@ -2318,7 +2328,7 @@ class Session(object):
         """What a part's own sheets leave open, for the Checks tab (ADR-160, ADR-221): holes with no callout, the process
         question, everything the sheet metal checks (ADR-269) and the weldment checks say (ADR-161). They only tell: a save is
         stopped elsewhere. A colon would read as a part's name in the Checks list. A face with no size is in sheet_checks, with the view a click selects (ADR-234)."""
-        from sheet2d.model import PROCESS_OPEN, process_open
+        from sheet2d.model import process_problem
         from sheet2d.partdims import warnings as part_warnings
         from sheet2d.sheetmetal import warnings as metal_warnings
         from sheet2d.weldment import warnings as weld_warnings
@@ -2326,7 +2336,7 @@ class Session(object):
         from sheet2d.modelrule import outside_threads
         from srdp_lifecycle.shopfiles import blockers
         shop = [t + '. Save to vault waits for it' for t in blockers(self._shop())] if not self.view_only() else []
-        said = (([PROCESS_OPEN] if process_open(drawing.properties) else shop) + metal_warnings(drawing.properties, drawing) +
+        said = (([process_problem(drawing)] if process_problem(drawing) else shop) + metal_warnings(drawing.properties, drawing) +
                 weld_warnings(drawing) + part_warnings(drawing, faces=False) +
                 outside_threads(drawing))
         said += [t for t in [self.rev_problem()] if t]
@@ -2337,6 +2347,9 @@ class Session(object):
         One undo step, the old lines included."""
         if self.step is None:
             raise ValueError('open the drawing with its model to update the views')
+        if not self.doc.get('bom'):
+            from vieweng.scanbody import refuse
+            refuse(self.step)               # the model became a scan or a mesh (ADR-362)
         if self.views.on():
             self.views.update()
             return {'started': True}
@@ -2459,11 +2472,9 @@ class Session(object):
             a = dict(a, step=self.step)
         if name in ('place_text_note', 'place_rev_mark', 'place_weld', 'add_note', 'place_note_flag') and not a.get('sheet'):
             a = dict(a, sheet=self.sheet_id)
-        if name == 'move_bom' and not a.get('max_height'):
-            layout = layout_bom(DrawingDocument.from_dict(self.doc))
-            seg = next((s for s in layout['segments'] if s.get('id') == a.get('id')), None)
-            if seg is not None and float(seg['ytop']) - float(seg['bottom']) > 0:
-                a['max_height'] = round(float(seg['ytop']) - float(seg['bottom']), 3)
+        if name == 'move_bom' and not a.get('max_height') and a.get('ybase') is None:
+            from sheet2d.bomplace import dropped
+            a = dropped(self.doc, a)         # a drag: lines up near the border and the title block, grows with new rows (ADR-370)
         elif name == 'split_table':
             for key, value in SPLIT_AT.items():
                 a.setdefault(key, value)

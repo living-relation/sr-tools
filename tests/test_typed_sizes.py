@@ -184,17 +184,14 @@ def test_a_hole_nobody_typed_does_not_take_the_decimals_of_one_that_was(tmp_path
     assert _notes(_built(tmp_path, [_hole(10.0, 3), _hole(30.0, None)])) == ['⌀5 THRU', '⌀5 ↧ 12', '⌀5.000 ↧ 12']
 
 
-def test_a_slot_prints_its_own_typed_width():
+def test_a_slots_end_radius_prints_as_typed():
     from sheet2d.partdims import round_notes, _round_notes
     slot = {'c': (30.0, 10.0), 'w': 6.0, 'l': 26.0, 'r': 3.0, 'ends': [(20.0, 10.0), (40.0, 10.0)]}
     what, basis = {'slots': [slot], 'bosses': [], 'radii': []}, ([0, 0, 1], [1, 0, 0], [0, 1, 0])
-    units = shown_units({'units': 'mm', 'typed_sizes': [[6.0, 'mm', 3, '', {'from': [20, 7, 0], 'to': [20, 13, 0]}],
-                                                       [26.0, 'mm', 2, '', {'from': [0, 0, 0], 'to': [26, 0, 0]}]]})
-    assert _round_notes(what, units, basis=basis)[0][0] == 'SLOT 6.000 X 26' and round_notes(what, units)[0][0] == 'SLOT 6 X 26'
-    # typed on the round end of the slot (work Fusion, 2026-12-24); a hole of that size elsewhere does not count
-    for x, want in ((40, 'SLOT .236 X 1.02'), (90, 'SLOT .24 X 1.02')):
-        inch = shown_units({'units': 'in', 'typed_sizes': [[6.0, 'mm', 3, 'dia', {'at': [x, 10, 5], 'axis': [0, 0, 1]}]]})
-        assert _round_notes(what, inch, basis=basis)[0][0] == want
+    # typed on the round end of this slot; the same radius typed elsewhere, beside one nobody typed, does not count
+    for x, want in ((40, '2X R3.000'), (90, '2X R3')):
+        units = shown_units({'units': 'mm', 'typed_sizes': [[3.0, 'mm', 3, 'rad', {'at': [x, 10, 5], 'axis': [0, 0, 1]}], [3.0, 'mm', None, 'rad']]})
+        assert _round_notes(what, units, basis=basis)[0][0] == want and round_notes(what, units)[0][0] == '2X R3'
 
 
 def test_an_overall_size_prints_the_decimals_typed_for_it_and_follows_the_model():

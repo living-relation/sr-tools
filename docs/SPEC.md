@@ -75,11 +75,12 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - Pre-populated views can be dragged and dropped onto sheets.
 - A view that lies on the BOM table drags off with the mouse, from a BOM row too; a click there still picks the row (ADR-336).
+- The BOM table drags anywhere on the sheet; let go within 4 mm of the border or the title block it lines up with it (Alt: off), and where it was put it grows upward with new rows (ADR-370).
 - Any view can generate projected views. A projected view is a child of the view it came from.
 - Children move with the parent. The parent can be dragged anywhere.
 - A left or right child, dragged directly, moves only left-right. A top or bottom child only up-down.
 - A child shows its parent's scale, display mode and quality, always; sections do too. A sheet's scale is set per sheet and
-  moves every view on it by the same number of steps (Daniel 2026-12-22, ADR-209). The SCALE box always prints it as a ratio, and a view at another scale says so (ADR-332).
+  moves every view on it by the same number of steps (Daniel 2026-12-22, ADR-209). The SCALE box always prints it as a ratio, and a view at another scale says so (ADR-332). Any ratio can be typed and prints as typed; the standard ones go on past 1:200 (ADR-357).
 - The link can be broken by the user. A freed child moves freely, has its own scale and display and can make its own projected views.
 - Where views come from (saved model orientations, side panel, never rotating the model in the drawing): ADR-021.
 - Model views panel (ADR-120, editor action): the eight standard views (front, top, right, left, back, bottom,
@@ -101,13 +102,13 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 ### Part dimensions (ADR-160)
 
 - A part drawing gets a Dimensions sheet after sheet 1: the views that need it, larger, with named ordinates, hole
-  callouts, hole tables, slots, bosses and corner radii, all from the model. Letters of a text get no sizes (ADR-341).
+  callouts, hole tables, slots, bosses and corner radii, all from the model. Letters of a text get no sizes (ADR-341); the text is one note with its font, size and depth over a line that has its place (ADR-355). A location line stops at the first feature it places and its number counts the ones that share the place (ADR-377). A scan or a mesh gets no part drawing (ADR-362).
 - In the editor a dimension there can be renamed or hidden. A hole that opens only at the bottom, back or left brings that view
   onto the sheet (ADR-244), or onto a second one when the first gets too small to read (ADR-251); a hole no view shows is flagged.
 - A hole in an angled face is sized and placed in an auxiliary view square to that face (`VIEW A`, with its arrow and the face's angle in the view it is projected from), never on a view that shows it at an angle (ADR-305).
   A countersink that cuts the edge of that face keeps its callout and the view stays whole. After a change a callout that would lie on another size goes to a clear place; Checks names any text over a turned size (ADR-328).
-- A hole prints THRU only when it is open at both ends. Two blind holes drilled toward each other are two holes, each called out from its own side, and a floor of any thickness makes a hole blind (ADR-288).
-- Each hole is called out once, in a view that shows its open end. Two equal blind holes on one line, and equal steps on both faces, are said once with `BOTH SIDES`. A hole that no view can show gets a section along it, on a sheet of its own, with its callout. Checks lists a second leader on a hole (ADR-309).
+- A hole prints THRU only when it is open at both ends. Two blind holes drilled toward each other are two holes, each called out from its own side, and a floor of any thickness makes a hole blind (ADR-288). With more walls in line it says which: `THRU ALL`, `THRU NEAR SIDE ONLY`, `THRU FAR SIDE ONLY`, `THRU 2 WALLS` (ADR-360).
+- Each hole is called out once, in a view that shows its open end, or the one face it is stepped on; a count covers only what that view shows. Equal steps on both faces of a through hole are said once with `BOTH SIDES`; a countersink prints its diameter and angle, whatever the angle (ADR-360). A hole that no view can show gets a section along it, on a sheet of its own, with its callout. Checks lists a second leader on a hole (ADR-309).
 - Save to vault also stops while a view prints "Out of date" in place of its lines; Checks names it with a Rebuild button (ADR-114).
 - Save to vault stops while anything prints on the title block, tolerance block, rev log, border, or on a table that is not its own (BOM, hole, cut, bend or weld table, empty cells too, ADR-336), and names it; opening, editing and a draft print stay allowed. DRAWN BY and APPROVED BY print initials only (ADR-289).
 - DATE is the approval date. It and APPROVED BY stay blank until sparkCAD stamps them at approval; there is no drawn date. Save to vault never sends a drawing with no DRAWN BY or no Rev A row, and New rev blanks the last approval (ADR-306).
@@ -116,7 +117,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - The engineer ticks Welded assembly. The BOM table becomes a cut list (stock, length, two cut angles) read from the
   model, the tolerance box holds the weldment values (ADR-218), and the weld notes and weld symbol key are added.
-- Weld process and weld quality are typed on the Sheet tab; empty ones print nowhere (ADR-313).
+- Weld process and weld quality are typed on the Sheet tab; empty ones print nowhere (ADR-313). A butt weld's groove angle and root gap print on its symbol, not in the weld table (ADR-364).
 - Weld symbols (ISO 2553 system B) are placed with a tool like Note: arrow on the joint, then the symbol, then its fields.
 
 ### Sheet metal parts (ADR-158)
@@ -124,7 +125,8 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 - One sheet metal body in the design: MATERIAL prints the gauge line, the tolerance box holds the sheet metal rows, and
   a FLAT PATTERN sheet is added (ordinates, bend lines, callouts or hole table, bend table; a grain arrow only when the engineer sets a direction).
 - Holes, slots and cutouts are sized and placed on the FLAT PATTERN sheet only, with thread, counterbore, countersink and the engineer's own tolerance. The formed views give
-  every size bending makes: how far each flange reaches and where it stands. An angled flange gets what fixes its length and place, none twice (ADR-320). A slot is one callout and its centre; a
+  every size bending makes: how far each flange reaches and where it stands. An angled flange gets what fixes its length and place, none twice (ADR-320). A slot is one callout, its width and the distance between its two radius centers (`SLOT 6 X 14 CENTER TO CENTER THRU`), placed by its middle, with a cross on each
+  radius center (ADR-359); on a part with no flat pattern it is its end radius and both radius centers; a
   rectangle its four sides and one radius; another shape its corners, arc centres and radii (ADR-308, ADR-324). Every location line runs to its feature (ADR-324). A bent part that cannot be laid flat keeps its hole callouts on the formed views (ADR-304).
 - The editor asks what the model leaves open: material, thickness, cut process, and bar or sheet when it can be either (ADR-239).
   A standard size is taken only when its printed tolerance holds the model's thickness; Checks lists every sheet metal check (ADR-269).
@@ -237,4 +239,4 @@ so, and the add-in has one button only:
 
 ## Tolerances and values
 
-- The tolerance block's values come from cited tables, one set for each way a part is made (`SRDrawing/sheet2d/processes.py`, ADR-208, ADR-218, ADR-222).
+- The tolerance block's values come from cited tables, one set for each way a part is made (`SRDrawing/sheet2d/processes.py`, ADR-218, ADR-378). A weldment has no values until its process note says welded sheet metal or large weldment.

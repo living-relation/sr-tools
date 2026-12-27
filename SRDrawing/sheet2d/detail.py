@@ -102,6 +102,8 @@ def normalize_detail(args, current=None):
         from .annotate import scale_value
         if scale_value(d['scale']) is None:
             raise ValueError('scale must be a ratio like 2:1')
+        from .viewsheet import scale_text
+        d['scale'] = scale_text(d['scale'])
     return d
 
 

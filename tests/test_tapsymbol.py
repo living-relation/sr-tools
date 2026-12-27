@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from sheet2d import tapsymbol  # noqa: E402
+from sheet2d import tapsymbol, threads  # noqa: E402
 from sheet2d.commands import execute  # noqa: E402
 from sheet2d.model import DrawingDocument  # noqa: E402
 from sheet2d.render import render_sheets  # noqa: E402
@@ -38,7 +38,7 @@ def _walls(style, z0=5.0, z1=20.0):
 
 
 def test_the_end_view_gets_a_thin_three_quarter_circle_open_at_the_upper_right():
-    line, = tapsymbol.symbols({'lines': [_rim()]}, TOP, _props(_tap()))
+    line, = tapsymbol.symbols({'lines': [_rim()]}, TOP, _props(_tap()), scale=2.0)
     assert (line['kind'], line['style'], line['r'], line['c']) == ('arc', 'thr', 3.0, (10, 10))
     assert line['a1'] - line['a0'] == pytest.approx(1.5 * math.pi) and line['a0'] == pytest.approx(math.pi / 2)
 
@@ -65,7 +65,7 @@ def test_a_short_thread_shows_only_from_its_own_side_and_is_never_guessed():
 
 def test_a_section_gets_thin_lines_and_a_thick_end_where_the_thread_stops():
     geom = {'lines': _walls('vis'), 'hatch': [{'part': 0, 'loops': []}]}
-    lines = tapsymbol.symbols(geom, FRONT, _props(_tap(10.0), [10, 10, 20]))
+    lines = tapsymbol.symbols(geom, FRONT, _props(_tap(10.0), [10, 10, 20]), scale=2.0)
     thin = sorted(line['pts'] for line in lines if line['style'] == 'thr')
     assert [sorted(p) for p in thin] == [[(7.0, 10.0), (7.0, 20.0)], [(13.0, 10.0), (13.0, 20.0)]]
     end, = [line['pts'] for line in lines if line['style'] == 'vis']
@@ -87,12 +87,25 @@ def test_hidden_walls_get_dashed_lines_and_a_view_without_them_gets_none():
     assert tapsymbol.symbols({'lines': []}, FRONT, _props(_tap())) == []
 
 
-def test_no_second_symbol_beside_a_cut_thread_a_chamfer_or_at_a_tiny_scale():
+def test_no_second_symbol_beside_a_cut_thread_or_at_a_tiny_scale():
     cut = {'kind': 'poly', 'style': 'thr', 'thread': 0, 'pts': [(10.0, 13.0), (7.0, 10.0)]}
     assert tapsymbol.symbols({'lines': [_rim(), cut]}, TOP, _props(_tap())) == []
-    assert tapsymbol.symbols({'lines': [_rim(), _rim(r=3.1)]}, TOP, _props(_tap())) == []
     assert tapsymbol.symbols({'lines': [_rim()]}, TOP, _props(_tap()), scale=0.2) == []
     assert tapsymbol.symbols({'lines': [_rim()]}, TOP, {}) == []
+
+
+def test_the_thin_line_stands_clear_of_the_thick_one_on_paper():
+    """handbuilt-cad DRAWING-RULES 16b (ADR-351): 0.5 mm of thread depth is one blurred line at 1:1."""
+    line, = tapsymbol.symbols({'lines': [_rim()]}, TOP, _props(_tap()))
+    assert line['r'] == pytest.approx(2.5 + threads.GAP_MM)
+    line, = tapsymbol.symbols({'lines': [_rim()]}, TOP, _props(_tap()), scale=4.0)
+    assert line['r'] == 3.0         # room enough: at its own size
+
+
+def test_the_thread_circle_takes_the_place_of_a_chamfer_edge_on_it():
+    arc, = tapsymbol.symbols({'lines': [_rim(), _rim(r=3.1)]}, TOP, _props(_tap()), scale=2.0)
+    left = threads.without_chamfers([_rim(), _rim(r=3.1), _rim(r=5.0)], [arc['end']])
+    assert [line['r'] for line in left] == [2.5, 5.0]       # the bore and a counterbore stay
 
 
 def test_the_mouth_of_a_blind_hole_comes_from_the_model_and_a_through_hole_has_none():
@@ -184,11 +197,10 @@ def test_a_hole_cut_right_through_keeps_its_whole_rim_and_its_place(tmp_path):
     facts = partdims.view_facts(model_features(step), round_faces_of(step), ((0, 0, 1), (1, 0, 0), (0, 1, 0)))
     seen = partdims.shown(geom, facts)
     assert len(seen['holes']) == 1 and not seen['missed']
-    # the slanted view: the whole rim inside the thread's own circle
+    # the slanted view: the whole rim and no thread circle (ADR-351)
     tri = view_geometry(next(e for e in doc['sheets'][0]['elements'] if e.get('type') == 'view' and 'trimetric' in e['geom'])['geom'])
     rim, thread = ([p for line in tri['lines'] if line.get('thread_part') == part for p in line['pts']] for part in ('rim', 'arc'))
-    wide = [max(p[0] for p in pts) - min(p[0] for p in pts) for pts in (rim, thread)]
-    assert wide[0] / wide[1] == pytest.approx(2.4587 / 3.0, abs=0.01)
+    assert not thread and max(math.dist(p, q) for p in rim for q in rim) == pytest.approx(2.0 * 2.4587, abs=0.01)
 
 
 @needs_screen

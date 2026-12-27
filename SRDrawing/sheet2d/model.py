@@ -16,7 +16,7 @@ from .canvas import (
     tol_lines,
     tol_max_lines,
 )
-from .processes import kind as process_kind
+from .processes import kind as process_kind, weld_kind_open
 from .revs import (
     REVLOG_MAX_ROWS,
     RevEntry,
@@ -45,6 +45,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'weldment',                                           # an assembly marked as welded, ADR-161
                    'tapped',                                             # the model's tapped holes, from Fusion, ADR-172
                    'letters',                                            # the boxes of the faces a text made, ADR-341
+                   'texts',                                              # what they say, how deep and which way, ADR-355
                    'studs',                                              # a part's threads on the outside of a shaft, ADR-319
                    'cut_sketch',                                         # the lines of the engineer's own "Cut file" sketch, ADR-319
                    'design',                                             # the Fusion file the drawing belongs to, ADR-319
@@ -301,8 +302,11 @@ def process_steps(doc):
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
     (ADR-166, ADR-168). An assembly mixes part types, so it gets the general block whatever its note says, unless it is a
-    harness or a circuit board (ADR-208)."""
+    harness or a circuit board (ADR-208). A weldment keeps its note: it says which kind of weldment it is (ADR-378)."""
+    from .weldment import data_of
     text = process_text(doc)[0]
+    if data_of(doc.properties) is not None:
+        return dict(doc.properties, process=text)
     if len(doc.bom) > 1 or any(float(row.get('qty') or 1) > 1 or row.get('sub') for row in doc.bom):      # one row placed once is a part
         return dict(doc.properties, process=text if process_kind(text) in ('harness', 'pcb') else 'ASSEMBLY')
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
@@ -329,13 +333,13 @@ def sheet_scale(doc, sheet):
     older file has there are no scale."""
     from .annotate import scale_value
     from .family import driver_of
-    from .viewsheet import scale_label
+    from .viewsheet import scale_text
     first = doc.sheets[0] if doc.sheets else {}
     free = [el.get('scale') for el in sheet.get('elements') or [] if el.get('type') == 'view' and el.get('kind') != 'detail' and driver_of(el) is None]
     said = [sheet.get('scale'), free[0] if free and all(map(scale_value, free)) else None, doc.properties.get('scale'), first.get('scale')]
     if sheet is first:
         said[1:3] = said[2:0:-1]
-    return next((scale_label(scale_value(t)) for t in said if scale_value(t)), '1:1')
+    return next((scale_text(t) for t in said if scale_value(t)), '1:1')
 
 
 def resolved_view(doc, sheet, el):
@@ -423,6 +427,7 @@ BOM_ANCHORS = ('bottom_left', 'above_title', 'free')
 FRAME_MARGIN = 10.0
 TITLE_W = 178.0
 TITLE_H = 52.0
+LIST_GAP = 3.0      # a parts list the program places stands this far above the title block or strip (ADR-351, handbuilt-cad 102a)
 
 
 def bom_anchor(el):
@@ -443,6 +448,11 @@ def title_height(doc, sheet):
     template = template_for(doc, sheet.get('size') or 'B', continuation=True)
     tops = [float(b['y']) + float(b['h']) for b in template.get('boxes') or [] if b.get('field') != 'tol']
     return (max(tops) - FRAME_MARGIN) if tops else 0.0
+
+
+def list_base(doc, sheet):
+    """The y a parts list the program places stands on: a little above the title block, the draft words between them."""
+    return FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0) + LIST_GAP
 
 
 BOM_REV_ROOM = 25.0      # a parts list on the title block stops this far under the rev log, so both tables can grow (ADR-221)
@@ -468,8 +478,19 @@ def _capacity(doc, sheet, el):
     if anchor == 'bottom_left':
         return height - 2 * FRAME_MARGIN
     if anchor == 'above_title':
-        return _rev_floor(doc, sheet) - FRAME_MARGIN - title_height(doc, sheet) - (7.0 if doc.draft else 0.0)
+        return _rev_floor(doc, sheet) - list_base(doc, sheet)
+    if el.get('ybase') is not None:        # a list the engineer dragged grows upward from where its header stands (ADR-370)
+        return max(0.0, _grow_top(doc, sheet, el) - float(el['ybase']))
     return 0.0
+
+
+def _grow_top(doc, sheet, el):
+    """The highest y a dragged table may grow to: under the rev log where it stands below it, the border elsewhere."""
+    from .canvas import REVLOG_COLS
+    width, height = _sheet_wh(doc, sheet)
+    floor = _rev_floor(doc, sheet)
+    under = float(el.get('x1') or 0) > width - FRAME_MARGIN - sum(REVLOG_COLS) and float(el['ybase']) < floor
+    return floor if under else height - FRAME_MARGIN
 
 
 def _place(doc, sheet, el, colw, used):
@@ -479,8 +500,9 @@ def _place(doc, sheet, el, colw, used):
     if anchor == 'bottom_left':
         return FRAME_MARGIN + sum(colw), FRAME_MARGIN + used
     if anchor == 'above_title':
-        base = FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0)
-        return width - FRAME_MARGIN, base + used
+        return width - FRAME_MARGIN, list_base(doc, sheet) + used
+    if el.get('ybase') is not None and float(el.get('max_height') or 0) <= 0:
+        return float(el.get('x1') or 0), float(el['ybase']) + used
     return float(el.get('x1') or 0), float(el.get('ytop') or 0)
 
 
@@ -500,7 +522,7 @@ def layout_bom(doc):
     by split_table carries start_key: it starts at that row, and the region
     before it stops there. Rows that do not fit are listed in overflow (not drawn).
     Every table on every sheet reads bottom to top: the header row at the bottom, item 1 just above it (ADR-353, Daniel: "Bom is
-    always bottom to top"). A drawing saved with another order keeps it until a Rebuild (`savedwords.ORDER`).
+    always bottom to top"); a weldment's cut list too, unless the engineer turned this drawing's around (ADR-365). A drawing saved with another order keeps it until a Rebuild (`savedwords.ORDER`).
     """
     from .canvas import BOM_NOTE_ROOM
     from .savedwords import ORDER, keep
@@ -512,9 +534,9 @@ def layout_bom(doc):
     starts = [index_of.get(el.get('start_key')) if el.get('start_key') else None for _s, el in regions]
     first = regions[0][1] if regions else None
     skipped = []
-    from .weldment import table as cut_table
+    from .weldment import reads_down, table as cut_table
     cut = cut_table(doc.properties)       # a weldment's BOM prints as its cut list (ADR-161)
-    order = keep(doc, ORDER, 'bottom to top') if regions else ''
+    order = keep(doc, ORDER, 'down' if reads_down(doc.properties) else 'bottom to top') if regions else ''
     for n, (sheet, el) in enumerate(regions):
         start = starts[n]
         if start is not None and start > idx:
@@ -627,7 +649,7 @@ def _bom_warnings(doc, warnings):
             if el.get('type') != 'bom':
                 continue
             seg = seg_by_id.get(el.get('id'))
-            if bom_anchor(el) == 'free' and float(el.get('max_height') or 0) <= 0:
+            if bom_anchor(el) == 'free' and float(el.get('max_height') or 0) <= 0 and el.get('ybase') is None:
                 warnings.append('BOM region %s has no height' % el.get('id'))
                 continue
             if not seg or not seg['rows']:
@@ -643,22 +665,35 @@ def _bom_warnings(doc, warnings):
 
 
 def process_open(properties):
-    """True while a part's first drawing still waits for the engineer to say how the part is made (ADR-221,
-    handbuilt-cad DRAWING-RULES 58a). Only a drawing made with the question carries the mark; older ones never ask. A
-    weldment and a sheet metal part have their own process, so they never wait. While it waits the tolerance block has no
-    rows and Save to vault stops (ADR-301)."""
+    """True while the engineer still has to say how the part is made (ADR-221, handbuilt-cad DRAWING-RULES 58a). properties:
+    `props_with_process`. A part's first drawing carries a mark until it is said; a sheet metal part has its own process. A
+    weldment, and a part whose note says welded, waits until the note says which kind (ADR-378). While it waits the
+    tolerance block has no rows and Save to vault stops (ADR-301)."""
     from .weldment import data_of
     props = properties or {}
-    return props.get('process_confirmed') is False and not props.get('sheet_metal') and data_of(props) is None
+    welded = data_of(props) is not None
+    return weld_kind_open(props.get('process'), welded) or (
+        props.get('process_confirmed') is False and not props.get('sheet_metal') and not welded)
 
 
 PROCESS_OPEN = 'How the part is made is not picked, so the tolerance block is empty and Save to vault stops. Pick it on the Sheet tab, or type it.'
+WELD_KIND_OPEN = ('Welded, but not said which kind, so the tolerance block is empty and Save to vault stops. Pick welded sheet metal or a large '
+                  'weldment on the Sheet tab, or type it in the process note.')
+
+
+def process_problem(doc):
+    """The line that asks how the part is made, '' when it is said."""
+    from .weldment import data_of
+    props = props_with_process(doc)
+    if not process_open(props):
+        return ''
+    return WELD_KIND_OPEN if weld_kind_open(props.get('process'), data_of(props) is not None) else PROCESS_OPEN
 
 
 def document_warnings(doc):
     warnings = []
-    if process_open(doc.properties):
-        warnings.append(PROCESS_OPEN)
+    if process_problem(doc):
+        warnings.append(process_problem(doc))
     rows = table_rows(doc.revlog, REVLOG_MAX_ROWS)
     try:
         check_letter_matches(doc.properties.get('rev') or '', rows)
@@ -721,7 +756,7 @@ def tol_mismatch_text(props):
 
 
 def _faceted_warnings(doc, warnings):
-    """A body made from a mesh (many flat facets) is drawn as its outline only; drawings need solid bodies."""
+    """A body made from a mesh, or with curves cut into flats, is drawn without the lines between its flats; drawings need solid bodies."""
     from .viewsheet import view_geometry
     seen = set()
     for sheet in doc.sheets:
@@ -730,8 +765,8 @@ def _faceted_warnings(doc, warnings):
             for body in (geom or {}).get('faceted') or []:
                 if body not in seen:
                     seen.add(body)
-                    warnings.append('%s is made of flat facets (a mesh, not a solid): drawn as its outline only. '
-                                    'Use a solid body for a full drawing.' % body)
+                    warnings.append('%s is made of flat facets (a mesh, not a true curve): drawn without the lines between them. '
+                                    'Use the real solid for a full drawing.' % body)
 
 
 def _annotation_warnings(doc, warnings):

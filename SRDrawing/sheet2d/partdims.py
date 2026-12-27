@@ -19,6 +19,7 @@ import re
 from .units import along, either, in_view, shown_units
 from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize
 from .anchors import view_basis
+from .annotate import TEXT_FIELDS, units_key, with_own_text
 from .features import DIA, hole_key, hole_note, holes_in_view, num, rims
 from .font import text_width_mm
 
@@ -62,7 +63,7 @@ def _dot(a, b):
 
 def view_facts(features, rounds, basis):
     """What the model knows about one view: {'groups': [hole records], 'holes': [[u, v, r, rmax, group]] (and a 1 at the end
-    for a blind hole behind another one that opens toward the viewer, a 2 when that one is its equal and its callout says BOTH SIDES),
+    for a blind hole behind another one that opens toward the viewer),
     'rounds': [[u, v, r, inside, full]], 'sides': [[u...], [v...]]} (model mm in the view's plane). sides: where the
     side of a full cylinder lying across the view shows as a straight line; it is no edge to dimension."""
     toward, right, up = basis
@@ -71,7 +72,7 @@ def view_facts(features, rounds, basis):
         i = keys.setdefault(h['key'], len(keys))
         if i == len(groups):
             groups.append({k: v for k, v in h['rec'].items() if k not in ('dir', 'open')})
-        holes.append([round(h['u'], 5), round(h['v'], 5), round(h['r'], 5), round(h.get('rmax') or h['r'], 5), i] + ([2 if h.get('twin') else 1] if h.get('far') else []))
+        holes.append([round(h['u'], 5), round(h['v'], 5), round(h['r'], 5), round(h.get('rmax') or h['r'], 5), i] + ([1] if h.get('far') else []))
     out = []
     for f in rounds or []:
         if abs(abs(_dot(f['d'], toward)) - 1.0) < 1e-3:
@@ -179,13 +180,12 @@ def shown(geom, facts, faces=((), ()), join=True):
     out = {'holes': [], 'slots': [], 'bosses': [], 'centers': [], 'radii': [], 'edges': ([], []), 'missed': 0, 'missed_at': []}
     flat = facts.get('flat')
     for n, (u, v, r, rmax, g, *far) in enumerate(facts['holes']):
-        if flat and formedpart.on_flat(facts, (u, v)) or far == [2]:
+        if flat and formedpart.on_flat(facts, (u, v)):
             continue
         rim = None if far else _drawn_circle(geom, (u, v), [r, rmax] + rims(facts['groups'][g]), 0.05)
         if rim is None:
-            twin = [i for i, h in enumerate(facts['holes']) if h[5:] == [2] and math.dist(h[:2], (u, v)) < 0.05] if facts['groups'][g].get('both') else []
-            out['missed'] += 1 + len(twin)
-            out['missed_at'] += [n] + twin
+            out['missed'] += 1
+            out['missed_at'].append(n)
         else:
             out['holes'].append({'c': (u, v), 'r': rim, 'g': g})
     segs = []
@@ -195,6 +195,7 @@ def shown(geom, facts, faces=((), ()), join=True):
     text = facts.get('letters') or []           # what a text made is no edge and no corner (ADR-341)
     segs = [s for s in segs if not letters.inside([min(s[0][0], s[1][0]), min(s[0][1], s[1][1]), max(s[0][0], s[1][0]), max(s[0][1], s[1][1])], text)] if text else segs
     lines = letters.shape_lines(geom.get('lines') or [], text)
+    out['texts'] = [dict(t, at=at) for t in facts.get('texts') or [] for at in [letters.points(geom.get('lines') or [], t['box'])] if at]
     arcs = [ln for ln in lines if ln.get('kind') == 'arc' and _visible(ln)]
     arcs = _joined(arcs) if join else arcs
 
@@ -390,6 +391,16 @@ def zero_end(view, axis, ext):
     return ext[2 * k + (1 if far else 0)], far
 
 
+def _text_places(what):
+    """The points that place the line under each text: its first end, and its other end too where it runs aslant or up the view."""
+    out = []
+    for t in what.get('texts') or []:
+        if t.get('line'):
+            a, b = t['line']
+            out += [a] if abs(a[1] - b[1]) < SAME else [a, b]
+    return out
+
+
 def ordinates(parts):
     """{(part_dims id, axis 'u' | 'v'): [{'at', 'name', 'end', 'auto'}]}, `at` in the view's model units, sorted.
     A straight edge seen in two views is given in the one that shows most of it."""
@@ -415,6 +426,7 @@ def ordinates(parts):
             wide = min(ext[1] - ext[0], ext[3] - ext[2])
             rows += [(b['c'][k], 'BOSS' if 2 * b['r'] < 0.98 * wide else 'CENTER') for b in what['bosses']]
             rows += [(c[k], 'SLOT') for s in what['slots'] for c in s['ends']]
+            rows += [(p[k], 'TEXT') for p in _text_places(what)]
             rows += [(c[k], 'CENTER') for c in what['centers'] if all(abs(c[k] - at) >= SAME * 2 for at, _n in rows)]
             edges = []
             for at, L in what['sized'][k] + [(end[k], math.inf) for end in el.get('ends') or []]:
@@ -444,7 +456,7 @@ def ordinates(parts):
             for at, name in sorted(rows, key=lambda r: r[0]):
                 if merged and at - merged[-1]['at'] < SAME * 2:
                     if name not in merged[-1]['auto'].split('/'):
-                        both = [n for n in ('HOLE', 'SLOT', 'BOSS', 'CENTER', 'CORNER', 'EDGE') if n in merged[-1]['auto'].split('/') + [name]]
+                        both = [n for n in ('HOLE', 'SLOT', 'BOSS', 'CENTER', 'TEXT', 'CORNER', 'EDGE') if n in merged[-1]['auto'].split('/') + [name]]
                         merged[-1]['auto'] = '/'.join(both)
                 else:
                     merged.append({'at': at, 'auto': name})
@@ -499,26 +511,38 @@ def _row_text(item, units, props=None):
 
 
 def _starts(place, what, el, k):
-    """start(item) -> (where on the other axis the line of an ordinate starts, True on a centre mark): its feature, of several at that place
-    the one farthest from the number (handbuilt-cad DRAWING-RULES 62a). The 0 line and the overall size start at the near end of the part's edge."""
+    """start(item) -> (where on the other axis the line of an ordinate stops, True on a centre mark, how many features share the place): the
+    first feature from the number, a hole, boss or slot before an edge (handbuilt-cad DRAWING-RULES 62a, 62b). A slot is one feature, holes and bosses
+    on one centre are one, and an edge is not counted. The 0 line and the overall size stop at the near end of the part's edge."""
     from .anchors import snap_index
     geom, j, tol = place['geom'], 1 - k, 2 * SAME
     skip, edges = tabled(what) | patterned(what), ordlines.edges_of(geom)
-    centres = [h['c'] for h in what['holes'] if h['g'] not in skip] + [b['c'] for b in what['bosses']] + [c for s in what['slots'] for c in s['ends']] + what['centers']
+    round_ones = [h['c'] for h in what['holes'] if h['g'] not in skip] + [b['c'] for b in what['bosses']] + what['centers']
     sharp = [s[2][1] for s in (el.get('flat') or {}).get('sizes') or [] if s[0] == k and len(s) > 2]
     here = lambda rows, at: [p[j] for p in rows if abs(p[k] - at) <= tol]
 
     def start(item):
         at, end = item['at'], item.get('end')
-        mid = [] if end else here(centres, at)
-        edge = here(sharp, at) or edges.ends(k, at, tol) if end or not mid or {'EDGE', 'CORNER'} & set(item['auto'].split('/')) else []
+        slots = [] if end else [q for q in (here(s['ends'], at) for s in what['slots']) if q]
+        ones = [] if end else _apart(here(round_ones, at), tol)
+        mid = ones + [min(q) for q in slots] or ([] if end else here(_text_places(what), at))
+        edge = [] if mid else here(sharp, at) or edges.ends(k, at, tol)
         if not mid and not edge:            # a corner between angled edges, else the side of a round
             idx = snap_index(geom)
             edge = here([p for p in idx.points if p[2] == 'vertex'], at) or [r['c'][j] for r in idx.rounds if abs(abs(r['c'][k] - at) - r['r']) <= tol]
         if end:
-            return min(edge, default=geom['extent'][2 * j]), False
-        return max([(q, False) for q in edge] + [(q, True) for q in mid], default=(geom['extent'][2 * j], False))
+            return min(edge, default=geom['extent'][2 * j]), False, 1
+        return min(mid or edge, default=geom['extent'][2 * j]), bool(mid), max(1, len(ones) + len(slots))
     return start
+
+
+def _apart(values, tol):
+    """The values, one for each group that lies within tol."""
+    out = []
+    for v in sorted(values):
+        if not out or v - out[-1] > tol:
+            out.append(v)
+    return out
 
 
 def _draw_row(sh, doc, axis, place, items, what, units, el, pick=True):
@@ -531,15 +555,15 @@ def _draw_row(sh, doc, axis, place, items, what, units, el, pick=True):
     if to_features(doc):
         edges, start = ordlines.edges_of(place['geom']), _starts(place, what, el, k)
     else:                           # as it was issued: from the view's own box
-        edges, start = ordlines.Edges((), 1.0), lambda _item: (ext[2 * (1 - k)], False)
+        edges, start = ordlines.Edges((), 1.0), lambda _item: (ext[2 * (1 - k)], False, 1)
     turn = lambda a, b: (a, b) if k == 0 else (b, a)
     on = lambda a, b: turn(box[k] + (a - ext[2 * k]) * s, box[1 - k] + (b - ext[2 * (1 - k)]) * s)
     where = [box[k] + i['along'] * s for i in items]
     hits = []
     for item, pos in zip(items, spread(where, ORD_STEP)):
-        text = ' '.join(t for t in reversed(_row_text(item, units, doc.properties)) if t)
+        q, centre, n = start(item)
+        text = ordlines.counted(n, ' '.join(t for t in reversed(_row_text(item, units, doc.properties)) if t))
         wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
-        q, centre = start(item)
         ordlines.draw(sh, on, edges, k, item['at'], q, ext[2 * (1 - k)] - (ORD_OFF - 5.0) / s, s, centre, [turn(pos, at + 1.5), turn(pos, at)])
         sh.txt(*turn(pos, at - 0.8), text, h=ORD_H, rot=90 - 90 * k, ha='right')
         hits.append((item, turn(pos - half, at - 0.8 - wide) + turn(pos + half, at)))
@@ -570,10 +594,12 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
         own = ownsize.find(el, k, p)
         out.append((ownsize.worded(own, times + words(own)), pts, r, (k, p, parts)))
     for s in what['slots']:
-        size.setdefault((round(s['w'], 2), round(s['l'], 2)), []).append(s)
-    for _key, rows in sorted(size.items()):
-        w, l = rows[0]['w'], rows[0]['l']       # the model's own: rounded once, when printed
-        add('slot', (w, l), [r['ends'][1] for r in rows], w / 2, _times(rows), lambda own: slot_text(own, w, l, units, props, _slot_places(rows[0], basis)), SLOT_PARTS)
+        size.setdefault(round(s['r'], 2), []).append(s)
+    for _key, rows in sorted(size.items()):     # the end radius; the ordinates to both centres give the distance (rule 53, ADR-359)
+        r = rows[0]['r']                        # the model's own: rounded once, when printed
+        tips = [_end_of(s, i) for s in rows for i in (0, 1)]
+        add('slot_end', (r,), tips, 0.0, _times(tips), lambda own: ownsize.sized(
+            own, 'size', r, units, props, 'R', kind='rad', where=either(*[in_view(basis, *c) for s in rows for c in s['ends']])))
     size = {}
     for b in what['bosses']:
         size.setdefault(round(b['r'], 2), []).append(b)
@@ -584,27 +610,40 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
     for g in seen[:MAX_ROUNDS]:
         add('radius', (g['r'], float(bool(g['inside']))), g['at'], 0.0, _times(g['at']), lambda own: '%s %s' % (
             ownsize.sized(own, 'size', g['r'], units, props, 'R', kind='rad'), 'INSIDE' if g['inside'] else 'OUTSIDE'))
+    for t in what.get('texts') or []:           # one note, on the view that faces it (handbuilt-cad DRAWING-RULES 50d, ADR-355)
+        u0, v0, u1, v1 = t['box']
+        k, p = 'text', ((u0 + u1) / 2, (v0 + v1) / 2)
+        own = ownsize.find(el, k, p)
+        said = ['FONT: ' + t['font']] if t.get('font') else []
+        if t.get('size'):
+            said.append(('' if said else 'FONT ') + 'SIZE ' + _font_size(t['size'], units))
+        lines = ['TEXT "%s" %s %s' % (t['text'], ownsize.sized(own, 'size', t['depth'], units, props, kind='depth'), 'HIGH' if t['raised'] else 'DEEP')]
+        out.append(('\n'.join(with_own_text(own, lines + ([', '.join(said)] if said else []))), t['at'], 0.0, (k, p, TEXT_PARTS)))
     return out
 
 
-SLOT_PARTS = (('size', 'Width', False), ('length', 'Length', False))
+def _font_size(mm, units):
+    """A font's size as its sketch has it, in the drawing's units. It is a name, not a size to hold, so it takes no added zeros."""
+    inch = units_key(units) == 'in'
+    text = ('%.4f' % (mm / 25.4 if inch else mm)).rstrip('0').rstrip('.')
+    return text[1:] if inch and text.startswith('0.') else text
 
 
-def _slot_places(slot, basis):
-    """The tests of the two distances of a slot, its width and its length over the ends."""
-    (u1, v1), (u2, v2) = slot['ends']
-    run = math.hypot(u2 - u1, v2 - v1)
-    out = []
-    for (du, dv), size in ((((v1 - v2) / run, (u2 - u1) / run), slot['w']), (((u2 - u1) / run, (v2 - v1) / run), slot['l'])):
-        mid = slot['c'][0] * du + slot['c'][1] * dv
-        out.append(along(basis and [du * r + dv * u for r, u in zip(basis[1], basis[2])], mid - size / 2, mid + size / 2))
-    out[0] = either(out[0], in_view(basis, u1, v1), in_view(basis, u2, v2))
-    return out
+TEXT_PARTS = (('size', 'Depth', False),)
 
 
-def slot_text(own, w, l, units, props=None, where=(None, None)):
-    return 'SLOT %s X %s' % tuple(ownsize.sized(own, part, v, units, props, kind=kind, where=at)
-                                  for part, v, kind, at in zip(('size', 'length'), (w, l), ('width', None), where))
+def _end_of(slot, i):
+    """The middle of one round end of a slot."""
+    c, other = slot['ends'][i], slot['ends'][1 - i]
+    run = math.dist(c, other)
+    return tuple(c[k] + (c[k] - other[k]) / run * slot['r'] for k in (0, 1))
+
+
+def drawn_slots(geom):
+    """The slots a view draws, read from its lines alone."""
+    from .anchors import snap_index
+    segs = [(tuple(e['a']), tuple(e['b'])) for e in snap_index(geom).edges if e['style'] == 'vis' and not e.get('curved')]
+    return _slots(_joined([ln for ln in geom.get('lines') or [] if ln.get('kind') == 'arc' and _visible(ln)]), segs)[0]
 
 
 def _times(rows):
@@ -765,8 +804,8 @@ def _callouts(doc, sheet, parts):
     tips = [_tips(pts, r, place) for _i, _t, pts, r, place, _z in jobs]
     ends = [(t[0][0][0] - 2.5, t[0][0][1] - 2.5, t[0][0][0] + 2.5, t[0][0][1] + 2.5) for t in tips]
     for n, (ident, text, _pts, _r, _at, size) in enumerate(jobs):
-        (tip, _right, rad), (x, y) = _place([text], tips[n], taken + ends[:n] + ends[n + 1:], light, bounds)
-        taken.append(_text_box([text], x, y, tip[0] <= x))
+        (tip, _right, rad), (x, y) = _place(text.split('\n'), tips[n], taken + ends[:n] + ends[n + 1:], light, bounds)
+        taken.append(_text_box(text.split('\n'), x, y, tip[0] <= x))
         path = leads.bent(tip, (x, y), 1 if tip[0] <= x else -1, rad)
         taken += _path_boxes(path)
         out.setdefault(ident, []).append((text, path, (x, y), size))
@@ -799,7 +838,7 @@ def _table_specs(views, units, letter=0, props=None, el=None):
             letter += 1
             hs = sorted((h for h in what['holes'] if h['g'] == g), key=lambda h: (round(h['c'][1], 2), h['c'][0]))
             rec, parts = facts['groups'][g], []
-            key = ('size:' + ident, (rec['dia'], rec.get('depth') or 0.0, len(rec.get('steps') or ()) + (0.5 if rec.get('both') else 0.0), (rec.get('thread') or {}).get('major') or 0.0))
+            key = ('size:' + ident, (rec['dia'], rec.get('depth') or 0.0, len(rec.get('steps') or ()), (rec.get('thread') or {}).get('major') or 0.0))
             own = ownsize.find(el, *key)
             note = ' '.join(hole_note(rec, units, 1, own, props, parts))
             note = ownsize.worded(own, note)
@@ -936,10 +975,16 @@ def draw_item(sh, doc, sheet, el):
     for k, at, corner in [s for s in (el.get('flat') or {}).get('sizes') or [] if len(s) > 2]:      # the size goes to a sharp corner
         if any(not m['hidden'] and abs(m['at'] - at) < SAME * 2 for m in ords[(el['id'], 'uv'[k])]):
             _draw_corner(sh, place, corner)
+    for t in what['texts']:
+        if t.get('line'):           # the thin line the text stands on, on a little past its last letter (ADR-355)
+            from .anchors import to_sheet
+            a, b = (to_sheet(place, *p) for p in t['line'])
+            f = 1.0 + 1.0 / max(math.dist(a, b), 1e-6)
+            sh.line(a, (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), 'dim')
     from .autodims import _text_box
     for text, path, (x, y), (k, p, numbers) in _callouts(doc, sheet, parts).get(el['id'], []):
-        ownsize.hit(sh, el, k, p, text, _text_box([text], x, y, path[1][0] <= x), numbers)
-        draw_hole_callout(sh, {'x': x, 'y': y, 'ax': path[0][0], 'ay': path[0][1], 'path': path}, [text])
+        ownsize.hit(sh, el, k, p, text, _text_box(text.split('\n'), x, y, path[1][0] <= x), numbers)
+        draw_hole_callout(sh, {'x': x, 'y': y, 'ax': path[0][0], 'ay': path[0][1], 'path': path}, text.split('\n'))
 
 
 def _draw_corner(sh, place, corner):
@@ -981,15 +1026,26 @@ def readouts(doc, sheet):
 
 
 # ---------------------------------------------------------------- build
+def _cut_behind(facts):
+    """The places in a view's list of the through holes stepped on their far face only: the view that looks at that face calls them out, with no
+    FAR SIDE (handbuilt-cad DRAWING-RULES 21b, ADR-360)."""
+    out = set()
+    for n, h in enumerate(facts['holes']):
+        rec = facts['groups'][h[4]]
+        if rec.get('through') and rec.get('steps') and all(s.get('far') for s in rec['steps']) and not (facts.get('flat') and formedpart.on_flat(facts, h[:2])):
+            out.add(n)
+    return out
+
+
 def _split_sides(facts, geoms):
-    """Each hole belongs to one of two opposite views: the one from behind keeps only the holes its partner does not show,
+    """Each hole belongs to one of two opposite views: the one from behind keeps only the holes its partner does not show or that are stepped on its side only,
     and the partner no longer counts those as missed. facts, geoms: {view name: ...}; facts change. The two views list the
     model's holes in the same order."""
     for name, other in BEHIND.items():
         if other not in facts:
             continue
         front, back = facts.get(name), facts[other]
-        gone = set(shown(geoms[name], front)['missed_at']) if front else set(range(len(back['holes'])))
+        gone = set(shown(geoms[name], front)['missed_at']) | _cut_behind(front) if front else set(range(len(back['holes'])))
         gives = gone - set(shown(geoms[other], back)['missed_at'])
         back['holes'] = [h for n, h in enumerate(back['holes']) if n in gives]
         back['rounds'] = []         # its corners and bosses are the partner's
@@ -998,8 +1054,8 @@ def _split_sides(facts, geoms):
 
 
 def _drop_doubles(doc):
-    """A blind hole called out from behind that now goes through, or now has its equal on the near side, belongs to the front view, which
-    calls it out with the others of its size: the callout from behind goes (ADR-290, ADR-309). One the engineer changed stays, and so does the only one there is."""
+    """A blind hole called out from behind that now goes through belongs to the front view, which calls it out with the others of its
+    size: the callout from behind goes (ADR-290). One the engineer changed stays, and so does the only one there is."""
     from .annotate import TEXT_FIELDS
     parts = {view['id']: (el, what) for el, view, _place, what in _all_parts(doc)}
     calls = [(s, e) for s in dims_sheets(doc) for e in s['elements'] if e.get('type') == 'hole']
@@ -1010,7 +1066,7 @@ def _drop_doubles(doc):
         (front, ours), (back, theirs) = parts[IDENTS[name]], parts[IDENTS[other]]
         for sheet, el in calls:
             rec = el.get('feature') or {}
-            if on(el) != IDENTS[other] or not (rec.get('through') or rec.get('both')) or rec.get('angled') or _on_hole(el, theirs['holes']) \
+            if on(el) != IDENTS[other] or not rec.get('through') or rec.get('angled') or _on_hole(el, theirs['holes']) \
                     or el.get('tol') or any(el.get(k) for k in TEXT_FIELDS):
                 continue
             key = _size_key(rec)
@@ -1023,13 +1079,13 @@ def _drop_doubles(doc):
 
 def _facts(doc, features, rounds, basis):
     """`view_facts`, with what the flat pattern sheet of a sheet metal part gives noted on them."""
-    facts, text = view_facts(features, rounds, basis), letters.in_view(doc.properties, basis)
-    return formedpart.mark(doc, dict(facts, letters=text) if text else facts, basis)
+    facts, text, said = view_facts(features, rounds, basis), letters.in_view(doc.properties, basis), letters.facing(doc.properties, basis)
+    return formedpart.mark(doc, dict(facts, **{k: v for k, v in (('letters', text), ('texts', said)) if v}), basis)
 
 
 def _here(facts):
     """How many holes of a view are sized on its own sheet."""
-    return sum(1 for h in facts['holes'] if h[5:] != [2] and not formedpart.on_flat(facts, h))
+    return sum(1 for h in facts['holes'] if not formedpart.on_flat(facts, h))
 
 
 def _bent_sizes(doc, facts, geoms):
@@ -1053,22 +1109,23 @@ def views_behind(doc, step, features, rounds):
     """{'bottom' | 'back' | 'left': geometry key}: the views from behind that show a hole the first sheet's views cannot
     (ADR-244). They are drawn here, from the model; only for a drawing with no dimensions sheet yet."""
     from .engines import small_part_pct
+    from .project import basis_of
     from .viewsheet import project_display, register_view_geometry, view_geometry
     if any(s.get('id') == SHEET for s in doc.sheets):
         return {}
     facts, geoms = _sheet_facts(doc, features, rounds)
     out = {}
     for name in facts:
-        missed = shown(geoms[name], facts[name])['missed_at']
-        if not missed:
+        missed, other = set(shown(geoms[name], facts[name])['missed_at']) | _cut_behind(facts[name]), BEHIND[name]
+        text = letters.facing(doc.properties, basis_of(other))
+        if not missed and not text:
             continue
-        other = BEHIND[name]
         src = next(e for e in doc.sheets[0]['elements'] if e.get('id') == 'v_' + name)
         view = project_display(step, other, src, small_part_pct(doc.properties.get('small_part_pct')))
         key = register_view_geometry('%s:%s' % (str(src['geom']).rsplit(':', 1)[0], other), view)
         geom = view_geometry(key)
         still = shown(geom, _facts(doc, features, rounds, view_basis({'geom': geom})))['missed_at']
-        if set(missed) - set(still):
+        if text or missed - set(still):
             out[other] = key
     return out
 
@@ -1092,13 +1149,13 @@ def _count_unseen(doc, features, rounds, have):
 
 def _dimensioned(what):
     """True when a view has something to size. A bend radius its note gives is not among them (`_bend_called`)."""
-    return bool(what['holes'] or what['slots'] or what['bosses'] or what['radii'] or what['sized'][0] or what['sized'][1])
+    return bool(what['holes'] or what['slots'] or what['bosses'] or what['radii'] or what['texts'] or what['sized'][0] or what['sized'][1])
 
 
 def _frames(sizes, projection, table_w, bare=()):
     """(scale, label, {name: (x, y, w, h)}): the chosen views in projection, each with its own margins, at the
     largest standard scale that fits beside the hole tables. bare: views with no size on them, which need less room."""
-    from .viewsheet import STD_SCALES
+    from .viewsheet import NO_ROOM, STD_SCALES
     x0, y0, x1, y1 = AREA
     x1 -= table_w
     full = {GRID[n] for n in sizes if n not in bare}
@@ -1106,8 +1163,8 @@ def _frames(sizes, projection, table_w, bare=()):
     for c, r in (GRID[n] for n in sizes):
         left[c], side[c] = (MARGIN, CALLOUT) if any(g[0] == c for g in full) else (BARE, BARE)
         under[r], over[r] = (MARGIN, ABOVE) if any(g[1] == r for g in full) else (BARE, 0.0)
-    for s, label in STD_SCALES:
-        last = (s, label) == STD_SCALES[-1]     # nothing smaller to try: draw it anyway, the drawing check says so
+    for n_try, (s, label) in enumerate(STD_SCALES + (NO_ROOM,)):
+        last = n_try == len(STD_SCALES)         # nothing smaller to try: draw it anyway, the drawing check says so
         wh = {n: (w * s, h * s) for n, (w, h) in sizes.items()}
         col, row = {}, {}
         for n, (w, h) in wh.items():
@@ -1172,7 +1229,8 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
         for el in items:
             name = names.get(el.get('view'), el.get('id')) if el.get('type') == 'part_dims' else None
             if name in facts:
-                el.pop('flat', None)
+                for key in ('flat', 'letters', 'texts'):
+                    el.pop(key, None)
                 el.update(facts[name])
         formedpart.follow(doc)
         _drop_doubles(doc)
@@ -1205,7 +1263,7 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
     # a view with no hole or round of its own, whose edges the other views show too, is not shown again
     for n in ('right', 'top', 'front'):
         what = chosen[n][4] if n in chosen else None
-        if what and n not in parents and not (what['holes'] or what['slots'] or what['bosses'] or what['radii']):
+        if what and n not in parents and not (what['holes'] or what['slots'] or what['bosses'] or what['radii'] or what['texts']):
             other = set().union(*[_edge_keys(c[2], c[4]) for m, c in chosen.items() if m != n])
             if all(any((i, k + d) in other for d in (-1, 0, 1)) for i, k in _edge_keys(chosen[n][2], what)):
                 if n == 'front' and behind:     # views carry no names: the front view tells the side a view from behind shows
@@ -1321,7 +1379,7 @@ def _angled_given(doc):
         for el in sheet.get('elements') or []:
             rec = el.get('feature') or {}
             if rec.get('angled') and not ((el.get('anchors') or {}).get('a') or {}).get('lost'):
-                given[where] = given.get(where, 0) + int(el.get('count') or 1) * (2 if rec.get('both') else 1)
+                given[where] = given.get(where, 0) + int(el.get('count') or 1)
     return max(given.values(), default=0)
 
 
@@ -1401,7 +1459,7 @@ def missing_sizes(doc, parts=None):
                 low[ax[0]] = float(ext[2 * k] if ax[1] else -ext[2 * k + 1])
                 cover[ax[0]] += [r['at'] if ax[1] else -r['at'] for r in lines.get((el['id'], 'uv'[k]), []) if not r['hidden']]
                 cover[ax[0]] += [(s['c'][k] + side * s['r']) * (1 if ax[1] else -1) for s in what['slots'] for side in (-1, 1)
-                                 if abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3]      # a slot's note gives both its walls
+                                 if abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3]      # a slot's end radius gives both its walls
     for sh in doc.sheets:
         views = {e.get('id'): e for e in sh.get('elements') or [] if e.get('type') == 'view'}
         for el in sh.get('elements') or []:
@@ -1527,14 +1585,39 @@ def undrawn_radii(doc):
     return out
 
 
+def unsaid_texts(doc, parts):
+    """The texts cut into the part or raised on it that no note gives: no view of the Dimensions sheet looks straight at them, or the
+    model has no one depth for them (handbuilt-cad DRAWING-RULES 50d, ADR-355). The engineer's own note with the text covers it. Also what the note
+    of a text still lacks: its font or size, its line, and a color the model gives its letters that no words name."""
+    rows, noted = (doc.properties or {}).get(letters.NOTES) or [], [t['text'] for _e, _v, _p, what in parts for t in what['texts']]
+    out, said = [], _said(doc) if rows else ''
+    for t in rows:
+        if t['text'] in noted:
+            noted.remove(t['text'])
+        elif not t['text'] or t['text'].upper() not in said:
+            out.append('the text "%s" on the part has no note: %s' % (t['text'], 'no view on the Dimensions sheet looks straight at it. Add a note '
+                       'with the text and its depth' if t.get('depth') else 'the model has no one depth for it. Add a note with the text and its size'))
+            continue
+        else:
+            continue
+        lacks = [w for w, k in (('font', 'font'), ('size', 'size'), ('line under it', 'line')) if not t.get(k)]
+        if lacks:
+            out.append('the note of the text "%s" lacks its %s: Fusion gives none. Type it there' % (t['text'], ' and its '.join(lacks)))
+        words = ' '.join(str(o.get(k) or '') for e, _v, _p, _w in parts for o in e.get('own') or [] if o.get('k') == 'text' for k in TEXT_FIELDS)
+        if t.get('finish') and not words.strip():
+            out.append('the letters of the text "%s" have the color "%s" in Fusion and the part has another. If that is a finish, type it under '
+                       'the callout, such as PAINT FILL: WHITE, RAL 9003' % (t['text'], t['finish']))
+    return out
+
+
 def unread_steps(doc):
     """What was found in a hole and its callout does not give: a taper, an undercut, a cone with no bore (handbuilt-cad
     `hole_step_not_called_out`, DRAWING-RULES 21b, 109; ADR-280). The engineer's own note on edges covers a broken edge."""
-    from vieweng.holes import BROKEN_EDGE
+    from vieweng.holes import BROKEN_EDGE, THIN
     rows = doc.properties.get('hole_unread') or []
     said = _said(doc) if rows else ''
     edges = re.search(r'\b(BREAK|DEBUR|CHAMFER)', said)
-    return ['%s%s is not called out (%s): add a note with its size' % ('%dX ' % n if n > 1 else '', what, why)
+    return [('%s%s: %s' if THIN in why else '%s%s is not called out (%s): add a note with its size') % ('%dX ' % n if n > 1 else '', what, why)
             for _axis, what, why, n in rows if not (edges and why == BROKEN_EDGE)]
 
 
@@ -1559,6 +1642,7 @@ def warnings(doc, faces=True):
              'places': 'VIEW %s: nothing says where its holes are. Dimension them in VIEW %s'}[what] % (c, c) for c, what in auxview.unsized(doc)]
     out += ['SECTION %s-%s gives the size of a hole no view shows, not its place: dimension it there and in the view it is cut from' % (c, c) for c in cutview.unplaced(doc)]
     out += unread_steps(doc)
+    out += unsaid_texts(doc, parts)
     ords, units = ordinates(parts), shown_units(doc.properties)
     out += [text for text, _sheet, _view, _size in face_checks(doc, parts)] if faces else []
     for r, inside, n in undrawn_radii(doc):

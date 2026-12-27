@@ -163,7 +163,7 @@ def test_a_file_changed_outside_sr_drawing_is_made_right_by_rebuild(tmp_path, mo
     _spoil(s.path, change)
     s = _open_again(tmp_path, monkeypatch, s)
     props = s.doc['properties']
-    assert (props['title'], props['units']) == ('PLATE', 'mm') and props['material'] != 'GOLD'
+    assert (props['title'], props['units']) == ('PLATE', 'mm') and props['material'] != 'GOLD'      # the MATERIAL box prints the model's (ADR-367)
     assert s.outside() and any('something else changed' in t for t in s.model_checks())
     s.command('save')                       # a save does not hide it
     s = _open_again(tmp_path, monkeypatch, s)

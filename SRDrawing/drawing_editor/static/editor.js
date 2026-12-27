@@ -395,7 +395,9 @@ function onDown(e) {
     drag = {mode: 'rev', id: m0.id, x: m0.x, y: m0.y, start: start, last: start, moved: false};
   } else if (head) {
     drag = {mode: 'bom', id: head.getAttribute('data-drag'), x1: parseFloat(head.getAttribute('data-x1')),
-            ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false};
+            ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false,
+            box: (head.getAttribute('data-box') || '').split(' ').map(parseFloat),
+            lines: JSON.parse(head.getAttribute('data-lines') || '{}')};
   } else if (balloon) {
     drag = {mode: 'balloon', id: balloon.getAttribute('data-balloon'),
             x: parseFloat(balloon.getAttribute('data-x')), y: parseFloat(balloon.getAttribute('data-y')),
@@ -420,6 +422,30 @@ function onDown(e) {
   }
   svg.setPointerCapture(e.pointerId);
   e.preventDefault();
+}
+
+// A dragged parts list shows where it will land (ADR-370): a dashed box, pulled onto the border or the title block when
+// it comes within the engine's snap distance of them (the lines come with the table, sheet2d/bomplace.py). Alt: no pull.
+// The engine decides again when the list is let go; this only shows it coming.
+function bomGhost(svg, d, e) {
+  clearGuides();
+  if (d.box.length !== 4 || d.box.some(isNaN)) return;
+  var H = scene.sheet.height, W = scene.sheet.width, to = d.lines || {}, near = e.altKey ? -1 : (to.snap || 0);
+  var dx = d.last.x - d.start.x, dy = -(d.last.y - d.start.y);
+  function pull(pairs) {
+    var best = null;
+    pairs.forEach(function (p) {
+      var off = p[1] - p[0];
+      if (Math.abs(off) <= near && (!best || Math.abs(off) < Math.abs(best.off))) best = {off: off, at: p[1]};
+    });
+    return best;
+  }
+  function pairs(edge, list) { return (list || []).map(function (t) { return [edge, t]; }); }
+  var x0 = d.box[0] + dx, y0 = d.box[1] + dy, x1 = d.box[2] + dx, y1 = d.box[3] + dy;
+  var h = pull(pairs(x1, to.right).concat(pairs(x0, to.left))), v = pull(pairs(y0, to.base).concat(pairs(y1, to.top)));
+  if (h) { x0 += h.off; x1 += h.off; guide(svg, h.at, 0, h.at, H); }
+  if (v) { y0 += v.off; y1 += v.off; guide(svg, 0, H - v.at, W, H - v.at); }
+  secSvg('rect', {'class': 'guide rubber bom-ghost', x: x0, y: H - y1, width: x1 - x0, height: y1 - y0}, svg);
 }
 
 function viewDelta(svg, d, e) {
@@ -454,6 +480,7 @@ function onMove(e) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
+  if (drag.mode === 'bom' && drag.moved) bomGhost(e.currentTarget, drag, e);
   if (drag.mode === 'view' && drag.moved) {
     var d = viewDelta(e.currentTarget, drag, e);
     overTab(e);
@@ -544,7 +571,8 @@ function onUp(e) {
   if (done.mode === 'balloon') {
     run('move_balloon', {id: done.id, x: done.x + dx, y: done.y + dy, ax: done.ax, ay: done.ay});
   } else {
-    run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy});
+    clearGuides();
+    run('move_bom', {id: done.id, x1: done.x1 + dx, ytop: done.ytop + dy, free: e.altKey});      // Alt: no line-up, as for views
   }
 }
 
@@ -3752,6 +3780,7 @@ function weldmentPanel() {
   $('wm-on').checked = w.on;
   $('wm-set').hidden = !w.on;
   $('wm-table').checked = !!w.weld_table;
+  $('wm-down').checked = !!w.cut_list_down;
   $('wm-why').hidden = w.on || !w.suggested;
   $('wm-why').textContent = w.suggested ? 'Looks welded: ' + w.suggested + '. Tick the box if it is.' : '';
   if (!w.on) return;
@@ -3772,6 +3801,7 @@ $('wm-on').addEventListener('change', function (e) {
 $('wm-process').addEventListener('change', function (e) { run('weldment', {process: e.target.value}); });
 $('wm-quality').addEventListener('change', function (e) { run('weldment', {quality: e.target.value}); });
 $('wm-table').addEventListener('change', function (e) { run('weldment', {weld_table: e.target.checked}); });
+$('wm-down').addEventListener('change', function (e) { run('weldment', {cut_list_down: e.target.checked}); });
 $('wm-notes').addEventListener('change', function (e) {
   var key = e.target.getAttribute('data-wmn'), text = e.target.value.trim();
   if (!key && !text) return;
@@ -3825,7 +3855,7 @@ function weldDelete() {
 }
 
 var WELD_NUMBERS = {'weld-size': 'size', 'weld-other': 'other_size', 'weld-length': 'length', 'weld-count': 'count',
-                    'weld-gap': 'gap', 'weld-places': 'places', 'weld-angle': 'angle', 'weld-root': 'root_gap'};
+                    'weld-gap': 'gap', 'weld-places': 'places', 'weld-angle': 'angle', 'weld-angle2': 'other_angle', 'weld-root': 'root_gap'};
 var WELD_CHECKS = {'weld-around': 'all_around', 'weld-field': 'field', 'weld-flat': 'flat'};
 
 function weldOpen(id, at, tip) {
@@ -3850,22 +3880,24 @@ function weldOpen(id, at, tip) {
 
 function weldBoth() {
   var both = $('weld-side').value === 'both';
-  document.querySelectorAll('[data-weld=both]').forEach(function (el) { el.hidden = !both; });
+  var butt = $('weld-kind').value !== 'fillet', angle = butt && $('weld-kind').value !== 'square';
+  var on = {both: both, angle: angle, angle2: angle && both, root: butt};        // only what this weld can have
+  document.querySelectorAll('[data-weld]').forEach(function (el) { el.hidden = !on[el.getAttribute('data-weld')]; });
 }
 
 $('weld-side').addEventListener('change', weldBoth);
-$('weld-kind').addEventListener('change', function () { $('weld-letter').value = $('weld-kind').value === 'fillet' ? 'z' : 's'; });
+$('weld-kind').addEventListener('change', function () { $('weld-letter').value = $('weld-kind').value === 'fillet' ? 'z' : 's'; weldBoth(); });
 function weldSave() {
   var a = {kind: $('weld-kind').value, side: $('weld-side').value, letter: $('weld-letter').value}, bad = '';
   Object.keys(WELD_NUMBERS).forEach(function (k) {
     if (!$(k).checkValidity()) bad = 'Check the numbers.';
-    a[WELD_NUMBERS[k]] = $(k).value === '' ? null : parseFloat($(k).value);
+    a[WELD_NUMBERS[k]] = $(k).value === '' || $(k).hidden ? null : parseFloat($(k).value);
   });
   Object.keys(WELD_CHECKS).forEach(function (k) { a[WELD_CHECKS[k]] = $(k).checked; });
-  if (a.side !== 'both') a.other_size = null;
   a.process = $('weld-process').value.trim() === scene.weldment.process ? '' : $('weld-process').value;
   if (a.kind === 'fillet' && !a.size) bad = 'A fillet weld needs a size.';
   if ((a.count || a.gap) && !a.length) bad = 'Intermittent welds need a length.';
+  if (a.other_angle && !a.angle) bad = 'Give the groove angle of the arrow side too.';
   $('weld-bad').hidden = !bad;
   $('weld-bad').textContent = bad;
   if (bad) return;

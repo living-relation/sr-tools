@@ -69,6 +69,7 @@
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .grid3 button { justify-content: center; }
   .vframe.ghost { stroke-opacity: 1; stroke-dasharray: 6px 4px; }
+  .bom-ghost { fill: none; stroke: #1f66d1; stroke-width: 1px; stroke-dasharray: 6px 4px; vector-effect: non-scaling-stroke; pointer-events: none; }
   /* Smart dimensions (ADR-135) */
   .dimhit { fill: #000; fill-opacity: 0; stroke: #2a6fdb; stroke-opacity: 0; stroke-width: 0.4; cursor: move; }
   .dimhit.fixed { cursor: pointer; }
@@ -680,6 +681,7 @@
           <label class="row" title="ISO 4063 process number: 135 MAG, 141 TIG. Prints only when typed here"><span>Weld process</span><input id="wm-process" class="short" type="text" maxlength="3" inputmode="numeric"></label>
           <label class="row" title="Such as ISO 5817-C. Prints only when typed here"><span>Weld quality</span><input id="wm-quality" type="text" maxlength="40"></label>
           <label class="row" title="Numbers each weld (W1, W2) in its symbol and lists the welds in a table; equal welds share a row"><span>Weld table</span><input id="wm-table" type="checkbox"></label>
+          <label class="row" title="The cut list reads bottom to top. This turns it around on this drawing, headings on top"><span>Cut list reads down</span><input id="wm-down" type="checkbox"></label>
           <details id="wm-notes-box">
             <summary title="Type over any note. Clear one to drop it">Weld notes</summary>
             <div id="wm-notes"></div>
@@ -937,8 +939,9 @@
       <label for="weld-length" title="Leave blank to weld the whole joint">Length</label><input id="weld-length" type="number" min="0" step="any">
       <label for="weld-count" title="Intermittent weld: how many">Number of welds</label><input id="weld-count" type="number" min="1" step="1">
       <label for="weld-gap" title="Intermittent weld: the gap between two welds">Gap</label><input id="weld-gap" type="number" min="0" step="any">
-      <label for="weld-angle" title="Groove angle in degrees. It prints in the weld table only">Groove angle</label><input id="weld-angle" type="number" min="0" max="179" step="any">
-      <label for="weld-root" title="Root gap of a groove weld. It prints in the weld table only">Root gap</label><input id="weld-root" type="number" min="0" step="any">
+      <label for="weld-angle" data-weld="angle" title="In degrees. It prints beyond the open end of the symbol">Groove angle</label><input id="weld-angle" data-weld="angle" type="number" min="0" max="179" step="any">
+      <label for="weld-angle2" data-weld="angle2" title="Leave blank when both sides have the same angle">Other side angle</label><input id="weld-angle2" data-weld="angle2" type="number" min="0" max="179" step="any">
+      <label for="weld-root" data-weld="root" title="It prints inside the symbol">Root gap</label><input id="weld-root" data-weld="root" type="number" min="0" step="any">
       <label for="weld-places" title="The same weld in this many places">Places</label><input id="weld-places" type="number" min="1" step="1">
       <label for="weld-process" title="ISO 4063 process number: 135 MAG, 141 TIG">Process</label><input id="weld-process" type="text" maxlength="3">
     </div>

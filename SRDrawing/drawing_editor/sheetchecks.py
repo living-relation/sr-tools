@@ -130,12 +130,12 @@ def overlap_stops(found):
 
 def vault_stops(doc, skip=()):
     """What on the drawing stops Save to vault, one line each: words or limits that say something else than the model
-    (ADR-319), a part whose process nobody picked, so its tolerance block is empty (ADR-301), and a BOM row with no part
+    (ADR-319), a part whose process or kind of weldment nobody picked, so its tolerance block is empty (ADR-301, ADR-378), and a BOM row with no part
     number (ADR-227). skip: as for `no_number`."""
     from sheet2d.bomlink import rows_without_number
-    from sheet2d.model import PROCESS_OPEN, process_open
+    from sheet2d.model import process_problem
     from sheet2d.modelrule import problems
-    out = problems(doc) + ([PROCESS_OPEN.rstrip('.')] if process_open(doc.properties) else [])
+    out = problems(doc) + [t.rstrip('.') for t in [process_problem(doc)] if t]
     rows = [row for row in rows_without_number(doc) if (row.get('desc') or '').strip() not in skip]
     if not rows:
         return out
@@ -255,10 +255,13 @@ def hidden_dims(doc):
 
 
 # words that name what passes through or sits in a feature, or another part (handbuilt-cad `dwg.NAMING_WORDS`,
-# DRAWING-RULES 105, 106): a part drawing names a feature by its own shape
+# DRAWING-RULES 105, 106), or what goes in a hole (86b): a part drawing names a feature by its own shape
 NAMING_WORDS = ('COIL', 'WIRE', 'WIRES', 'LUG', 'LUGS', 'CABLE', 'CABLES', 'STRAP', 'STRAPS', 'RELAY', 'RELAYS', 'FUSE',
                 'FUSES', 'BLADE', 'BLADES', 'GND', 'GROUND', 'POS', 'NEG', 'BUSBAR', 'BUS BAR', 'HARNESS', 'TERMINAL',
-                'TERMINALS', 'CONTACT FACE', 'CONTACT FACES', 'MATING PART', 'MATING PARTS', 'BY FITTING')
+                'TERMINALS', 'CONTACT FACE', 'CONTACT FACES', 'MATING PART', 'MATING PARTS', 'BY FITTING',
+                'PEM', 'CLINCH', 'SELF-CLINCHING', 'CLEARANCE', 'TAP DRILL', 'PRESS FIT', 'SLIP FIT', 'HEAT SET', 'SCREW', 'SCREWS',
+                'BOLT', 'BOLTS', 'NUT', 'NUTS', 'WASHER', 'WASHERS', 'RIVET', 'RIVETS', 'DOWEL', 'DOWELS', 'INSERT', 'INSERTS', 'PIN', 'PINS')
+NAMING_FINE = re.compile(r'\bBOLT\s+CIRCLE', re.I)     # a round pattern of holes, not what goes in them
 
 
 def naming_list(local=None):
@@ -276,7 +279,7 @@ def naming_words(text, words=NAMING_WORDS):
         return []
     out = []
     find = r'(?<![A-Za-z0-9])(%s)(?![A-Za-z0-9])' % '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
-    for hit in re.findall(find, ' '.join(str(text or '').split()), re.I):
+    for hit in re.findall(find, NAMING_FINE.sub(' ', ' '.join(str(text or '').split())), re.I):
         if hit.upper() not in out:
             out.append(hit.upper())
     return out
@@ -318,6 +321,28 @@ def naming_checks(doc):
     return out
 
 
+def typed_scales(document, doc):
+    """A line for each scale the engineer gave that its view has no room for: it is never swapped for another (ADR-357). One for a sheet's."""
+    from sheet2d.annotate import scale_value
+    from sheet2d.viewsheet import largest_scale, view_geometry
+
+    from .grown import SCALED, _clashes
+    from .links import shown_scales
+    out, now = [], None
+    for sheet in doc.sheets:
+        flat = False
+        for el in sheet.get('elements') or []:
+            geom = view_geometry(el.get('geom')) if el.get('type') == 'view' and el.get(SCALED) and el.get('kind') not in ('detail', 'section') else None
+            on_sheet = geom and geom.get('name') in ('front', 'top', 'right')
+            if geom is None or on_sheet and flat or not _clashes(document, sheet['id'], el['id']):
+                continue
+            flat, now, best = flat or on_sheet, now or shown_scales(document), largest_scale(doc, sheet, el)
+            if best and scale_value(best) < scale_value(now[el['id']]) - 1e-12:
+                out.append({'text': '%s has no room at scale %s: the largest that fits is %s' % (_name(doc, sheet, el), now[el['id']], best),
+                            'sheet': sheet['id'], 'id': el['id'], 'kind': 'view'})
+    return out
+
+
 def sheet_checks(ses, printed=()):
     """[{text, sheet, id, kind}]: one line per problem; id and kind name the item a click selects. printed: `on_blocks` of the
     drawing; each is listed, once."""
@@ -341,6 +366,7 @@ def sheet_checks(ses, printed=()):
     for sheet, el, typed in lost(doc):
         out.append({'text': '%s was typed on a size the model no longer has, so it does not print: type it again where it belongs' % typed,
                     'sheet': sheet['id'], 'id': el.get('id'), 'kind': el['type']})
+    out += typed_scales(ses.doc, doc)
     if ses.rescaled:            # until the engineer gives the view another scale (ADR-332)
         from .links import shown_scales
         now = shown_scales(ses.doc)

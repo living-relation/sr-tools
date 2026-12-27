@@ -143,9 +143,10 @@ def test_only_a_process_written_in_the_description_counts_as_chosen(monkeypatch)
     assert _tolerance(ses) == .13 and not ses.scene()['process']['ask']
 
 
-def test_a_weldment_or_a_sheet_metal_part_never_waits_for_a_process():
+def test_a_sheet_metal_part_never_waits_and_a_weldment_waits_for_its_kind():
     assert process_open({'process_confirmed': False}) and not process_open({}) and not process_open({'process_confirmed': True})
-    assert not process_open({'process_confirmed': False, 'weldment': {}}) and not process_open({'process_confirmed': False, 'sheet_metal': {'t': 1}})
+    assert process_open({'weldment': {}}) and process_open({'weldment': {}, 'process': 'PROCESS: WELDED'})        # ADR-378
+    assert not process_open({'process_confirmed': False, 'weldment': {}, 'process': 'LARGE WELDMENT'}) and not process_open({'process_confirmed': False, 'sheet_metal': {'t': 1}})
 
 
 def test_the_sheet_tab_lists_the_sheet_sizes_and_changes_every_sheet(monkeypatch):
@@ -174,7 +175,7 @@ def test_a_part_can_have_several_steps_and_each_is_kept_on_its_own(monkeypatch):
     ses.command('set_process', {'processes': ['WATERJET CUT', 'CNC MILLED'], 'confirm': True})
     note = next(n for n in ses.doc['notes'] if 'PROCESS' in n['text'])
     assert note['text'] == 'PROCESS: WATERJET CUT, CNC MILLED' and note['processes'] == ['WATERJET CUT', 'CNC MILLED']
-    assert ses.scene()['process']['steps'] == ['WATERJET CUT', 'CNC MILLED'] and _tolerance(ses) == .5
+    assert ses.scene()['process']['steps'] == ['WATERJET CUT', 'CNC MILLED'] and _tolerance(ses) == .25
     ses.command('edit_note', {'key': note['key'], 'text': 'PROCESS: CNC MILLED'})      # typed over on the sheet
     assert ses.scene()['process']['steps'] == ['CNC MILLED'] and _tolerance(ses) == .13
     ses.command('set_process', {'processes': []})

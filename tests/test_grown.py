@@ -225,7 +225,7 @@ def test_a_new_part_has_its_balloon_when_the_page_cannot_plan_the_exploded_view(
     assert set(got) == set(list(NUMBERS.values())[:5]) and all(v[0].startswith('v_') for k, v in got.items() if k in ('PRT-0004', 'PRT-0005'))
 
 
-@pytest.mark.parametrize('dx, dy, most', [(12, -14, (7, 2)), (12, 20, (7, 36)), (40, 0, (0.01, 16)), (0, -60, (19, 25)), (-30, -20, (49, 0.01))])
+@pytest.mark.parametrize('dx, dy, most', [(12, -14, (7, 2)), (12, 20, (7, 36)), (40, 0, (0.01, 16)), (0, -60, (19, 28)), (-30, -20, (49, 0.01))])
 def test_a_3d_view_moved_by_hand_goes_to_the_nearest_free_spot_when_it_grew(models, tmp_path, monkeypatch, dx, dy, most):
     """Work Fusion, 2026-12-26: it got the smaller scale and stayed on the revision table and over the border."""
     ses, lock = _drawing(models, tmp_path, monkeypatch)

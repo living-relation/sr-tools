@@ -54,13 +54,14 @@ def read(tmp_path):
     return go
 
 
-@pytest.mark.parametrize('deg', [60, 82, 90, 100, 110, 120])
+@pytest.mark.parametrize('deg', [6, 45, 60, 82, 82.5, 90, 100, 110, 120, 140])
 def test_every_countersink_angle_prints_on_both_faces(read, deg):
     """100 and wider were left off; 90 printed as 9 and 100 as 1 (work Fusion, 2026-12-24)."""
-    near, far = ['⌀5 THRU', '⌵ ⌀9 X %d°' % deg], ['⌀5 THRU', '⌵ ⌀9 X %d° FAR SIDE' % deg]
-    part = B.cut(plate(6), bore(5, -1, 7), sink(9, 5, deg, 6))
+    big = 5.5 if deg < 10 else 6 if deg < 50 else 9
+    near, far = ['⌀5 THRU', '⌵ ⌀%g X %g°' % (big, deg)], ['⌀5 THRU', '⌵ ⌀%g X %g° FAR SIDE' % (big, deg)]
+    part = B.cut(plate(6), bore(5, -1, 7), sink(big, 5, deg, 6))
     assert read(part) == (near, []) and read(part, 'bottom') == (far, [])
-    part = B.cut(plate(6), bore(5, -1, 7), sink(9, 5, deg, 0, up=False))
+    part = B.cut(plate(6), bore(5, -1, 7), sink(big, 5, deg, 0, up=False))
     assert read(part) == (far, []) and read(part, 'bottom') == (near, [])
 
 
@@ -101,8 +102,6 @@ def test_drill_points_are_no_countersinks(read):
 
 
 @pytest.mark.parametrize('cut, what, why', [
-    ([sink(6, 5, 6, 12)], '⌀6 X 6° cone', 'a taper'),
-    ([sink(9, 5, 140, 12)], '⌀9 X 140° cone', 'wider than any countersink'),
     ([sink(5.5, 5, 90, 12)], '⌀5.5 X 90° cone', 'a broken edge'),
     ([bore(9, 4, 6)], '⌀9 bore', 'it is inside the hole, not at either end'),
     ([bore(9, 4, 6), bore(7, 6, 13)], '⌀9 bore', 'an undercut: the bore above it is narrower'),

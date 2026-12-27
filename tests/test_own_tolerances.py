@@ -24,7 +24,7 @@ def _size(ses, name):
 
 
 @pytest.mark.parametrize('name, part, plain, want', [
-    ('|slot|', 'length', 'SLOT 6 X 18', 'SLOT 6 X 18 ±0.03'), ('|boss|', 'size', '⌀18', '⌀18 ±0.03'),
+    ('|slot_end|', 'size', '2X R3', '2X R3 ±0.03'), ('|boss|', 'size', '⌀18', '⌀18 ±0.03'),
     ('x:d_top|16', 'size', '16', '16 ±0.03'), ('size:d_top', 'size', '⌀4 THRU', '⌀4 ±0.03 THRU'),
     ('pd_top|u|45', 'size', 'EDGE 45', 'EDGE 45 ±0.03')])
 def test_a_size_the_dimensions_sheet_writes_takes_a_tolerance(name, part, plain, want):
@@ -40,7 +40,7 @@ def test_a_size_the_dimensions_sheet_writes_takes_a_tolerance(name, part, plain,
 
 def test_the_flat_pattern_takes_tolerances_and_words(tmp_path):
     ses = _open(Session(_metal(tmp_path, B.tray())), 'flat')
-    for name, tol, want in (('below|42', {'kind': 'pm', 'value': .05}, '42.1 ±0.05'), ('|angle|20', {'kind': 'pm', 'value': .5}, '90° ±0.5°'),
+    for name, tol, want in (('below|42', {'kind': 'pm', 'value': .05}, '2X 42.1 ±0.05'), ('|angle|20', {'kind': 'pm', 'value': .5}, '90° ±0.5°'),
                             ('bend_radius|20', {'kind': 'dev', 'plus': .2, 'minus': 0}, 'R2 +0.2/-0'), ('|hole|', {'kind': 'ref'}, '3X (⌀6) THRU')):
         assert ses.command('set_dimension_tol', {'id': _size(ses, name)['id'], 'tol': tol})['text'] == want
     size = _size(ses, '|hole|')
@@ -63,7 +63,7 @@ def test_the_tolerance_stays_with_its_size_and_checks_says_when_the_size_is_gone
 
 def test_words_on_a_table_size_are_read_by_the_naming_check():
     ses = _open(_plate(), 'dims')
-    ses.command('set_dimension_text', {'id': _size(ses, '|slot|')['id'], 'after': 'FOR WIRE'})
+    ses.command('set_dimension_text', {'id': _size(ses, '|slot_end|')['id'], 'after': 'FOR WIRE'})
     assert [c for c in sheet_checks(ses) if 'WIRE' in c['text']]
 
 

@@ -5,6 +5,7 @@ read(edges) -> {
     'kind'      'slot' (round ends) or 'shape' (all else, a rectangle too)
     'c'         the centre that places a slot, None for a shape
     'w', 'h'    a slot's width and overall length
+    'ends'      a slot's two radius centres: its callout gives the distance between them (ADR-359)
     'lean'      degrees a slot leans from level, None when it is level or upright
     'at'        [(x | None, y | None)] the points ordinates place it by; None: that place is not needed
     'anchors'   ([(x, y, centre)], [(y, x, centre)]) where the lines of those ordinates meet it, across and up (rule 62a); centre: on a centre mark
@@ -117,12 +118,6 @@ def _meet(a, b):
     return (a.p[0] + d[0] * t, a.p[1] + d[1] * t)
 
 
-def long_ends(q):
-    """Both ends of a slot."""
-    p = max(q['poly'], key=lambda p: math.dist(p, q['c']))
-    return p, (2 * q['c'][0] - p[0], 2 * q['c'][1] - p[1])
-
-
 def lean(d):
     """Degrees a direction leans from level, 0 to 90; None when it is level or upright."""
     a = abs(math.degrees(math.atan2(d[1], d[0]))) % 180
@@ -140,7 +135,7 @@ def read(edges):
         a, b = arcs[0].c, arcs[1].c
         c = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         w = 2 * arcs[0].r
-        return dict(out, kind='slot', c=c, w=w, h=math.dist(a, b) + w, lean=lean(_sub(b, a)), at=[c], anchors=([c + (True,)], [c[::-1] + (True,)]))
+        return dict(out, kind='slot', c=c, w=w, h=math.dist(a, b) + w, lean=lean(_sub(b, a)), ends=[tuple(a), tuple(b)], at=[c], anchors=([c + (True,)], [c[::-1] + (True,)]))
     smooth = lambda a, b: _dot(a.way(1), b.way(0)) > 1 - 1e-5
     corners, fillets = [], []
     for i, s in enumerate(sides):

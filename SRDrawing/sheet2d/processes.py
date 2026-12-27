@@ -17,6 +17,8 @@ PROCESSES = {
     'waterjet': ('cut', r'(?:CNC[\s-]+)?WATER[\s-]?JET(?:[\s-]?CUT)?'),
     'punch': ('cut', r'(?:CNC[\s-]+)?PUNCH(?:ED)?'),
     'press_brake': ('bent', r'PRESS[\s_-]?BRAKE(?:D)?|BRAKE[\s-]?FORMED|BENT'),
+    'welded_sheet': ('welded', r'WELDED[\s_-]?SHEET(?:[\s_-]?METAL)?|SHEET[\s_-]?METAL[\s_-]?WELDMENTS?'),
+    'large_weldment': ('welded', r'LARGE[\s_-]?WELDMENTS?'),
     'weldment': ('welded', r'(?:HAND[\s-]?)?WELD(?:ED|MENT|MENTS|ING)?'),
     'fdm': ('printed', r'FDM|FFF'),
     'mjf': ('printed', r'MJF|(?:HP[\s-]?)?MULTI[\s-]?JET(?:[\s-]?FUSION)?'),
@@ -85,33 +87,34 @@ def is_soft(material):
     return bool(_SOFT.search(str(material or '')))
 
 
-# One simple block for every process (handbuilt-cad DRAWING-RULES 58, `dwg.TOL_STD` and `dwg.TOL_CLASS`, 0108; ADR-222, ADR-333):
-# machined metal and the general block start with the numbers CAD programs ship ('CAD', shop practice and no standard).
-# Every other row is a value read from a general-tolerance standard's own table, in mm, at three sizes of that table: X.XX /
-# .XXX = over 6 up to 30 mm (ISO 13920: 2 up to 30), X.X / .XX = over 30 up to 120 mm, X / .X = over 2000 up to 4000 mm.
-# The mm block prints these values; the inch block prints them converted. The block names no standard.
-TOL_STD = {     # mm: (X, X.X, X.XX)
-    'CAD': (2.0, 0.3, 0.13),            # .X ±.1, .XX ±.01, .XXX ±.005 in inches
-    'ISO 2768-m': (2.0, 0.3, 0.2),      # ISO 2768-1 table 1, class m (medium)
-    'ISO 2768-c': (4.0, 0.8, 0.5),      # class c (coarse)
-    'ISO 2768-v': (8.0, 1.5, 1.0),      # class v (very coarse)
-    'ISO 13920-B': (6.0, 2.0, 1.0),     # ISO 13920 table 1, class B (welded constructions)
+# One simple block for every process (handbuilt-cad DRAWING-RULES 58, `dwg.TOL_STD` and `dwg.TOL_CLASS`; ADR-222, ADR-378): the
+# numbers people normally use by decimal places, whatever the part's size, looser only where a process cannot hold them.
+# They come from shops' and makers' own pages, named in handbuilt-cad; 3D prints keep the ISO 2768-1 rows until it has
+# rows per print method. The mm block prints these values; the inch block prints them converted.
+TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
+    'CAD': (2.0, 0.3, 0.13),            # .1  .01  .005
+    'PCB': (2.0, 0.3, 0.2),             # .1  .01  .008
+    'CUT .010': (2.0, 0.5, 0.25),       # .1  .02  .010
+    'PUNCH .015': (2.0, 0.5, 0.38),     # .1  .02  .015
+    'BENT': (2.0, 0.8, 0.5),            # .1  .03  .020
+    'ROUGH': (2.0, 1.5, 0.76),          # .1  .06  .030
+    'LARGE WELDMENT': (5.0, 3.2, 1.6),  # .2  .13  .063
+    'ISO 2768-c': (4.0, 0.8, 0.5),      # .2  .03  .020
+    'ISO 2768-v': (8.0, 1.5, 1.0),      # .3  .06  .039
 }
-# The rows each process takes: the general, looser class with room for process variation. A tighter tolerance
-# goes beside its own dimension, never in the block.
+# The rows each process takes. A tighter tolerance goes beside its own dimension, never in the block. Welded with no kind
+# has none: the engineer says which (`weld_kind_open`).
 TOL_CLASS = {
     'generic': 'CAD',                   # assemblies and anything that names no process
-    'mill': 'CAD', 'turn': 'CAD', 'saw': 'CAD',     # machined metal
-    'router': 'ISO 2768-m', 'laser': 'ISO 2768-m', 'co2_laser': 'ISO 2768-m', 'punch': 'ISO 2768-m', 'pcb': 'ISO 2768-m',
-    'waterjet': 'ISO 2768-c', 'press_brake': 'ISO 2768-c',
-    'mjf': 'ISO 2768-c', 'sls': 'ISO 2768-c', 'sla': 'ISO 2768-c', 'printed': 'ISO 2768-c',
-    'fdm': 'ISO 2768-v', 'plasma': 'ISO 2768-v',
-    'weldment': 'ISO 13920-B',
+    'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
+    'pcb': 'PCB', 'waterjet': 'CUT .010', 'press_brake': 'BENT',
+    'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'ROUGH', 'large_weldment': 'LARGE WELDMENT',
+    'mjf': 'ISO 2768-c', 'sls': 'ISO 2768-c', 'sla': 'ISO 2768-c', 'printed': 'ISO 2768-c', 'fdm': 'ISO 2768-v',
 }
-SOFT_CLASS = 'ISO 2768-c'               # machined plastic and wood
-THICK_CUT_CLASS = 'ISO 2768-c'          # a metal cut over .13 thick (a router keeps its class at any thickness)
-THICK_CUT_KEYS = ('laser', 'co2_laser', 'punch', 'waterjet', 'plasma')      # a router keeps its own at any thickness
-THICK_LIMIT_MM = 0.13 * 25.4
+SOFT_CLASS = 'CUT .010'                 # machined plastic and wood
+# A thick cut holds less: (limit in inches, the limit itself counts as thick, its rows). Other cuts keep theirs at any thickness.
+THICK_CUT = {'laser': (0.25, True, 'CUT .010'), 'co2_laser': (0.25, True, 'CUT .010'), 'punch': (0.13, False, 'PUNCH .015')}
+WELD_KINDS = ('welded_sheet', 'large_weldment')
 ANGLE_TOL_LONG = 2.0                    # sheet metal bends longer than 24 in
 # A wire is never short: plus only, by length; the last band is a percentage. (up to (in, mm), plus (in, mm)).
 HARNESS_LEN = (((12, 300), (1.0, 25)), ((60, 1500), (2.0, 50)), ((120, 3000), (4.0, 100)), ((300, 7500), (6.0, 150)),
@@ -119,15 +122,29 @@ HARNESS_LEN = (((12, 300), (1.0, 25)), ((60, 1500), (2.0, 50)), ((120, 3000), (4
 ENGRAVED = ('.020', '0.5')
 
 
+def weld_kind_open(note, weldment=False):
+    """True when a note (or the drawing, `weldment`) says welded and not which kind. The two kinds have different blocks and
+    nobody guesses which one a part is (handbuilt-cad DRAWING-RULES 58a)."""
+    named = keys(note)
+    return (weldment or 'weldment' in named) and not any(k in WELD_KINDS for k in named)
+
+
+def _thick(key, t_mm):
+    """The rows a cut takes because of its thickness, or None. No thickness known counts as thin."""
+    if key not in THICK_CUT or t_mm is None:
+        return None
+    limit, counts, rows = THICK_CUT[key]
+    return rows if t_mm > limit * 25.4 + (-1e-6 if counts else 1e-9) else None
+
+
 def tol_classes(note=None, material=None, t_mm=None):
     """The TOL_STD rows a process note's block is made from, in that order: one per named process (none named: the
-    generic one), ISO 2768-c added for machined plastic or wood and for a metal cut over .13 thick."""
+    generic one), with those of machined plastic or wood and of a thick cut added."""
     named = [k for k in keys(note) if k in TOL_CLASS]
     cls = {TOL_CLASS[k] for k in named} or {TOL_CLASS['generic']}
     if is_soft(material) and kind(note) in ('machined', 'generic', ''):
         cls.add(SOFT_CLASS)
-    if t_mm is not None and t_mm > THICK_LIMIT_MM + 1e-9 and any(k in THICK_CUT_KEYS for k in named):
-        cls.add(THICK_CUT_CLASS)
+    cls |= {_thick(k, t_mm) for k in named}
     return tuple(c for c in TOL_STD if c in cls)
 
 

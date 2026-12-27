@@ -55,6 +55,25 @@ def cut_thread(th, units):
     return text + (', %g TPI' % round(25.4 / pitch, 1) if units_of(units) == 'in' else ' X %g PITCH' % round(pitch, 2))
 
 
+def thru_words(rec):
+    """THRU, and which walls when more of the part stands in line with the hole (handbuilt-cad DRAWING-RULES 21a, ADR-360): THRU ALL through
+    every wall of several; NEAR or FAR SIDE ONLY when it stops short of the one behind or in front. rec: as `_seen_from` reads it."""
+    n, (behind, front) = rec.get('walls') or 1, rec.get('beyond') or (False, False)
+    if not behind and not front:
+        return 'THRU' if n == 1 else 'THRU ALL'
+    if n > 1:
+        return 'THRU %d WALLS' % n
+    return 'THRU ONE WALL' if behind and front else 'THRU NEAR SIDE ONLY' if behind else 'THRU FAR SIDE ONLY'
+
+
+def one_sheet(rec, dia):
+    """The hole as it is cut in a flat sheet, where every hole goes through one wall; dia: its size there."""
+    if not rec.get('walls'):
+        return rec
+    out = {k: v for k, v in rec.items() if k not in ('walls', 'past', 'beyond', 'two')}
+    return dict(out, dia=dia) if rec.get('two') else out
+
+
 def hole_note(rec, units='mm', count=1, own=None, props=None, parts=None):
     """The lines of a hole callout for one hole record (vieweng.features3d), ISO style. own: the callout, or the `own` entry, with
     the tolerances the engineer typed on its numbers (ownsize, ADR-295). parts: a list that gets (id, name, is an angle) of
@@ -71,7 +90,7 @@ def hole_note(rec, units='mm', count=1, own=None, props=None, parts=None):
     def deep(part, name, value, through):
         if rec.get('nodepth') and not through:      # it differs round the rim: no number (ADR-305)
             return ''
-        return 'THRU' if through else '%s %s' % (DEPTH, size(part, name, value or 0.0, decimals=one, kind='depth'))
+        return thru_words(rec) if through else '%s %s' % (DEPTH, size(part, name, value or 0.0, decimals=one, kind='depth'))
     th = rec.get('thread')
     if th:
         seen.append(('thread', 'Thread', False, False))
@@ -89,6 +108,10 @@ def hole_note(rec, units='mm', count=1, own=None, props=None, parts=None):
         if deeper and (name or not rec.get('through')):
             lines.append(('%s %s' % (size('drill', 'Bore', rec['dia'], DIA, kind='tapped' if name else 'dia'),
                                      deep('depth', 'Bore depth', rec.get('depth'), rec.get('through')))).rstrip())
+    elif rec.get('two'):        # the wide one in the near wall is seen, and the small one through it
+        for i, (dia, near) in enumerate(sorted(rec['two'], key=lambda q: not q[1])):
+            part, name = ('size', 'Hole') if abs(dia - rec['dia']) < SAME else ('wall', 'Hole in the other wall')
+            lines.append('%s%s THRU %s SIDE ONLY' % ('' if i else lead, size(part, name, dia, DIA, kind='dia'), 'NEAR' if near else 'FAR'))
     else:
         lines.append(('%s%s %s' % (lead, size('size', 'Hole', rec['dia'], DIA, kind='dia'),
                                    deep('depth', 'Depth', rec.get('depth'), rec.get('through')))).rstrip())
@@ -111,8 +134,6 @@ def hole_note(rec, units='mm', count=1, own=None, props=None, parts=None):
     for part, make, far in (('cbore', cbore, False), ('fcbore', cbore, True), ('csk', csk, False)):
         if rec.get(part):
             make(part, rec[part][0], rec[part][1] if make is cbore else round(rec[part][1]), far)
-    if rec.get('both'):         # an equal hole faces it on the other side (DRAWING-RULES 21d)
-        lines = lines + ['BOTH SIDES'] if len(lines) > 1 else [lines[0] + ' BOTH SIDES']
     return lines
 
 
@@ -133,6 +154,12 @@ def _seen_from(rec, toward):
         found = [dict(s, both=True) if any(same(s, o) for o in far) else s for s in near] + [o for o in far if not any(same(s, o) for s in near)]
         rec = dict(rec, steps=[{k: v for k, v in s.items() if k != 'hi'} for s in found],
                    rmax=max([rec['dia'] / 2.0] + [s['dia'] / 2.0 for s in found if not s.get('far')]))
+    if rec.get('walls'):
+        up = _dot(rec['dir'], toward) > 0
+        rec = dict({k: v for k, v in rec.items() if k != 'past'}, beyond=list(rec['past'] if up else rec['past'][::-1]))
+        if rec.get('two'):
+            two = [[dia, hi == up] for dia, hi in rec['two']]
+            rec.update(two=two, rmax=max([rec['dia'] / 2.0] + [dia / 2.0 for dia, near in two if near]))
     th = rec.get('thread') or {}
     if 'out' not in th:
         return rec
@@ -145,6 +172,7 @@ def _seen_from(rec, toward):
 def rims(rec):
     """The radii of the circles a hole shows to its viewer: its bore, the steps cut from that face and its thread."""
     out = [rec['dia'] / 2.0, rec.get('rmax') or 0.0]
+    out += [dia / 2.0 for dia, near in rec.get('two') or [] if near]
     out += [s['dia'] / 2.0 for s in rec.get('steps') or [] if not s.get('far')]
     out += [rec[k][0] / 2.0 for k in ('cbore', 'csk') if rec.get(k)]            # a callout saved before ADR-280
     return out + ([rec['thread']['major'] / 2.0] if rec.get('thread') else [])
@@ -160,8 +188,7 @@ def holes_in_view(features, basis):
     """[{'u', 'v', 'r', 'rmax', 'rec', 'key'}]: the model's holes that look at the viewer in a view with this
     basis (toward, right, up), at their entry centre in the view's model units. key groups holes that print the
     same note. rec 'angled': the hole runs along no axis. mouth: the middle of its near end in model mm; index: its
-    place in the model's list. far: a blind hole behind an equal line that opens the other way; twin: the one on the near side is the same,
-    so its callout, whose rec says 'both', gives this one too (ADR-309)."""
+    place in the model's list. far: a blind hole behind one that opens toward the viewer: the view that looks at it calls it out, equal or not (ADR-360)."""
     if not features or not basis:
         return []
     toward, right, up = basis
@@ -183,14 +210,8 @@ def holes_in_view(features, basis):
     faces = lambda h: (h['rec'].get('open') or 0) * _dot(h['rec'].get('dir') or (0, 0, 1), toward)
     near = [h for h in out if faces(h) > 0]
     for h in out:
-        over = [n for n in near if faces(h) < 0 and math.dist((h['u'], h['v']), (n['u'], n['v'])) < 0.05]
-        if over:
+        if faces(h) < 0 and any(math.dist((h['u'], h['v']), (n['u'], n['v'])) < 0.05 for n in near):
             h['far'] = True
-            if over[0]['key'] == h['key'] and 'both' not in over[0]['rec']:
-                h['twin'], over[0]['rec'] = True, dict(over[0]['rec'], both=True)
-    for h in near:
-        if h['rec'].get('both'):
-            h['key'] = hole_key(h['rec'])
     return out
 
 

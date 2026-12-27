@@ -10,6 +10,30 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 ## 2026-12-27 · ADR-352 · a new drawing's revision table says A, Initial before its first save
 - No picture kept: one row's words changed, from "(NO REV LOG)" to "A Initial" with BY and DATE blank; looked at on the sample sheet. No line, view or size changed (`tests/test_no_letter_before_approval.py`).
 
+## 2026-12-27 · ADR-364 · groove angle and root gap on the weld symbol
+- Folder: `2026-12-27-hb-template-copy/`: `weld-symbols.png` (made-up welds on the editor page in Chromium: V, bevel and square butt with a gap, a plain V, a fillet).
+- Result: the gap stands clear inside each symbol, the angle beyond it; the plain V and the fillet are as before. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-378 · new tolerance block values, and the kind of a weldment
+- Folder: `2026-12-27-hb-template-copy/`: `weldment-question.png` (the editor page in Chromium on a made-up weldment, asking its kind), `weldment-block.png` (its sheet after `WELDED SHEET METAL`).
+- Result: only the numbers in the tolerance block change; its lines, place and size are the same. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-377 · a location line stops at the first feature, with the count in front
+- Folder: `2026-12-27-hb-template-copy/`: `location-lines-plate.png` (a made-up plate with four holes and a slot), `location-lines-flat-pattern.png` (a made-up bent plate with four holes, a slot and a rectangle).
+- Result: `2X HOLE 15`, `3X HOLE/SLOT 55` and on the flat pattern `2X 10` each stop at the first hole; both ends of the slot have their cross. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-351, ADR-355, ADR-360, ADR-362, ADR-365, ADR-367 · handbuilt-cad's template f8ade9972521 copied
+- Folder: `2026-12-27-hb-template-copy/`: `holes-in-a-u-bracket-top.png`, `holes-in-a-u-bracket-from-below.png` (a made-up U-bracket with a hole through one wing, both, two sizes, a countersink, a counterbore from below, two blind holes that face each other), `text-and-slots.png` (a made-up plate).
+- Result: `THRU ALL`, `THRU NEAR SIDE ONLY` and the two-size hole on two lines read right; the counterbore and the lower blind hole are called out from below with no `FAR SIDE`; the text has its font, size, depth and a line under it with its place. No picture of a scan: it gets no drawing. Cloud; work Fusion next (font, size, line and color come from Fusion's own sketch there).
+
+## 2026-12-26 · ADR-370 · a dragged parts list lines up and grows where it was put
+- Folder: `2026-12-26-parts-list-drag/`: `dragged-list-grows.png` (a made-up list of 9 rows dragged to the middle of the sheet, then 2 more parts in the model), `ghost-lines-up.png` (the real editor page in Chromium, the list dragged back near the title block).
+- Result: before, sheet 1 kept 9 rows and rows 10 and 11 went alone onto a new sheet 2; now the list grows upward where it was put, on one sheet. Let go within 4 mm of the border or the title block it lines up. Cloud; work Fusion next.
+
+## 2026-12-26 · ADR-357 · scales past 1:200 and typed scales
+- Folder: `2026-12-26-scales/`: `giant-and-typed.png` (a made-up frame 100 m long, and a made-up base and block with 3:4 typed for the sheet).
+- Result: the frame gets its drawing at 1:500 with the 3D view at 1:1000 (no drawing before); the SCALE box prints 3:4 as typed (before 1:1.3333). Cloud; work Fusion next.
+
 ## 2026-12-26 · ADR-371 · Checks says when the bends between two edges could use up the tolerance block
 - No picture: one new line in the Checks tab; no line, view, size or word on a sheet changed. Tried on made-up strips with one to eight bends and from a bent model with no flat pattern (`tests/test_bend_k_note.py`). Look in work Fusion to come (points K1 to K3).
 
@@ -18,6 +42,10 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 
 ## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
 - No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
+
+## 2026-12-26 · ADR-359 · a slot is sized between its radius centers
+- Folder: `2026-12-26-slots/`: `before-after.png` (a made-up angle with three slots, one leaning, and a round-ended notch; a made-up block with three slots).
+- Result: the flat pattern reads `2X SLOT 6 X 14 CENTER TO CENTER THRU` with three crosses in each slot; the block gives `4X R5`, `2X R8` and both centers of every slot; the notch has its center at 15. Cloud; work Fusion next.
 
 ## 2026-12-26 · ADR-354 · every leader is bent and ends level
 - Folder: `2026-12-26-bent-leaders/`: `before-after.png` (a made-up plate with two holes, a slot, a boss and a note, and a made-up stack of 8 plates with balloons).

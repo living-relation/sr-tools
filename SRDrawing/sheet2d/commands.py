@@ -84,7 +84,7 @@ COMMAND_DOCS = {
     'bom_from_components': 'Build the BOM from the assembly component list (one row per part, qty summed) and place it. Anchor bottom_left, or above_title. continue_sheets: stop above the views on this sheet and add sheets for the rows that do not fit.',
     'auto_balloons': 'Balloons with leaders on one view (trimetric unless view is set). Item numbers match the BOM. Layout follows SOLIDWORKS Auto Balloon.',
     'place_bom': 'Place or move a BOM region. Rows flow into regions and continue when one fills.',
-    'move_bom': 'Move a BOM region. Same fields as place_bom; id is required.',
+    'move_bom': 'Move a BOM region. Same fields as place_bom; id is required. x1 with ybase: the header stands there and the table grows upward.',
     'remove_bom': 'Remove a BOM region. Missing id is a no-op. Rows stay on the drawing.',
     'layout_bom': 'Which rows land in each region, and which do not fit.',
     'place_balloon': 'Place or move an item balloon. It stores a BOM key, not a frozen number.',
@@ -168,7 +168,7 @@ COMMAND_DOCS['accept_limit'] = (
 
 COMMAND_DOCS['weldment'] = (
     'Weldment (ADR-161). on true marks the assembly as welded (step: the model, read for the cut list), false takes it '
-    'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; notes true with note and text rewords '
+    'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; cut_list_down true turns the cut list around, headings on top (ADR-365); notes true with note and text rewords '
     'a generated note as sheet_metal does. Returns the cut list and the settings.')
 COMMAND_DOCS['place_weld'] = (
     'Place or change a weld symbol on a weldment drawing, ISO 2553 system B (ADR-161): x, y where the reference line '
@@ -647,9 +647,16 @@ def _bom_fields(args, existing):
         if args['anchor'] not in BOM_ANCHORS:
             raise ValueError('anchor must be one of %s' % ', '.join(BOM_ANCHORS))
         fields['anchor'] = args['anchor']
-    for key in ('x1', 'ytop', 'max_height', 'text_h'):
+    for key in ('x1', 'ytop', 'ybase', 'max_height', 'text_h'):
         if key in args and args[key] is not None:
             fields[key] = float(args[key])
+    if 'ybase' in fields:       # where the header stands; the table grows upward from there (ADR-370)
+        if 'ytop' in fields or 'max_height' in fields:
+            raise ValueError('give ybase, or ytop and max_height, not both')
+        if 'x1' not in fields and (existing is None or existing.get('x1') is None):
+            raise ValueError('x1 is required with ybase')
+        fields['anchor'] = 'free'
+        return fields
     if 'colw' in args and args['colw'] is not None:
         from .canvas import BOM_HEADS
         fields['colw'] = [float(c) for c in args['colw']]
@@ -677,7 +684,10 @@ def _cmd_place_bom(doc, args):
     sheet_id = args.get('sheet') or (existing_sheet.get('id') if existing_sheet else None)
     if not sheet_id:
         raise ValueError('sheet is required')
-    el = _upsert(doc, sheet_id, 'bom', args.get('id'), _bom_fields(args, existing), ())
+    fields = _bom_fields(args, existing)
+    el = _upsert(doc, sheet_id, 'bom', args.get('id'), fields, ())
+    for gone in (('ytop', 'max_height') if 'ybase' in fields else ('ybase',) if set(fields) & {'ytop', 'max_height', 'anchor'} else ()):
+        el.pop(gone, None)          # one way to say where a table stands
     layout = bom_layout(doc)
     segment = next(seg for seg in layout['segments'] if seg['id'] == el['id'])
     return {'id': el['id'], 'segment': segment, 'overflow': layout['overflow']}
@@ -927,12 +937,14 @@ def _settled(doc, sheet, view, placements, radius, own, only=None):
 
 
 def make_room(doc, view_id, ids):
-    """The program's balloons `ids` of a view that are on another balloon or its line, because no spot was free for them: each gets
-    a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
-    from .callouts import bends, tangled
+    """The program's balloons `ids` of a view that are on another balloon or its line, or on the view's caption, because no spot was free for
+    them: each gets a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
+    from .callouts import bends, on_box, tangled
     from .canvas import balloon_radius
+    from .layoutcheck import caption_box
     from .partpick import balloon_tip
     sheet, view = find_element(doc, view_id)
+    caption = caption_box(doc, sheet, view)
     all_ = [b for b in sheet.get('elements') or [] if b.get('type') == 'balloon' and b.get('view') == view_id and not b.get('off')]
     ours = [b for b in all_ if b.get('auto') and not b.get('by_hand')]
     own = [b for b in all_ if b not in ours]
@@ -941,7 +953,7 @@ def make_room(doc, view_id, ids):
 
     def bad(b):
         p, r = at[b['id']], size[b['id']]
-        return not bends(p, r) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
+        return not bends(p, r) or bool(caption and on_box(p, r, caption)) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
     only = [i for i, b in enumerate(ours) if b['id'] in ids and bad(b)]
     if only:
         for b, p in zip(ours, _settled(doc, sheet, view, [at[b['id']] for b in ours], max(size.values()), own, only)):
@@ -1431,13 +1443,12 @@ def _cmd_view_caption(doc, args):
 
 def _scale_text(value):
     from .annotate import scale_value
-    from .viewsheet import scale_label
+    from .viewsheet import scale_text
     if value in (None, '', 'sheet', 'SHEET'):
         return None
-    v = scale_value(value)
-    if v is None:
+    if scale_value(value) is None or not any(sign in str(value) for sign in ':/'):
         raise ValueError('scale must be a ratio like 1:30 or 2:1, got %r' % (value,))
-    return scale_label(v)
+    return scale_text(value)
 
 
 def _cmd_set_view_scale(doc, args):
@@ -2012,6 +2023,10 @@ def _cmd_weldment(doc, args):
         weldment.set_process(doc, args['process'])
     if 'quality' in args:
         weldment.set_quality(doc, args['quality'])
+    if 'cut_list_down' in args:
+        weldment.set_reading(doc, bool(args['cut_list_down']))
+        if any(e.get('type') == 'bom' for s in doc.sheets for e in s.get('elements') or []):
+            _continue_bom_sheets(doc)       # the line that names the next sheet takes room
     if 'weld_table' in args:        # W1, W2 in the symbols' tails and one row per weld (ADR-221)
         weldment.set_table(doc, bool(args['weld_table']), lambda: _cmd_add_sheet(doc, {'name': 'Weld table'})['id'])
     if args.get('notes'):
@@ -2030,6 +2045,7 @@ def _cmd_place_weld(doc, args):
     fields = _num_fields(args, ('x', 'y', 'ax', 'ay'))
     fields.update(weldment.clean_symbol(args, doc.properties))
     merged = dict(existing or {}, **fields)
+    weldment.check_groove(merged, fields)
     if (merged.get('kind') or 'fillet') == 'fillet' and not merged.get('size'):
         raise ValueError('a fillet weld needs a size')
     if merged.get('count') and not merged.get('length'):
@@ -2037,9 +2053,6 @@ def _cmd_place_weld(doc, args):
     el = _upsert(doc, sheet_id, 'weld', args.get('id'), fields, ('x', 'y', 'ax', 'ay'))
     owner, _el = find_element(doc, el['id'])
     _bind_points(doc, owner, el, args, ('a', 'ax', 'ay'))
-    if (el.get('angle') or el.get('root_gap')) and not weldment.table_on(doc.properties):
-        # a groove angle or root gap prints in the weld table only, so the table comes with it (handbuilt-cad rule 103)
-        weldment.set_table(doc, True, lambda: _cmd_add_sheet(doc, {'name': 'Weld table'})['id'])
     return {'id': el['id'], 'tied': bool(el.get('anchors'))}
 
 

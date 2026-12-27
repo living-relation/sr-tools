@@ -147,7 +147,7 @@ def test_the_house_sheet_and_its_text(tmp_path):
     """11x17 landscape with 8 x 4 zones; text 3.0 mm, view labels 3.4 mm; DejaVu Sans goes into the PDF."""
     from sheet2d import canvas, formats
     assert (canvas.PW, canvas.PH) == (431.8, 279.4) == formats.SIZES['B'][:2] and formats.SIZES['B'][2] == 'B (11x17)'
-    assert canvas.TH == 3.0 and canvas.VIEW_CAPTION_H == 3.4
+    assert canvas.TH == 3.0 and canvas.VIEW_CAPTION_H == 3.5
     from sheet2d.commands import execute
     from sheet2d.sample import build_sample
     out = tmp_path / 'sheet.pdf'

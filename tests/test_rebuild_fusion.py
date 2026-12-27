@@ -84,6 +84,7 @@ def sr(monkeypatch):
     spec.loader.exec_module(module)
     import lifecycle_fusion
     monkeypatch.setattr(lifecycle_fusion, 'has_bodies', lambda design: bool(design.bodies))
+    monkeypatch.setattr(lifecycle_fusion, 'only_mesh', lambda _design: False)
     monkeypatch.setattr(module, '_busy', lambda text='': None)
     module._door = Door()
     yield module, app
