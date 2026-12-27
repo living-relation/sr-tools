@@ -5,7 +5,8 @@ check-out (a rev that was rolled back, a change that was undone), the vault's ve
 Fusion's own Save As Latest does: a change starts from what the vault has, and nothing leaves Fusion's history. The strip's
 Start change does the same (put_right). Anything else: the version the vault's copy was read from, marked view only in the lock (vault_lock.py): it may
 be changed on screen, but no save goes over the file, and checking it out afterwards does not change that; it is opened from
-the vault again. Nothing here closes or saves a file.
+the vault again. Nothing here saves a file, and the only window it closes is one without changes of a version just replaced:
+Fusion opens no newer version beside it (tried 2026-12-27).
 
 No adsk import: tests pass stand-ins. Runs in Fusion's main thread.
 """
@@ -17,8 +18,10 @@ CHANGED = ('%s is open in Fusion with changes that are not saved. Save it (or us
            'vault again.')
 CHANGED_LOOK = ('%s is open in Fusion, view only, with changes on screen. They cannot be saved over the file: keep them with Save As, '
                 'or close it without saving, then open it from the vault again.')
-OTHER = ('%s is open in Fusion at version %d and Fusion did not open version %d beside it. Close it there, then open it from '
-         'the vault again.')
+CHANGED_BACK = ('%s is open in Fusion with changes made on a model that is not the one the vault has (version %d). They cannot be '
+                'saved over the file: keep them with Save As, or close it without saving, then open it from the vault again.')
+OTHER = ('%s is open in Fusion at version %d and Fusion did not open version %d beside it. Close it there, and any assembly that '
+         'uses it, then open it from the vault again.')
 NOT_YET = ('Fusion is still making version %d of %s, the one the vault has, its newest version again. Open it from the vault once '
            'more in a minute.')
 SLACK_S = 120           # sparkCAD's clock and Fusion's may differ this much
@@ -37,11 +40,15 @@ def open_model(app, lock, wanted, pause=None):
     version, note = _version(kept, newest, bool(wanted.get('unsaved'))) if look else (newest, '')
     back = 0 if look else _put_back(data, kept, newest, bool(wanted.get('unsaved')), wanted.get('since'))
     if back:
-        if any(_file(d)[0] == data.id and _safe(lambda: d.isModified) for d in list(app.documents)):
-            raise ValueError(CHANGED % number)
+        changed = [d for d in list(app.documents) if _file(d)[0] == data.id and _safe(lambda: d.isModified)]
+        if changed:
+            for doc in changed if lock is not None else ():     # a save would make the wrong model the newest for good
+                lock.look_only(doc, number, CHANGED_BACK % (number, back))
+            raise ValueError(CHANGED_BACK % (number, back))
         data = _make_newest(app, data, back, newest, pause)
         if data is None:
             raise ValueError(NOT_YET % (back, number))
+        spare = _close(app, data.id, newest)
         version = newest = int(data.latestVersionNumber)
     doc = next((d for d in list(app.documents) if _file(d) == (data.id, version)), None)
     if doc is None:
@@ -54,6 +61,8 @@ def open_model(app, lock, wanted, pause=None):
             raise ValueError('Fusion did not open %s.' % number)
         if _file(doc)[1] != version:            # it gave the one that was open already
             raise ValueError(OTHER % (number, _file(doc)[1], version))
+        if back and spare is not None:
+            _safe(lambda: spare.close(False))
     else:
         seen = lock is not None and lock.seen(doc)
         if _safe(lambda: doc.isModified) and (look or seen):       # never lost, and never let into the vault by the back door
@@ -127,6 +136,17 @@ def _make_newest(app, data, version, newest, pause):
         if pause is None or time.monotonic() > until:
             return None
         pause()
+
+
+def _close(app, file, version):
+    """Close the windows, none with changes, of the version that is not the newest any more. Never the last window: Fusion has
+    crashed on that, so an empty design is opened first and returned, to be closed when the model is open."""
+    old = [d for d in list(app.documents) if _file(d) == (file, version) and _safe(lambda: d.isVisible, True)]
+    others = [d for d in list(app.documents) if d not in old and _safe(lambda: d.isVisible, True)]
+    spare = _safe(lambda: app.documents.add(0)) if old and not others else None     # 0: a Fusion design
+    for doc in old:
+        _safe(lambda: doc.close(False))
+    return spare
 
 
 def _file(doc):

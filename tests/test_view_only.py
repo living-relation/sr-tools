@@ -266,11 +266,16 @@ def test_the_editor_can_start_on_the_vault_window_with_nothing_open():
 # ---- the model in Fusion ----
 class Doc:
     def __init__(self, app, file, version, modified=False):
-        self.app, self.isValid, self.isModified = app, True, modified
+        self.app, self.isValid, self.isModified, self.tip = app, True, modified, version == file.latestVersionNumber
         self.dataFile = NS(id=file.id, versionNumber=version, latestVersionNumber=file.latestVersionNumber)
 
     def activate(self):
         self.app.activeDocument = self
+
+    def close(self, save):
+        assert not save and not self.isModified and len(self.app.open_docs) > 1      # Fusion crashed on closing the last one
+        self.app.open_docs.remove(self)
+        self.isValid = False
 
 
 class App:
@@ -286,7 +291,15 @@ class App:
     def __iter__(self):
         return iter(self.open_docs)
 
+    def add(self, kind):
+        assert kind == 0
+        self.open_docs.append(Doc(self, NS(id='', latestVersionNumber=0), 0))
+        return self.open_docs[-1]
+
     def open(self, data, _visible):
+        tip = next((d for d in self.open_docs if d.dataFile.id == data.id and d.tip), None)
+        if tip is not None:     # Fusion gives the window opened at what was the newest version (tried 2026-12-27)
+            return tip
         doc = Doc(self, self.file, data.versionNumber)
         self.open_docs.append(doc)
         self.activeDocument = doc
@@ -358,9 +371,11 @@ def test_what_this_change_saved_in_fusion_is_never_put_aside():
 def test_a_changed_model_on_screen_stops_the_vaults_version_from_coming_back():
     app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
     app.open_docs.append(Doc(app, app.file, 5, modified=True))
-    with pytest.raises(ValueError, match='changes that are not saved'):
-        vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
-    assert app.promoted == []
+    lock = _lock(app)
+    with pytest.raises(ValueError, match='keep them with Save As, or close it without saving'):
+        vault_open.open_model(app, lock, _wanted(view_only='', since=8000.0))
+    assert app.promoted == [] and len(app.open_docs) == 1
+    assert 'version 3' in lock.seen(app.open_docs[0])[1]         # and a save over the file is stopped: it would win for good
 
 
 def test_a_cloud_that_is_slow_says_to_open_it_again():
@@ -377,12 +392,13 @@ def test_a_change_started_in_the_strip_gets_the_vaults_version_too():
     app.open_docs.append(Doc(app, app.file, 5))
     said = vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
     assert app.promoted == [3] and app.activeDocument.dataFile.versionNumber == 6 and 'has version 3' in said
+    assert [d.dataFile.versionNumber for d in app.open_docs] == [6]         # the old window and the empty design are gone
     for right in (_wanted(view_only='', since=4500.0), _wanted(since=8000.0), _wanted(view_only='')):
         app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
         assert vault_open.put_right(app, _lock(app), right) == '' and not app.promoted and not app.open_docs
     app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
     app.open_docs.append(Doc(app, app.file, 5, modified=True))
-    assert 'changes that are not saved' in vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert 'keep them with Save As' in vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
 
 
 def test_the_same_window_goes_from_view_only_to_change_unless_it_was_changed_on_screen():
@@ -444,6 +460,9 @@ def test_a_view_only_model_is_stopped_at_every_save_also_after_a_check_out():
     lock.saving(args)                                               # the prompt when it is closed
     assert args.isOperationCancelled and 'view only' in args.cancelReason
     lock.stopped_doc.clear()
+    lock._say('stopped', 'PRT-0034', 'why')
+    assert lock.picked.pop()[1] is False                            # checked out already: no button to check it out
+    lock.states.take('PRT-0034', RELEASED)
     lock._say('stopped', 'PRT-0034', 'why')
     assert 'then open it from the vault again.' in lock.picked[0][0]
     assert not stopped(lock, 'PLM360SaveAsCommand')
