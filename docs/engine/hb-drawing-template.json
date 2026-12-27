@@ -12,7 +12,6 @@
     "Rule 111 (ADR-351): no NOT READY mark; Checks tells an open item, and a save stops only where one of our decisions says so",
     "Rule 42 (ADR-367, ADR-319): a material typed in the editor goes into the Fusion model first and prints from there; handbuilt-cad prints typed words on one drawing",
     "Rules 21b and 21d (ADR-360): a drawing that already has its Dimensions sheet gets no new view by itself after a model change; the step keeps FAR SIDE, and Checks tells a hole no view shows",
-    "Not copied yet (BACKLOG.md): rule 27a, the item called out in another view when its leader still crosses (ADR-358, second half)",
     "Rule 44a (ADR-332): SR Drawing makes no install step sheets; two exploded views of different subassemblies on one sheet stay as large as each fits, the box prints the first one's scale and the other prints its own",
     "Rule 31a (handbuilt-cad 75761c6f6eae): SR Drawing makes no install step sheets, so there are no steps to add up",
     "Rule 109 on assemblies (ADR-263, ADR-340): Checks lists text over text and lines through a text; the overall sizes come from the model and a view drawn twice is the engineer's choice, so those two are not listed",

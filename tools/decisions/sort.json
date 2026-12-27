@@ -275,7 +275,7 @@
   "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
   "355": {"tests": ["test_letters.py"]},
   "357": {"tests": ["test_typed_scales.py"]},
-  "358": {"tests": ["test_sheet_checks.py", "test_leaders_touch.py"]},
+  "358": {"tests": ["test_sheet_checks.py", "test_leaders_touch.py", "test_balloon_other_view.py"]},
   "359": {"tests": ["test_slot_centers.py", "test_flat_cutouts.py", "test_part_dimensions.py"]},
   "360": {"tests": ["test_facing_holes.py", "test_hole_steps.py"]},
   "362": {"tests": ["test_mesh_part.py"]},

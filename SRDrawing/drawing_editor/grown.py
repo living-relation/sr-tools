@@ -322,6 +322,7 @@ def new_balloons(ses, doc):
     views = [el for el in views if el['id'] not in waits and (el.get('kind') == 'exploded' or not hold)]
     views.sort(key=lambda el: (el.get('kind') != 'exploded', bool(exploded) and el['id'] == first_explode.ASSEMBLED,
                                el.get('kind') == 'detail', -len(_balloons(doc, el['id']))))
+    fresh = []
     for vid in [el['id'] for el in views]:
         if not left:
             break
@@ -336,7 +337,10 @@ def new_balloons(ses, doc):
             first_explode.tie(doc, vid, {key: tip})
             left.remove(key)
             new.append(('ab-%s-%s-0' % (vid, key)).replace(':', '-'))
-        doc = with_room(doc, vid, new)
+        doc, fresh = with_room(doc, vid, new), fresh + new
+    if fresh and not hold:
+        from .viewroom import share
+        doc = share(ses, doc, fresh)
     for row in doc['bom']:
         if row['key'] not in left or not hold:     # what no view shows is a line in Checks
             row.pop(NEW, None)

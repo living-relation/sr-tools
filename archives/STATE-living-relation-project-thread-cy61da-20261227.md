@@ -14,7 +14,6 @@ Updated: 2026-12-27 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Not built (each waits for handbuilt-cad's merged rule)
 - One slot callout for every part, also with no flat pattern (rest of 359); "not shown" (363); 3D print tolerance rows; callouts off the part with FAR SIDE.
-- Rule 27a, a crossed balloon leader made longer or moved to another view: BACKLOG.md.
 
 ## Active Blocker
 - Status: NONE. The date format (369) reaches main only after sparkCAD on the test server knows it (the go-live thread says when).
