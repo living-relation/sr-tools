@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 2cbdb0e
-Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo (ADR-375); one test version, no formal release until Daniel's test
+Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo (ADR-375); one test version, no formal release until Daniel's test. Session-start scan: 2026-12-26 11:58 PM ET (coordinator). Question IDs: no whole letter is free, the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -25,5 +25,4 @@ Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo
 - Latest_ADR: ADR-375 (one test version and the finish list), ADR-358, ADR-354
 - Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
-- Question_Counter: no whole letter is free (last given G4, K6; F2 reserved); the project's coordinator hands out IDs
-- Session_Start: 2026-12-26 11:58 PM ET by the coordinator (scan); 2026-12-26 11:53 PM ET by the go-live thread (scan)
+- Question_Counter: K6
