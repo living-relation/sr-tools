@@ -255,10 +255,13 @@ def hidden_dims(doc):
 
 
 # words that name what passes through or sits in a feature, or another part (handbuilt-cad `dwg.NAMING_WORDS`,
-# DRAWING-RULES 105, 106): a part drawing names a feature by its own shape
+# DRAWING-RULES 105, 106), or what goes in a hole (86b): a part drawing names a feature by its own shape
 NAMING_WORDS = ('COIL', 'WIRE', 'WIRES', 'LUG', 'LUGS', 'CABLE', 'CABLES', 'STRAP', 'STRAPS', 'RELAY', 'RELAYS', 'FUSE',
                 'FUSES', 'BLADE', 'BLADES', 'GND', 'GROUND', 'POS', 'NEG', 'BUSBAR', 'BUS BAR', 'HARNESS', 'TERMINAL',
-                'TERMINALS', 'CONTACT FACE', 'CONTACT FACES', 'MATING PART', 'MATING PARTS', 'BY FITTING')
+                'TERMINALS', 'CONTACT FACE', 'CONTACT FACES', 'MATING PART', 'MATING PARTS', 'BY FITTING',
+                'PEM', 'CLINCH', 'SELF-CLINCHING', 'CLEARANCE', 'TAP DRILL', 'PRESS FIT', 'SLIP FIT', 'HEAT SET', 'SCREW', 'SCREWS',
+                'BOLT', 'BOLTS', 'NUT', 'NUTS', 'WASHER', 'WASHERS', 'RIVET', 'RIVETS', 'DOWEL', 'DOWELS', 'INSERT', 'INSERTS', 'PIN', 'PINS')
+NAMING_FINE = re.compile(r'\bBOLT\s+CIRCLE', re.I)     # a round pattern of holes, not what goes in them
 
 
 def naming_list(local=None):
@@ -276,7 +279,7 @@ def naming_words(text, words=NAMING_WORDS):
         return []
     out = []
     find = r'(?<![A-Za-z0-9])(%s)(?![A-Za-z0-9])' % '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
-    for hit in re.findall(find, ' '.join(str(text or '').split()), re.I):
+    for hit in re.findall(find, NAMING_FINE.sub(' ', ' '.join(str(text or '').split())), re.I):
         if hit.upper() not in out:
             out.append(hit.upper())
     return out

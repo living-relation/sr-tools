@@ -511,11 +511,11 @@ class Session(object):
         if studs is not None and as_saved(props.get('studs')) != as_saved(studs):      # no view shows them (ADR-319)
             props['studs'] = studs
             self.dirty = True
-        text = read.get('letters')
-        if text is not None and as_saved(props.get('letters') or []) != as_saved(text):      # which faces are letters (ADR-341)
-            props['letters'] = text
-            self.source.pop('model_sha256', None)
-            self.dirty = True
+        for key in ('letters', 'texts'):        # which faces are letters, and what they say (ADR-341, ADR-355)
+            if read.get(key) is not None and as_saved(props.get(key) or []) != as_saved(read[key]):
+                props[key] = read[key]
+                self.source.pop('model_sha256', None)
+                self.dirty = True
         from srdp_lifecycle.shopfiles import own_sketch
         cut = own_sketch((self.read_work or {}).get('shop'))
         if cut is not None and cut != (props.get('cut_sketch') or ''):     # not in the STEP either (ADR-319)
@@ -2340,6 +2340,9 @@ class Session(object):
         One undo step, the old lines included."""
         if self.step is None:
             raise ValueError('open the drawing with its model to update the views')
+        if not self.doc.get('bom'):
+            from vieweng.scanbody import refuse
+            refuse(self.step)               # the model became a scan or a mesh (ADR-362)
         if self.views.on():
             self.views.update()
             return {'started': True}

@@ -431,7 +431,7 @@ def test_the_button_with_no_model_or_a_view_only_one_opens_the_vault_window(addi
 def test_the_button_on_an_empty_new_design_opens_the_vault_window(addin, monkeypatch, saved, sketches, meshes, parts, opens):
     import lifecycle_fusion
     started, told = [], []
-    root = NS(sketches=NS(count=sketches), meshBodies=NS(count=meshes), allOccurrences=NS(count=parts))
+    root = NS(id='r', sketches=NS(count=sketches), meshBodies=NS(count=meshes), allOccurrences=NS(count=parts, item=lambda i: NS(component=NS(id='p', meshBodies=NS(count=0)))))
     design = NS(parentDocument=NS(isSaved=saved), rootComponent=root)
     monkeypatch.setattr(addin, '_front_design', lambda: design)
     monkeypatch.setattr(addin, '_lock', None)
@@ -441,7 +441,7 @@ def test_the_button_on_an_empty_new_design_opens_the_vault_window(addin, monkeyp
     import srdp_lifecycle.lost_parts as lost
     monkeypatch.setattr(lost, 'lost_parts', lambda _r: [])
     assert addin.begin() is None
-    assert started == ([''] if opens else []) and ['nothing to draw yet' in t for t in told] == ([] if opens else [True])
+    assert started == ([''] if opens else []) and ['is a scan or a mesh' in t if meshes else 'nothing to draw yet' in t for t in told] == ([] if opens else [True])
 
 
 def test_the_model_opens_after_the_answer_and_a_rebuild_never_takes_a_view_only_model(addin, monkeypatch):

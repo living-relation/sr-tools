@@ -17,7 +17,7 @@ import re
 from . import hardware, sr_fasteners
 from .materials import missing
 from .part_numbers import (PLACEHOLDER_RE, REV_WORD_RE, VERSION_RE, bom_cells, classify, default_kind, is_shop_hardware, named_hardware,
-                           is_vault_number, parse_name, reads_as_catalogue, revision_words)
+                           is_vault_number, parse_name, reads_as_catalogue, revision_words, says_nothing)
 
 BLOCK = 'block'
 WARN = 'warn'
@@ -28,11 +28,11 @@ NO_DESCRIPTION = 'no description'
 
 
 def no_description(rec):
-    """True when Fusion's Description property is blank, whatever the file name says (ADR-296). Hardware whose name is its
-    type, size and material says it all (ADR-201)."""
+    """True when Fusion's Description property is blank or says nothing (a placeholder, the part number again), whatever the file
+    name says (ADR-296, ADR-351). Hardware whose name is its type, size and material says it all (ADR-201)."""
     if classify(rec)['source'] == 'bought' and hardware.read_name(rec.get('name')):
         return False
-    return not (rec.get('description') or '').strip() or bool(rec.get('description_from_name'))
+    return says_nothing(rec.get('description'), rec.get('part_number')) or bool(rec.get('description_from_name'))
 
 
 def _file(rec):

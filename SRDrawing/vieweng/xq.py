@@ -174,7 +174,7 @@ def _generic(name):
     base = re.sub(r'(\s*\(\d+\))?(:\d+)?$', '', name.strip())
     return base.upper() in GENERIC_NAMES
 
-BUILD_TAG = 'b6'  # b6: curves sampled to defl at quarter points too; b5: smooth bodies carry no edges; b4: threads carry pitch and ends; small parts by size (ADR-114)
+BUILD_TAG = 'b7'  # b7: no lines between the flats of a cut-up curve; b6: curves sampled to defl at quarter points too; b5: smooth bodies carry no edges; b4: threads carry pitch and ends; small parts by size (ADR-114)
 BUILD_MEMO_SIZE = 2
 BUILD_DISK_KEEP = 3
 _BUILD_MEMO = {}
@@ -314,7 +314,7 @@ def _save_facts(sha, lo, hi):
 # drawing had before, undo, reopening the drawing or the next SR Drawing click on the same model takes the other views
 # from here instead of drawing them again: the same lines, because they are the lines that were drawn. In memory for
 # the editor; on disk (newest VIEW_DISK_KEEP) for the next session. VIEW_TAG: a new layout of the stored view.
-VIEW_TAG = 'v5'  # SRDP_VIEW_REUSE=0 draws every view again (tests that compare two ways of drawing)
+VIEW_TAG = 'v6'  # SRDP_VIEW_REUSE=0 draws every view again (tests that compare two ways of drawing)
 VIEW_MEMO_SIZE = 24
 VIEW_DISK_KEEP = 64
 _VIEW_MEMO = {}
@@ -689,6 +689,7 @@ def _render(step, names, workers=None, mode='exact', styles=None, qualities=None
             mesh_s = time.perf_counter() - t_mesh
             t_edge = time.perf_counter()
             plain, plain_names, faceted = _facet_split(shape, part_names, step_len)
+            seams = _flat_seams(plain, plain_names, step_len, cutoff) if plain is not None else []
             plain = _drop_smooth(plain) if plain is not None else None
             plain, hardware = _small_split(plain, cutoff) if plain is not None else (None, [])
             if hardware or plain is None:
@@ -699,6 +700,8 @@ def _render(step, names, workers=None, mode='exact', styles=None, qualities=None
                 hardware = [(solid, _edges(solid, defl, step_len, 1), _solid_triangles(solid)) for solid in hardware]
             else:
                 points, counts, tangent, analytic = _edges(plain, defl, step_len, workers, near)
+            points, counts, tangent, analytic = _without_seams((points, counts, tangent, analytic), seams)
+            faceted = faceted + seams
             threads = _find_threads(plain) if plain is not None else []
             edge_s = time.perf_counter() - t_edge
             unique_solids = None
@@ -1347,6 +1350,9 @@ def _repeated_build(shape, defl, step, part_names=None, workers=None, cutoff=0.0
         if facets is None and _is_smooth_body(proto):
             edges = _empty_edges()
             proto_threads = []
+        seam = _seam_edges(proto, step) if facets is None and not fastener else None
+        if seam is not None:
+            edges = _without_seams(edges, [(proto_name, seam)])
         for _solid, center, _name in groups[key]:
             delta = center - origin
             moved = verts + delta
@@ -1359,6 +1365,8 @@ def _repeated_build(shape, defl, step, part_names=None, workers=None, cutoff=0.0
                 faceted.append((_name, (fp + delta, fc, ft, fa, normals, crease)))
                 continue
             threads.extend((o + delta,) + tuple(rest) for o, *rest in proto_threads)
+            if seam is not None:
+                faceted.append((_name, (seam[0] + delta,) + seam[1:]))
             shifted = _shift_edges(edges, delta)
             if fastener:
                 hardware.append((_solid, shifted, moved[faces]))
@@ -1836,8 +1844,8 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
 
     Side view: external = thick major diameter, thin minor diameter over the thread length, thick thread-end
     lines; internal = thick minor, thin major. Hidden parts are left out, or dashed ('hid') when the view shows
-    hidden lines. End view: a thin 3/4 arc at the other diameter, as before (ADR-096); no end circle where the
-    model already has a round edge of that size (a chamfer to the thread diameter).
+    hidden lines. End view: a thin 3/4 arc at the other diameter (ADR-096), also where a chamfer has an edge of that size:
+    the sheet leaves that edge out (`sheet2d.threads.on_paper`). A slanted view shows a plain hole or cylinder (ADR-351).
     Every line carries 'thread' (its index in `threads`) and 'thread_part' (major, minor, end or arc)."""
     import numpy as np
     lines = []
@@ -1955,14 +1963,15 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
                         best = (float(seen.mean()), run)
                 emit(best[1], 'vis', index, 'major', min_len=0.5 * r0)
         r = r1 if internal else r0
-        if rim_at(o, a, r, 0.08):
+        square = cos >= THREAD_END_COS
+        if not square and not (internal and broken_rim(o, a, r0)):
             continue
         e1 = rt - (rt @ a) * a
         e1 /= np.linalg.norm(e1)
         e2 = np.cross(a, e1)
         if float(e2 @ ut) < 0:
             e2 = -e2
-        sweep = (0.5 * np.pi, 2.0 * np.pi) if cos >= THREAD_END_COS else (0.0, 2.0 * np.pi)
+        sweep = (0.5 * np.pi, 2.0 * np.pi) if square else (0.0, 2.0 * np.pi)
         th = np.linspace(sweep[0], sweep[1], 96)
         ring = r * (np.cos(th)[:, None] * e1 + np.sin(th)[:, None] * e2)
         # The open end of the thread is the one the viewer sees more of. A hole that meets a slanted face
@@ -1989,10 +1998,13 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
             vis = np.ones(len(dense), bool) if wire else _visible(dense, image, to_win, tol)
             vis = _close_gaps(vis, 0.03)     # a run-out at the mouth nicks the arc
             before = len(lines)
-            emit(best[1], 'thr', index, 'arc', vis=vis, min_len=0.5 * r)
+            if square:
+                emit(best[1], 'thr', index, 'arc', vis=vis, min_len=0.5 * r)
+                for line in lines[before:]:
+                    line['end'] = [float(o @ rt), float(o @ ut), float(r0 if internal else r1), float(r)]
             if internal and vis.mean() > 0.9 and broken_rim(o, a, r0):
                 # The run-out cut most of the bore's rim away: the view shows the whole circle (ISO 6410, ADR-243).
-                if cos >= THREAD_END_COS:
+                if square:
                     lines.append({'kind': 'circle', 'style': 'vis', 'c': (float(o @ rt), float(o @ ut)), 'r': float(r0),
                                   'thread_part': 'rim'})
                 else:       # slanted: the same circle round the thread's own, at the mouth the viewer sees
@@ -2135,6 +2147,7 @@ def _edges_in_zone(points, counts, threads, sides):
 # the sharp edges always, and a smooth facet edge only where it is the body's silhouette in that view. Every
 # other facet edge would fill the body with lines.
 FACET_MIN_FACES = 40
+TRIANGLES_MIN = 12          # a body of flat triangles only is a mesh from this many on (handbuilt-cad DRAWING-RULES 16c, ADR-351)
 FACET_PLANAR_SHARE = 0.9
 FACET_SMOOTH_SHARE = 0.25
 CREASE_DEG = 30.0
@@ -2168,7 +2181,8 @@ def _facet_edges(solid, step):
         normal_of.setdefault(hash(face), []).append((face, normal))
         n_planar += normal is not None
         explorer.Next()
-    if n_faces < FACET_MIN_FACES or n_planar < FACET_PLANAR_SHARE * n_faces:
+    triangles = n_planar == n_faces >= TRIANGLES_MIN and 2 * mapped.Extent() == 3 * n_faces
+    if not triangles and (n_faces < FACET_MIN_FACES or n_planar < FACET_PLANAR_SHARE * n_faces):
         return None
     cos_crease = np.cos(np.radians(CREASE_DEG))
     pts, counts, normals, crease = [], [], [], []
@@ -2257,6 +2271,120 @@ def _facet_split(shape, part_names, step):
     if not faceted:
         return shape, names, []
     return (_compound(rest) if rest else None), rest_names, faceted
+
+
+# A round shape that was cut into flats before it came to us (12 sides or more to a circle) has a line between every two
+# flats. On a body too small for the count above they are left out too, at any angle, but where they are the outline
+# (handbuilt-cad DRAWING-RULES 16c, ADR-351). A row is flats that turn the same way by the same angle about one direction.
+SEAM_DEG = (0.5, 31.0)
+SEAM_ROW = 5                # joins in a row, at least
+SEAM_FINE_DEG = 16.0        # a finer row counts from a quarter circle or so on, a coarser one from half a circle
+SEAM_TURN = (80.0, 170.0)
+
+
+def _seam_edges(solid, step):
+    """The joins between the flats of a solid's cut-up curves, in the shape of `_facet_edges` with no crease, or None."""
+    import numpy as np
+    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
+    from OCP.TopExp import TopExp, TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+    from OCP.collections import (
+        IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher as Map,
+    )
+    normal_of, normals = {}, []
+    explorer = TopExp_Explorer(solid, TopAbs_FACE)
+    while explorer.More():
+        face = _cast(TopoDS, 'Face')(explorer.Current())
+        normal = _plane_normal(face)
+        normal_of.setdefault(hash(face), []).append((face, normal))
+        if normal is not None:
+            normals.append(normal)
+        explorer.Next()
+    if len(normals) <= SEAM_ROW:
+        return None
+    lo, hi = (math.cos(math.radians(a)) for a in reversed(SEAM_DEG))
+    flat = np.array(normals)
+    if not any(((flat[i:i + 512] @ flat.T > lo) & (flat[i:i + 512] @ flat.T < hi)).any() for i in range(0, len(flat), 512)):
+        return None             # no two flats that could belong to one curve: most parts stop here
+    mapped = Map()
+    TopExp.MapShapesAndAncestors_s(solid, TopAbs_EDGE, TopAbs_FACE, mapped)
+    joins = []                  # (the two flats, angle, axis, bends outward, ends of the edge, the two normals)
+    for index in range(1, mapped.Extent() + 1):
+        pair = _edge_faces(mapped, index)
+        if len(pair) != 2 or pair[0].IsSame(pair[1]):
+            continue
+        n0, n1 = (_cached_normal(normal_of, face) for face in pair)
+        if n0 is None or n1 is None or not lo < float(n0 @ n1) < hi:
+            continue
+        ends = []
+        explorer = TopExp_Explorer(mapped.FindKey(index), TopAbs_VERTEX)
+        while explorer.More():
+            q = BRep_Tool.Pnt_s(_cast(TopoDS, 'Vertex')(explorer.Current()))
+            ends.append((q.X(), q.Y(), q.Z()))
+            explorer.Next()
+        if len(ends) != 2:
+            continue
+        axis = np.cross(n0, n1)
+        out = float((_middle(pair[1]) - np.array(ends[0])) @ n0) < 0.0
+        joins.append(((hash(pair[0]), hash(pair[1])), math.degrees(math.acos(min(1.0, float(n0 @ n1)))),
+                      axis / np.linalg.norm(axis), out, ends, np.stack([n0, n1])))
+    left, found = list(joins), []
+    while left:
+        row = [left.pop(0)]
+        faces, grew = set(row[0][0]), True
+        while grew:
+            grew = False
+            for join in list(left):
+                if (faces & set(join[0]) and join[3] == row[0][3] and abs(join[1] - row[0][1]) < 0.15 * row[0][1]
+                        and abs(abs(float(join[2] @ row[0][2])) - 1.0) < 1e-3):
+                    row.append(join)
+                    faces |= set(join[0])
+                    left = [other for other in left if other is not join]
+                    grew = True
+        if len(row) >= SEAM_ROW and sum(join[1] for join in row) >= SEAM_TURN[row[0][1] > SEAM_FINE_DEG]:
+            found += row
+    if not found:
+        return None
+    dense, counts = _densify_many([np.array(join[4]) for join in found], step)
+    k = len(found)
+    return dense, np.asarray(counts, int), np.zeros(k, bool), [None] * k, np.stack([join[5] for join in found]), np.zeros(k, bool)
+
+
+def _middle(face):
+    import numpy as np
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    props = GProp_GProps()
+    BRepGProp.SurfaceProperties_s(face, props)
+    c = props.CentreOfMass()
+    return np.array([c.X(), c.Y(), c.Z()])
+
+
+def _flat_seams(shape, names, step, cutoff):
+    """[(name, seam edge data)] of the solids whose curves were cut into flats. A small part draws as its outline anyway."""
+    out = []
+    for solid, name in zip(_solid_list(shape), names):
+        data = None if _is_small(solid, cutoff) else _seam_edges(solid, step)
+        if data is not None:
+            out.append((name, data))
+    return out
+
+
+def _without_seams(edges, seams):
+    """A build's edges without the joins between flats: a straight edge with the same two ends."""
+    import numpy as np
+    points, counts, tangent, analytic = edges
+    if not seams or not len(counts):
+        return edges
+
+    def ends(pts, counts):
+        last = np.cumsum(counts) - 1
+        a, b = np.round(pts[last - counts + 1], 4) + 0.0, np.round(pts[last], 4) + 0.0
+        return [frozenset((tuple(p), tuple(q))) for p, q in zip(a.tolist(), b.tolist())]
+    gone = {key for _name, data in seams for key in ends(data[0], data[1])}
+    keep = np.array([info is not None or key not in gone for key, info in zip(ends(points, counts), analytic)], bool)
+    return _take_edges(points, counts, keep), counts[keep], tangent[keep], [info for info, k in zip(analytic, keep) if k]
 
 
 def _with_facet_outline(points, counts, tangent, analytic, faceted, toward):

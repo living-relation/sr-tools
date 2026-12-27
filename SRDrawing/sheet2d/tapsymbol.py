@@ -15,9 +15,10 @@ A thread shorter than its bore is drawn only where the drawing knows where the h
 """
 import math
 
+from .threads import thin_radius
+
 OPEN = 'tapped_open'        # the mouths (model mm) of the blind tapped holes, from the model
 BEHIND = 'tapped_behind'    # the ends (model mm) of tapped holes that a hole of the same size, in line, stands in front of
-MIN_GAP_MM = 0.12           # a symbol closer to the bore than this on paper would only thicken its line
 TOL = 0.05                  # mm in the model
 SWEEP = (0.5 * math.pi, 2.0 * math.pi)      # the open quarter is the upper right one, as on a cut thread
 
@@ -97,11 +98,9 @@ def _rim_spans(lines, c, r):
     return out
 
 
-def _end_symbol(rounds, c, r, major):
-    if any(abs(line['r'] - major) < 0.08 * major and math.dist(line['c'], c) < 0.08 * major for line in rounds):
-        return []           # a chamfer or a counterbore already draws a circle there (as for a cut thread)
+def _end_symbol(rounds, c, r, major, thin):
     spans = [(max(a0, SWEEP[0]), min(a1, SWEEP[1])) for a0, a1 in _rim_spans(rounds, c, r)]
-    return [{'kind': 'arc', 'style': 'thr', 'c': tuple(c), 'r': major, 'a0': a0, 'a1': a1}
+    return [{'kind': 'arc', 'style': 'thr', 'c': tuple(c), 'r': thin, 'a0': a0, 'a1': a1, 'end': (c[0], c[1], r, major)}
             for a0, a1 in spans if a1 - a0 > math.radians(3.0)]
 
 
@@ -202,7 +201,8 @@ def symbols(geom, basis, props, scale=1.0, section=None):
         run = [b - a for a, b in zip(tap['a'], tap['b'])]
         bore = math.hypot(*run)
         r, major = tap['dia'] / 2.0, tap['major'] / 2.0
-        if bore < 1e-6 or (major - r) * scale < MIN_GAP_MM:
+        thin = thin_radius(r, major, scale)      # clear of the bore's line on paper
+        if bore < 1e-6 or major - r < 1e-3 or thin is None:
             continue
         if section and not _in_cut(tap, r, toward, section):
             continue
@@ -219,11 +219,11 @@ def symbols(geom, basis, props, scale=1.0, section=None):
             if not cut and any(_near(q, tap['b' if facing > 0 else 'a']) for q in props.get(BEHIND) or []):
                 continue
             if (whole if cut else near) and not _has_symbol(marks, a, None, major):
-                out += _end_symbol(rounds, a, r, major)
+                out += _end_symbol(rounds, a, r, major, thin)
         elif abs(facing) < 1e-6:
             flat = (_dot(d, right), _dot(d, up))
             if not _has_symbol(marks, a, flat, major):
-                out += _side_symbol(walls, a, flat, r, major, *reach, bore)
+                out += _side_symbol(walls, a, flat, r, thin, *reach, bore)
     return out
 
 

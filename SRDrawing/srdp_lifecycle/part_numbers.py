@@ -84,6 +84,16 @@ def filled_in(part_number, name):
             or bool(SHAPE_NUMBER_RE.match(value)) or bool(PLACEHOLDER_RE.search(value)))
 
 
+NO_WORDS = {'TBD', 'TBA', 'N/A', 'NA', 'NONE', 'NIL', 'NULL', 'UNKNOWN', 'XXX', 'DESCRIPTION', 'NO DESCRIPTION'}
+
+
+def says_nothing(description, number=''):
+    """True when a description is blank, only signs ("-"), a placeholder such as TBD, or the part number again (handbuilt-cad
+    DRAWING-RULES 102, ADR-351)."""
+    text, number = (' '.join(str(v or '').split()).upper() for v in (description, number))
+    return not re.search(r'[^\W_]', text) or text in NO_WORDS or text == number
+
+
 def parse_name(name):
     """{'pn', 'desc', 'rev'} read from a name like "FH-201_Flange_revA", or None when it does not start with a part
     number. desc and rev are '' when missing. Fusion's " v12" version suffix is ignored."""

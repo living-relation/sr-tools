@@ -738,6 +738,11 @@ def has_bodies(design):
     return any((_safe(lambda: comp.bRepBodies.count, 1) or 0) > 0 for comp in components_by_id(design).values())
 
 
+def only_mesh(design):
+    """True when the design holds a mesh and no body: a scan, which gets no drawing (ADR-362)."""
+    return not has_bodies(design) and any((_safe(lambda: comp.meshBodies.count, 0) or 0) > 0 for comp in components_by_id(design).values())
+
+
 def components_by_id(design):
     """{part id: component}: the design and every part in it (srdp_lifecycle.part_ids)."""
     root = design.rootComponent

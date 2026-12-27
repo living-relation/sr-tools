@@ -516,7 +516,7 @@ def draw_note_flag(sh, x, y, ax, ay, number, path=None):
         leader(sh, (path or leads.bent((ax, ay), tip, 1 if tip[0] < x else -1)) if sh.leads == 'bent' else [(ax, ay), tip])
 
 
-VIEW_CAPTION_H = 3.4
+VIEW_CAPTION_H = 3.5
 VIEW_SUB_H = 2.6
 CAPTION_WIDE = 110.0    # a view title wider than this goes on: half an A sheet inside its border
 
