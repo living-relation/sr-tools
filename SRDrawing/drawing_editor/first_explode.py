@@ -315,7 +315,7 @@ def finish(doc, vid, parts, near=None):
     from sheet2d.canvas import VIEW_CAPTION_H
     from sheet2d.model import find_element, size_of
     from sheet2d.partpick import leader_tips
-    from sheet2d.viewsheet import CAPTION_ROOM, STD_SCALES
+    from sheet2d.viewsheet import CAPTION_ROOM, NO_ROOM, STD_SCALES
     sheet, el = links.find_view(doc, vid)
     mark = el.pop(MARK)
     half = mark['half']
@@ -333,7 +333,7 @@ def finish(doc, vid, parts, near=None):
     room = (x1 - x0 - 2 * BALLOONS) / max(u1 - u0, 1e-6), (y1 - y0 - 2 * BALLOONS) / max(v1 - v0, 1e-6)
     if near:
         room += (float(el['w']) / max(u1 - u0, 1e-6),)          # never larger than it was
-    el['scale'] = next((name for value, name in STD_SCALES if value <= min(room)), STD_SCALES[-1][1])
+    el['scale'] = next((name for value, name in STD_SCALES if value <= min(room)), NO_ROOM[1])
     if sheet.get('scale') and all(v.get('kind') == 'exploded' for v in links.views(sheet)):
         for v in links.views(sheet):            # the SCALE box goes by the views (ADR-332), not by what the sheet had before
             v['scale'] = v.get('scale') or sheet['scale']

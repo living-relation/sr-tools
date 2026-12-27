@@ -329,13 +329,13 @@ def sheet_scale(doc, sheet):
     older file has there are no scale."""
     from .annotate import scale_value
     from .family import driver_of
-    from .viewsheet import scale_label
+    from .viewsheet import scale_text
     first = doc.sheets[0] if doc.sheets else {}
     free = [el.get('scale') for el in sheet.get('elements') or [] if el.get('type') == 'view' and el.get('kind') != 'detail' and driver_of(el) is None]
     said = [sheet.get('scale'), free[0] if free and all(map(scale_value, free)) else None, doc.properties.get('scale'), first.get('scale')]
     if sheet is first:
         said[1:3] = said[2:0:-1]
-    return next((scale_label(scale_value(t)) for t in said if scale_value(t)), '1:1')
+    return next((scale_text(t) for t in said if scale_value(t)), '1:1')
 
 
 def resolved_view(doc, sheet, el):

@@ -1433,13 +1433,12 @@ def _cmd_view_caption(doc, args):
 
 def _scale_text(value):
     from .annotate import scale_value
-    from .viewsheet import scale_label
+    from .viewsheet import scale_text
     if value in (None, '', 'sheet', 'SHEET'):
         return None
-    v = scale_value(value)
-    if v is None:
+    if scale_value(value) is None or not any(sign in str(value) for sign in ':/'):
         raise ValueError('scale must be a ratio like 1:30 or 2:1, got %r' % (value,))
-    return scale_label(v)
+    return scale_text(value)
 
 
 def _cmd_set_view_scale(doc, args):

@@ -27,13 +27,15 @@ from .canvas import PH, PW, VIEW_CAPTION_H, caption_height, draw_center_mark, re
 from .model import DrawingDocument, find_element
 from .project import is_view_name
 
-# Largest first. handbuilt-cad dwg.STD_SCALES, plus 1:20 to 1:200 for machines and lines of them.
+# Largest first. handbuilt-cad's (rule 44a, ADR-357) plus 1:30; past 1:200 it goes on in 1-2-5 steps, so an assembly of any size has one.
 STD_SCALES = (
     (10.0, '10:1'), (8.0, '8:1'), (5.0, '5:1'), (4.0, '4:1'), (3.0, '3:1'), (2.0, '2:1'),
     (1.5, '1.5:1'), (1.0, '1:1'), (2.0 / 3.0, '1:1.5'), (0.5, '1:2'), (0.4, '1:2.5'),
     (1.0 / 3.0, '1:3'), (0.25, '1:4'), (0.2, '1:5'), (0.1, '1:10'), (0.05, '1:20'),
     (1.0 / 30.0, '1:30'), (0.02, '1:50'), (0.01, '1:100'), (0.005, '1:200'),
-)
+) + tuple((1.0 / n, '1:%d' % n) for n in (k * 10 ** e for e in range(2, 9) for k in (5, 10, 20)))
+NO_ROOM = (0.005, '1:200')        # where nothing fits because the room itself is gone: drawn all the same, and Checks says what it lies on
+PICKED = STD_SCALES[:[label for _v, label in STD_SCALES].index('1:10000') + 1]      # the ones to pick from; any other is typed
 VIEW_NAMES = ('front', 'top', 'right', 'trimetric')
 MIN_LINE_MM = 0.3       # a line smaller than this across on paper is not drawn
 SMALL_FEATURE_MM = 3.0  # a feature smaller than this on paper keeps only its outline
@@ -400,6 +402,13 @@ def scale_label(value):
     return ('1:%g' % round(1.0 / value, 4))
 
 
+def scale_text(text):
+    """A scale as it prints: a ratio just as it was typed, 3:4 or 1:12.5; anything else by its value."""
+    from .annotate import scale_value
+    tidy = str(text).upper().replace('SCALE', '').replace(' ', '').replace('/', ':')
+    return tidy if ':' in tidy and scale_value(tidy) else scale_label(scale_value(text))
+
+
 def _overlap(a, b):
     return a[0] < b[0] + b[2] - 1e-6 and b[0] < a[0] + a[2] - 1e-6 and \
         a[1] < b[1] + b[3] - 1e-6 and b[1] < a[1] + a[3] - 1e-6
@@ -583,9 +592,15 @@ def auto_scales(extents, rev_rect, region=REGION, gap=GAP, projection='third', k
     at; one or two steps less when the 3D view is a stamp beside them and that at least doubles it (ADR-252)."""
     std = [n for n in ('front', 'top', 'right')]
 
+    def small(s):
+        """A scale under this is no place for a view beside others at s: too small to show anything."""
+        return min(NO_ROOM[0], s / 5.0) - 1e-15
+
     def pictorial(s):
         """The largest scale the 3D view has a place at, beside flat views at s."""
         for s2, label2 in STD_SCALES if 'trimetric' in extents else ():
+            if s2 < small(s):
+                break
             scales = dict({n: s for n in std}, trimetric=s2)
             if not arrange(extents, scales, s, rev_rect, region, gap, projection, keep)['problems']:
                 return s2, label2
@@ -596,7 +611,7 @@ def auto_scales(extents, rev_rect, region=REGION, gap=GAP, projection='third', k
         raise ValueError('the views do not fit on one size B sheet at any standard scale')
     best, tri = fits[0], pictorial(fits[0][0])
     if 'trimetric' in extents and not tri:      # no place at all beside the flat views (a long parts list): they give way (ADR-292)
-        best, tri = next(((f, p) for f, p in ((f, pictorial(f[0])) for f in fits[1:]) if p), (best, tri))
+        best, tri = next(((f, p) for f, p in ((f, pictorial(f[0])) for f in fits[1:] if f[0] >= small(fits[0][0])) if p), (best, tri))
     if tri and max(_size(extents['trimetric'])) * tri[0] < STAMP_MM and tri[0] < best[0]:
         for less in [f for f in fits if f[0] < best[0]][:2]:
             bigger = pictorial(less[0])
