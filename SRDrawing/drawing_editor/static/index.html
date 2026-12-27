@@ -283,6 +283,12 @@
   .ex-card.placed::after { content: " \2713"; color: #2a6a2a; }
   .ex-card .ex-parts { font-weight: 400; color: #777; margin-left: 4px; }
   svg.ex-drawing { cursor: crosshair; }
+  /* Explode lines drawn by hand (ADR-380) */
+  .handhit { stroke: #000; stroke-opacity: 0; stroke-width: 2.4; stroke-linecap: round; cursor: move; }
+  .handhit:hover { stroke: #2a6fdb; stroke-opacity: 0.25; }
+  .handline { stroke: #2a6fdb; stroke-width: 0.6; pointer-events: none; }
+  .handend { fill: #2a6fdb; stroke: #fff; stroke-width: 0.2; cursor: move; }
+  .handghost { fill: none; stroke: #2a6fdb; stroke-width: 0.5; stroke-dasharray: 1.6 1; pointer-events: none; }
   /* Section view tool (ADR-140) */
   svg.sec-on { cursor: crosshair; }
   .sec-cut { fill: none; stroke: #e0360b; stroke-width: 0.6; stroke-dasharray: 6 1.5 1.5 1.5; pointer-events: none; }
@@ -555,7 +561,7 @@
           <div class="actions">
             <button id="ex-3d" type="button" title="Move parts along the model axes, edit their steps and explode lines"><svg class="ic"><use href="#i-cube"/></svg><span>Edit in 3D</span></button>
             <button id="ex-draw" type="button" title="Click the line's start, then its end, on the sheet. It runs along the nearest model axis"><svg class="ic"><use href="#i-line"/></svg><span>Draw line</span></button>
-            <button id="ex-hand" type="button" title="Turn the automatic lines into lines you can delete one by one"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit lines</span></button>
+            <button id="ex-hand" type="button" title="Turn the automatic lines into lines you can move, bend and delete by hand"><svg class="ic"><use href="#i-pencil"/></svg><span>Edit lines</span></button>
             <button id="ex-undo-line" type="button" title="Delete the last hand-drawn line"><svg class="ic"><use href="#i-undo"/></svg><span>Last line</span></button>
           </div>
         </details>

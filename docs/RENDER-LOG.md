@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-380 · explode lines moved and bent by hand
+- No picture kept: the lines are drawn as before, only their points move; tried on the editor page in Chromium (drag, Shift, double-click, Delete, Undo).
+
 ## 2026-12-27 · ADR-373 · a bend's own radius from inside the bend
 - Folder: `2026-12-27-hb-template-copy/`: `bend-radius-inside.png` (two made-up strips, each with an R2 and an R5 bend).
 - Result: each callout stands in the open side of its bend, over no line; with one radius for all bends there is none, as before. Cloud; work Fusion next.
