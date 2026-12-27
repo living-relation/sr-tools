@@ -153,8 +153,8 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   right-click Reset to linked). A BOM error is fixed in the model, never on the drawing (ADR-134).
 - Reopened beside a changed model, the locked cells refresh, typed MFR P/N stay with their part, balloons keep their rows, and
   added, changed and removed rows are flagged for the engineer to check (ADR-134). The part number tells parts apart, not the name: another number is a new row (ADR-297).
-- The list reads down on every sheet: header row on top, item 1 under it, and the next sheet carries on in order. `BOM CONTINUED ON SHEET 2` prints under the last row. A drawing saved
-  before that keeps its order until Rebuild (ADR-346).
+- The list reads bottom to top on every sheet, always: header row at the bottom, item 1 just above it, later items upward, and the next sheet carries on in order. A drawing saved with
+  another order keeps it until Rebuild (ADR-353).
 - Two modes: indented top-level BOM with thumbnails, or parts-only BOM with thumbnails.
 - The BOM can be placed on any sheet. On the first generation it stops below the views and continues on added
   sheets until every row is shown (ADR-089).
