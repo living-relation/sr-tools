@@ -26,6 +26,7 @@ import time
 from .canvas import PH, PW, VIEW_CAPTION_H, caption_height, draw_center_mark, revlog_rect
 from .model import DrawingDocument, find_element
 from .project import is_view_name
+from .viewcuts import paper_extent
 
 # Largest first. handbuilt-cad's (rule 44a, ADR-357) plus 1:30; past 1:200 it goes on in 1-2-5 steps, so an assembly of any size has one.
 STD_SCALES = (
@@ -78,6 +79,10 @@ def register_view_geometry(key, view):
     Also kept: the display the lines were made with (style, quality; sheet2d.engines, ADR-074) and,
     for a shaded view, its shaded picture ('shade', sheet2d.picture).
     """
+    before = _GEOM.get(key)
+    if before and before.get('cut') and not view.get('cut'):       # new lines for a cropped or broken view (ADR-382)
+        from .viewcuts import shaped
+        view = shaped(view, before['cut'])
     buf = view.get('buf')
     px = view.get('px_per_model_mm')
     _GEOM[key] = {'lines': view['lines'], 'extent': tuple(view['extent']), 'name': view.get('name'),
@@ -96,6 +101,9 @@ def register_view_geometry(key, view):
                   'explode_sig': view.get('explode_sig'),
                   'clip': view.get('clip'),  # a detail view's boundary (ADR-165): its hatch is cut to it too
                   'detail_sig': view.get('detail_sig')}
+    for field in ('cut', 'whole', 'breaks'):    # a cropped or broken view: what of it shows, and all of it (viewcuts, ADR-382)
+        if view.get(field):
+            _GEOM[key][field] = view[field]
     if view.get('basis'):
         _GEOM[key]['basis'] = tuple(tuple(v) for v in view['basis'])
     if view.get('section'):
@@ -284,7 +292,8 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
     Small features are thinned first (thin_small_features). Returns the number
     of lines left out."""
     x, y, w, h = float(el['x']), float(el['y']), float(el['w']), float(el['h'])
-    u0, u1, v0, v1 = geom['extent']
+    from . import viewcuts
+    u0, u1, v0, v1 = viewcuts.paper_extent(geom)
     s = float(scale or 1.0)
     cx, cy = x + w / 2.0, y + h / 2.0
     uc, vc = (u0 + u1) / 2.0, (v0 + v1) / 2.0
@@ -313,6 +322,7 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
         from .threads import without_chamfers
         lines = without_chamfers(list(lines), [line['end'] for line in extra if line.get('end')]) + list(extra)
     from sheet2d.engines.curves import arc_points, segments_for
+    lines = viewcuts.folded(lines, viewcuts.breaks_of(geom))
     for line in lines:
         if line['style'] == 'bend':
             continue        # a flat pattern's bend line is drawn with its overrun and tag (sheet2d.flatsheet)
@@ -330,8 +340,10 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
             pts = line['pts']
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], sty)
     if el.get('center_marks', True) and geom.get('name') in ORTHO_VIEWS + ('flat',) and not geom.get('hatch'):
-        for (mu, mv), r, _arc in center_marks(lines, s) + [(tuple(c), r, True) for c, r in geom.get('marks') or []]:
+        for (mu, mv), r, _arc in center_marks(lines, s) + [(viewcuts.fold(viewcuts.breaks_of(geom), *c), r, True) for c, r in geom.get('marks') or []]:
             draw_center_mark(sh, cx + (mu - uc) * s, cy + (mv - vc) * s, r * s)
+    for pts in viewcuts.marks(el, geom, s) if geom.get('cut') else ():     # its break lines and the crop's edge (ADR-382)
+        sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], 'thin')
     for pts in trails:      # explode lines (ADR-123): thin chain
         sh.pl([(cx + (p[0] - uc) * s, cy + (p[1] - vc) * s) for p in pts], 'expl')
     yy = y - 2.0 - float(el.get('caption_drop') or 0.0)      # below its balloons, on a first exploded view (ADR-205)
@@ -723,7 +735,7 @@ def fit_sheet(doc, sheet_id=None):
     for el in sheet.get('elements') or []:
         geom = view_geometry(el.get('geom')) if el.get('type') == 'view' else None
         if geom and geom.get('name') in VIEW_NAMES:
-            views[geom['name']] = (el, geom['extent'])
+            views[geom['name']] = (el, paper_extent(geom))
     if not all(n in views for n in ('front', 'top', 'right')):
         return problems
     region, rev = sheet_room(doc, sheet)
@@ -757,7 +769,7 @@ def largest_scale(doc, sheet, el):
     for other in sheet.get('elements') or []:
         g = view_geometry(other.get('geom')) if other.get('type') == 'view' else None
         if g and g.get('name') in VIEW_NAMES:
-            views[g['name']] = (other, g['extent'])
+            views[g['name']] = (other, paper_extent(g))
     region, rev = sheet_room(doc, sheet)
     if any(el is v[0] for v in views.values()) and all(n in views for n in ('front', 'top', 'right')):
         extents, how = {n: v[1] for n, v in views.items()}, {'projection': projection_of(doc), 'keep': parts_list_rect(doc, sheet)}
@@ -769,7 +781,7 @@ def largest_scale(doc, sheet, el):
             except ValueError:
                 found = None
         return found and found[1]
-    w, h = _size(geom['extent'])
+    w, h = _size(paper_extent(geom))
     return next((label for s, label in STD_SCALES if w * s <= region[2] - region[0] and h * s <= region[3] - region[1] - CAPTION_ROOM), None)
 
 
@@ -899,7 +911,7 @@ def relayout(doc, sheet_id=None):
         if name not in VIEW_NAMES:
             continue
         els[name] = el
-        extents[name] = geom['extent']
+        extents[name] = paper_extent(geom)
         scales[name] = scale_value(el.get('scale')) or sheet_value
     if not all(n in els for n in ('front', 'top', 'right')):
         return []
@@ -910,6 +922,8 @@ def relayout(doc, sheet_id=None):
     for name, (x, y, w, h) in plan['frames'].items():
         el = els[name]
         el['x'], el['y'], el['w'], el['h'] = round(x, 4), round(y, 4), round(w, 4), round(h, 4)
+    from .viewcuts import line_up
+    line_up(doc)
     return plan['problems']
 
 

@@ -16,6 +16,7 @@ from .annotate import scale_value
 from .canvas import dimension_layout
 from .features import num
 from .model import resolved_view, sheet_scale
+from .viewcuts import maps, paper_extent
 
 DIM_OFF = 9.0          # first dimension line this far from the view (handbuilt-cad `side_pos`)
 LEADER_DX = range(8, 150, 5)
@@ -38,7 +39,7 @@ def _view(doc, sheet, vid):
 
 def drawn_box(shown, geom, s):
     """(x0, y0, x1, y1) of a view's lines on the sheet: the extent centred in the frame at the view's scale."""
-    u0, u1, v0, v1 = geom['extent']
+    u0, u1, v0, v1 = paper_extent(geom)
     cx = float(shown['x']) + float(shown['w']) / 2.0
     cy = float(shown['y']) + float(shown['h']) / 2.0
     hw, hh = (u1 - u0) / 2.0 * s, (v1 - v0) / 2.0 * s
@@ -244,8 +245,7 @@ def crossing_overalls(doc):
 
 def _on_sheet(box, geom, s, p):
     """The sheet place of a point (u, v) of a view drawn in `box`."""
-    u0, u1, v0, v1 = geom['extent']
-    return ((box[0] + box[2]) / 2.0 + (p[0] - (u0 + u1) / 2.0) * s, (box[1] + box[3]) / 2.0 + (p[1] - (v0 + v1) / 2.0) * s)
+    return maps(geom, (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0, s)[0](*p)
 
 
 def overall_text(geom, orient, ends, units, dec):

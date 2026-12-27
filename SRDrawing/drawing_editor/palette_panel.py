@@ -18,6 +18,7 @@ import time
 
 from sheet2d import palette
 from sheet2d.commands import execute
+from sheet2d.viewcuts import whole_of
 from sheet2d.viewsheet import register_view_geometry, view_geometry
 
 from . import links
@@ -87,7 +88,7 @@ class ModelViews(object):
             for el in links.views(sheet):
                 if el.get('kind') in ('detail', 'section', 'exploded', 'flat', 'auxiliary'):
                     continue
-                geom = view_geometry(el.get('geom'))
+                geom = whole_of(view_geometry(el.get('geom')))
                 name = (geom or {}).get('name')
                 if name in names and name not in done and display_of(geom) == display \
                         and geometry_pct(geom) == pct:

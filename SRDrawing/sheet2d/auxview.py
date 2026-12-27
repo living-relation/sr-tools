@@ -539,6 +539,7 @@ def _added_sheet(doc, sheet, parent, step, features, job, workers):
     """A sheet of its own for a view that found no room, with a copy of its parent."""
     from .annotate import scale_value
     from .model import sheet_scale
+    from .viewcuts import whole
     from .viewsheet import STD_SCALES, view_geometry
     used = {s.get('id') for s in doc.sheets}
     ident = next(i for i in ['aux'] + ['aux%d' % n for n in range(2, 99)] if i not in used)
@@ -546,12 +547,13 @@ def _added_sheet(doc, sheet, parent, step, features, job, workers):
     at = max(i for i, s in enumerate(doc.sheets) if s is sheet or str(s.get('id')).startswith(('dims', 'aux')))
     doc.sheets.insert(at + 1, made)
     first = scale_value(sheet_scale(doc, sheet)) or 1.0
-    u0, u1, v0, v1 = view_geometry(parent['geom'])['extent']
+    lines = whole(parent['geom'])
+    u0, u1, v0, v1 = view_geometry(lines)['extent']
     for s, label in STD_SCALES:
         w, h = (u1 - u0) * s, (v1 - v0) * s
         if s > first + 1e-9 or w > 200 or h > 150:
             continue
-        el = {'id': '%s_%s' % (ident, str(parent.get('label') or 'view').lower()), 'type': 'view', 'label': parent.get('label'), 'geom': parent['geom'], 'w': round(w, 4), 'h': round(h, 4)}
+        el = {'id': '%s_%s' % (ident, str(parent.get('label') or 'view').lower()), 'type': 'view', 'label': parent.get('label'), 'geom': lines, 'w': round(w, 4), 'h': round(h, 4)}
         el.update({k: parent[k] for k in ('style', 'quality') if k in parent})
         _basis, n, _on = page_basis(job['toward'], _look(doc, parent))
         n = tuple(-c for c in n) if _first_angle(doc) else n

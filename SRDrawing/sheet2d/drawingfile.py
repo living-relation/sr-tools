@@ -173,11 +173,20 @@ def _view_record(geom):
                   'clip', 'detail_sig'):                                                    # ADR-165
         if geom.get(extra):
             record[extra] = as_saved(geom[extra])
+    if geom.get('cut'):         # a cropped or broken view keeps all of it (ADR-382)
+        record.update(cut=geom['cut'], breaks=geom.get('breaks'), whole=_whole_record(geom['whole']))
     record['lines'] = [_clean_line(line) for line in geom['lines']]
     if geom.get('shade'):
         from .picture import to_record
         record['shade'] = as_saved(to_record(geom['shade']))
     return record
+
+
+def _whole_record(whole):
+    from .picture import to_record
+    out = as_saved({k: whole.get(k) for k in ('extent', 'hatch', 'marks', 'clip')})
+    out.update(lines=[_clean_line(line) for line in whole['lines']], shade=as_saved(to_record(whole['shade'])) if whole.get('shade') else None)
+    return out
 
 
 def file_dict(document, step_sha256=None, step_name=None, model_sha256=None, outside=False):
@@ -281,7 +290,9 @@ def read_drawing_file(path, register=True):
                                          'explode_lines': view.get('explode_lines'),
                                          'explode_sig': view.get('explode_sig'),
                                          'basis': view.get('basis'),
-                                         'clip': view.get('clip'), 'detail_sig': view.get('detail_sig')})
+                                         'clip': view.get('clip'), 'detail_sig': view.get('detail_sig'),
+                                         'cut': view.get('cut'), 'breaks': view.get('breaks'),
+                                         'whole': view.get('whole') and dict(view['whole'], shade=from_record(view['whole'].get('shade')))})
     source = data.get('source') or {}
     if register:
         from .savedwords import differences

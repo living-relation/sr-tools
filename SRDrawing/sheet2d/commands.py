@@ -186,6 +186,15 @@ COMMAND_DOCS['place_gdt'] = (
     'below, around. datum: letter. finish: finish, ra, ra_min, method, sampling, lay, allowance, around.')
 COMMAND_DOCS['move_gdt'] = 'Move or change such a symbol. id is required; fields as place_gdt.'
 COMMAND_DOCS['delete_gdt'] = 'Delete such a symbol. Missing id is a no-op.'
+COMMAND_DOCS['crop_view'] = (
+    'Show only what is inside a boundary on a view (ADR-382). id; cx, cy, r (a circle, sheet mm) or points [[x, y], ...] (smooth: a closed curve '
+    'through them); outline: false hides its edge. What points at something left out is kept off the sheet until it shows again.')
+COMMAND_DOCS['uncrop_view'] = 'Show all of a cropped view again. id.'
+COMMAND_DOCS['break_view'] = (
+    'Take a length out of a long part and close the gap (ADR-382); every size stays the true one. id; axis u (across) or v (up); from, to (sheet mm '
+    'along it); in_line (true): the views in line break there too; set: change that break; gap (sheet mm, 5) and line (zigzag, curve, straight) of '
+    'the view\'s breaks.')
+COMMAND_DOCS['unbreak_view'] = 'Take a break off a view and the views it goes through. id; set (without it: every break).'
 COMMAND_DOCS['part_dimensions'] = (
     'Dimensions sheet of a part drawing (ADR-160). step: make or refresh it from the model (ordinates, hole callouts, '
     'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), name (null restores '
@@ -211,6 +220,8 @@ def execute(document, command, args=None):
     doc = DrawingDocument.from_dict(document)
     result = COMMANDS[command](doc, args)
     _process_said(doc, command)
+    from . import viewcuts
+    viewcuts.settle(doc)      # cropped and broken views show what they should at the scale they have now (ADR-382)
     # Annotations tied to a view follow it after any change (ADR-135).
     from .anchors import reanchor
     reanchor(doc)
@@ -2118,6 +2129,13 @@ def _cmd_move_gdt(doc, args):
     return _cmd_place_gdt(doc, args)
 
 
+def _cmd_view_cut(name):
+    def run(doc, args):
+        from . import viewcuts
+        return getattr(viewcuts, name)(doc, args)
+    return run
+
+
 def _cmd_delete_gdt(doc, args):
     return _delete_element(doc, args.get('id'), 'gdt')
 
@@ -2160,6 +2178,10 @@ COMMANDS = {
     'move_weld': _cmd_move_weld,
     'delete_weld': _cmd_delete_weld,
     'place_gdt': _cmd_place_gdt,
+    'crop_view': _cmd_view_cut('crop'),
+    'uncrop_view': _cmd_view_cut('uncrop'),
+    'break_view': _cmd_view_cut('break_view'),
+    'unbreak_view': _cmd_view_cut('unbreak'),
     'move_gdt': _cmd_move_gdt,
     'delete_gdt': _cmd_delete_gdt,
     'add_sheet': _cmd_add_sheet,

@@ -25,6 +25,7 @@ from sheet2d import family, threads
 from sheet2d.annotate import scale_value
 from sheet2d.commands import execute
 from sheet2d.model import DrawingDocument, is_assembly, projection_of, resolved_view, sheet_scale
+from sheet2d.viewcuts import inherit, line_up, paper_extent, whole
 from sheet2d.viewsheet import GAP, PROJECTED_SIDE, scale_text, view_geometry
 
 SIDES = ('left', 'right', 'top', 'bottom')
@@ -195,7 +196,7 @@ def _lines_for(doc, name):
     for sheet in doc.get('sheets') or []:
         for el in views(sheet):
             if view_name(el) == name:
-                return el['geom']
+                return whole(el['geom'])
     return None
 
 
@@ -233,7 +234,7 @@ def project_view(doc, vid, side, make_geometry=None):
     if key is None or view_geometry(key) is None:
         raise ValueError('open the editor with the model (from Fusion, or --fusion / --step) to make a new %s view'
                          % name)
-    u0, u1, v0, v1 = view_geometry(key)['extent']
+    u0, u1, v0, v1 = paper_extent(view_geometry(key))
     s = _shown_scale(doc, sheet, parent)
     w, h = (u1 - u0) * s, (v1 - v0) * s
     px, py = centre(parent)
@@ -259,6 +260,8 @@ def project_view(doc, vid, side, make_geometry=None):
             child[field] = value
         else:
             child.pop(field, None)
+    if parent.get('crop') or parent.get('breaks'):
+        doc = _together(doc, lambda d: inherit(d, child['id']))
     return doc, child['id']
 
 
@@ -276,7 +279,18 @@ def _keep_centres(doc, change):
                 _resize(doc, sheet, el)
                 el['x'] = round(cx - float(el['w']) / 2.0, 4)
                 el['y'] = round(cy - float(el['h']) / 2.0, 4)
+    if any(el.get('crop') or el.get('breaks') for sheet in doc.get('sheets') or [] for el in views(sheet)):
+        doc = _together(doc, line_up)
     return doc, result
+
+
+def _together(doc, change):
+    """The drawing after `change` moved its cropped and broken views (sheet2d.viewcuts), with what is on them."""
+    from sheet2d.anchors import reanchor
+    model = DrawingDocument.from_dict(doc)
+    change(model)
+    reanchor(model)
+    return model.to_dict()
 
 
 def _resize(doc, sheet, el):
@@ -284,7 +298,7 @@ def _resize(doc, sheet, el):
     geom = view_geometry(el.get('geom'))
     if not geom or el.get('kind') == 'detail':
         return
-    u0, u1, v0, v1 = geom['extent']
+    u0, u1, v0, v1 = paper_extent(geom)
     s = _shown_scale(doc, sheet, el)
     el['w'], el['h'] = round((u1 - u0) * s, 4), round((v1 - v0) * s, 4)
 
@@ -342,7 +356,7 @@ def fit_lone_views(doc):
                 and view_geometry(el.get('geom'))]
         for el in free:
             vid = el['id']
-            u0, u1, v0, v1 = view_geometry(el.get('geom'))['extent']
+            u0, u1, v0, v1 = paper_extent(view_geometry(el.get('geom')))
             now = _shown_scale(doc, sheet, el)
             if not el.get('own_scale') and ((u1 - u0) * now > x1 - x0 + 1e-6 or (v1 - v0) * now > y1 - y0 + 1e-6):        # one the engineer gave stays (ADR-357)
                 fits = [label for s, label in STD_SCALES
