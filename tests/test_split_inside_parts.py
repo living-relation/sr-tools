@@ -374,6 +374,9 @@ class SavedSide(KeepSide):
     def settle(self):
         self.calls.append('settle')
 
+    def as_assembly(self):
+        self.calls.append('as_assembly')
+
     def save_design(self):
         self.calls.append('design')
         if self.refuses == 'boom':
@@ -394,7 +397,8 @@ def test_a_finished_split_is_saved_once_after_the_numbers_and_before_the_model_i
     side, data, said = _saved(tmp_path, monkeypatch)
     last_number = max(i for i, c in enumerate(side.calls) if c.startswith('keep '))
     at = side.calls.index('design')
-    assert side.calls.count('design') == 1 and side.calls[at - 1] == 'settle'
+    assert side.calls.count('design') == 1 and side.calls[at - 2:at] == ['settle', 'as_assembly']
+    assert side.calls.count('as_assembly') == 1
     assert last_number < at < side.calls.index('export_step')
     assert 'settle' not in side.calls[at:] and 'SR Drawing: saving the design in Fusion' in said
     assert data['number_problems'] == []
@@ -406,6 +410,16 @@ def test_a_save_that_is_refused_or_fails_is_said_and_the_drawing_is_still_made(t
     _side, data, _said = _saved(tmp_path, monkeypatch, refuses=refuses)
     note, = data['number_problems']
     assert why + ' the design in Fusion too' in note and note in flow.flags(data)
+
+
+def test_an_import_is_an_assembly_design_once_its_parts_are_linked():
+    import lifecycle_fusion
+
+    class Refuses(object):
+        designIntent = property(lambda self: lifecycle_fusion.HYBRID)
+    hybrid, assembly = (type('D', (), {'designIntent': n})() for n in (lifecycle_fusion.HYBRID, lifecycle_fusion.ASSEMBLY))
+    assert lifecycle_fusion.as_assembly(hybrid) and hybrid.designIntent == lifecycle_fusion.ASSEMBLY
+    assert not lifecycle_fusion.as_assembly(assembly) and not lifecycle_fusion.as_assembly(Refuses())
 
 
 def test_a_save_fusion_never_finishes_is_said(tmp_path, monkeypatch):

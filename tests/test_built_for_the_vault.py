@@ -1,8 +1,10 @@
 """ADR-213: Save to vault takes only a Fusion file built the way the vault needs: every part and sub-assembly a file of
 its own (SR Fastener hardware excepted), no Hybrid design holding components, no configurations, and the Fusion
 preferences sparkCAD needs in place."""
+from types import SimpleNamespace
+
 import lifecycle_fusion as lf
-from srdp_lifecycle import flow, fusion_settings
+from srdp_lifecycle import flow, fusion_settings, preflight
 
 
 def _rec(i, name, **more):
@@ -55,6 +57,9 @@ def test_a_hybrid_design_is_taken_only_as_a_single_part():
     assert flow.built_blockers(alone) == []
     line, = flow.built_blockers(_asm(LINKED, design_type=flow.HYBRID))
     assert 'Hybrid design that holds components' in line and 'Assembly design' in line
+    assert 'linked already' in line and 'link each part in' not in line     # nothing is left to link (full run 2026-12-27)
+    inside = flow.built_blockers(_asm(_rec('p', 'PRT-0002 PLATE', in_file=True), design_type=flow.HYBRID))
+    assert 'link each part in from its own file' in inside[0]
 
 
 def test_a_file_with_configurations_is_stopped():
@@ -113,3 +118,20 @@ def test_the_design_type_and_configurations_are_read_from_the_file():
         isConfiguration = True
     assert lf.built_as(Design()) == {'design_type': 2, 'configured': True}
     assert lf.built_as(object()) == {'design_type': None, 'configured': False}      # a Fusion from before design types
+
+
+def test_a_linked_part_at_an_older_version_is_said_and_never_stops_the_save():
+    """Full run 2026-12-27: an assembly held older versions of its parts and Checks said nothing about it."""
+
+    def occ(cid, old, linked=True, above=None):
+        return SimpleNamespace(component=SimpleNamespace(id=cid), isReferencedComponent=linked, assemblyContext=above,
+                               documentReference=SimpleNamespace(isOutOfDate=old))
+    arm = occ('arm', False)
+    occs = [arm, occ('plate', True), occ('deep', True, above=arm), occ('new', False), occ('inside', True, linked=False)]
+    root = SimpleNamespace(allOccurrences=SimpleNamespace(count=len(occs), item=occs.__getitem__))
+    assert lf._older_links(root, lambda comp: comp.id) == {'plate'}      # the arm's own part is the arm's to update
+
+    old = dict(LINKED, link_older=True)
+    said = [p for p in preflight.check(_asm(old)) if p['problem'] == preflight.OLDER_LINK]
+    assert [(p['id'], p['level']) for p in said] == [(LINKED['id'], preflight.WARN)]
+    assert flow.built_blockers(_asm(old)) == [] and not [p for p in preflight.check(_asm(LINKED)) if p['problem'] == preflight.OLDER_LINK]

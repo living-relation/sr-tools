@@ -190,6 +190,10 @@ class _Side(object):
         from lifecycle_fusion import solids_out
         return solids_out(self.design, cid)
 
+    def as_assembly(self):
+        from lifecycle_fusion import as_assembly
+        return as_assembly(self.design)
+
     def split_order(self, ids):
         from lifecycle_fusion import split_order
         return split_order(self.design, ids)
