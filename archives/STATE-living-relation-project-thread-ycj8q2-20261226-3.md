@@ -2,10 +2,10 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: living-relation/project-thread-ycj8q2
 Last_Verified_SHA: 199c79a
-Updated: 2026-12-26 -- Claude Code: no PDF shows the letter of a rev that is not approved (352)
+Updated: 2026-12-26 -- Claude Code: REV in the title block is blank until approval on the screen and every print (352)
 
 ## Current Goal
-- Objective: ADR-352 in release 4, after 350, 348, 347, 349 and the HB template copy; sparkCAD's side goes live first.
+- Objective: ADR-352 as Daniel put it at 8:25 PM ET: REV blank until approval; the revision table and the triangles show the next letter.
 - Spec_Ref: docs/DECISIONS.md ADR-352
 
 ## Active Blocker
@@ -13,7 +13,7 @@ Updated: 2026-12-26 -- Claude Code: no PDF shows the letter of a rev that is not
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Look in work Fusion at a save with an open rev, once the test server answers stampsRevLetters: letters blank before approval, written in after.
+- [NEXT] Look in work Fusion at the editor's screen and its check print during an open change: REV blank, row and triangles with the letter.
 
 ## Pointers
 - Branch_States: generated

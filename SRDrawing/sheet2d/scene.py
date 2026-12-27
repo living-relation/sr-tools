@@ -14,7 +14,7 @@ from .commands import execute
 from .font import text_width_mm
 from .model import DrawingDocument, _bom_colw, _bom_text_h, bom_regions, layout_bom, size_of
 from .render import dimension_text, hole_lines, render_sheets
-from .revmarks import print_copy
+from .revmarks import shown_copy
 from .suggest import status_bar
 from .annotate import TEXT_FIELDS
 from .bomlink import NO_NUMBER, numberless
@@ -34,7 +34,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     sheet = _sheet(doc, sheet_id)
     spec = size_of(doc, sheet.get('size') or 'B')
     width, height = float(spec['width']), float(spec['height'])
-    rendered = render_sheets(print_copy(doc))        # the screen shows what prints: no letter before approval (ADR-352)
+    rendered = render_sheets(shown_copy(doc))
     if look is not None:
         look(doc, rendered)
     canvas = rendered[doc.sheets.index(sheet)]

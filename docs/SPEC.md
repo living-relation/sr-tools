@@ -174,8 +174,6 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   vault refuses a drawing with a missing one. Markers follow the balloon, BOM row, note or view they mark and sit
   clear of every line and text. The row's date is a draft until sparkCAD stamps the approval date; New rev
   asks sparkCAD for that date and writes it into the drawing (ADR-178).
-- No PDF shows the letter of a rev that is not approved, not in REV, the revision table or a triangle; sparkCAD writes it in at
-  approval. The editor's sheet shows the same; its revision list names the letter (ADR-352).
 - The drawing never has another rev letter than its model, and nothing from the model can be changed on the drawing (ADR-319). A changed shape, material, BOM part number or quantity (sparkCAD
   says so, ADR-318), thread, flat pattern, tolerance, process, weld, finish or note meaning takes the next letter on both; the save stops without it. Layout and spelling go out as the next
   decimal (A.01). Changed words are asked about. A started rev can be removed until it is approved (ADR-191). Every way tried: [one-rev-test-list.md](engine/one-rev-test-list.md).

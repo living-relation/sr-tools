@@ -138,7 +138,7 @@ def render_sheets(doc):
             elif kind == 'rev_mark':
                 from .revmarks import draw_rev_mark, mark_xy   # ADR-148: follows what it marks
                 mx, my = mark_xy(doc, sheet, el)
-                draw_rev_mark(canvas, mx, my, el.get('rev') or '', el.get('rev') in doc.unlettered)
+                draw_rev_mark(canvas, mx, my, el.get('rev') or '')
             elif kind == 'note_flag':
                 number = note_number(doc, el.get('note_key'))
                 if number is not None:
@@ -365,10 +365,8 @@ def _paper_scale(doc, sheet, el):
     return scale or scale_value(sheet_scale(doc, sheet)) or 1.0
 
 
-def export_pdf(doc, path, info=None, open_letters=False):
-    """Every PDF comes from here, so none shows the letter of a rev that is not approved (ADR-352). open_letters: print them, for a
-    sparkCAD that cannot write them in at approval yet."""
-    from .revmarks import print_copy
-    sheets = render_sheets(doc if open_letters else print_copy(doc))
+def export_pdf(doc, path, info=None):
+    from .revmarks import shown_copy
+    sheets = render_sheets(shown_copy(doc))
     missing = write_pdf(sheets, path, info)
     return len(sheets), missing

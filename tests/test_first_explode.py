@@ -73,7 +73,7 @@ def test_a_view_that_prints_out_of_date_is_said_and_stops_save_to_vault(boxes, t
     assert (first['text'], first['id'], first['rebuild']) == (line, view['id'], True)
     ses.work = {'records': [], 'part_number': 'ASY-0001'}
     monkeypatch.setattr(ses, '_save_client', lambda a: None)
-    monkeypatch.setattr(ses, '_not_checked_out', lambda client, item, *a: None)
+    monkeypatch.setattr(ses, '_not_checked_out', lambda client, item: None)
     monkeypatch.setattr(ses, 'model_checks', lambda: [])
     monkeypatch.setattr(ses, 'model_unknown', lambda: False)
     with pytest.raises(ValueError, match='Not saved to the vault: Exploded view .sheet 2. prints "Out of date"'):

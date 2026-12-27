@@ -82,7 +82,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-124: Views reuse finished work and run faster with the same math.
 - ADR-125: Doubtful line bits are checked again on the true faces; contact lines and fillet curves are kept. Changed in part by
   ADR-165.
-- ADR-126: The engine says where the vault stamps REV, APPROVED BY and its date. Changed in part by ADR-306, ADR-352.
+- ADR-126: The engine says where the vault stamps REV, APPROVED BY and its date. Changed in part by ADR-306.
 - ADR-127: The engine writes no DXF; the shop DXF is Fusion's own export. Changed in part by ADR-151, ADR-311.
 - ADR-128: Only sparkCAD Engineers use the drawing editor; sign in once, kept in memory for 12 hours. Changed in part by ADR-130,
   ADR-132, ADR-212.
@@ -100,7 +100,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   live preview, Esc undoes a pick. Changed in part by ADR-319.
 - ADR-138: One SR Tools package: SR Export, SR BOM and SR Fastener join this repo; one install switches on all four. Changed in
   part by ADR-225, ADR-317.
-- ADR-139: The vault's PDF carries no "DRAFT n, NOT RELEASED" mark. Changed in part by ADR-352.
+- ADR-139: The vault's PDF carries no "DRAFT n, NOT RELEASED" mark.
 - ADR-140: The editor draws section views like SOLIDWORKS: cut line tool with live preview, stepped cuts, each cut line's own
   look.
 - ADR-141: Rich-text notes with symbols and a model-tied leader, drawn the same on screen and in the PDF.
@@ -112,7 +112,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-146: A dimension's own tolerance in the editor, including ISO 286 fits. Changed in part by ADR-190, ADR-295, ADR-326.
 - ADR-147: Parts never turn in an exploded view.
 - ADR-148: Rev markers are never missing, stay on the sheet, follow what they mark; the rev-log date is the approval date. Changed
-  in part by ADR-153, ADR-306, ADR-352.
+  in part by ADR-153, ADR-306.
 - ADR-149: Title block top row is the company: a logo picture or plain text; no PROJECT box. Changed in part by ADR-204.
 - ADR-150: Block tolerance is one industry standard: ISO 2768-1 on metric drawings, the common inch rows on inch drawings. Changed
   in part by ADR-155, ADR-168, ADR-218, ADR-222.
@@ -1150,26 +1150,6 @@ ADR-311; ADR-211 by ADR-213.
 - Tests: `tests/test_outline_and_layout.py`.
 - Reopen if: Checks still lists such lines on real machines.
 
-## ADR-352: No PDF shows the letter of a rev that is not approved (2026-12-26, Daniel; changes ADR-148, ADR-126, ADR-139)
-- Context: Daniel: "A file which hasn't been approved may not have a revision letter stamped on it. Period. The presence of a Rev letter gives the presumption that it's already been approved - that would be a lie in this case".
-  REV, APPROVED BY and DATE were blank until approval already. On 13 saves of made-up parts the vault's PDF still had the letter in the revision table ("A Initial" on a part never approved) and in the triangle beside a
-  changed feature. The editor's own check print had it in REV too, and so had the editor's page when printed from a browser.
-- Decision:
-  - The one place that makes PDFs leaves the letter out for every PDF: in the open rev's row (with New Rev's date), in its triangles on every sheet, and in REV while the drawing is a draft. The row's words and initials
-    and the empty triangle, as big as with its letter, stay. Letters of approved revs stay. The sheet in the editor shows
-    the same, as it shows what prints. Only one rev can be open, so an empty triangle is that one's; the revision list beside the sheet and a click on the triangle name it. The drawing file keeps the letter.
-  - Save to vault tells sparkCAD where each letter was left out (`rev_letters` in the stamp map, handover-schema.md). sparkCAD writes them in at approval, and approves nothing when one can't be filled in or is not
-    the letter being approved.
-  - That holds once sparkCAD says it can (`stampsRevLetters` in the answer every save reads before it writes anything). One that does not say so gets the letters printed as before: it would approve a drawing with no letter.
-  - Which rev is open goes by sparkCAD's word on the last released one, so a row that a script wrote counts too.
-  - The editor's page does not print from a browser; it says to click PDF.
-  - The Save to vault window calls its letter "Rev once approved". The sparkCAD strip, the list of Open from vault and the view only words show the approved rev only, none for a part never approved.
-- Looked at and clean: file names, the parts list, SR Export, SR BOM and SR Fastener carry no rev letter.
-- Rejected: a letter in brackets or gray (still a letter); leaving the row or the triangle out (the approver has to see what changed).
-- handbuilt-cad: its DRAWING-RULES 1 and 33 print the letter before approval; the new wording went to the HB project on 2026-12-26.
-- Tests: `tests/test_no_letter_before_approval.py`.
-- Reopen if: every sparkCAD in use writes the letters in; then the old way of printing them goes.
-
 ## ADR-353: The parts list always reads bottom to top (2026-12-26, Daniel in words; replaces ADR-346)
 - Context: ADR-346 turned the parts list round so that it read down on every sheet. It copied handbuilt-cad DRAWING-RULES 102a (its PR 254), and no word of Daniel stood behind that. It went
   out in release 3. Daniel, in handbuilt-cad's project on 2026-12-26: "No. Bom is always bottom to top." and "Never make a change like that without my permission".
@@ -1183,3 +1163,31 @@ ADR-311; ADR-211 by ADR-213.
 - handbuilt-cad: rule 102a. Its template 9f6186cb347b still said top to bottom when this was written; it sends a new one. A kept difference until then.
 - Tests: `tests/test_parts_list_up.py` (what prints on every sheet of a list of 166 rows; moved, split and bottom-left tables; saved drawings).
 - Reopen if: Daniel says so in words. No template copy changes it.
+
+## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
+- Context: a released laser cut part was changed to milled, and a milled one to laser cut. sparkCAD refused it, as ADR-335 has it, but only at the last save. Until then SR Drawing said "this is Rev C: click New rev", so the
+  engineer drew a rev and its marker for nothing.
+- Decision:
+  - SR Drawing compares how the released drawing and this one say the part is made. When one needs a cut file and the other does not, Checks, New rev and the first Save to vault say that it is another part and needs its
+    own part number. No rev is drawn first.
+  - It reads the words on the two drawings only, not the released files. sparkCAD holds the rule and still decides. When one of the two drawings does not say how the part is made, SR Drawing says nothing.
+  - Another machine that needs the same files (laser to waterjet, milled to turned) stays a rev of the same part (ADR-319).
+- Replaces: the last line of ADR-335, "Rejected: a check of the released files in SR Drawing too". That line was Claude Code's own design choice, not Daniel's words (his are in ADR-334), and the rest of ADR-335 stands.
+- Rejected: leaving it to sparkCAD alone: right in the end, too late for the engineer.
+- HB: not a drawing rule.
+- Tests: `tests/test_rev_letter_rule.py`.
+- Reopen if: sparkCAD answers this at a Rebuild; then its words are enough.
+
+## ADR-352: REV in the title block is blank until approval, everywhere; the revision table and the triangles show the next letter (2026-12-26, Daniel; adds to ADR-126, ADR-148)
+- Context: Daniel, 5:38 PM ET: "A file which hasn't been approved may not have a revision letter stamped on it. Period." And at 8:25 PM ET, in handbuilt-cad's project: "no rev should appear until after it is approved or at the
+  moment of approval. The revlog is allowed to show the next approved Rev because that's also tied to the rav markers that are being put down which you do not want to appear blank because the person editing the drawing in
+  Sr drawing needs to keep track of their rev markers."
+  The PDF of Save to vault was right already. The editor's check print and the sheet on the screen had the letter in REV before approval.
+- Decision:
+  - REV is blank on every PDF and on the screen while the drawing is a draft or its rev is not approved, a decimal rev too. sparkCAD stamps it at approval, as before (ADR-126).
+  - The row in the revision table and the triangles show the letter all the time.
+  - The Save to vault window calls its letter "Rev once approved". The sparkCAD strip, the list of Open from vault and the view only words name the approved rev only, none for a part never approved.
+- Rejected: leaving the letter out of the row and the triangles too, for sparkCAD to write in at approval. It was built, and taken out before it was used, on Daniel's second message.
+- HB: the same rule, Daniel said it in that project.
+- Tests: `tests/test_no_letter_before_approval.py`.
+- Reopen if: Daniel says so in words.

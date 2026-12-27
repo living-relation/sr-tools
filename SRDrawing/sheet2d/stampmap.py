@@ -24,11 +24,6 @@ Units are PDF points, origin at the bottom left of the page, the same space the 
      "size": pt, "bold": bool,   the engine's own text size for that box
      "blank": bool}              True when the PDF holds no text in the box (the vault stamps it only then)
 
-"rev_letters" stands beside "fields" on every page, also empty (ADR-352): one entry per place where the PDF leaves out the letter of
-a rev that is not approved, for sparkCAD to write in at approval. "where" is "table" (the REV cell of its row) or "marker" (a rev
-triangle), "rev" the full letter, and box, center, max_width, size, bold and blank read as above; "turn" is always 0. No
-"rev_letters" at all: the PDF has the letters printed.
-
 A field the format does not have is left out; a format with no REV and no APPROVED BY gives an empty `pages`
 entry, and the vault falls back to its corner line.
 """
@@ -62,9 +57,8 @@ def _place(box, bold):
             'max_width': _pt(max(4.0, w - CELL_PAD)), 'size': round(font_pt(size, bold), 2), 'bold': bold}
 
 
-def stamp_map(doc, open_letters=False):
-    """The stamp map for a DrawingDocument: {"version", "unit", "origin", "pages": [...]}, one page per sheet. open_letters: the PDF was
-    made with them (render.export_pdf), so the map has no "rev_letters"."""
+def stamp_map(doc):
+    """The stamp map for a DrawingDocument: {"version", "unit", "origin", "pages": [...]}, one page per sheet."""
     n = len(doc.sheets)
     pages = []
     for index, sheet in enumerate(doc.sheets, 1):
@@ -92,17 +86,7 @@ def stamp_map(doc, open_letters=False):
             if rd is not None:
                 fields['revdate'] = rd
         pages.append({'page': index, 'width': _pt(spec['width']), 'height': _pt(spec['height']), 'fields': fields})
-        if not open_letters:
-            pages[-1]['rev_letters'] = _rev_letters(doc, sheet, index, spec)
     return {'version': VERSION, 'unit': 'pt', 'origin': 'bottom-left', 'pages': pages}
-
-
-def _rev_letters(doc, sheet, index, spec):
-    """One entry per letter the PDF leaves out on this page because its rev is not approved (ADR-352); [] when there is none."""
-    from .revmarks import letter_places
-    return [{'where': p['where'], 'rev': p['rev'], 'box': [_pt(v) for v in p['box']], 'center': [_pt(v) for v in p['center']],
-             'max_width': _pt(p['width']), 'size': round(font_pt(p['text_h'], True), 2), 'bold': True, 'blank': True, 'turn': 0}
-            for p in letter_places(doc, sheet, index, float(spec['width']), float(spec['height']))]
 
 
 def _revdate(doc, spec):

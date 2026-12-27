@@ -17,16 +17,16 @@ answer. Name a standard only for text you read. Where a source differs, these ru
 - Size B, 11x17 in landscape (431.8 x 279.4 mm). Double border, 8 x 4 zone grid (8..1 across, D..A down).
 - Title block bottom right: the company row (logo or name, no PROJECT box: ADR-149), DESCRIPTION, PART / DWG NO., REV, MATERIAL (`SEE BOM` on an assembly),
   SCALE (the sheet scale), UNITS (the model's, ADR-143), SIZE `B (11x17)`, SHEET `n OF N`, DATE (yyyy-mm-dd, the approval date), DRAWN, SOURCE (the STEP
-  name), projection symbol (third angle unless the drawing is first angle). Every field filled on a released sheet. REV equals the newest approved rev-log row (ADR-011, ADR-352).
+  name), projection symbol (third angle unless the drawing is first angle). Every field filled on a released sheet. REV equals the newest rev-log row (ADR-011).
 - DRAWN and BY are a person's initials from the drawing-initials setting, never an agent or tool name. DRAWN
-  is filled when the drawing is made; REV, APPROVED BY and DATE stay blank until the vault stamps them at approval, and no
+  is filled when the drawing is made; REV (also on the screen and a check print; the revision table and triangles show the next letter, ADR-352), APPROVED BY and DATE stay blank until the vault stamps them at approval, and no
   drawn date prints anywhere (ADR-306);
   every other field is filled (ADR-121). MATERIAL says `SEE BOM` only when the drawing has a BOM.
 - Sheet 1: REVISIONS table top right (Rev | Description | By | Date dd/mm/yy, newest 6 rows, Rev A = `Initial`).
   Sheet 2 and on: one thin strip (ADR-155: company, number, REV, SIZE, SCALE, UNITS, SHEET, "see sheet 1" for the
   tolerances and notes), no rev table, no tolerance block. Add a sheet only when it carries content.
 - Rev-log rows come only from New Rev in the editor (letter, date, initials filled automatically; description free
-  text). A PDF never shows the letter of a rev that is not approved: its row, its triangles and REV print without it (ADR-352). Rev markers: triangle with the rev letter, placed with the rev-marker tool New Rev turns on. Never fill the
+  text). Rev markers: triangle with the rev letter, placed with the rev-marker tool New Rev turns on. Never fill the
   rev log from the vault's history (ADR-098).
 - No missing rev markers (ADR-148): every rev after A has at least one, old ones stay, each follows what it marks and
   touches no line, text, block or border; Save to vault refuses a drawing with one missing. The row's date is a draft

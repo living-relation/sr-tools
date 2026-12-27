@@ -349,9 +349,9 @@ def render_png(doc, sheet_index=0, dpi=100):
     from sheet2d.canvas import STY
     from sheet2d.model import DrawingDocument
     from sheet2d.render import render_sheets
-    from sheet2d.revmarks import print_copy
+    from sheet2d.revmarks import shown_copy
     d = DrawingDocument.from_dict(copy.deepcopy(doc)) if isinstance(doc, dict) else doc
-    sheets = render_sheets(print_copy(d))
+    sheets = render_sheets(shown_copy(d))
     if not 0 <= sheet_index < len(sheets):
         raise ValueError('sheet %d: the drawing has %d sheet(s)' % (sheet_index + 1, len(sheets)))
     sh = sheets[sheet_index]

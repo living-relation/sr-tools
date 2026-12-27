@@ -118,7 +118,6 @@ class DrawingDocument(object):
         self.words = {}           # what the drawing was saved with, where this version would print something else (savedwords)
         self.said = None          # while the printed words are listed: {key: words}
         self.rev_drafts = set()   # letters whose rev-log date is New Rev's draft date until sparkCAD approves (ADR-148)
-        self.unlettered = frozenset()   # letters a PDF leaves out: those revs are not approved (revmarks.print_copy, ADR-352)
 
     def to_dict(self):
         return dict({
@@ -410,8 +409,7 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
     info['stamp'] = keep(doc, 'stamp', stamp(doc.properties))
     info['no_tolerances'] = bool(metal and metal['mode'] == 'override')
     info['projection'] = projection_of(doc)
-    info['revlog'] = [e._replace(rev='', date='') if e.rev in doc.unlettered else e
-                      for e in table_rows(doc.revlog, REVLOG_MAX_ROWS)] if sheet_no == 1 else None
+    info['revlog'] = table_rows(doc.revlog, REVLOG_MAX_ROWS) if sheet_no == 1 else None
     if sheet_no > 1 and notes_with_auto(doc):
         first = doc.sheets[0]
         info['notes_on_sheet1'] = _has_notes(first) and (not _has_notes(sheet) or any(n.get('sheet') == sheet.get('id')

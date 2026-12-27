@@ -1057,6 +1057,9 @@ class Session(object):
             self._ask_rev(client, flow.released_model(self.work, client))
         except vault_client.VaultError as e:
             return '', 'No new rev: %s. Click New rev again.' % e, []
+        other = self._made_another_way()
+        if other:
+            return '', 'No new rev: %s.' % other, []
         need = self._rev_need()
         if need is None:
             return '', '', []
@@ -1144,6 +1147,25 @@ class Session(object):
                 'letter': rev['drawingLetter'] if theirs else
                 ((rev or {}).get('nextLetter') or next_letter(base_letter(last))) if needed else base_letter(last)}
 
+    def _made_another_way(self):
+        """Why this can't be a rev of the released part, or '': how a part is made sets its files for good, so one made another way is
+        another part (ADR-335). sparkCAD holds that rule and refuses the save; said here before a rev is drawn for nothing."""
+        from sheet2d.model import process_text
+        from srdp_lifecycle import flow, shopfiles
+        there = self.released
+        if self._kind() != 'PRT' or not there or there['drawing'] is None or there['number'] != flow.item_number(self.work):
+            return ''
+        ways = []
+        for doc in (there['drawing'], DrawingDocument.from_dict(self.doc)):
+            text, metal = process_text(doc)[0], bool((doc.properties or {}).get('sheet_metal'))
+            if not (text or metal):
+                return ''           # nobody said it on one of the two
+            ways.append(shopfiles.needs_cut_file(text or '', metal))
+        if ways[0] == ways[1]:
+            return ''
+        return 'Rev %s was made %s and this one is made %s, so it is another part: give it its own part number' % (
+            (there['rev'],) + tuple('from a cut file' if cut else 'without a cut file' for cut in ways))
+
     def _look_at_rev(self):
         """Ask sparkCAD after a Rebuild, so Checks says at once that the change needs a new rev letter."""
         from srdp_lifecycle import flow, vault_client
@@ -1162,6 +1184,9 @@ class Session(object):
     def rev_problem(self):
         """One line when the revision table does not end with the letter this change is, or '' (ADR-318, ADR-319)."""
         from sheet2d.revmarks import open_letter
+        other = self._made_another_way()
+        if other:
+            return other
         need, newest = self._rev_need(), self._newest_letter()
         if need is None or newest in ('', need['letter']):
             return ''
@@ -1753,8 +1778,7 @@ class Session(object):
         if stops:       # Daniel 2026-12-23: no part goes to the vault without a number (ADR-227)
             raise ValueError('Not saved to the vault: %s.' % '; '.join(stops))
         client = self._save_client(a)
-        state = {}
-        refused = self._not_checked_out(client, flow.item_number(self.work), state)
+        refused = self._not_checked_out(client, flow.item_number(self.work))
         if refused:
             return {'vault': refused}
         from sheet2d.annotate import tol_units_mismatch
@@ -1807,15 +1831,16 @@ class Session(object):
                 self._ask_rev(client, was)
             except vault_client.VaultError as e:
                 raise ValueError('Not saved to the vault: %s. Save again.' % e)
+            other = self._made_another_way()
+            if other:
+                raise ValueError('Not saved to the vault: %s.' % other)
             need = self._rev_need()
             if need and need['ask'] and self._newest_letter() == need['last'].partition('.')[0]:
                 return {'vault': {'uploaded': False, 'ask_words': need['ask'],
                                   'message': 'Not saved to the vault: %s.' % self.rev_problem()}}
         self._first_rev()
         self._drawn_by()
-        from sheet2d.revmarks import missing, open_after
-        if self.rev_said is not None:       # sparkCAD's word on what is approved, never the row's own (ADR-352)
-            self.doc = open_after(self.doc, self.rev_said.get('releasedRev') or '')
+        from sheet2d.revmarks import missing
         gaps = missing(DrawingDocument.from_dict(self.doc))
         if gaps:
             # ADR-148 (Daniel 2026-12-15): a drawing never goes to the vault with a rev that has no rev marker.
@@ -1849,9 +1874,6 @@ class Session(object):
         # sparkCAD shows Draft or Approved and the release stamp fills REV and APPROVED BY, so a released PDF must
         # not say draft. The .srdrawing keeps its draft number; the PDF and its stamp map are made without it.
         # ADR-148: a rev-log date still New Rev's draft date prints blank; sparkCAD stamps the approval date there.
-        # ADR-352: so does the letter of a rev that is not approved, once sparkCAD says it writes it in. One that does not would
-        # approve a drawing with no letter.
-        printed = state.get('stampsRevLetters') is not True
         from sheet2d.bomlink import typed_beside, typed_mfr
         from sheet2d.revmarks import vault_copy
         vault_doc = vault_copy(dict(self.doc, draft=None))
@@ -1860,8 +1882,7 @@ class Session(object):
         step = work.get('step')         # without one flow.save_to_vault says so and sends nothing
         files['drawing_pdf'] = exports.export_pdf(vault_doc, self._beside('.pdf'), {
             'Title': item, 'Subject': 'Made from STEP SHA-256 %s' % vault_client.sha256_file(step) if step else '',
-            'Keywords': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')},
-            open_letters=printed)['path']
+            'Keywords': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')})['path']
         self.exports['pdf'] = files['drawing_pdf']
         if 'parts_list' in wanted:
             files['parts_list'] = exports.write_parts_list(vault_doc, self._beside('.parts-list.csv'))['path']
@@ -1870,7 +1891,7 @@ class Session(object):
         try:
             res = flow.save_to_vault(work, files, wanted, attachments, out_root, client,
                                      part_type=self._part_type(), shop_files=shop and shop['answer'], stamp_map=stampmap.stamp_map(
-                                         DrawingDocument.from_dict(vault_doc), printed), typed_numbers=typed_mfr(d),
+                                         DrawingDocument.from_dict(vault_doc)), typed_numbers=typed_mfr(d),
                                      typed_beside=typed_beside(d), letter=letter)
         except vault_client.VaultUnavailable as e:
             self._session_gone(e)
@@ -1886,12 +1907,12 @@ class Session(object):
             out.update(self._open_in_sparkcad(client, (res.get('handover') or {}).get('part_number')))
         return {'vault': out}
 
-    def _not_checked_out(self, client, number, seen=None):
+    def _not_checked_out(self, client, number):
         """The answer when this item is not the engineer's to change (ADR-202), None when it is. Asked before anything is
-        written: a refused save leaves the drawing as it was. seen: a dict that takes sparkCAD's whole answer."""
+        written: a refused save leaves the drawing as it was."""
         from srdp_lifecycle import flow, vault_client
         try:
-            problem = flow.checkout_problem(client, number, seen=seen)
+            problem = flow.checkout_problem(client, number)
         except vault_client.VaultUnavailable as e:
             self._session_gone(e)
             raise ValueError('Not saved to the vault: %s' % e)
