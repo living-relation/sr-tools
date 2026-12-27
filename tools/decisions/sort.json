@@ -355,6 +355,7 @@
   "250": "every engine release is asked first, no test",
   "284": "how the tools update themselves",
   "301": "the standing rule behind all others: new code has to follow it, and no test can hold that",
-  "334": "the owner's rules for the vault, no test here"
+  "334": "the owner's rules for the vault, no test here",
+  "375": "how the work is ordered and worded (one test version, the finish list, the workflow first); no test can hold that"
  }
 }
