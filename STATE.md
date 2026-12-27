@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: d57177c
+Last_Verified_SHA: 90a4aa4
 Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342); typed number of another file (344); made another way is said early (350); the parts list reads bottom to top (353)
 
 ## Current Goal
@@ -19,7 +19,7 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] ADR-353 goes to main alone. After it, one after another: 350, 348, rules held by checks (349), outside fasteners (347), no letter before approval (352); then a look in work Fusion. The duplicate stop (342) waits for vault step 0324.
+- [NEXT] Release 3 and the parts list that reads bottom to top (353) are on main (90a4aa4). Next, one after another: rules held by checks (349), outside fasteners (347), no letter before approval (352); then a look in work Fusion. The duplicate stop (342) waits for vault step 0324.
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
