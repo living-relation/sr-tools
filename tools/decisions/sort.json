@@ -272,7 +272,8 @@
   "350": {"tests": ["test_rev_letter_rule.py"]},
   "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"},
   "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
-  "358": {"tests": ["test_sheet_checks.py"]}
+  "358": {"tests": ["test_sheet_checks.py"]},
+  "371": {"tests": ["test_bend_k_note.py"], "rule": "Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop"}
  },
  "replaced": {
   "1": [24],

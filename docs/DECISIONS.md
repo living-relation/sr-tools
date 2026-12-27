@@ -362,6 +362,8 @@ The decisions below this list are in full because no test holds them yet, or bec
   own words change it.
 - ADR-354: Every leader is bent and ends level at the side of its text.
 - ADR-358: A leader that crosses another annotation never stops a save.
+- ADR-371: Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in
+  Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop.
 
 ### Replaced or finished: kept as history
 
