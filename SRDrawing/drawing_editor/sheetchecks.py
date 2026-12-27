@@ -22,22 +22,29 @@ def _touching(doc, sheet):
 
 
 def _leaders(doc, sheet):
-    """[(balloon, what its line runs over)] on one sheet (ADR-292): another balloon, another balloon's line. A table: `on_blocks`.
-    Read from where the balloons are now, so it follows a drag. Two balloons that touch are `_touching`'s."""
-    from sheet2d.callouts import _through, tangled
+    """[(balloon or callout, what its line runs over)] on one sheet (ADR-292, ADR-358): a balloon, or another line, also one it only touches.
+    A table: `on_blocks`. Read from where they are now, so it follows a drag. Two balloons that touch are `_touching`'s."""
+    from sheet2d import leads
+    from sheet2d.callouts import _through, meet
     from sheet2d.canvas import balloon_radius
     found = [(el, (float(el['x']), float(el['y']), float(el['ax']), float(el['ay'])),
               balloon_radius(item_of(doc, el.get('bom_key')) or ''))
              for el in sheet.get('elements') or [] if el.get('type') == 'balloon']
-    out = []
+    out, told = [], set()
     for i, (el, p, r) in enumerate(found):
         for j, (other, q, r2) in enumerate(found):
-            if i == j or math.hypot(p[0] - q[0], p[1] - q[1]) < r + r2:
+            if i == j:
                 continue
-            if _through(p, q, r2):
+            if math.hypot(p[0] - q[0], p[1] - q[1]) < r + r2:
+                told.add(frozenset((id(el), id(other))))
+            elif _through(p, q, r2):
                 out.append((el, _name(doc, sheet, other).lower()))
-            elif j < i and not _through(q, p, r) and tangled(p, q, 0.0):
-                out.append((el, 'the line of %s' % _name(doc, sheet, other).lower()))
+                told.add(frozenset((id(el), id(other))))
+    lines = leads.of_sheet(doc, sheet)
+    for i, (el, path) in enumerate(lines):
+        for other, line in lines[:i]:
+            if frozenset((id(el), id(other))) not in told and meet(path, line):
+                out.append((el, 'the line of %s' % _lower(_name(doc, sheet, other))))
     return out
 
 

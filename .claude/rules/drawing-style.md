@@ -95,7 +95,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Balloon number = BOM item of the part its leader is on; one automatic balloon per item, only on parts that show (ADR-089, ADR-121, ADR-227).
 - Every leader ends in the one filled arrowhead, on a line of its own part, stays attached to it, and crosses no other leader (ADR-100, ADR-121, ADR-239).
 - Every leader leaves its feature at an angle and ends in a level line at the side of its text, balloon or flag; points from `sheet2d/leads.py` (ADR-354).
-- A leader over a balloon, a text or another leader is told in Checks and never stops a save (ADR-358).
+- A leader on a balloon, a text or another leader is told in Checks, never stops a save (ADR-358).
 - An exploded view has no caption and no turned parts; its balloons go along with their parts (ADR-147, ADR-222, ADR-343).
 - A STEP's type names (COMPOUND, SOLID) never name a row; each column is at least as wide as its bold header (ADR-121, ADR-155).
 - File names are `<part number> <description>`, no rev, version, copy word or date; SR Drawing proposes, the engineer approves (ADR-090, ADR-169).

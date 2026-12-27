@@ -286,14 +286,46 @@ def _reach(p):
     return tuple((a[0], a[1], b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:])), min(xs), min(ys), max(xs), max(ys)
 
 
+LEAD_GAP = 0.5      # mm: two leaders closer than this touch or lie on each other, and read as one line (handbuilt-cad DRAWING-RULES 27a)
+FACE = 3.0          # mm between the level ends of two leaders that face each other, where a balloon gets a new place
+AT_ONE_HEIGHT = 1.5     # mm: level ends this near in height read as one line
+
+
 def tangled(p, o, r):
-    """True when one leader runs through the circle of radius r round the other's balloon, or the leaders cross."""
+    """True when one leader runs through the circle of radius r round the other's balloon, or the leaders cross or touch."""
     a, ax0, ay0, ax1, ay1 = _reach(p)
     b, bx0, by0, bx1, by1 = _reach(o)
-    if ax0 - bx1 > r or bx0 - ax1 > r or ay0 - by1 > r or by0 - ay1 > r:
+    room = max(r, LEAD_GAP)
+    if ax0 - bx1 > room or bx0 - ax1 > room or ay0 - by1 > room or by0 - ay1 > room:
         return False
-    if _near_line(a, o, r) or _near_line(b, p, r):
+    return _near_line(a, o, r) or _near_line(b, p, r) or _run_together(a, b)
+
+
+def meet(one, two):
+    """True when two leader paths cross, touch or lie on each other: on paper they read as one line, so all three count as a crossing. Not
+    two that start at one tip or end at one text, which meet on purpose (ADR-358, handbuilt-cad `dwg.leaders_meet`)."""
+    one, two = ([(a[0], a[1], b[0] - a[0], b[1] - a[1]) for a, b in leads.legs(path)] for path in (one, two))
+    ends = [(k[-1][0] + k[-1][2], k[-1][1] + k[-1][3]) for k in (one, two)]
+    return _cross(one, two) or math.dist(*ends) >= LEAD_GAP and _run_together(one, two)
+
+
+def faces(p, o):
+    """True when the level ends of two leaders stand at one height and face each other with less than FACE between them: they read as one
+    line that joins the two balloons."""
+    (_t, knee, end), (_u, bend, stop) = path_of(p), path_of(o)
+    return abs(end[1] - stop[1]) < AT_ONE_HEIGHT and max(min(knee[0], end[0]), min(bend[0], stop[0])) - min(max(knee[0], end[0]), max(bend[0], stop[0])) < FACE
+
+
+def _run_together(a, b):
+    """True when the lines (x, y, dx, dy) of two leaders cross, or come nearer than LEAD_GAP without starting at one tip."""
+    if _cross(a, b):
         return True
+    if math.hypot(a[0][0] - b[0][0], a[0][1] - b[0][1]) < LEAD_GAP:
+        return False
+    return any(_near_line(on, q, LEAD_GAP) for of, on in ((a, b), (b, a)) for q in [k[:2] for k in of] + [(of[-1][0] + of[-1][2], of[-1][1] + of[-1][3])])
+
+
+def _cross(a, b):
     for x0, y0, dx, dy in a:
         for x1, y1, ex, ey in b:
             s, t = dx * (y1 - y0) - dy * (x1 - x0), ex * (y0 - y1) - ey * (x0 - x1)
@@ -454,6 +486,10 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
     def clash(p, o):
         return tangled(p, o, clear)
 
+    def joined(p, rest):
+        """True at a new place where the leader's level end faces another one too closely. A balloon that stands so already stays."""
+        return any(faces(p, o) for o in rest)
+
     def bad(p, rest):
         return not bends(p, clear - 1.2) or bool(text and (runs_into(p, text) or on_box(p, clear - 1.2, text))) or any(clash(p, o) for o in rest)
 
@@ -483,7 +519,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
             for k, o, x0, x1, y0, y1 in rest:
                 if x < x0 and ax < x0 or x > x1 and ax > x1 or y < y0 and ay < y0 or y > y1 and ay > y1:
                     continue            # nowhere near each other
-                if (x - o[0]) ** 2 + (y - o[1]) ** 2 < 4 * clear * clear or clash(q, o):
+                if (x - o[0]) ** 2 + (y - o[1]) ** 2 < 4 * clear * clear or clash(q, o) or faces(q, o):
                     near.append(k)
                     if len(near) > 1:
                         break
@@ -528,7 +564,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
             spots = [q for q in near if not _hits_hull(q[0], q[1], clear, outline)] + spots
         for n, q in enumerate(spots):
             room = loose if n < len(spots) - len(_SETTLE_OFFSETS) else blockers
-            if _free(q[0], q[1], room, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not over(q):
+            if _free(q[0], q[1], room, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not joined(q, rest) and not over(q):
                 placed[i] = q
                 break
         else:
@@ -545,7 +581,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 break
             q = (p[0] + dx, p[1] + dy, p[2], p[3])
             cost = far + inside(path_of(q), outline)
-            if cost < best and _free(q[0], q[1], blockers, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not over(q):
+            if cost < best and _free(q[0], q[1], blockers, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not joined(q, rest) and not over(q):
                 placed[i], best = q, cost
         p = placed[i]
         run, least = inside(path_of(p), outline), None
@@ -557,7 +593,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 continue
             cost = far + inside(path_of(q), outline)
             if cost < (run if least is None else least[0]) and _free(q[0], q[1], loose, centers, sheet[0], sheet[1], clear) \
-                    and not bad(q, rest) and not over(q):
+                    and not bad(q, rest) and not joined(q, rest) and not over(q):
                 least = cost, q
         if least:
             placed[i] = least[1]
@@ -596,8 +632,7 @@ def balloon_counts(placed, radius):
                 out['overlaps'] += 1
             if math.hypot(a[2] - b[2], a[3] - b[3]) < TIP_MIN_SEP * 0.6:
                 out['crowded'] += 1
-            a, b = path_of(a, radius), path_of(b, radius)
-            if any(crosses(a[m], a[m + 1], b[k], b[k + 1]) for m in (0, 1) for k in (0, 1)):
+            if meet(path_of(a, radius), path_of(b, radius)):
                 out['crossings'] += 1
     return out
 

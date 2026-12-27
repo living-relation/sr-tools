@@ -267,7 +267,7 @@ def printed_on_blocks(doc, rendered=None):
 
 
 def balloon_warnings(doc):
-    """Warnings for balloons that overlap, leader tips closer than 2.4 mm, leaders that cross or run through another
+    """Warnings for balloons that overlap, leader tips closer than 2.4 mm, leaders that cross, touch or run through another
     balloon, and leaders over the parts list (ADR-292), per view."""
     out, segments = [], layout_bom(doc)['segments']
     for index, sheet in enumerate(doc.sheets):
@@ -282,7 +282,7 @@ def balloon_warnings(doc):
             counts = balloon_counts(placed, radius)
             where = 'sheet %d%s' % (index + 1, (' view %s' % view) if view else '')
             for key, words in (('overlaps', 'balloon pair(s) overlap'), ('crowded', 'leader tip pair(s) closer than 2.4 mm'),
-                               ('crossings', 'balloon leader pair(s) cross')):
+                               ('crossings', 'balloon leader pair(s) cross or touch')):
                 if counts[key]:
                     out.append('%s: %d %s' % (where, counts[key], words))
             through = sum(any(o is not p and _through(p, o, radius) for o in placed) for p in placed)

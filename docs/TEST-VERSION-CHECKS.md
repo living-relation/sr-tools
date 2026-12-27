@@ -24,7 +24,7 @@ engineer and a read-only login. No crash. Faults:
 - F6 (ADR-169): the names window keeps a number typed in a Description ("Side plate 3" proposes "PLATE, SIDE, 3").
 - L2 (ADR-354): a hole's leader starts on the circle and points at its middle.
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
-- L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing.
+- L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing, also two lines that only touch, of balloons or callouts.
 
 ## Batch 5 (in the integration branch since 2026-12-27)
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
