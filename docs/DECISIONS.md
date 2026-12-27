@@ -933,3 +933,17 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
 - Shop files: where ADR-056, ADR-060, ADR-086, ADR-087, ADR-116, ADR-127 or ADR-151 names sliced, nested, G-code or NC files as something the vault takes, ADR-311 counts.
 - Rejected: leaving them in the notes (the repo is where rules live).
 - Reopen if: the owner changes one of them.
+
+## ADR-352: REV in the title block is blank until approval, everywhere; the revision table and the triangles show the next letter (2026-12-26, Daniel; adds to ADR-126, ADR-148)
+- Context: Daniel, 5:38 PM ET: "A file which hasn't been approved may not have a revision letter stamped on it. Period." And at 8:25 PM ET, in handbuilt-cad's project: "no rev should appear until after it is approved or at the
+  moment of approval. The revlog is allowed to show the next approved Rev because that's also tied to the rav markers that are being put down which you do not want to appear blank because the person editing the drawing in
+  Sr drawing needs to keep track of their rev markers."
+  The PDF of Save to vault was right already. The editor's check print and the sheet on the screen had the letter in REV before approval.
+- Decision:
+  - REV is blank on every PDF and on the screen while the drawing is a draft or its rev is not approved, a decimal rev too. sparkCAD stamps it at approval, as before (ADR-126).
+  - The row in the revision table and the triangles show the letter all the time.
+  - The Save to vault window calls its letter "Rev once approved". The sparkCAD strip, the list of Open from vault and the view only words name the approved rev only, none for a part never approved.
+- Rejected: leaving the letter out of the row and the triangles too, for sparkCAD to write in at approval. It was built, and taken out before it was used, on Daniel's second message.
+- HB: not a drawing rule of handbuilt-cad's: it is about approval in the Spark vault. Daniel said it in that project, for the vault.
+- Tests: `tests/test_no_letter_before_approval.py`.
+- Reopen if: Daniel says so in words.

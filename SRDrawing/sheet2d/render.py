@@ -369,6 +369,7 @@ def _paper_scale(doc, sheet, el):
 
 
 def export_pdf(doc, path, info=None):
-    sheets = render_sheets(doc)
+    from .revmarks import shown_copy
+    sheets = render_sheets(shown_copy(doc))
     missing = write_pdf(sheets, path, info)
     return len(sheets), missing

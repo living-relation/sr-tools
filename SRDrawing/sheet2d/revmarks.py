@@ -23,6 +23,7 @@ Element: {'id', 'type': 'rev_mark', 'rev', 'x', 'y', 'pin': {...} | absent, 'dx'
 worked out from it every time (pin point + dx, dy); without one they are where the marker sits.
 Plain Python: no Fusion and no OCP.
 """
+import copy
 import datetime
 import math
 
@@ -335,6 +336,17 @@ def vault_copy(doc_dict):
     stamps a blank box only."""
     out = dict(doc_dict, properties=dict(doc_dict.get('properties') or {}, rev='', approved='', approved_date=''))
     out['revlog'] = [dict(r, date='') if r.get('draft') else dict(r) for r in doc_dict.get('revlog') or []]
+    return out
+
+
+def shown_copy(doc):
+    """The drawing as the editor shows it and a PDF prints it: REV in the title block is blank on a draft and on a rev sparkCAD has not
+    approved (Daniel 2026-12-26, ADR-352). Its row in the revision table and its triangles keep the letter."""
+    rev = str(doc.properties.get('rev') or '')
+    if not rev or doc.draft is None and rev.partition('.')[0] not in draft_letters(doc):
+        return doc
+    out = copy.copy(doc)
+    out.properties = dict(doc.properties, rev='')
     return out
 
 
