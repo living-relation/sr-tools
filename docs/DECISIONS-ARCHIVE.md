@@ -5776,13 +5776,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   has to be something that we ideally try to avoid by making the leaders longer so that they have more space or simply not calling out the items in that view and doing it in another view where there is more room for more balloons".
 - Decision: a leader over a balloon, a text or another leader is a line in Checks and never stops a save. That was so already; a test now holds it. What prints on the title block, another table or the border still
   stops the save, a leader too (ADR-289, ADR-336), as in handbuilt-cad.
-- Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
+- The second half of the same words, longer leaders and another view, was added on 2026-12-27 (below).
 - HB: rule 27a, the same (its template 99baebb22610).
 - Added 2026-12-27 (full run in Fusion): two balloons no longer trade places when a leader would run more than 15 mm further over the view for it, and after a new sheet scale the program's balloons leave the border, the tables and the title block too.
 - Added 2026-12-27 (handbuilt-cad 8e232f229dfc, rule 27a): two leaders that touch or lie on each other (closer than 0.5 mm) count as two that cross, in Checks and where the program places balloons, because on paper they read as one line.
   Not two that start at one tip or end at one text. Level ends that face each other keep 3 mm where a balloon gets a new place; a view with nothing crossed or touching stays as it was. Checks now looks at every leader (callouts, notes, flags, symbols), not only at balloons.
   Daniel picked it in handbuilt-cad's project on 2026-12-27, from a picture of before and after. The 0.5 mm and 3 mm are handbuilt-cad's picks.
-- Tests: `tests/test_sheet_checks.py`, `tests/test_leaders_touch.py`.
+- Added 2026-12-27 (the second half of rule 27a, handbuilt-cad's order; Daniel: "Look at how solid works Auto arranges balloons"): where a balloon's leader still crosses something after longer leaders were tried, the item is called out in
+  another view that shows it and has a clean place for it: another exploded view or the front, top or right view, the assembled 3D view last. The worst crossing goes first, and no more balloons go than the view needs to be clear.
+  - Every item keeps exactly one balloon. What no other view can take stays where it is, with its line in Checks. A view with nothing crossed stays as it was. The engineer's own balloons, and the ones moved by hand, stay.
+  - It runs once, when the exploded views of a new drawing get their balloons. At a Rebuild only the balloons of new items may go, so the engineer's drawing does not change by itself.
+- Tests: `tests/test_sheet_checks.py`, `tests/test_leaders_touch.py`, `tests/test_balloon_other_view.py`.
 - Reopen if: Daniel says so in words.
 
 ## ADR-357: Any typed scale, and standard scales for an assembly of any size (2026-12-26, Daniel in words; follows handbuilt-cad 21ad221584f5, rules 44a, 44b; changes ADR-209, ADR-298)
