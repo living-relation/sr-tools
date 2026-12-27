@@ -5,6 +5,42 @@ A finished line gets `[closed <date>, why]` in front; the next clean-up moves it
 ## Open questions
 None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3D views stay as built, ADR-340, ADR-343.)
 
+## Finish list (the project's one to-do list; ADR-375)
+
+The whole list, with the vault's and the go-live steps, is in the platform repo: `docs/spark_cad_design/GO-LIVE.md`, "Finish list". This is the part built in this repo.
+Goal: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system. Everything Daniel asked for is built and on the
+test server before Daniel's one test; then the test server's state is pushed to production. Keep each line's state current here; add nothing that is not on the list.
+
+Phases (one owner each, ticked here at its merge or when it is seen done; the lines below say which phase they belong to):
+- [ ] Phase A: Spark PDM's change-flow update and Word files on the test server. Owner: the platform's Spark PDM thread. (platform repo)
+- [ ] Phase B: one run of the whole workflow from Fusion to approved in the real screens, and its fixes. Owner: the go-live thread. Lines 1, 4.
+- [ ] Phase C: the vault's upload checks (outside fasteners, materials), duplicates refused, several engineers in one assembly. Owners: the platform's vault thread; the shared-assembly thread. Line 3.
+- [ ] Phase D: drawing standards. Owner: the template copy thread. Lines 2, 5.
+- [ ] Phase E: Daniel's own test. Lines 6, 7.
+- [ ] Phase F: the test server's state is pushed to production (the platform's GO-LIVE.md).
+
+Order of work (Daniel 2026-12-26 11:54 PM ET): first the workflow from Fusion to the vault and the app changes Daniel asked for, tried on the test server
+in the real screens; drawing standards second. So after batch 4 only ADR-368 (it changes Save to vault) joins; the other drawing rules of line 2 wait, unmerged,
+until the full workflow run of line 1, the shared assembly (line 3) and the vault's upload checks are done. What breaks in that run is fixed first.
+
+1. [open] Test version, batch 4, joined (integration branch) and what it changed checked in work Fusion as one run of the whole workflow in the real screens
+   (`docs/TEST-VERSION-CHECKS.md`, "The workflow run").
+2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368),
+   the bend line in Checks (ADR-371), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
+   the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
+   Built, in pull request 466, joins after the workflow run: ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order (ADR-351 to 367).
+   Left, each once handbuilt-cad has merged it: one slot callout for every part, the revision table and dates, revision triangles, radius leaders, tolerance blocks, weld symbols, "not shown".
+3. [open] Several engineers work in one assembly, file by file, and the strip in Fusion shows who has what (ADR-374; ADR-203, 215, 220).
+4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").
+5. [open] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07); broken, broken-out and crop views
+   (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08).
+6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test.
+7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.
+
+Parked, not on the list: engine release v0.2.3 and its install on the live server (nothing on the server starts the engine yet; remake the server lock first
+when it is needed); the Fusion crash hunt (below); edits to the RTR V2 files (Daniel 2026-12-26, out of scope); this repo private in the company organization
+(after go-live, Daniel 2026-12-22). No personal AI key of Daniel's is on the live system (Daniel 2026-12-06); checked at the rehearsal.
+
 ## Queue
 
 - 2026-11-20 (old PLAN step 0.6): add a `.mcp.json` for the Fusion MCP so a fresh agent in the repo can reach Fusion. Skills list is already in AGENTS.md.
@@ -37,15 +73,15 @@ None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3
 - 2026-12-04 (ADR-092): a pin change in `runtime-requirements.txt` sets up a new `env-<spec>` folder and leaves the old one (about 600 MB) in `%LOCALAPPDATA%\SRDrawing\python`; remove older env folders once no editor uses them.
 - 2026-12-04 (ADR-092): a PC that cannot reach github.com (uv, CPython) or pypi.org (packages) cannot set up SR Drawing's Python; if a work PC is locked down, keep the pinned files on a shared folder and point uv at it.
 - 2026-12-04 (ADR-092): live check in Fusion on a second user account: first SR Drawing click shows the setup message, the editor opens by itself when done, Save to vault writes the AP242 copy (checked on DansPC outside Fusion only, with Fusion's own Python).
-- 2026-12-06 (ADR-094) RELEASE GATE: drawing AI must not go to main or production while its Anthropic key is Daniel's personal one. Before release: company API account set up, company key entered in the SparkCAD key setting, Daniel's key removed from the setting and revoked in his Console.
+- [closed 2026-12-27, replaced by the finish list above: sparkCAD has no AI feature and the repo goes private after go-live, Daniel 2026-12-22] 2026-12-06 (ADR-094) RELEASE GATE: drawing AI must not go to main or production while its Anthropic key is Daniel's personal one. Before release: company API account set up, company key entered in the SparkCAD key setting, Daniel's key removed from the setting and revoked in his Console.
 - 2026-12-06 (ADR-094) Drawing-AI cost: log input, output and cache tokens plus cost per drawing job and per chat edit on staging (the IAP Electrical Inventory worker already prices its Claude sessions the same way, forms_worker.py). After the first staging tests, write a one-page monthly cost estimate (drawings per month x cost per drawing, chat edits per drawing x cost per edit) for the company key decision.
 - 2026-12-06 (ADR-096): segmented bought bodies (the FH-200 O-ring: 252 cylinder + 252 sphere pieces, 1,439 edges) still draw every seam; check how it prints and whether it needs the outline rule too.
 - [text note with one snapping leader built 2026-12-14, ADR-141; several leaders on one note, and snapping for the other leaders, still open] 2026-12-07 (ADR-099): build a plain text callout (with no leader or one or more leaders) and leader snapping to any edge or vertex for every annotation with a leader, kept attached when views move or redraw.
 - 2026-12-07 (R4a, Daniel): after the core editor tools (New Rev, text callouts, snapping, dimension and hole-callout click tools), add GD&T feature control frames, datum symbols, surface finish symbols and weld symbols as annotations, each with a leader that snaps like the others (ADR-099).
 - 2026-12-08 (S3a, ADR-103): design the vault check-out to PC editor route (needs Daniel's OK by name for any new control), the engine version check before Save to vault, and the server engine jobs (release re-export, chat edits, redraw). [2026-12-09: the check-out route is ADR-112 Open from vault; the version check is built (ADR-115); the server jobs are IAP's worker, `reexport` is ready in `engine_cli.py`, `apply` and `redraw` still open.]
-- 2026-12-08 (S5a, ADR-104): at the release gate, transfer this repo to the Spark-Robotic organization as private and update the LICENSE holder; check cloud agent access first.
+- [closed 2026-12-27, replaced by the finish list above: sparkCAD has no AI feature and the repo goes private after go-live, Daniel 2026-12-22] 2026-12-08 (S5a, ADR-104): at the release gate, transfer this repo to the Spark-Robotic organization as private and update the LICENSE holder; check cloud agent access first.
 - [add + delete + edit-smart-lines-by-hand built 2026-12-12, ADR-123; move and reshape open] 2026-12-08 (Daniel): in the drawing editor only (desktop app), the engineer can add, move, reshape and delete explode lines by hand as plain sketch lines on the drawing (not 3D sketches); hand edits are saved in the drawing file and kept over a redraw. The sparkCAD viewer never edits lines.
-- 2026-12-08 (ADR-106): release checklist line: every shipping repo (this one, IAP, EasyPDM fork if kept) is owned by Spark-Robotic.
+- [closed 2026-12-27, replaced by the finish list above: sparkCAD has no AI feature and the repo goes private after go-live, Daniel 2026-12-22] 2026-12-08 (ADR-106): release checklist line: every shipping repo (this one, IAP, EasyPDM fork if kept) is owned by Spark-Robotic.
 - [Phase 3 done 2026-12-12, ADR-123; Phase 2 window done 2026-12-12, ADR-129; saving to sparkCAD's explode file open, see below] 2026-12-08 (T2a/T3a, ADR-108): Phase 2: a 3D explode window in the desktop editor with axis-locked drag, multi-select, a step list and undo, saved to the explode file. Phase 3: the drawing's exploded views and smart lines read the explode file, and `vieweng/asmplan.py` is deleted in that wiring PR.
 - 2026-12-09 (ADR-112 staging run): Save to vault re-sends the AP242 copy on every save, because each copy is made again with new header bytes; reuse the copy while the STEP fingerprint is unchanged so a re-save sends only what really changed.
 - 2026-12-09 (ADR-115): engine_cli `apply` (ADR-094 chat edits) and `redraw` (changed model; needs OCP on the server, already in the lock) are not built.
@@ -86,7 +122,7 @@ None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3
 - 2026-12-14: ISO 286 fit deviations filled in from the table (ADR-146): needs a licensed ISO 286-2 copy (company copy or purchase) turned into a cited data file; until then engineers type the deviations.
 - 2026-12-15 (ADR-148): New Rev's BY box starts from this PC's initials setting; take it from the signed-in IAP user once the IAP profile has an initials field (ADR-082).
 - 2026-12-18 (Daniel, ADR-151, not started): SparkCAD customer path, engine side if any: title-block scan of a customer drawing, new customer rev detection, drawing-only release; part-number alias P8a is IAP work.
-- 2026-12-18 (release gate per ADR-104/106, ADR-094, IAP V2b): before production, move this repo to the Spark-Robotic org as private, switch to the company API key, and delete the staging test logins.
+- [closed 2026-12-27, replaced by the finish list above: sparkCAD has no AI feature and the repo goes private after go-live, Daniel 2026-12-22] 2026-12-18 (release gate per ADR-104/106, ADR-094, IAP V2b): before production, move this repo to the Spark-Robotic org as private, switch to the company API key, and delete the staging test logins.
 - [rule 48 built 2026-12-23: a Checks line with an Add detail button, ADR-240, ADR-248; 47 and 68-73 open] 2026-12-21 (ADR-160): handbuilt-cad rules 47, 48 and 68-73 not ported: automatic details of snap features and of features too small to read at the sheet scale.
 - 2026-12-21 (cleanup): this repo's drawing work needs checks in Fusion on the work PC that wait for Fusion to be free there: the automatic update (ADR-159), the sheet metal read (ADR-158), SR Export's BOM rule (ADR-156), then STATE's Fusion-button test.
 - 2026-12-21 (F6a, Daniel): the doc control build list starts now, sparkCAD items first (built in the Internal Apps Platform repo). E8a (Daniel): one universal "Part" type, the process goes in the drawing notes, one shop-files question before Submit; being built, needs its own ADR.
@@ -178,4 +214,5 @@ None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3
 - 2026-12-26 (Next, ADR-348, once it is in a release): look in work Fusion at the exploded view of a machine with sub-assemblies, the 3D explode window on it, and Rebuild on an older drawing whose view takes a sub-assembly apart.
 - 2026-12-26 (ADR-353): Split above and Split below name the wrong side on a list that reads bottom to top: "above" moves the picked row and every later one, and those stand above it, so the cut falls under the picked row. The same on the title block list since ADR-221. Swap the two for such a table, with a test.
 - 2026-12-26 (Daniel, ADR-358, second half): where a view has no room, longer balloon leaders, or the item called out in another view that has room; every item still called out once. Daniel: look at how SOLIDWORKS auto-arranges balloons.
-- 2026-12-26 (Next, before engine v0.2.3): remake the server lock (docs/engine/RELEASE.md step 2); archive.ubuntu.com answers 404 for libexpat1 2.6.1-2ubuntu0.9, seen 2026-12-26, so `server-container-proof` fails for any change under `release/` or `tools/release/`. In the same pull request add the platform pin script as `tools/release/pin-engine.sh` (the go-live thread has it; project file go-live/pin-engine.sh).
+- 2026-12-27 (parked, coordinator 2026-12-26): Fusion crashed three times on the work PC on 2026-12-26, each time with a test script driving, never a person. Two faults, both in Fusion's own code. A (`NsBaseCore10+0xbfb36`, also 12-24): a script closes the last open design without saving and Fusion crashes while it makes its new empty design; about once in 170 closes (498 closes with a test copy of SR Tools loaded: 3 crashes; 194 without: 0, too few to tell). B (`NsDataModel10+0x37c512`, also 12-21): a script fills in the names window and leaves it open, Fusion crashes 10 s later while its toolbar asks whether Undo is possible. Memory was not low (12.3 and 4.4 GB free); no memory or graphics driver events. Both only seen since Fusion 2707.1.38 (installed 12-18; logs start 12-11). Rule for scripted checks: keep a second empty design open before closing the last test file. If it ever happens to a person: 300 closes with Fusion's own Close button against 300 by script, with only the installed SR Tools, then with SR Tools off.
+- 2026-12-27: before engine v0.2.3: remake the server lock (docs/engine/RELEASE.md step 2); archive.ubuntu.com answers 404 for libexpat1 2.6.1-2ubuntu0.9 (seen 2026-12-26), so `server-container-proof` fails for any change under `release/` or `tools/release/`. In that pull request add the platform pin script as `tools/release/pin-engine.sh` (the go-live thread has the only copy).
