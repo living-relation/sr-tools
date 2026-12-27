@@ -76,14 +76,16 @@ def _revisions(doc, sheet):
     """The editor's Revisions panel and rev-marker hits (ADR-098, ADR-148)."""
     from .revmarks import (box_of, cmd_new_rev_info, draft_letters, mark_xy, markable_letters, missing, needed_letters,
                            open_letter)
+    from .revs import to_mmddyyyy
     drafts = draft_letters(doc)
     marks = []
     for el in sheet.get('elements') or []:
         if el.get('type') == 'rev_mark':
             x, y = mark_xy(doc, sheet, el)
             marks.append({'id': el.get('id'), 'rev': el.get('rev'), 'x': x, 'y': y,
-                          'box': list(box_of(x, y, el.get('rev') or '')), 'pin': (el.get('pin') or {}).get('kind')})
-    rows = [{'rev': e.rev, 'desc': e.desc, 'by': e.by, 'date': e.date, 'draft': e.rev in drafts} for e in doc.revlog]
+                          'box': list(box_of(x, y, el.get('rev') or '', bool(el.get('small')))), 'pin': (el.get('pin') or {}).get('kind')})
+    rows = [{'rev': e.rev, 'desc': e.desc, 'by': e.by, 'date': to_mmddyyyy(e.date), 'ecr': e.ecr, 'draft': e.rev in drafts}
+            for e in doc.revlog]
     return {'rows': rows, 'marks': marks, 'needed': needed_letters(doc), 'missing': missing(doc),
             'markable': markable_letters(doc), 'open': open_letter(doc) or '',
             'current': doc.properties.get('rev') or '', 'new_rev': cmd_new_rev_info(doc, {})}

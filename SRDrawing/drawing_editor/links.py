@@ -21,10 +21,10 @@ side (the top view below the front, the right view left of it).
 """
 import copy
 
-from sheet2d import family
+from sheet2d import family, threads
 from sheet2d.annotate import scale_value
 from sheet2d.commands import execute
-from sheet2d.model import DrawingDocument, projection_of, resolved_view, sheet_scale
+from sheet2d.model import DrawingDocument, is_assembly, projection_of, resolved_view, sheet_scale
 from sheet2d.viewsheet import GAP, PROJECTED_SIDE, scale_text, view_geometry
 
 SIDES = ('left', 'right', 'top', 'bottom')
@@ -141,8 +141,22 @@ def drag_view(doc, vid, dx, dy):
 def break_link(doc, vid):
     doc = copy.deepcopy(doc)
     _sheet, el = find_view(doc, vid)
+    if threads.turned_on(DrawingDocument.from_dict(doc), el):
+        el['cosmetic_threads'] = True       # it keeps what it shows now
     family.orphan(el)
     return doc, {'id': vid}
+
+
+def set_cosmetic_threads(doc, vid, on):
+    """Thread lines in one view of an assembly drawing, and in the views that follow it (ADR-379)."""
+    doc = copy.deepcopy(doc)
+    _sheet, el = find_view(doc, vid)
+    model = DrawingDocument.from_dict(doc)
+    if not is_assembly(model):
+        raise ValueError('A part drawing always shows its threads; the choice is for the views of an assembly')
+    family.refuse_driven(model, el)
+    el['cosmetic_threads'] = bool(on)
+    return doc, {'id': vid, 'cosmetic_threads': bool(on)}
 
 
 def delete_view(doc, vid):

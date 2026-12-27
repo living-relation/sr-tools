@@ -15,7 +15,7 @@ Units are PDF points, origin at the bottom left of the page, the same space the 
     "part_number": the PART / DWG NO. box, never stamped: "text" is what the PDF prints there, so sparkCAD can see that the
                 drawing is this item's (ADR-319).
     "revdate":  the DATE cell of the newest rev-log row (sheet 1 only, ADR-148): New Rev's date is a draft date, so
-                the vault PDF leaves it blank and sparkCAD stamps the approval date there, as dd/mm/yy
+                the vault PDF leaves it blank and sparkCAD stamps the approval date there, as mm/dd/yyyy
                 ("format"). Absent when the drawing has no rev log rows.
 
     {"box": [x, y, w, h],        the whole box
@@ -101,4 +101,4 @@ def _revdate(doc, spec):
     blank = got['draft'] or not (row.date if row is not None else '').strip()
     return {'box': [_pt(x), _pt(y), _pt(w), _pt(h)], 'center': [_pt(x + w / 2.0), _pt(y + h / 2.0)],
             'max_width': _pt(max(4.0, w - 1.0)), 'size': round(font_pt(got['text_h'], False), 2), 'bold': False,
-            'blank': bool(blank), 'rev': got['rev'], 'format': 'dd/mm/yy'}
+            'blank': bool(blank), 'rev': got['rev'], 'format': 'mm/dd/yyyy'}

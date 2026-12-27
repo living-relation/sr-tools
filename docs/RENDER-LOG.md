@@ -4,6 +4,14 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-361, ADR-369, ADR-372 · one triangle for a view or list, and the ECR column
+- Folder: `2026-12-27-hb-template-copy/`: `rev-triangles-and-ecr-table.png` (the editor's sample sheet: Rev D on two views and a parts list with no room beside it; the table with one, two and no ECR numbers).
+- Result: each triangle stands just off its view's upper right corner or above the list; every date and ECR number is on one line. Cloud; work Fusion next.
+
+## 2026-12-27 · ADR-379 · no thread lines on an assembly drawing
+- Folder: `2026-12-27-hb-template-copy/`: `assembly-threads-off-and-on.png` (a made-up assembly: a tapped block, a threaded-to-the-head screw, one with a full shank, one with a thin shank; above off, below on).
+- Result: off, each screw is one plain outline and the tapped hole its bore; on, the thread lines are as before. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-135 · holes that became one size share one callout after Rebuild
 - No picture kept: seen in work Fusion on a plate whose two holes both became 8 mm: two callouts, each "2X ⌀8 THRU", read as four holes. Now one stays, the one that had the size; one with words or a tolerance the engineer typed is never taken off (`tests/test_holes_that_became_one_size.py`).
 

@@ -15,7 +15,7 @@ A thread shorter than its bore is drawn only where the drawing knows where the h
 """
 import math
 
-from .threads import thin_radius
+from .threads import shown, thin_radius
 
 OPEN = 'tapped_open'        # the mouths (model mm) of the blind tapped holes, from the model
 BEHIND = 'tapped_behind'    # the ends (model mm) of tapped holes that a hole of the same size, in line, stands in front of
@@ -235,7 +235,7 @@ def for_view(doc, el, geom, scale):
     if el.get('kind') == 'detail':
         from .detailview import source_of
         source = source_of(doc, el)[1] or el
-    if not props.get(KEY) or source.get('kind') == 'exploded':
+    if not props.get(KEY) or source.get('kind') == 'exploded' or not shown(doc, el):
         return []
     key = (repr(props[KEY]), repr(props.get(OPEN)), repr(props.get(BEHIND)), id(geom.get('lines')), round(float(scale), 6))
     kept = geom.get('_tapsymbols')
