@@ -12,6 +12,7 @@ The planner script is sparkCAD's code, built unchanged into one script and shipp
 IAP deploy refuses an engine release whose copy differs from sparkCAD's planner, so the drawing and the sparkCAD viewer
 explode the same way. SRDP_EXPLODE_PLANNER points the editor at another build (tests, a newer sparkCAD planner).
 """
+import copy
 import json
 import os
 import re
@@ -25,9 +26,12 @@ from .freeplace import free_centre
 
 NO_MODEL, NO_PLANNER, BUILDING, READY, FAILED = 'no_model', 'no_planner', 'building', 'ready', 'failed'
 PLANNER_FILE = 'explode-planner.js'
-COPY_TAG = 'x1'
+COPY_TAG = 'x2'            # x2: the assembly tree kept beside it goes down to each part (ADR-348)
 GROUP = 'Exploded: '            # before the name of a sub-assembly, in the title of its own view
 ENDING = re.compile(r'(, \d+ of \d+|, other parts)+$')      # what first_explode adds to a title
+APART = '%s takes apart %s, %s of the parts list: click Rebuild'
+INSIDE = ('%s shows the inside of "%s", which is one row of the parts list. That exploded view belongs on the sub-assembly\'s own drawing: '
+          'delete it here')
 LABEL = 'Exploded view'         # the caption of the view a new assembly drawing gets by itself (first_explode)
 
 
@@ -59,7 +63,9 @@ class ExplodeViews(object):
         self.sha = None
         self.copy = None       # {'glb': path, 'parts', 'hardware'}
         self.plan = None       # the planner's answer for this copy, from the page
-        self._whole = (None, [])
+        self._pieces = (None, [])
+        self.redo = False      # a Rebuild, or a new parts list: views planned by the rows as they were take the plan (ADR-348)
+        self.held = False      # an Undo came before the plan it was for: Redo takes the plan
         self._run = 0
         self._thread = None
         self._proc = None
@@ -70,6 +76,7 @@ class ExplodeViews(object):
         run = self._run
         self._stop_process()
         self.error = self.seconds = self.copy = self.plan = self.sha = None
+        self.held = False
         self.version += 1
         if self.session.step is None:
             self.state = NO_MODEL
@@ -163,6 +170,7 @@ class ExplodeViews(object):
             return self.summary(self.session.doc)       # the parts list changed meanwhile: the page plans again
         self.plan = plan
         self._name_groups()
+        self.redo = self.redo and self.due(self.session.doc)     # nothing to put right: a view opened later is left alone (ADR-330)
         from sheet2d.exploded import names_now
         for ex in [st['explode'] for st in states_of(self.session.doc)] + \
                 [el['explode'] for sheet in self.session.doc.get('sheets') or [] for el in links.views(sheet) if el.get('explode')]:
@@ -199,7 +207,7 @@ class ExplodeViews(object):
                     self.session.dirty = True
 
     def planned(self):
-        """True when the page's plan is there and keeps the sub-assemblies of the parts list as it is now in one piece."""
+        """True when the page's plan is there and goes by the rows of the parts list as it is now."""
         return self.plan is not None and self.plan.get('whole', self.whole()) == self.whole()
 
     def plan_failed(self, error):
@@ -208,21 +216,81 @@ class ExplodeViews(object):
         self.version += 1
         return self.summary(self.session.doc)
 
-    def whole(self):
-        """The sub-assemblies that move in one piece (ADR-317): [{'id', 'parts': ['p<solid>', ...]}], one for each time a
-        sub-assembly that is one row of the parts list is placed. A drawing that still lists every part has those of the list
-        it can take."""
-        waits = self.session._list_waits()
-        rows = self.session.new_list if waits else self.session.doc.get('bom')
-        subs = {str((row.get('names') or [row.get('component_name') or row.get('name')])[0] or '').strip().lower()
-                for row in rows or [] if row.get('sub')} - {''}
-        if not subs or self.state != READY or not self.sha:
+    def pieces(self):
+        """What moves in one piece, by the drawing's parts list (sheet2d.bompieces, ADR-348)."""
+        if self.session.step is None or self.state == BUILDING:
             return []
-        want = (self.sha, sorted(subs))
-        if self._whole[0] != want:
-            from vieweng.explode_copy import cached_tree
-            self._whole = (want, one_piece(cached_tree(self.session.step, self.sha), subs))
-        return self._whole[1]
+        from sheet2d.bompieces import pieces
+        from sheet2d.exploded import step_sha
+        from vieweng.explode_copy import cached_tree
+        sha, bom = self.sha or step_sha(self.session.step), self.session.doc.get('bom') or []
+        want = json.dumps([sha, [[r.get(k) for k in ('names', 'name', 'qty', 'desc', 'item')] for r in bom]])
+        if self._pieces[0] != want:
+            self._pieces = (want, pieces(bom, cached_tree(self.session.step, sha)) if bom else [])
+        return self._pieces[1]
+
+    def whole(self):
+        """The pieces as the page's planner takes them: [{'id', 'parts': ['p<solid>', ...]}]."""
+        return [{'id': p['id'], 'parts': p['parts']} for p in self.pieces()] if self.state == READY else []
+
+    def taken_apart(self, doc):
+        """[(sheet, view, [pieces], the piece it shows the inside of or None)]: the exploded views that move parts of one row
+        apart, the engineer's own too. Checks lists them and Save to vault waits for them (ADR-348)."""
+        from sheet2d.bompieces import inside_of, split
+        out = []
+        for sheet in doc.get('sheets') or []:
+            for el in links.views(sheet):
+                ex = el.get('explode') or {}
+                if el.get('kind') != 'exploded' or not self.pieces() or self.sha and ex.get('step') != self.sha:
+                    continue        # one planned for another model is planned again first
+                found = split(ex, self.pieces())
+                if found:
+                    out.append((sheet, el, found, inside_of(ex, self.pieces())))
+        return out
+
+    def problems(self, doc):
+        """[(sheet, view, line, True when a Rebuild puts it right)] of `taken_apart`, in the engineer's words."""
+        out = []
+        for sheet, el, found, within in self.taken_apart(doc):
+            label = el.get('label') or 'An exploded view'
+            line = INSIDE % (label, within['name']) if within else APART % (
+                label, '; '.join(_row_name(p) for p in found[:3]) + ('; and %d more' % (len(found) - 3) if len(found) > 3 else ''),
+                'one row' if len(found) == 1 else 'one row each')
+            out.append((sheet, el, line, not within))
+        return out
+
+    def stops(self, doc):
+        """The lines that stop Save to vault (ADR-348)."""
+        if self.state == BUILDING and any(el.get('kind') == 'exploded' for sheet in doc.get('sheets') or [] for el in links.views(sheet)):
+            return ['SR Drawing is still reading the model for the exploded views. Save again in a moment']
+        return [line + (', or put it back in the 3D explode window' if fix else '') for _s, _el, line, fix in self.problems(doc)]
+
+    def _old_rows(self, ex):
+        """True for a view whose blocks are not the ones the plan has for it now: made by older rules, or for another parts
+        list. Only a Rebuild or a new parts list changes it (ADR-330)."""
+        def blocks(of):
+            return [(str(b['id']), [str(p) for p in b.get('partIds') or []]) for b in of or []]
+        if not self.planned():
+            return False
+        variants = {v.get('id'): v for v in self.plan.get('variants') or []}
+        now = variants.get(ex.get('variant')) or variants.get('all')
+        return bool(now) and blocks(now.get('blocks')) != blocks(ex.get('blocks'))
+
+    def _late(self, ex):
+        """True for a view that has not taken this plan yet and can."""
+        try:
+            return self._behind(ex) and bool(self._again(ex))
+        except ValueError:
+            return False                # its sub-assembly is gone from the plan
+
+    def due(self, doc):
+        """True when a Rebuild has exploded views to put right: one takes a row apart, or was made by other rows or for another plan."""
+        return any(fix for _s, _el, _line, fix in self.problems(doc)) or self.planned() and any(
+            el.get('kind') == 'exploded' and (self._old_rows(el.get('explode') or {}) or self._late(el['explode'])) for sheet in doc.get('sheets') or [] for el in links.views(sheet))
+
+    def _wants(self, ex):
+        from sheet2d.bompieces import split
+        return self._behind(ex) or self.redo and (self._old_rows(ex) or self.planned() and bool(split(ex, self.pieces())))
 
     def variant(self, vid):
         for v in (self.plan or {}).get('variants') or []:
@@ -232,11 +300,11 @@ class ExplodeViews(object):
 
     # ---- what the page shows ----
     def summary(self, doc):
+        from sheet2d.bompieces import split
         placed = set()
         on_states = set()
         stale = []
         relines = []
-        taken = not self.session._list_waits()
         for sheet in doc.get('sheets') or []:
             for el in links.views(sheet):
                 if el.get('kind') == 'exploded':
@@ -244,9 +312,9 @@ class ExplodeViews(object):
                     placed.add(ex.get('variant'))
                     if ex.get('state'):
                         on_states.add(ex['state'])
-                    if self._behind(ex) or taken and self._apart(el):
+                    if self._wants(ex):
                         stale.append(el['id'])
-                    elif ex.get('lines_stale'):
+                    elif ex.get('lines_stale') and not split(ex, self.pieces()):        # one that takes a row apart waits for a Rebuild
                         relines.append(el['id'])
         return {
             'state': self.state, 'error': self.error, 'seconds': self.seconds, 'version': self.version,
@@ -283,6 +351,7 @@ class ExplodeViews(object):
         lines = a.get('lines') or 'simple'
         if a.get('state'):
             st = state_of(doc, a['state'])
+            self._in_one(st['explode'])     # one saved by an older version may take a row apart (ADR-348)
             ex = _view_explode(st)
             lines = st.get('line_mode') or lines
         else:
@@ -313,47 +382,11 @@ class ExplodeViews(object):
         el['y'] = round(cy - float(el['h']) / 2.0, 4)
         return doc, {'id': el['id'], 'label': el.get('label')}
 
-    def _variant_for(self, ex, label):
-        """The exploded view a placed one is now (ADR-317). A drawing that still lists every part keeps the view with every part
-        apart; once its list goes by sub-assemblies, the view it got by itself (LABEL) keeps each of them in one piece."""
-        vid = ex.get('variant')
-        if vid in ('all', 'parts') and self.whole():
-            if self.session._list_waits():
-                return vid if ex.get('blocks') else 'parts'
-            if label == LABEL:
-                return 'all'
-        return vid
-
-    def by_list(self, doc):
-        """The parts list now goes by sub-assemblies: the view the drawing got by itself keeps each of them in one piece. One
-        whose steps or parts the engineer changed stays as it is."""
-        if not self.planned():
-            return doc
-        views = [el for sheet in doc.get('sheets') or [] for el in links.views(sheet) if self._apart(el)]
-        for el in views:
-            el['explode'] = dict(self._explode('all'), label=el['explode'].get('label'))
-        if views:
-            self.session.views.linked(doc)
-        return doc
-
-    def _apart(self, el):
-        """True for the view the drawing got by itself when it does not keep the list's sub-assemblies in one piece as the plan
-        does: "Use the new list" was clicked before the page had planned again."""
-        ex = el.get('explode') or {}
-        if el.get('kind') != 'exploded' or el.get('label') != LABEL or ex.get('variant') not in ('all', 'parts') or \
-                not self.whole() or not self.planned() or self._behind(ex) or \
-                any(ex.get(k) for k in ('state', 'edited', 'hidden', 'picks')):
-            return False
-        def pieces(blocks):
-            return [(str(b['id']), [str(p) for p in b.get('partIds') or []]) for b in blocks or []]
-        want = pieces(self.variant('all').get('blocks'))
-        return bool(want) and want != pieces(ex.get('blocks'))
-
-    def _again(self, old, label=None):
+    def _again(self, old):
         """The new plan for a view planned before. A sub-assembly's view is found by its id, then its name, then the most parts
         in common; the whole model's view is there with and without sub-assemblies. ValueError when the plan has none."""
         from sheet2d.exploded import _clean_label
-        vid, variants = self._variant_for(old, label), (self.plan or {}).get('variants') or []
+        vid, variants = old.get('variant'), (self.plan or {}).get('variants') or []
         if any(v.get('id') == vid for v in variants):
             return self._explode(vid)
         if not str(vid).startswith('g:'):
@@ -373,16 +406,17 @@ class ExplodeViews(object):
 
     def replan(self, doc):
         """Exploded views planned for another version of the model or by another planner version take this plan's
-        moves and lines for the same variant and are drawn again, and so does one that no longer fits the parts list (`_apart`); hand-drawn sketch lines stay, and so do the steps
+        moves and lines for the same variant and are drawn again, and after a Rebuild or a new parts list so do those that go by
+        other rows (`_old_rows`); hand-drawn sketch lines stay, and so do the steps
         and line picks the engineer made in the 3D explode window (ADR-108, ADR-129: matched by part name; edited
         parts that are gone are listed for review). Returns (drawing, {'updated', 'missing', 'gone': {view id:
-        [part names]}})."""
+        [part names]}}). A row the engineer took apart moves as one again, by the largest part they moved (ADR-348)."""
         from sheet2d.exploded import carry_edits
         updated, missing, gone = [], [], {}
         names = (self.copy or {}).get('names') or []
-        redo, taken = set(), not self.session._list_waits()
+        redo = set()
         for st in states_of(doc):
-            if not self._behind(st['explode']):
+            if not self._wants(st['explode']):
                 continue
             try:
                 new = self._again(st['explode'])
@@ -390,6 +424,7 @@ class ExplodeViews(object):
                 missing.append(st['id'])
                 continue
             lost = carry_edits(st['explode'], new, names)
+            self._in_one(new)
             if lost:
                 gone[st['id']] = lost
             new['label'] = st['name']
@@ -399,22 +434,33 @@ class ExplodeViews(object):
         for sheet in doc.get('sheets') or []:
             for el in links.views(sheet):
                 ex = el.get('explode') or {}
-                if el.get('kind') != 'exploded' or not (self._behind(ex) or taken and self._apart(el)) or ex.get('state') in redo:
+                if el.get('kind') != 'exploded' or not self._wants(ex) or ex.get('state') in redo:
                     continue
                 try:
-                    new = self._again(ex, el.get('label'))
+                    new = self._again(ex)
                 except ValueError:
                     missing.append(el['id'])
                     continue
                 lost = carry_edits(ex, new, names)
+                self._in_one(new)
                 if lost:
                     gone[el['id']] = lost
                 el['explode'] = dict(new, label=ex.get('label') or new['label'])
                 updated.append(el['id'])
         self._titles(doc)
+        self.redo = False
         if updated:
             self.session.views.linked(doc)
         return doc, {'updated': updated, 'missing': missing, 'gone': gone}
+
+    def _in_one(self, ex):
+        """Every row the view takes apart moves as one, in place; the page then draws its lines again."""
+        import math
+        from sheet2d.bompieces import in_one, inside_of
+        from vieweng.explode_copy import solid_boxes
+        if self.pieces() and not inside_of(ex, self.pieces()) and \
+                in_one(ex, self.pieces(), [math.dist(*box) for box in solid_boxes(self.copy['glb'])] if self.copy else ()):
+            ex['lines_stale'] = True
 
     # ---- the 3D explode window (ADR-129) ----
     def editor_data(self, doc, vid, sid=None):
@@ -438,6 +484,12 @@ class ExplodeViews(object):
             sid = ex.get('state')
         if self._behind(ex):
             raise ValueError('this exploded view was planned for another version of the model: re-plan it first')
+        from sheet2d.bompieces import inside_of
+        within = inside_of(ex, self.pieces())
+        if within:
+            raise ValueError(INSIDE % (label or 'This view', within['name']))
+        ex = copy.deepcopy(ex)
+        self._in_one(ex)        # one that takes a row apart opens with the row in one piece
         planned = {}
         try:
             planned = {str(i): st for i, st in paths_of(self.variant(ex.get('variant')).get('paths') or []).items()}
@@ -446,7 +498,8 @@ class ExplodeViews(object):
         st = next((s for s in states_of(doc) if s['id'] == sid), None) if sid else None
         return {'id': vid, 'label': label, 'paths': ex.get('paths') or {},
                 'planned': planned, 'shown': ex.get('shown'), 'holds': ex.get('holds') or [],
-                'blocks': ex.get('blocks') or [], 'picks': ex.get('picks') or {},
+                'blocks': ex.get('blocks') or [], 'rows': [{'name': _row_name(p), 'parts': p['parts']} for p in self.pieces()],
+                'picks': ex.get('picks') or {},
                 'pick_names': ex.get('pick_names') or {}, 'edited': ex.get('edited') or {},
                 'hidden': ex.get('hidden') or [], 'hidden_names': ex.get('hidden_names') or {},
                 'view': el.get('view') if el is not None else None,
@@ -475,6 +528,7 @@ class ExplodeViews(object):
             if el.get('kind') != 'exploded':
                 raise ValueError('explode steps are for exploded views')
             set_steps(el['explode'], *args)
+            self._in_one(el['explode'])
             if a.get('line_mode') in ('simple', 'all', 'off'):
                 el['explode_lines'] = a['line_mode']
             sid = sid or el['explode'].get('state')
@@ -493,12 +547,30 @@ class ExplodeViews(object):
                 st['line_mode'] = el.get('explode_lines') or st.get('line_mode') or 'simple'
             else:
                 set_steps(st['explode'], *args)
+                self._in_one(st['explode'])
                 if a.get('line_mode') in ('simple', 'all', 'off'):
                     st['line_mode'] = a['line_mode']
         views = self._push(doc, sid) if sid else []
         if self.session.step is not None:
             self.session.views.linked(doc)
         return doc, {'id': a.get('id'), 'state': sid, 'views': views}
+
+    def take_lines(self, doc, a):
+        """explode_relines: the smart lines `lines` for the steps `paths` of view `id`, and of its saved state. False when the view
+        does not wait for them any more."""
+        from sheet2d.exploded import set_steps
+        el = next((el for sheet in doc.get('sheets') or [] for el in links.views(sheet) if el['id'] == a.get('id')), None)
+        ex = (el or {}).get('explode') or {}
+        if not ex.get('lines_stale') or a.get('paths') != ex.get('paths') or not isinstance(a.get('lines'), dict):
+            return False
+        sid = ex.get('state')
+        for one in [ex] + ([state_of(doc, sid)['explode']] if sid else []):
+            set_steps(one, one['paths'], one.get('picks'), one.get('edited'), a['lines'], one.get('pick_names'))
+        if sid:
+            self._push(doc, sid)
+        if self.session.step is not None:
+            self.session.views.linked(doc)
+        return True
 
     # ---- saved explode states (X4a, ADR-131) ----
     def _push(self, doc, sid):
@@ -540,18 +612,9 @@ class ExplodeViews(object):
         return doc, {'state': st['id'], 'views': kept}
 
 
-def one_piece(tree, subs):
-    """[{'id', 'parts'}]: the solids of each placed sub-assembly whose description is in `subs` (small letters), the outermost
-    one. tree: the assembly path of every solid (vieweng.explode_copy.cached_tree)."""
-    from sheet2d.partpick import clean_name
-    out = {}
-    for solid, path in enumerate(tree):
-        for key, name in path:
-            name = clean_name(name).lower()
-            if name in subs or re.sub(r' v\d+$', '', name) in subs:      # Fusion can write a file's version behind its name
-                out.setdefault(key, []).append('p%d' % solid)
-                break
-    return [{'id': 'one:' + key, 'parts': parts} for key, parts in out.items()]
+def _row_name(piece):
+    """What the 3D explode window calls a row: its item number and what the parts list says."""
+    return ' '.join(t for t in (str(piece['item'] or ''), piece['name']) if t)
 
 
 STATES = 'explode_states'
@@ -575,7 +638,6 @@ def state_of(doc, sid):
 
 
 def _state_explode(ex, name):
-    import copy
     out = copy.deepcopy(ex)
     out.pop('state', None)
     out['label'] = name
@@ -583,7 +645,6 @@ def _state_explode(ex, name):
 
 
 def _view_explode(st):
-    import copy
     out = copy.deepcopy(st['explode'])
     out['state'] = st['id']
     out['label'] = st['name']
