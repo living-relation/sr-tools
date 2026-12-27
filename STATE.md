@@ -26,5 +26,5 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 - Branch_States: generated
 - Latest_ADR: ADR-353 (the parts list reads bottom to top, replaces 346), ADR-350 (made another way = another part, said early), ADR-348 (exploded views move the rows of the parts list)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7b63200b7814
-- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (replaced by ADR-304, kept in closed pull request 464; Daniel said delete it, W8a; GitHub refuses the delete from the cloud); claude/project-thread-suylj3 (in use).
+- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
