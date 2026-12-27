@@ -122,8 +122,36 @@ def _hash(path):
     return sha
 
 
+def drawn_hash(step):
+    """The fingerprint of the solids the views are drawn from: the STEP's own, and what stands in it for its circuit boards (boards.py)."""
+    from .boards import tag
+    sha = _hash(step)
+    return sha + tag(step, sha)
+
+
 def load_shape(step, sha=None):
-    """(shape, seconds, from_step, names). The second call reads the cached brep.
+    """`_raw_shape` with every circuit board of an assembly as a plain board (ADR-383), solid for solid in the same order."""
+    from .boards import tag
+    sha = (sha or _hash(step)).split('-')[0]
+    return _raw_shape(step, sha + tag(step, sha))
+
+
+def _save_shape(sha, shape, names):
+    """Keep a shape and the names of its solids under the fingerprint `sha`."""
+    from OCP.BinTools import BinTools
+    cache = os.path.join(cache_dir(), sha + '.r3.brep')
+    names_path = cache + '.names.json'
+    names_tmp = scratch(names_path)
+    with open(names_tmp, 'w', encoding='utf-8') as handle:
+        json.dump(list(names), handle)
+    if put(names_tmp, names_path):          # the names first: a cached shape without them would lose them for good
+        tmp = scratch(cache)
+        BinTools.Write_s(shape, tmp)
+        put(tmp, cache)
+
+
+def _raw_shape(step, sha=None):
+    """(shape, seconds, from_step, names) as the STEP has it. The second call reads the cached brep.
 
     names is one string per solid, in the same order. The brep cache does not
     keep names, so they are stored beside it. An old cache has no names.
@@ -149,13 +177,7 @@ def load_shape(step, sha=None):
                 names = []
         return shape, time.perf_counter() - t0, False, names
     shape, names = _read_step(step)
-    names_tmp = scratch(names_path)
-    with open(names_tmp, 'w', encoding='utf-8') as handle:
-        json.dump(list(names), handle)
-    if put(names_tmp, names_path):          # the names first: a cached shape without them would lose them for good
-        tmp = scratch(cache)
-        BinTools.Write_s(shape, tmp)
-        put(tmp, cache)
+    _save_shape(sha or _hash(step), shape, names)
     return shape, time.perf_counter() - t0, True, names
 
 
@@ -640,7 +662,7 @@ def _render(step, names, workers=None, mode='exact', styles=None, qualities=None
         shape = _solids(shape)
         lo, hi = _bbox(shape)
     else:
-        sha = _facts[0] if _facts else _hash(step)
+        sha = _facts[0] if _facts else drawn_hash(step)
         facts = _facts[1:] if _facts else _load_facts(sha)
         shape, read_s, from_step, part_names = None, 0.0, False, []
         if facts is None:
@@ -4701,7 +4723,7 @@ def render_detail(step, basis, window, small_pct=None, style='visible', quality=
     import time
     import numpy as np
     t0 = time.perf_counter()
-    sha = _hash(step)
+    sha = drawn_hash(step)
     shape, _read_s, _from_step, all_names = load_shape(step, sha)
     shape = _solids(shape)
     lo, hi = _bbox(shape)
@@ -4844,7 +4866,7 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
     t0 = time.perf_counter()
     t, r, u = section_basis(toward, up_hint)
-    sha = _hash(step)
+    sha = drawn_hash(step)
     shape, _read_s, _from_step, _names = load_shape(step, sha)
     shape = _solids(shape)
     lo, hi = _bbox(shape)
@@ -5034,7 +5056,7 @@ def render_broken_out(step, basis, breakouts, small_pct=None, style='visible', q
     import time
     import numpy as np
     t0 = time.perf_counter()
-    sha = _hash(step)
+    sha = drawn_hash(step)
     shape, _read_s, _from_step, names = load_shape(step, sha)
     shape = _solids(shape)
     lo, hi = _bbox(shape)
@@ -5196,7 +5218,7 @@ def render_exploded(step, view_name, moves, shown=None, small_pct=None, style='v
     from sheet2d.project import basis_of
     t0 = time.perf_counter()
     basis = basis_of(view_name)
-    sha = _hash(step)
+    sha = drawn_hash(step)
     shape, _read_s, _from_step, all_names = load_shape(step, sha)
     shape = _solids(shape)
     lo, hi = _bbox(shape)

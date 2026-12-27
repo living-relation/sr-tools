@@ -13,7 +13,7 @@ test server before Daniel's one test; then the test server's state is pushed to 
 
 Phases (one owner each, ticked here at its merge or when it is seen done; the lines below say which phase they belong to):
 - [ ] Phase A: Spark PDM's change-flow update and Word files on the test server. Owner: the platform's Spark PDM thread. (platform repo)
-- [ ] Phase B: one run of the whole workflow from Fusion to approved in the real screens, and its fixes. Owner: the go-live thread. Lines 1, 4.
+- [x] Phase B (2026-12-27): one run of the whole workflow from Fusion to approved in the real screens, and its fixes. Owner: the go-live thread. Lines 1, 4.
 - [ ] Phase C: the vault's upload checks (outside fasteners, materials), duplicates refused. SR Tools sets the required Fusion settings; checking out an
   assembly lets that person save the assembly, a part that part. Owners: the platform's vault thread; the Fusion settings thread. Line 3.
 - [ ] Phase D: drawing standards. Owner: the template copy thread. Lines 2, 5.
@@ -24,19 +24,20 @@ Order of work (Daniel 2026-12-26 11:54 PM ET): first the workflow from Fusion to
 in the real screens; drawing standards second. So after batch 4 only ADR-368 (it changes Save to vault) joins; the other drawing rules of line 2 wait, unmerged,
 until the full workflow run of line 1, the required Fusion settings (line 3) and the vault's upload checks are done. What breaks in that run is fixed first.
 
-1. [open] Test version, batch 4: joined, and the whole workflow was run in the real screens on 2026-12-27. What broke is fixed and seen in work Fusion.
-   Left: the few points still listed (`docs/TEST-VERSION-CHECKS.md`); the full run of line 6 takes them.
+1. [done 2026-12-27] Test version, batch 4: joined, and the whole workflow was run twice in the real screens. What broke is fixed. Single points still
+   to look at: `docs/TEST-VERSION-CHECKS.md`.
 2. [open] Batch 5, the new drawing rules, before Daniel's test: typed scales and the dragged parts list (ADR-357, 370), confirmed materials (ADR-368:
    in, and seen in work Fusion), the bend line in Checks (ADR-371: in, points K1 to K3 to look at), then the copy of handbuilt-cad's combined template (holes, slots, countersinks, engraved text, decimals, the gap above
    the title block, the revision table with the ECR column, the new tolerance blocks, weld symbols).
-   In (pull request 466 and the two after it): ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks, weld symbols, no threads on assemblies, the revision table and dates, revision triangles, bend radii from inside the bend (ADR-351 to 379).
-   Left, each once handbuilt-cad has merged it: one slot callout for every part, 3D print tolerance rows, "not shown".
+   In (pull request 466 and the two after it): ADR-357, 370, holes, countersinks, slots, engraved text, scans, the gap, the cut list order, location lines, tolerance blocks, weld symbols, no threads on assemblies, the revision table and dates, revision triangles, bend radii from inside the bend, plain circuit boards, leaders that touch, a crossed balloon moved to another view, one slot callout for every part and the engineer's choice of another way, callout words off the part (ADR-351 to 379, 383, 384).
+   Left, each once handbuilt-cad has merged it: explode lines hidden where a part is in front of them (seen in the full run; handbuilt-cad draws them the same way), 3D print tolerance rows, "not shown", FAR SIDE for a hole called out from the opposite face.
 3. [done 2026-12-27] SR Tools sets the required Fusion settings on every engineer's PC (ADR-374, tried in work Fusion). Checking out an assembly lets that
    person save the assembly, a part that part; the strip in Fusion shows who has the open file (ADR-219, 215, 220).
 4. [open] The checks owed in work Fusion for features Daniel asked for (`docs/TEST-VERSION-CHECKS.md`, "Owed from earlier").
 5. [closed 2026-12-27, all built] Last, each checked against later rules first: GD&T frames, datum and surface finish symbols (R4a, 2026-12-07: built, ADR-381); broken, crop and broken-out views (built, ADR-382)
    (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08: built, ADR-380).
-6. [open] One full run by us from Fusion to an approved part with everything in, and the short step list for Daniel's own test (`docs/DANIEL-TEST-STEPS.md`; update it from that run).
+6. [done 2026-12-27] One full run by us from Fusion to an approved part with everything in: all 14 steps pass. The step list for Daniel's own test is
+   `docs/DANIEL-TEST-STEPS.md`.
 7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.
 
 Parked, not on the list: engine release v0.2.3 and its install on the live server (nothing on the server starts the engine yet; remake the server lock first
@@ -215,10 +216,11 @@ when it is needed); the Fusion crash hunt (below); edits to the RTR V2 files (Da
 - 2026-12-26 (Next, ADR-348): on an exploded view a balloon's line may still run over a part of another row (the enclosure: the box's balloon over a duct). `callouts.settle` keeps clear of balloons and their lines, not of parts. Give it the rows' outlines on the sheet, and let the tip move to another side of the part.
 - 2026-12-26 (Next, ADR-348, once it is in a release): look in work Fusion at the exploded view of a machine with sub-assemblies, the 3D explode window on it, and Rebuild on an older drawing whose view takes a sub-assembly apart.
 - 2026-12-26 (ADR-353): Split above and Split below name the wrong side on a list that reads bottom to top: "above" moves the picked row and every later one, and those stand above it, so the cut falls under the picked row. The same on the title block list since ADR-221. Swap the two for such a table, with a test.
-- 2026-12-26 (Daniel, ADR-358, second half): where a view has no room, longer balloon leaders, or the item called out in another view that has room; every item still called out once. Daniel: look at how SOLIDWORKS auto-arranges balloons.
 - 2026-12-27 (ADR-368, not built): a hint beside a part's material in the confirmation list from Daniel's rule of thumb for the router tables (2026-12-26: cut, bent and welded sheet with tabs and slots is mild steel; the motor mount plate and most Z axis parts that hold the spindle are aluminum; machined with many holes is aluminum), for example "sheet metal part, set to aluminum: right?". A hint only: SR Tools never sets a material by itself. The part record has no sheet metal mark at that step yet.
 - 2026-12-27 (parked, coordinator 2026-12-26): Fusion crashed three times on the work PC on 2026-12-26, each time with a test script driving, never a person. Two faults, both in Fusion's own code. A (`NsBaseCore10+0xbfb36`, also 12-24): a script closes the last open design without saving and Fusion crashes while it makes its new empty design; about once in 170 closes (498 closes with a test copy of SR Tools loaded: 3 crashes; 194 without: 0, too few to tell). B (`NsDataModel10+0x37c512`, also 12-21): a script fills in the names window and leaves it open, Fusion crashes 10 s later while its toolbar asks whether Undo is possible. Memory was not low (12.3 and 4.4 GB free); no memory or graphics driver events. Both only seen since Fusion 2707.1.38 (installed 12-18; logs start 12-11). Rule for scripted checks: keep a second empty design open before closing the last test file. If it ever happens to a person: 300 closes with Fusion's own Close button against 300 by script, with only the installed SR Tools, then with SR Tools off.
 - 2026-12-27: before engine v0.2.3: remake the server lock (docs/engine/RELEASE.md step 2); archive.ubuntu.com answers 404 for libexpat1 2.6.1-2ubuntu0.9 (seen 2026-12-26), so `server-container-proof` fails for any change under `release/` or `tools/release/`. In that pull request add the platform pin script as `tools/release/pin-engine.sh` (the go-live thread has the only copy).
 - 2026-12-27 (Later, ADR-373, Daniel in handbuilt-cad's project: "in a drawing editor users can drag them around the full circle"): dragging an automatic radius callout on the Dimensions sheet; one placed with Smart dimension can be dragged already.
 - 2026-12-27 (Later, full run): a solid made from a mesh takes a part number before its drawing is refused (ADR-362). The number is used up for nothing (gaps are allowed); refuse it before the number is asked.
 - 2026-12-27 (Later, ADR-358, seen in work Fusion): on an eight-row machine's exploded view at 1:3 and 1:3.3 the line of balloon 1 runs over the corner of a sub-assembly and past the arrow of balloon 2, and Checks does not say it.
+- 2026-12-27 (parked, coordinator; found by another project): SR Fastener draws PEM FHS-M5-12 and FHS-M5-10 studs 0.65 mm too long: it adds the 0.65 mm head to PEM's length L, which already has it. A clearance read at the stud's tip is 0.65 mm too small. Other sizes not checked.
+- 2026-12-27 (Later, ADR-354, seen on a made-up part): the level part of a balloon's leader can land exactly on an edge of its own view and not be seen. The place search does not look at the view's lines.

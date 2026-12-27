@@ -266,7 +266,8 @@ def _mixed(sheet, lengths, name):
 def _slots(doc):
     """Rule 53: a slot of the Dimensions sheets whose ends no shown ordinate or dimension of its view gives."""
     from .features import num
-    from .partdims import _all_parts, ordinates
+    from .partdims import _all_parts, ordinates, slot_places
+    from .slotstyle import by_middle
     parts = _all_parts(doc)
     lines, units, out = ordinates(parts), shown_units(doc.properties), []
     for el, view, place, what in parts:
@@ -278,10 +279,37 @@ def _slots(doc):
                     for k in (0, 1):
                         given[k] += [float(a['uv'[k]])] if isinstance(a, dict) and 'uv'[k] in a else []
         for s in what['slots']:
-            if not all(any(abs(end[k] - g) <= 2 * SAME for g in given[k]) for end in s['ends'] for k in (0, 1)):
-                out.append(('the slot %s wide and %s between its radius centers in the %s view has no size to each of them: show its ordinates again'
-                            % (num(s['w'], units), num(math.dist(*s['ends']), units), _view_name(view)), sheet, view))
-    return out + _typed_slots(doc, units) + _left_slots(doc)
+            if not all(any(abs(end[k] - g) <= 2 * SAME for g in given[k]) for end in slot_places(s) for k in (0, 1)):
+                out.append(('the slot %s wide and %s between its radius centers in the %s view has no size to %s: show its ordinates again'
+                            % (num(s['w'], units), num(math.dist(*s['ends']), units), _view_name(view), 'its middle' if s.get('at') else 'each of them'), sheet, view))
+    return out + _typed_slots(doc, units) + ([] if by_middle(doc.properties) else _left_slots(doc))
+
+
+CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'radius', 'cut_radius')      # the callouts the drawing places by itself
+
+
+def _callouts_on_part(doc):
+    """Rule 108b: a hole, slot or radius callout of the Dimensions or flat pattern sheet whose words found no room beside the part (ADR-384). A
+    bend's inside radius stands in its bend on purpose (rule 54a)."""
+    from . import ownsize, partdims
+    from .annotate import hole_callout_lines
+    from .layoutcheck import element_box
+    out = []
+    for sheet in doc.sheets:
+        flat = sheet.get('id') == 'flat'
+        if not flat and sheet.get('id') not in partdims.SHEETS:
+            continue
+        boxes = {view.get('id'): partdims._view_box(place) for view, place in _places(doc, sheet).values()}
+        rows = [(h['el'], h['text'], h['box']) for h in ownsize.drawn(doc, sheet) if h['k'] in CALLED_OUT and h['el'].get('type') in ('part_dims', 'flat_item')
+                and h['el'].get('part') != 'tables' and not (h['k'] == 'radius' and h['el'].get('flat'))]
+        rows += [(e, ' '.join(hole_callout_lines(e, doc.properties)), element_box(doc, e)) for e in sheet['elements'] if e.get('type') == 'hole']
+        for el, text, b in rows:
+            view = (el.get('bind') or {}).get('view') or el.get('view')
+            v = boxes.get(view)
+            if v and b and b[0] < v[2] and v[0] < b[2] and b[1] < v[3] and v[1] < b[3]:
+                out.append(('%s stands on the part: there was no clear room beside it. Give the view a smaller scale, or move what stands round it' % text, sheet, el))
+    return out
+
 
 
 def _typed_slots(doc, units):
@@ -290,7 +318,8 @@ def _typed_slots(doc, units):
     from .partdims import drawn_slots
     from .units import from_mm
     notes = [(s, e, SLOT.search(' '.join(_text(doc, s, e).upper().split()))) for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'text_note']
-    notes = [n for n in notes + [(None, None, SLOT.search(' '.join(str(n.get('text') or '').upper().split()))) for n in doc.notes] if n[2]]
+    notes = [n for n in notes + [(None, None, SLOT.search(' '.join(str(n.get('text') or '').upper().split()))) for n in doc.notes]
+             if n[2] and not n[2].string[n[2].end():].startswith(' OVERALL')]
     if not notes:
         return []
     blank = (sheetmetal.state(doc.properties) or {}).get('blank') or {}
@@ -308,25 +337,13 @@ def _typed_slots(doc, units):
 
 
 def _left_slots(doc):
-    """A tolerance typed on a slot size the drawing does not print: on its width or overall length before ADR-359, or on an end radius of
-    a formed view whose slot the flat pattern now sizes. Listed until the size it has now gets one."""
-    from . import sheetmetal
-    blank = (sheetmetal.state(doc.properties) or {}).get('blank') or {}
-    rows = [(sheet, el, o) for sheet in doc.sheets for el in sheet.get('elements') or [] for o in el.get('own') or [] if o['k'] in ('slot', 'slot_end', 'cutout')]
+    """A tolerance typed on a slot's width, length or distance between its centers, sizes the drawing no longer prints: a slot is its end
+    radius now (ADR-359). Listed until that radius has one."""
+    rows = [(sheet, el, o) for sheet in doc.sheets for el in sheet.get('elements') or [] for o in el.get('own') or []]
     near = lambda a, b: abs(a - b) < 2 * SAME
-    width = lambda o: 2 * o['p'][0] if o['k'] == 'slot_end' else o['p'][0]
-    out = []
-    for sheet, el, o in rows:
-        formed, on_blank = el.get('type') == 'part_dims', any(near(s['w'], width(o)) for s in blank.get('slots') or [])
-        gone = o.get('tol') if formed and (o['k'] == 'slot' or on_blank) else None
-        if not gone and not (o.get('tols') or {}).get('length'):
-            continue
-        ends = formed and not on_blank
-        if not any(near(width(n), width(o)) and (n['k'] == 'slot_end' and n.get('tol') if ends else (n.get('tols') or {}).get('centers') or gone and e is not el and n.get('tol'))
-                   for _s, e, n in rows):
-            out.append(('a tolerance typed on a slot %s wide no longer prints: type it on %s if the slot still needs it' % (
-                _num(doc, width(o)), 'its end radius' if ends else 'its width or the distance between its radius centers, on the flat pattern'), sheet, el))
-    return out
+    return [('a tolerance typed on a slot %s wide no longer prints: type it on its end radius if the slot still needs it' % _num(doc, o['p'][0]), sheet, el)
+            for sheet, el, o in rows if o['k'] in ('slot', 'cutout') and o['p'] and (o.get('tol') or o.get('tols'))
+            and not any(n['k'] == 'slot_end' and near(2 * n['p'][0], o['p'][0]) and n.get('tol') for _s, _e, n in rows)]
 
 
 def _num(doc, mm):
@@ -676,4 +693,4 @@ def problems(doc, name, skip=()):
     out += _twice(doc, rows, lambda el: name(by_id[id(el)], el))
     with watch_sizes() as sizes:
         canvases = render_sheets(doc)
-    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _words(doc, name) + _model_note(doc)
+    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _model_note(doc)

@@ -846,8 +846,11 @@ function exPlan(box) {
     if (scene.drawing && scene.drawing.updating) { setTimeout(function () { planned(m); }, 700); return; }     // a Rebuild draws the views
     ex.planning = false;
     ex.replanned = false;
-    if (m.data.error) { ex.error = m.data.error; run('explode_plan', {error: m.data.error}); return; }
-    run('explode_plan', {plan: m.data.plan}, function (made) {
+    if (m.data.error) {
+      run('explode_plan', {error: m.data.error, version: ex.version}, null, function () { ex.error = m.data.error; explodedViews(); });
+      return;
+    }
+    run('explode_plan', {plan: m.data.plan, version: ex.version}, function (made) {
       if (made && made.added) say('Exploded view added on ' + made.added + '.');
       // Views planned for another version of the model, by another planner version or for the old parts list take the new plan
       // (their hand lines stay).
@@ -1498,7 +1501,30 @@ $('sheet-size').addEventListener('change', function (e) {
   run('set_sheet_size', {size: e.target.value});
 });
 
+[['slot-style', 'slot_style'], ['slot-marks', 'slot_marks']].forEach(function (s) {
+  $(s[0]).addEventListener('change', function (e) {
+    var args = {};
+    args[s[1]] = e.target.value;
+    e.target.blur();
+    run('set_slots', args);
+  });
+});
+
+// How the slots of a part are sized (ADR-359). The crosses are a choice only where the drawing places a slot by its middle.
+function slotRows() {
+  var s = scene.slots;
+  $('slots-row').hidden = !s;
+  $('slot-marks-row').hidden = !s || s.style === 'radius';
+  if (!s) return;
+  [['slot-style', s.styles, s.style], ['slot-marks', s.ways, s.marks]].forEach(function (r) {
+    $(r[0]).innerHTML = r[1].map(function (w) {
+      return '<option value="' + esc(w[0]) + '"' + (w[0] === r[2] ? ' selected' : '') + '>' + esc(w[1]) + '</option>';
+    }).join('');
+  });
+}
+
 function scales() {
+  slotRows();
   var host = $('scales');
   host.innerHTML = '';
   $('sheet-size').innerHTML = (scene.sheet_sizes || []).map(function (s) {
@@ -1555,6 +1581,7 @@ function part() {
     img.alt = '';
   }
   bomCells(sel);
+  boardParts();
   if (!sel) { text.textContent = 'No row selected'; return; }
   var hits = (sel.highlight || []).map(function (h) { return h.type + ' ' + h.element; });
   text.textContent = hits.length ? '' : 'Not on a view';
@@ -1582,6 +1609,32 @@ function bomCells(sel) {
   $('mfr-linked').textContent = sel.mfr_edited
     ? 'Part file: ' + (sel.mfr_linked || '(blank)') : '';
 }
+
+function boardParts() {
+  var b = scene.board, input = $('board-parts');
+  $('board-row').hidden = $('board-shown').hidden = !b;
+  if (!b) return;
+  if (document.activeElement !== input || input.dataset.key !== scene.selection.key) {
+    input.value = b.typed;
+    input.dataset.key = scene.selection.key;
+  }
+  input.classList.toggle('edited', !!b.typed);
+  input.placeholder = b.main.join(', ');
+  $('board-shown').textContent = b.typed === 'all' ? 'Every part shows' : b.shown + ' shown, ' + b.left_out + ' left out';
+}
+
+function applyBoard() {
+  var input = $('board-parts'), key = input.dataset.key;
+  if (!key || !scene.board || scene.board.typed === input.value.trim()) return;
+  run('set_board_parts', {key: key, parts: input.value}, function () { say('The views are drawn with the new board.'); });
+}
+
+$('board-parts').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); applyBoard(); this.blur(); }
+  if (e.key === 'Escape') { this.value = scene.board ? scene.board.typed : ''; this.blur(); draw(); }
+  e.stopPropagation();
+});
+$('board-parts').addEventListener('change', applyBoard);
 
 function applyMfr() {
   var input = $('mfr-input');

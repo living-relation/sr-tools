@@ -78,10 +78,9 @@ def tell_apart(step, doc, parts):
 def _owned(step):
     """(names, triangle corners (n, 3, 3), solid index per triangle, largest box side per solid, box per solid) for a
     STEP, kept while the file is unchanged."""
-    from .exploded import step_sha
     from vieweng.owners import _owned_mesh
-    from vieweng.xq import _bbox, _mesh, _solid_list, _solids, load_shape
-    sha = step_sha(step)
+    from vieweng.xq import _bbox, _mesh, _solid_list, _solids, drawn_hash, load_shape
+    sha = drawn_hash(step)
     if sha not in _MESH:
         shape, _s, _f, names = load_shape(step, sha)
         shape = _solids(shape)
@@ -329,7 +328,7 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
     leader. Straight out is turned, up to half a circle, when that gives a clearly shorter leader or the way is blocked;
     beside the tip, out of the middle, when nothing is free within 60 mm. Its leader has room to bend (`leads`)."""
     from vieweng.owners import on_a_part
-    from .callouts import bends, runs_into, tangled as clash
+    from .callouts import bends, faces, runs_into, tangled as clash
     geom = _geom(el)
     to_view, _to_sheet = _frame(doc, el, geom)
     ids, (u0, u1, v0, v1), _n = picture(step, doc, el, geom)
@@ -358,9 +357,9 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
                if e.get('type') == 'balloon']
 
     def tangled(bx, by):
-        """True when the leader would cross another balloon or leader, or the bubble would sit on a leader."""
+        """True when the leader would cross or touch another balloon or leader, or the bubble would sit on a leader."""
         mine = (bx, by, x, y)
-        return any(clash(mine, o, radius + 1.0) for o in leaders)
+        return any(clash(mine, o, radius + 1.0) or faces(mine, o) for o in leaders)
 
     marks = [e for sh in doc.sheets for e in sh.get('elements') or []
              if e.get('kind') == 'detail' and e.get('detail') and e.get('parent') == el['id']]

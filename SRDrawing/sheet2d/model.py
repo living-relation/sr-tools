@@ -65,6 +65,9 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'words_mean',                                         # what the engineer said a changed text means, ADR-319
                    'radius_in_bend',                                     # a bend's radius stands in the bend's open side; absent: as last issued, ADR-373
                    'lines_to_features',                                  # the ordinates' lines run to their features; absent: as last issued, ADR-324
+                   'slot_style', 'slot_marks',                           # how the engineer wants the slots sized; absent: by the end radius, ADR-359
+                   'boards',                                             # which parts of a circuit board the engineer wants to see, ADR-383
+                   'boards_drawn',                                       # how the views show the circuit boards, ADR-383
                    'first_explode')                                      # the first exploded view is still to come, ADR-201
 TITLE_FIELDS = (
     'company', 'project', 'title', 'pn', 'rev', 'material', 'scale', 'units', 'drawn', 'approved',

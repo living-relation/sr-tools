@@ -16,6 +16,7 @@ import urllib.request
 POLL_S = 0.5
 WATCH_S = 4.0
 ANSWER_S = 15.0         # the add-in answers within 12 s, also when Fusion is busy
+SAVE_S = 70.0           # a save in Fusion takes as long as the file is big (fusion_door.SAVE_S and the wait before it)
 STATUS_S = 4.0          # SR Tools says at once where a Rebuild stands, unless Fusion holds it up
 HELD_S = 3600.0         # then one question waits for the answer; many short ones fill the line, and Windows refuses the next
 LOST = 6                # answers missed in a row before the Rebuild is given up
@@ -111,6 +112,18 @@ class Rebuild(object):
         if not got.get('stamp'):
             return self.behind()
         return 'model' if self.session.read_moved() else self._newer(got['stamp'])
+
+    def save_design(self, version):
+        """Save to vault saves the design in Fusion too: '' or why it is not saved. Never stops the save to the vault. Closed by
+        now: '', since nobody can say whether it was saved before that."""
+        late = 'Fusion did not answer in time'
+        try:
+            got = self.ask('save', dict(self.session.fusion_design(), version=version), timeout=SAVE_S)
+        except Closed:
+            return ''
+        except Held:
+            return late
+        return late if got.get('busy') else got.get('problem') or ''
 
     # ---- the background ----
     def _run(self):

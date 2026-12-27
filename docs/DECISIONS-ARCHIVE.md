@@ -4601,6 +4601,11 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   changed", 2026-12-25). While SR Drawing waits for that name, the design's own mark may change; a part's mark may not.
 - 2026-12-27: every step reads the design SR Drawing was clicked on. The parts list step read the design in front, so clicking another tab
   during the read could pair one design's shape with the other's parts (seen in work Fusion, by script).
+- 2026-12-27: Save to vault saves the design in Fusion as well, when it was read with changes Fusion had not saved. The part number and the confirmed material sat only in the open design; once the
+  part was approved Fusion could not save them any more, and the assembly was then stopped for a material nobody had confirmed (seen in work Fusion). It comes after every check, follows the rule of Fusion's own
+  Save button, and saves nothing when the design was saved since the read, so Fusion's newest version stays the vault's (ADR-303). When Fusion cannot save it, the save to the vault goes on and
+  its message says so. A save may take a minute, since a big file takes long; one that went well was at first reported as "Fusion did not answer in time", and Open from vault then called that
+  saved version newer than the vault's copy (both seen in work Fusion the same day, fixed).
 - After a save that stopped because the model changed, Rebuild never says "Nothing changed in the model": when no view, BOM row or property differs it says that nothing this drawing shows changed.
   Nor does it say so when it draws the views again: new sizes may follow in the same message.
 - Tests: `tests/test_rebuild.py`, `tests/test_rebuild_fusion.py`, `tests/test_grown.py`.
@@ -5772,10 +5777,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   has to be something that we ideally try to avoid by making the leaders longer so that they have more space or simply not calling out the items in that view and doing it in another view where there is more room for more balloons".
 - Decision: a leader over a balloon, a text or another leader is a line in Checks and never stops a save. That was so already; a test now holds it. What prints on the title block, another table or the border still
   stops the save, a leader too (ADR-289, ADR-336), as in handbuilt-cad.
-- Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
+- The second half of the same words, longer leaders and another view, was added on 2026-12-27 (below).
 - HB: rule 27a, the same (its template 99baebb22610).
 - Added 2026-12-27 (full run in Fusion): two balloons no longer trade places when a leader would run more than 15 mm further over the view for it, and after a new sheet scale the program's balloons leave the border, the tables and the title block too.
-- Tests: `tests/test_sheet_checks.py`.
+- Added 2026-12-27 (handbuilt-cad 8e232f229dfc, rule 27a): two leaders that touch or lie on each other (closer than 0.5 mm) count as two that cross, in Checks and where the program places balloons, because on paper they read as one line.
+  Not two that start at one tip or end at one text. Level ends that face each other keep 3 mm where a balloon gets a new place; a view with nothing crossed or touching stays as it was. Checks now looks at every leader (callouts, notes, flags, symbols), not only at balloons.
+  Daniel picked it in handbuilt-cad's project on 2026-12-27, from a picture of before and after. The 0.5 mm and 3 mm are handbuilt-cad's picks.
+- Added 2026-12-27 (the second half of rule 27a, handbuilt-cad's order; Daniel: "Look at how solid works Auto arranges balloons"): where a balloon's leader still crosses something after longer leaders were tried, the item is called out in
+  another view that shows it and has a clean place for it: another exploded view or the front, top or right view, the assembled 3D view last. The worst crossing goes first, and no more balloons go than the view needs to be clear.
+  - Every item keeps exactly one balloon. What no other view can take stays where it is, with its line in Checks. A view with nothing crossed stays as it was. The engineer's own balloons, and the ones moved by hand, stay.
+  - It runs once, when the exploded views of a new drawing get their balloons. At a Rebuild only the balloons of new items may go, so the engineer's drawing does not change by itself.
+- Tests: `tests/test_sheet_checks.py`, `tests/test_leaders_touch.py`, `tests/test_balloon_other_view.py`.
 - Reopen if: Daniel says so in words.
 
 ## ADR-357: Any typed scale, and standard scales for an assembly of any size (2026-12-26, Daniel in words; follows handbuilt-cad 21ad221584f5, rules 44a, 44b; changes ADR-209, ADR-298)
@@ -5811,7 +5823,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_parts_list_place.py`.
 - Reopen if: Daniel says so in words.
 
-## ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length (2026-12-26, Daniel in words; follows handbuilt-cad e0a5d78fa4e1, rules 53, 65, 81a, its PR 269; changes ADR-160, ADR-308)
+## ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length (2026-12-26, Daniel in words; follows handbuilt-cad e0a5d78fa4e1, rules 53, 65, 81a, its PR 269; changes ADR-160, ADR-308)
 - Context: Daniel, in handbuilt-cad's project, on `SLOT 6.0 X 20.0 OVERALL THRU`: "you're normally supposed to dimension slots by their width and the distance between their radius centers. Or you can call out the radius and
   the distance between the radius centers. Look up how solid works does it. But it should always be on the flat pattern". SOLIDWORKS measures a slot's length `Center to Center` or as `Overall Length`; handbuilt-cad's rule 53 has its sources.
 - Decision:
@@ -5825,7 +5837,16 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - A saved drawing keeps the words it was saved with until Rebuild or Update views (ADR-330).
 - HB: rule 53, rule 65, rule 81a, the same.
 - Added 2026-12-27 (full run in Fusion): a slot cut right through shows from both sides; the view that sizes it does so alone, and the opposite view gives its long edges no size. A hole level with such an edge keeps its own.
-- Tests: `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
+- Changed 2026-12-27 (handbuilt-cad 7f93d066dbcb, its PR 279, rules 53, 65, 81a): the same on every part, a flat pattern too. Daniel, 2026-12-26, on a picture with both ways: "The circle the slot one is the correct one for
+  locating a slot", and "The way that slots are dimensions doesn't change based on the way the part is made." So a flat pattern reads `2X R3` with a place and a cross for each radius center, none for the middle, no `CENTER TO CENTER`
+  callout, no note that slots are placed by their centers and no row in the hole table. A slot with a floor gives its depth beside the radius, `2X R5 ↧ 6` (Daniel's pick in handbuilt-cad: "Beside the radius"), and the depth gives the
+  floor its size; a through slot says nothing more. A slot in the floor of a wider one is a second callout. Slot ends are counted apart from corners of the same radius. What the engineer typed on a width or a distance stays and
+  Checks names it; a tolerance on an end radius moves along to the flat pattern.
+- Another way, picked by the engineer (2026-12-27, handbuilt-cad rule 53a; Daniel, 2026-12-26: "You can allow multiple ways to detail slots because there is more than one way. Look at how SolidWorks allows it"): the list
+  `Slots` on the Sheet tab, one way for the whole drawing, flat pattern included, never set by how the part is made: `End radius` (default), `Center to center` (`SLOT 10 X 26 CENTER TO CENTER THRU`), `Overall length`
+  (`SLOT 10 X 36 OVERALL THRU`), `Two dimensions` (`10 THRU` and `26` on the slot; one that leans keeps the callout with its angle). The last three place the slot by its middle; `Slot crosses` picks which centers get a cross: all
+  three (default), the radius centers or the middle. A slot with a floor gives its depth in place of THRU. A drawing nobody changed keeps nothing of it.
+- Tests: `tests/test_slot_styles.py`, `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
 - Reopen if: Daniel says so in words.
 
 ## ADR-351: handbuilt-cad's template of 2026-12-26 copied: threads, faceted edges, labels, words, the gap above the title block (2026-12-27, follows handbuilt-cad f8ade9972521; changes ADR-164, ADR-353)
@@ -6124,3 +6145,30 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule; handbuilt-cad has no such views, and none prints unless an engineer makes it.
 - Tests: `tests/test_view_cuts.py`, `tests/test_broken_out.py`.
 - Reopen if: handbuilt-cad gets its own rule for broken, cropped or broken-out views.
+
+## ADR-383: A circuit board on an assembly drawing is a plain board with its main parts (2026-12-27, Daniel in words; follows handbuilt-cad d31bd13f6af3, rule 16f)
+- Context: Daniel, in handbuilt-cad's project: "rather than trying to draw every single component on a PCB for an assembly drawing just show a simplified rectangular board with a few of the main
+  components that need to be shown", then "Defeature". Asked which parts: connectors, the tallest, and what touches another part.
+- Decision:
+  - A board is a component whose name, part number or Description says PCB, PCBA, PWB, circuit board or wiring board. The board's own drawing shows every part.
+  - Every view of an assembly draws it as a plain rectangle at its real size and thickness, or its own outline where it fills less than 90 % of its rectangle, with its screw holes (2 mm and up).
+  - Main parts: a connector by name or within 2 mm of the edge, a part that touches another component (not a pad over more than four of them), the tallest on each side, and what sets the overall size.
+  - The engineer may name other parts in `Board parts` beside the board's BOM row (names, `none`, `all`, blank for automatic). It is kept in the drawing. No new button.
+  - A left-out part stays in the model as a speck inside the board, so parts keep their places in balloons and explode steps. The STEP and its fingerprint are not touched.
+  - A drawing made before says so in Checks and gets the plain board at its next Rebuild.
+- HB: rule 16f, the same rule for which parts show. Differences: `docs/engine/hb-drawing-template.json`.
+- Tests: `tests/test_circuit_boards.py`.
+- Reopen if: a board's main part goes missing from a real drawing, or Daniel says so in words.
+
+## ADR-384: The words of a callout never stand on the part (2026-12-27, Daniel in words; follows handbuilt-cad 7f93d066dbcb, rule 108b; continues ADR-263)
+- Context: Daniel, 2026-12-26, in handbuilt-cad's project, on a flat pattern with `6.0 THRU` and a slot callout written on the blank: "you can't put your dimension annotation right smack in the middle of the body or the part in
+  the view it has to be off of the part off to the side." On the picture of the new places he picked "Yes, as pictured". The full run in work Fusion found a leader exactly through the corner of a plain plate.
+- Decision:
+  - Hole, slot and radius callouts go off the outline of their view, on a machined part and on a flat pattern. On a flat pattern the words take the nearest clear side of the four, from any hole of that size; a bend line or a location
+    line on the way counts as 20 mm more leader, a place among the location values as 10 mm more. They keep off values, tags, tables, the title and the notes; a leader never runs over another hole, cut-out or leader.
+  - A callout that already stands beside the blank stays there. A bend's inside radius stays in its bend (ADR-373).
+  - Where no side has room the words stay on the part and Checks says so. It stops no save.
+  - No leader of these callouts runs through a corner of a view, or along an edge up to it: it reads as a line of the part. Of 5,703 made-up plates with two holes, 103 had one; now none.
+- HB: rule 108b, the same. The corner is ours; handbuilt-cad has no words for it yet.
+- Tests: `tests/test_callouts_off_part.py`, `tests/test_flat_leaders.py`.
+- Reopen if: Daniel says so in words.

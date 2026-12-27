@@ -23,6 +23,7 @@ LEADER_DX = range(8, 150, 5)
 LEADER_DY = range(-100, 101, 4)
 LIGHT = 12.0
 ON_VIEW = 400.0        # callout text on a view: worse than a longer leader, better than text on text (DRAWING-RULES 49, ADR-263)
+CORNER = 60.0          # a leader through a corner of a view, or along the edge up to it, reads as a line of the part: worse than a few lines crossed
 TEXT_H = 2.5
 
 
@@ -373,6 +374,7 @@ class Grid:
 
     def __init__(self, rects=(), views=()):
         self.cells, self.views = {}, list(views)
+        self.corners = [(r[i], r[j]) for r in self.views for i in (0, 2) for j in (1, 3)]
         for r in set(rects):
             for key in self._keys(r):
                 self.cells.setdefault(key, []).append(r)
@@ -392,6 +394,15 @@ class Grid:
             keys.update((int(x + dx), int(y + dy)) for dx in (-0.3, 0.3) for dy in (-0.3, 0.3))
         near = {r for key in keys for r in self.cells.get(key, ())}
         return sum(1 for r in near if not (r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]) and _seg_hits(p, q, r))
+
+
+def at_corner(legs, corners, near=1.0):
+    """True when a leader passes a corner closer than `near` mm on paper."""
+    def far(p, q, c):
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        t = max(0.0, min(1.0, ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / max(dx * dx + dy * dy, 1e-12)))
+        return math.hypot(p[0] + t * dx - c[0], p[1] + t * dy - c[1])
+    return any(far(p, q, c) < near for p, q in legs for c in corners)
 
 
 def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None, rad=0.0):
@@ -431,7 +442,7 @@ def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None, rad=0
         cost += 150 * sum(1 for r in blocks if r[0] <= leader[2] and leader[0] <= r[2] and r[1] <= leader[3]
                           and leader[1] <= r[3] and any(_seg_hits(p, q, r) for p, q in runs))
         if light and (best is None or cost < best[0]):
-            cost += LIGHT * sum(light.crossed(p, q) for p, q in runs)
+            cost += LIGHT * sum(light.crossed(p, q) for p, q in runs) + CORNER * at_corner(runs, light.corners)
         if best is None or cost < best[0]:
             best = (cost, tx, ty)
     return best

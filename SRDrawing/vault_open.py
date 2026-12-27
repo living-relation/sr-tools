@@ -78,8 +78,8 @@ def open_model(app, lock, wanted, pause=None):
     if back:
         note = 'The vault has version %d of its file, so that one is the newest again, as version %d. The versions between them ' \
                'are not in the vault; Fusion keeps them in the file\'s history.' % (back, newest)
-    elif kept and newest > kept:
-        note = 'It is newer than the vault\'s copy, which was read from version %d.' % kept
+    elif kept and newest > _vaults(kept, newest, bool(wanted.get('unsaved'))):
+        note = 'It is newer than the vault\'s copy, which is version %d.' % _vaults(kept, newest, bool(wanted.get('unsaved')))
     return ' '.join(t for t in ('%s is open in Fusion, checked out to you.' % number, note) if t)
 
 
@@ -98,15 +98,19 @@ def put_right(app, lock, wanted, pause=None):
         return str(e)
 
 
+def _vaults(kept, newest, unsaved):
+    """The version of the file the vault's copy is. Read with changes not saved yet: the next one, which Save to vault saves (ADR-298)."""
+    return kept + 1 if unsaved and kept < newest else kept
+
+
 def _version(kept, newest, unsaved):
     """(the version of the Fusion file to look at, what to say about it)."""
     if not kept:
         return newest, 'This is the newest version: the vault copy is from before SR Drawing kept the version, so the model may ' \
                        'have changed since.'
-    if unsaved and kept < newest:
-        return kept + 1, 'The vault copy was read while version %d had changes not saved yet; this is the next version saved.' % kept
-    if unsaved:
+    if unsaved and kept >= newest:
         return kept, 'The vault copy also has changes that were never saved in Fusion, so the model can differ from it.'
+    kept = _vaults(kept, newest, unsaved)
     if kept < newest:
         return kept, 'That is the vault\'s version; the newest in Fusion is version %d.' % newest
     return min(kept, newest), ''

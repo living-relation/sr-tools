@@ -120,8 +120,8 @@ def model_features(step, sha=None):
     counterbore and countersink with the end of dir it is cut from), rmax (outer radius at the entry), thread {major, pitch,
     length, through} or None. A hole along no axis also has rims, square and face, and nodepth when its depth differs round the rim (`holes.analyze`). 'unread': [[axis, what, why, count]], what was found in a hole and no callout gives (ADR-280). 'slopes': `holes.slopes` of a part or weldment, None for a big assembly."""
     from .holes import NOT_SQUARE, THIN, _fmt, analyze, callout, lone_cones, slopes, tilted_radii, two_bores
-    from .xq import _hash, _solid_list, _solids, load_shape
-    sha = sha or _hash(step)
+    from .xq import _solid_list, _solids, drawn_hash, load_shape
+    sha = sha or drawn_hash(step)
     if sha in _CACHE:
         return _CACHE[sha]
     shape, _s, _f, _names = load_shape(step, sha)

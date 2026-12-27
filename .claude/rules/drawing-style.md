@@ -4,10 +4,10 @@ description: Every rule for how a drawing looks and is made (sheet, views, lines
 ---
 # Drawing rules (one line each)
 
-A line is the rule; its number is the decision with the details and the test that holds it. **Before you change what a line covers, read that
+A line is the rule; its number is the decision with the details and the test. **Before you change what a line covers, read that
 decision** (`docs/DECISIONS-ARCHIVE.md`, search `## ADR-<number>:`). Where they differ the decision wins, the newest first. The template and
 its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two differ on purpose: `docs/engine/hb-drawing-template.json`.
-`tools/rules/rules_check.py` keeps this file short: one line per rule, 200 characters at most, held by a test or in the last section.
+`tools/rules/rules_check.py` checks: one line per rule, 200 characters at most, held by a test or in the last section.
 
 ## The model drives the drawing
 - The drawing shows what is in the model. Never assume a size, a tolerance, a hole's use or a process: the engineer types it, or it isn't drawn (ADR-301, `tests/test_model_rule.py`).
@@ -19,29 +19,29 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 ## Sheet and title block
 - Size B (11x17), landscape, double border, 8 x 4 zones; DejaVu Sans embedded; text 3.0 mm, view labels 3.5 mm bold (`tests/test_standing_rules.py`).
 - Title block: company row with no PROJECT box, DESCRIPTION, PART / DWG NO., REV, MATERIAL, SCALE, UNITS, SIZE, SHEET, DATE, DRAWN, APPROVED BY, SOURCE (ADR-097, ADR-143, ADR-149).
-- REV, APPROVED BY and DATE stay blank until the vault stamps them at approval, on screen and check print too; no drawn date prints; every other field is filled (ADR-121, ADR-306, ADR-352).
+- REV, APPROVED BY and DATE stay blank until the vault stamps them at approval, on screen and check print too; no drawn date prints; the rest is filled (ADR-121, ADR-306, ADR-352).
 - DRAWN and BY are a person's initials, never an agent's or a tool's (ADR-082, ADR-289).
 - MATERIAL prints the model's own; a typed one goes into the model first; with none the box stays blank (ADR-367).
 - MATERIAL says `SEE BOM` only when the drawing has a BOM; a long one breaks onto two lines before it shrinks (ADR-121, ADR-222).
 - The SCALE box of every sheet prints that sheet's ratio, never words; a view at another scale prints its own (ADR-332).
 - A scale the engineer typed or picked prints as given and is never swapped; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
-- Text stays inside its box, 0.5 mm clear, and shrinks only when it is too long (ADR-241, ADR-258).
-- Sheet 2 and on carry one thin strip, with no rev table and no tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
-- Tolerance block: one simple block, rows by the way the part is made, all locked; it names no standard and has no rows by feature (ADR-218, ADR-378).
+- Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
+- Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
+- Tolerance block: one simple block, rows by the way the part is made, all locked; no standard named, no rows by feature (ADR-218, ADR-378).
 - Nothing is drawn over a table, the title block, the tolerance block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered and upper case, and belong to one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
 - No torque, threadlocker or edge-break note, and no assembly instruction (`tests/test_standing_rules.py`; DRAWING-RULES 19).
 
 ## Revs
 - Rev table: ECR (may be blank), REV, DESCRIPTION, BY, DATE as MM/DD/YYYY; rows from New Rev, newest 6, Rev A = `Initial` (ADR-179, ADR-369, ADR-372).
-- A clerical rev (C.01) is for layout and spelling only: no row, no triangles. Anything else takes a letter, and sparkCAD says which (ADR-153, ADR-318, ADR-319).
-- After Rev A: a triangle near each changed view, one by a changed parts list, off views, lines, text; old ones stay; one missing stops the save (ADR-148, ADR-361).
-- New rev is refused while nothing that takes a letter changed; a started rev can be removed until it is approved (ADR-191).
-- Each annotation has its own shape: balloon a circle, rev a triangle, note flag a flag pentagon (ADR-154).
+- A clerical rev (C.01) is layout and spelling only: no row, no triangles. All else takes a letter; sparkCAD says which (ADR-153, ADR-318, ADR-319).
+- After Rev A: a triangle near each changed view, one by a changed parts list, off views, lines, text; old ones stay; a missing one stops the save (ADR-148, ADR-361).
+- New rev is refused while nothing that takes a letter changed; a started one can be removed until approved (ADR-191).
+- Each annotation has its own shape: balloon a circle, rev a triangle, note flag a pentagon (ADR-154).
 
 ## Views and lines
-- Our own engine only: exact lines from the STEP; a mesh is only the depth picture, never drawn (ADR-083, ADR-096). No path to Fusion's drawing engine (ADR-072).
-- A scan or a mesh gets no part drawing: the message says to rebuild it as a real model first; beside other parts it keeps its outline (ADR-362).
+- Our engine only: exact lines from the STEP; a mesh is only the depth picture, never drawn (ADR-083, ADR-096). Never Fusion's drawing engine (ADR-072).
+- A scan or a mesh gets no part drawing: the message says to model it first; beside other parts it keeps its outline (ADR-362).
 - Five modes per view, as in SOLIDWORKS: hidden lines removed (default), hidden lines visible, wireframe, shaded with edges, shaded (ADR-074, ADR-164).
 - Hidden lines never turn on by themselves. A hidden feature gets a section, never hidden lines (ADR-074, ADR-117).
 - Tangent edges are always drawn, thin and dashed, in every mode but shaded; there is no setting (ADR-164).
@@ -54,6 +54,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - No stray lines: one line per edge, ends that meet, loops that close, no line moved more than 4 px (ADR-119, ADR-122, ADR-125).
 - Round edges print round, within 0.005 mm of the true curve (ADR-095). Centre marks: a small cross on every hole and arcs of 150 deg or more (ADR-167).
 - Small parts draw as an outline by size, never by name (ADR-114). Threads draw as the ISO 6410 symbol, never their teeth; none on an assembly until turned on (ADR-114, ADR-235, ADR-379).
+- A circuit board on an assembly is a plain board with its main parts, never every component (ADR-383).
 - A speed-up never changes a line: prove it on the four test models (ADR-124, ADR-175).
 - A change that makes views come out with other sizes or lines raises `VIEW_RULES` in the same PR, so older drawings ask for Rebuild (ADR-264, ADR-298).
 - A saved drawing keeps its words and its look when SR Tools is updated; what is placed at draw time needs a mark in the file (ADR-330).
@@ -67,7 +68,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - An overall size takes the side where it crosses the fewest lines and nothing covers it (ADR-218, ADR-323).
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
 - A location line stops at the first feature it places, and its number counts all at that place (`2X HOLE 60`, ADR-377).
-- Every location line runs to its feature and stops at other words (ADR-324). Callouts stand beside the views, not on the part (ADR-263).
+- Every location line runs to its feature and stops at other words (ADR-324). Callout words never stand on the part (ADR-384).
 - Checks lists drafting mistakes (text on the part, a size twice, a far-side size); it only tells (ADR-263, ADR-267).
 - Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).
 
@@ -76,7 +77,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - One leader per hole, in a view that looks into its open end or at its step; a count covers only what that view shows; no such view: a section, else a line in Checks (ADR-309, ADR-360).
 - `BOTH SIDES` and `FAR SIDE` are for the steps of one through hole; a countersink prints its diameter and angle, whatever the angle (ADR-360).
 - `THRU` means all the way through; with more walls in line it says which: `THRU ALL`, `THRU NEAR SIDE ONLY`, `THRU 2 WALLS` (ADR-360).
-- A slot is sized by its width or end radius and the distance between its two radius centers, never by its overall length (ADR-359).
+- A slot is its end radius and a place for each radius center, on every part; only the engineer picks another way (ADR-359).
 - Callouts in ISO syntax. `THRU` only when it goes through; never invent a depth. A thread comes from Fusion's own feature, never from the bore's size; no tap drill prints (ADR-172, ADR-288, ADR-295).
 - A bent part's holes and cutouts are sized on the FLAT PATTERN sheet only; the formed views give every size bending makes (ADR-304, ADR-308, ADR-320).
 - A bend radius prints in the note; where bends differ, in the bend table and from inside each bend (ADR-327, ADR-329, ADR-373).
@@ -94,7 +95,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Balloon number = BOM item of the part its leader is on; one automatic balloon per item, only on parts that show (ADR-089, ADR-121, ADR-227).
 - Every leader ends in the one filled arrowhead, on a line of its own part, stays attached to it, and crosses no other leader (ADR-100, ADR-121, ADR-239).
 - Every leader leaves its feature at an angle and ends in a level line at the side of its text, balloon or flag; points from `sheet2d/leads.py` (ADR-354).
-- A leader over a balloon, a text or another leader is told in Checks and never stops a save (ADR-358).
+- A leader on a balloon, a text or another leader is told in Checks, never stops a save (ADR-358).
 - An exploded view has no caption and no turned parts; its balloons go along with their parts (ADR-147, ADR-222, ADR-343).
 - A STEP's type names (COMPOUND, SOLID) never name a row; each column is at least as wide as its bold header (ADR-121, ADR-155).
 - File names are `<part number> <description>`, no rev, version, copy word or date; SR Drawing proposes, the engineer approves (ADR-090, ADR-169).

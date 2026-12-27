@@ -34,6 +34,7 @@ OTHER_PART = ('%s holds the drawing of %s, but it lies where the drawing of %s b
               'then try again.')
 MISPLACED = ('this is the drawing of %s, but its file lies where the drawing of %s belongs, so it has no model here. Move the file away, '
              'then click SR Drawing on %s in Fusion')
+BOARDS_LATE = 'the views do not show a circuit board as the parts list asks: click Rebuild'
 OLD_VIEWS = 'an older version of SR Drawing drew these views, so an overall size or a hole callout can be wrong: %s'
 UPDATE_THEM = 'click Rebuild'
 FROM_FUSION = 'open the design in Fusion, then click Rebuild'
@@ -48,6 +49,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'sheet_metal',   # one answer: material, gauge, cut or mode (ADR-158)
                 'accept_limit',   # a shape limit accepted by name, never by an agent (ADR-255)
                 'set_process',   # the process note, how the part is made (ADR-166)
+                'set_slots',   # how the drawing sizes its slots (ADR-359)
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
                 'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
                 'weldment', 'place_weld', 'move_weld', 'delete_weld',   # ADR-161
@@ -149,6 +151,7 @@ class Session(object):
         self.from_vault = None      # a part number, or '': the page starts on Open from vault (server.py, ADR-303)
         doc = links.ensure_links(doc)
         self.doc = doc
+        self._tell_boards()
         if self.step is not None:
             docio.restore_geometry(doc, self.make_geometry)
         self.undo_stack = []
@@ -178,6 +181,8 @@ class Session(object):
                 register_view_geometry(key, geom)
         self._same_model()
         self.dirty = True
+        if self._tell_boards():
+            self._start_model()
         doc = copy.deepcopy(doc)
         for sheet in doc['sheets']:                 # from before its lines came in: they are here now
             for el in links.views(sheet):
@@ -349,7 +354,7 @@ class Session(object):
     def catch_up(self):
         """Rebuild without a new read from Fusion: what the last read still has to bring in. Returns what was done, or ''."""
         if self.step is None or not (self.model_changed() or self.model_unknown() or self.left_behind() or self.views_old()
-                                     or self.outside() and self._heals() or self.explode.due(self.doc)):
+                                     or self.boards_late() or self.outside() and self._heals() or self.explode.due(self.doc)):
             return ''
         before, made_from = copy.deepcopy(self.doc), copy.deepcopy(self._made_from())
         self._follow_model()
@@ -370,7 +375,7 @@ class Session(object):
                 said = [NEW_WORDS]
             if not said:
                 said = ['The properties follow the model.' if not self._same_drawing(before, self.doc, 'cut_sketch') else SKETCH_NEW]
-        if self.model_changed() or self.model_unknown() or self.views_old() or self.outside():
+        if self.model_changed() or self.model_unknown() or self.views_old() or self.boards_late() or self.outside():
             try:
                 self._update_views()
             except Exception:
@@ -600,7 +605,78 @@ class Session(object):
         if not report['unchanged']:
             self.doc = out['document']
             self.dirty = True
+            self._tell_boards()
         return report
+
+    # ---- circuit boards (ADR-383) ----
+    def _tell_boards(self):
+        """The engine draws the circuit boards this drawing's parts list and the engineer ask for. True when that changed."""
+        if self.step is None or not self.doc.get('bom'):
+            return False
+        try:
+            from vieweng.boards import tell
+            return tell(self.step, self.doc['bom'], (self.doc.get('properties') or {}).get('boards'))
+        except ImportError:
+            return False            # this Python has no OCP: it draws nothing
+
+    def boards_late(self):
+        """True when the views show a circuit board another way than the drawing asks for now."""
+        if self.step is None or not self.doc.get('bom') or self.view_only():
+            return False
+        try:
+            from vieweng.boards import late
+            return late(self.doc, self.step)
+        except ImportError:
+            return False
+
+    def _board_info(self):
+        """What the BOM tab says about the selected row's circuit board, or None."""
+        row = next((r for r in self.doc.get('bom') or [] if r.get('key') == self.selected_row), None)
+        if row is None or self.step is None:
+            return None
+        try:
+            from vieweng.boards import names_of, of_row
+            got = of_row(row, self.step)
+        except ImportError:
+            return None
+        if got is None:
+            return None
+        typed = ((self.doc.get('properties') or {}).get('boards') or {}).get(names_of(row)[0], '')
+        return {'typed': typed, 'main': [n for n, _why in got['main'] if n], 'shown': len(got['main']), 'left_out': got['left_out'], 'parts': got['parts']}
+
+    def _set_board_parts(self, a):
+        """The parts of a circuit board the engineer wants to see: names with commas, 'none' for the bare board, 'all' for the
+        board as modeled, blank for the automatic choice. Every view is drawn again, in the same step to undo."""
+        from vieweng.boards import ALL, NONE, names_of, of_row
+        row = next((r for r in self.doc.get('bom') or [] if r.get('key') == (a.get('key') or self.selected_row)), None)
+        if self.step is None or row is None or of_row(row, self.step) is None:
+            raise ValueError('pick the row of a circuit board, in a drawing opened with its model')
+        words = [w.strip() for w in str(a.get('parts') or '').split(',') if w.strip()]
+        text = words[0].lower() if len(words) == 1 and words[0].lower() in (ALL, NONE) else ', '.join(words)
+        before, name = self.doc, names_of(row)[0]
+        asked = dict((before.get('properties') or {}).get('boards') or {})
+        if asked.get(name, '') == text:
+            return {'shown': None}
+        asked[name] = text
+        doc = copy.deepcopy(before)
+        doc['properties']['boards'] = {k: v for k, v in asked.items() if v}
+        self.doc = doc
+        try:
+            self._tell_boards()
+            got = of_row(row, self.step)
+            if got['unknown']:
+                raise ValueError('no part of the board is called %s. Its parts: %s' % (', '.join(got['unknown']), ', '.join(list(dict.fromkeys([p for p, _why in got['main'] if p] + got['parts']))[:12]) or 'they have no names'))
+        except Exception:
+            self.doc = before
+            self._tell_boards()
+            raise
+        self.doc = before
+        self._edit(lambda _d: (doc, None))
+        self.join = True
+        self._features.pop(self.step, None)
+        self._start_model()
+        self._update_views()
+        return {'shown': len(got['main']), 'left_out': got['left_out'], 'all': got['drawn'] == 'as modeled'}
 
     def make_geometry(self, name, key=None, el=None):
         """Project the model for view `name` and register its lines. None without a model.
@@ -1380,6 +1456,8 @@ class Session(object):
             return made
         if name == 'explode_plan':
             # The explode planner's answer from the page (ADR-123): kept for the panel, not a drawing edit.
+            if a.get('version', self.explode.version) != self.explode.version:
+                return self.explode.summary(self.doc)       # planned for an older copy (other board parts, ADR-383): the page plans this one
             if a.get('error'):
                 failed = self.explode.plan_failed(a['error'])
                 if not self.views.updating:             # what waited for the exploded view goes on another one
@@ -1537,6 +1615,7 @@ class Session(object):
                 self.explode.redo = True        # the exploded views go by the new rows
                 return doc, said
             got = self._edit(swap)
+            self._tell_boards()
             if not self.explode.planned():
                 self.rebuild_from = self.undo_stack[-1]     # the exploded view follows in a moment, in this same step
             if self.sheet_id not in [s['id'] for s in self.doc['sheets']]:
@@ -1563,6 +1642,8 @@ class Session(object):
                 raise ValueError('no BOM row %r' % key)
             self.selected_row = key
             return {'key': key}
+        if name == 'set_board_parts':
+            return self._set_board_parts(a)
         if name == 'edit_bom_mfr':
             # The one typed BOM cell (ADR-134): engineers only, one undo step.
             return self._engine('edit_bom_row', {'key': a.get('key') or self.selected_row, 'mfr': a.get('mfr')})
@@ -1928,7 +2009,7 @@ class Session(object):
         self.exports['pdf'] = files['drawing_pdf']
         if 'parts_list' in wanted:
             files['parts_list'] = exports.write_parts_list(vault_doc, self._beside('.parts-list.csv'))['path']
-        note = self._explode_pair(files, was['sha256'] if was and was['same'] else None)
+        note = self._explode_pair(files, was['sha256'] if was and was['same'] else None) + self._save_in_fusion()
         out_root = os.path.join(self.work['folder'], 'packages')
         try:
             res = flow.save_to_vault(work, files, wanted, attachments, out_root, client,
@@ -1988,6 +2069,16 @@ class Session(object):
         except Exception:  # noqa: BLE001 - the button in the window opens it
             opened = False
         return {'sparkcad_url': url, 'opened': opened}
+
+    def _save_in_fusion(self):
+        """A design read with changes Fusion has not saved is saved there too, before it goes to the vault: its part number and
+        confirmed material are among them, and once the item is approved Fusion may not save it any more (ADR-298). Returns a note
+        for the message, '' when it is saved. The vault's record already names that next version (ADR-303)."""
+        root = vaultwindow._root(self)
+        if root.get('fusion_version') and not root.get('fusion_unsaved'):
+            return ''
+        why = self.rebuild.save_design(root.get('fusion_version') or 0)
+        return why and ' The design is not saved in Fusion (%s). Save it there now.' % why.rstrip('.')
 
     def _explode_pair(self, files, sent_sha=None):
         """ADR-136: the drawing's named explode states and the 3D copy they were made on go with Save to vault, so
@@ -2333,6 +2424,8 @@ class Session(object):
             out.append(OLD_VIEWS % (UPDATE_THEM if self.step else FROM_FUSION))
         elif self.outside():
             out.append(OUTSIDE % self._how())
+        elif self.boards_late() and not self.views.updating:
+            out.append(BOARDS_LATE)
         return out
 
     def _how(self):
@@ -2416,6 +2509,9 @@ class Session(object):
         """The drawing with its generated views clear of each other, every automatic bubble clear of the parts and near its own, and a
         balloon on what is new."""
         bubbles = result.pop('bubbles', {})
+        if doc.get('bom'):
+            from vieweng.boards import stamp
+            stamp(doc, self.step)
         far = grown.distances(doc)
         doc, moved = grown.lay_out(doc)
         doc = grown.sizes_clear(self, _reanchored(doc))
@@ -2583,6 +2679,7 @@ class Session(object):
         from sheet2d.bomlink import review_list
         scene['bom_review'] = review_list(DrawingDocument.from_dict(self.doc))
         scene['bom_note'] = self.bom_note
+        scene['board'] = self._board_info()
         scene['bom_waits'] = self._list_waits()
         from sheet2d.sheetmetal import summary
         scene['sheet_metal'] = summary(self.doc.get('properties'), DrawingDocument.from_dict(self.doc))

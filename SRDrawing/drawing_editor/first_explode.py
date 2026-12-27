@@ -189,13 +189,14 @@ def _put(ses, doc, views):
 
 def landed(ses, doc, vid, parts):
     """View `vid`'s lines are in: finish it; after the last one, the items none could show get a view of their own.
-    Returns the drawing."""
+    A balloon whose line still crosses then goes to a view with room (`viewroom`). Returns the drawing."""
+    from .viewroom import share
     last = links.find_view(doc, vid)[1][MARK].get('rest') or 0
     doc = finish(doc, vid, parts)
     if any(el.get(MARK) for s in doc['sheets'] for el in links.views(s)):
         return doc
     if last >= ROUNDS or ses.explode.plan is None:
-        return off_the_assembled_view(doc, ses.step)
+        return share(ses, off_the_assembled_view(doc, ses.step))
     drawing = DrawingDocument.from_dict(doc)
     has = {e.get('bom_key') for s in doc['sheets'] for e in s.get('elements') or [] if e.get('type') == 'balloon'}
     names = names_apart(ses.step, drawing, ses.explode.copy['names'])
@@ -205,7 +206,7 @@ def landed(ses, doc, vid, parts):
         if key and key not in has:
             left.setdefault(key, i)             # one piece of each, so the view stays close
     views = _rest(ses.explode.plan, left, solid_boxes(ses.explode.copy['glb']), last + 1, _pieces(ses))
-    return _put(ses, doc, views)[0] if views else off_the_assembled_view(doc, ses.step)
+    return _put(ses, doc, views)[0] if views else share(ses, off_the_assembled_view(doc, ses.step))
 
 
 def off_the_assembled_view(doc, step=None):

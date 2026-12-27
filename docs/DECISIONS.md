@@ -370,7 +370,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place.
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save.
-- ADR-359: A slot is sized by the distance between its two radius centers, never by its overall length.
+- ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length.
 - ADR-360: THRU means all the way through, and a hole is called out only where it is seen.
 - ADR-361: One revision triangle near each view that changed and one beside the parts list, however much changed there.
 - ADR-362: A scan or a mesh gets no part drawing.
@@ -393,6 +393,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse.
 - ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor.
 - ADR-382: A view can be cropped, broken and cut open in the drawing editor, and its sizes stay the true ones.
+- ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
+- ADR-384: The words of a callout never stand on the part.
 
 ### Replaced or finished: kept as history
 
