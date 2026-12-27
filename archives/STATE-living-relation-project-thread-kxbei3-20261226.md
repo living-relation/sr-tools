@@ -13,7 +13,7 @@ Updated: 2026-12-26 -- Claude Code
 - Detail: none
 
 ## Next Single Step
-- [NEXT] PR 468 goes in with release 5, before go-live: after 466 and 467, when the thread ahead says it is our turn (join the branch, checks pass, merge). Whole suite passed here (2,951). Look points K1 to K3 are written.
+- [NEXT] PR 468 is finish list line 2 (batch 5): it waits, unmerged, until the workflow run (line 1), the shared assembly (line 3) and the vault's upload checks are done; then after 466 and 467 (join the branch, checks pass, merge).
 
 ## Pointers
 - Branch_States: none
