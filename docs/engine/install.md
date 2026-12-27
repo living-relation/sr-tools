@@ -46,6 +46,9 @@ folder: the add-in would load twice.
 3. If Fusion says SR Drawing is setting up its own Python (the setup file could not do it), click OK. It takes from
    under a minute to a few minutes; Fusion stays free to use.
 4. The drawing editor opens by itself in its own window, **SR Drawing**, with the drawing in it. Every drawing gets its own window.
+5. Once, by hand (no add-in can set it): click your profile at the top right, **Preferences > General > Design > Assembly and Hybrid
+   Designs**, and set **Assembly reference type** to **Timeless**. Then editing a part inside an assembly does not change the
+   assembly's file. Fusion carries the setting to every PC you sign in to.
 
 ## Updates
 

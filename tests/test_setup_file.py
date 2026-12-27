@@ -120,6 +120,7 @@ def test_a_clean_pc_gets_everything_but_the_sign_in(tmp_path):
                             'isFavorite': False, 'runOnStartup': True}]
     assert pc.list.read_bytes().startswith((FUSION_LIST % '').encode()[:-6])    # Fusion's own entries are untouched
     assert 'This PC is ready' in out and 'sign in once' in out and 'vault.example.test' in out
+    assert "'Assembly reference type' to Timeless" in out      # the one required preference no add-in can set (ADR-374)
     assert GOOD['api_key'] + '"' not in out and 'TO DO' not in out
     before = pc.list.read_bytes()
     code, out = pc.run()                                # a second double-click changes nothing

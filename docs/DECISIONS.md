@@ -205,7 +205,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-217: A part's old number goes to sparkCAD when it takes its vault number.
 - ADR-218: handbuilt-cad's new drawing style: value in a broken dimension line, the projection box under the tolerances, one
   simple tolerance block, no balloons on the assembled view. Changed in part by ADR-227.
-- ADR-219: Fusion stops only the save over a vault model that is not checked out. Changed in part by ADR-337.
+- ADR-219: Fusion stops only the save over a vault model that is not checked out. Changed in part by ADR-337, ADR-374.
 - ADR-220: The sparkCAD strip starts a change or checks out, by sparkCAD's own rules.
 - ADR-221: More of handbuilt-cad's template: inches to 2 places, the parts list on top of the title block, overall sizes as
   ordinates, SIZE in hole tables, asking how a part is made, the weld table, a sheet size list. Changed in part by ADR-222,
@@ -407,7 +407,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 
 ADR-003 by ADR-036; ADR-012 by ADR-020; ADR-020 by ADR-065; ADR-024 by ADR-037, ADR-072; ADR-032 by ADR-043, ADR-056; ADR-042 by
 ADR-046, ADR-047; ADR-054 by ADR-133; ADR-056 by ADR-109, ADR-311; ADR-060 by ADR-311; ADR-065 by ADR-070; ADR-085 by ADR-108;
-ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213.
+ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; ADR-211 by ADR-213, ADR-374.
 
 <!-- end of the short list -->
 
@@ -945,3 +945,20 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
 - HB: not a drawing rule of handbuilt-cad's: it is about approval in the Spark vault. Daniel said it in that project, for the vault.
 - Tests: `tests/test_no_letter_before_approval.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-374: Fusion's "Assembly reference type" is Timeless on every engineer's PC, set by hand (2026-12-27, Daniel in words; changes ADR-211, adds to ADR-219)
+- Context: an assembly is saved only by the person who has it checked out, and a part only by the person who has that part checked out (ADR-219, card H4a). Fusion's preference "Assembly reference type" decides whether editing a part
+  in place also writes into the assembly. Autodesk's help, read 2026-12-26 ("Edit In Place", "Edit In Place preferences", "Edit a design"): a Timeline-based context adds a feature to the assembly's timeline and reserves the
+  assembly; a Timeless reference does not change the assembly and does not reserve it. Daniel's own value was `Legacy`, read as Timeline-based (ADR-211, "Open conflict"). Daniel, 2026-12-27 12:04 AM ET: "I don't want edits in
+  referenced files to change external or referenced files so I think the correct choice is timeless". And 12:04 AM ET: "Only one person can work on an assembly because only one person can have it checked out".
+- Decision:
+  - Required value: Preferences > General > Design > Assembly and Hybrid Designs > Assembly reference type = Timeless. It replaces Daniel's `Legacy` value in the "Not yet enforced" list of ADR-211 and ends its open conflict.
+  - Autodesk's API has no call for this preference (ADR-211), so SR Tools does not set it: each engineer sets it once by hand. The setup file names it among the things only the engineer can do, and the install guide says where (`docs/engine/install.md`, step 3).
+  - Nothing else changes. The save rule stays ADR-219: every file a save writes needs that engineer's check-out. Nobody but the person who has an assembly checked out saves that assembly, and nothing is built for two people working in one assembly.
+- Known from Autodesk's help, not yet seen in Fusion: the preference counts for references made after it is set, so a reference made earlier as a Timeline-based context still changes its assembly; the Timeless choice is being
+  rolled out and a hub may not have it yet.
+- Rejected: writing Fusion's preferences file (a write under a running Fusion is lost and a bad one can reset every preference, ADR-211); keeping the Timeline-based value.
+- No test: no script can read or set the preference, so none can hold the value itself; `tests/test_setup_file.py` holds that the setup file names the step. To try in work Fusion with made-up designs: the choice is there, and a part
+  edited in place by the person who has it checked out leaves the assembly's file as it was.
+- HB: not a drawing rule.
+- Reopen if: Autodesk gives the preference an API (then it joins the set SR Tools puts back), or the try in Fusion shows a Timeless edit changing the assembly.

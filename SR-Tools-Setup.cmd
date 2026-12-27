@@ -196,13 +196,16 @@ if ($left.Count) {
     foreach ($t in $left) { $n++; Write-Host "  $n. $t" }
     $n++
     Write-Host "  $n. After that: start Fusion, open a design, click SR Drawing on the SR Tools tab and sign in once."
+    $n++
+    Write-Host "  $n. In Fusion, once: your profile (top right) > Preferences > General > Design > Assembly and Hybrid Designs: set 'Assembly reference type' to Timeless. No add-in can set this one."
 }
 else {
-    Write-Host 'This PC is ready. Two things only you can do:'
+    Write-Host 'This PC is ready. Three things only you can do:'
     Write-Host '  1. Start Fusion. The Design workspace has an SR Tools tab with four buttons.'
     Write-Host "     (No SR Tools tab? $byHand)"
     Write-Host '  2. Open a design, click SR Drawing and sign in once with your platform e-mail and password.'
     Write-Host '     You need sparkCAD Engineer access on that login; a platform admin gives it.'
+    Write-Host "  3. In Fusion, once: your profile (top right) > Preferences > General > Design > Assembly and Hybrid Designs: set 'Assembly reference type' to Timeless. No add-in can set this one."
 }
 Write-Host ''
 exit $code
