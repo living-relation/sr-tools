@@ -18,8 +18,9 @@ engineer and a read-only login. No crash. Faults:
 ## The full run (done 2026-12-27 on the test server, batches 4 and 5 in)
 All 14 steps of `docs/DANIEL-TEST-STEPS.md` pass, no crash. Done by script: picking the material and placing the screws, so M6 and F5 are still for a hand.
 Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (ADR-298), the Data Card offer both ways (ADR-260), L1 to L9, H1, H2.
-- Fault: a part not saved in Fusion before its approval stopped its assembly: fixed (H4 below).
-- The hole note's line through the plate's corner: fixed (T15 below). On the exploded page a dotted line runs over its own part's face: handbuilt-cad draws it so too, so it changes there first.
+- Fault: a part not saved in Fusion before its approval stopped its assembly: fixed, and seen in work Fusion the same evening (H4), with L4, C1, T5, T15 and T16.
+- Small: on the exploded page a dotted line runs over its own part's face, as handbuilt-cad draws it.
+- M1 (ADR-223): change a drawing, close it without saving, wait ten minutes: its program is gone from Task Manager. Click SR Drawing: the changes are back, not saved.
 
 ## Batch 4 (in the integration branch since 2026-12-26; what the workflow run passed is crossed off)
 - X1 (rest, ADR-348): one balloon per BOM row on the exploded page of an assembly with two sub-assemblies and a loose part.
@@ -27,7 +28,6 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - X3: in the 3D explode window a click on a part of a sub-assembly picks the whole sub-assembly.
 - F5 (by hand): a screw placed with SR Fastener's own button gets no line.
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
-- L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing, also two lines that only touch, of balloons or callouts. On a new crowded assembly, items whose line would cross are called out in another view, each item once.
 
 ## Batch 5 (in the integration branch since 2026-12-27)
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
@@ -40,9 +40,6 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
   two blind holes that face each other each have their own callout.
 - T3 (ADR-360): a tapped through hole whose bore ends a hair short of the face: Checks says so, the callout gives the depth.
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
-- T5 (ADR-359): a slot reads `2X R3` with a place for each radius center, on a flat pattern and on a milled part; one with a floor `2X R5 ↧ 6`.
-- T16 (ADR-359): Sheet tab, `Slots`: pick each of the four ways; the Dimensions sheet and the flat pattern both follow, Undo takes it back; `Slot crosses` shows for the last three.
-- T15 (ADR-384): no hole, slot or radius words on the part, flat pattern too; a plain plate with two holes at 2:1: the hole note's leader stays clear of the plate's corners.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
@@ -57,12 +54,8 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - X1 (ADR-380): on an exploded view, Edit lines, then drag a piece of a line, an end, the whole line with Shift; double-click for a bend; Delete.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   Save to vault is never stopped by it. (The rows of the block come from how the part is made; the editor has no place to type one.)
-- C1 (ADR-383): an assembly with a circuit board (its name, number or Description says PCB or circuit board): a plain board with screw holes, connectors and tallest parts in every view, also
-  exploded; its balloon stays. Click its row: `Board parts`, type a name, `all`, blank, Undo. The board's own drawing shows every part.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
-- H4 (ADR-298): a new part, never saved by hand after SR Drawing named it: Save to vault saves it in Fusion too (no star at its tab, one new version). Approve it, put it in an assembly: nothing says its
-  material is not confirmed. Then Open from vault: the vault's version is Fusion's newest one.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).

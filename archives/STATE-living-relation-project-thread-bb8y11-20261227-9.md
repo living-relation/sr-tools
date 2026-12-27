@@ -1,11 +1,11 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-drawing-pack
 Branch: living-relation/project-thread-bb8y11
-Last_Verified_SHA: none
+Last_Verified_SHA: 300c691c
 Updated: 2026-12-27 -- state_manager
 
 ## Current Goal
-- Objective: none yet
+- Objective: a closed drawing gives its memory back after ten minutes and keeps its changes
 - Spec_Ref: none
 
 ## Active Blocker
@@ -13,9 +13,9 @@ Updated: 2026-12-27 -- state_manager
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Set the goal and first step in this file
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md)
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: none
+- Latest_ADR: ADR-223
