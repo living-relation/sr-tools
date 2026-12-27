@@ -376,7 +376,7 @@ def off_bubbles(placed, r, passes=20):
                 if k == a or (a == j and k == i):
                     continue
                 bad += 2 * tangled(placed[a], o, r)
-        return bad          # one without room to bend is moved a little by `settle`, never to the other side of the view
+        return bad + (not bends(placed[i], r - 1.2)) + (not bends(placed[j], r - 1.2))
     for _pass in range(passes):
         swapped = False
         for i in range(len(placed)):
