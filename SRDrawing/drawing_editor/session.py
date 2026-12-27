@@ -26,8 +26,6 @@ from .freeplace import free_centre
 UNDO_DEPTH = 50
 # A view made with no frame yet (a new projected view) is projected for this frame size, sheet mm.
 NEW_VIEW_FRAME = {'w': 120.0, 'h': 90.0}
-# A new split BOM piece hangs under the rev table, right of the top view.
-SPLIT_AT = {'anchor': 'free', 'x1': 412.0, 'ytop': 245.0, 'max_height': 60.0}
 # Accepted detail views: just above the section view, then to its left.
 DETAIL_SLOTS = ((312.0, 176.0, 78.0, 32.0), (220.0, 176.0, 78.0, 32.0))
 MODEL_CHANGED = 'the model changed since this drawing was brought up to date: click Rebuild'
@@ -830,7 +828,7 @@ class Session(object):
         w, h = round(float(el['w']) * k, 4), round(float(el['h']) * k, 4)
         out = execute(doc, 'add_detail_view', {'id': el['id'], 'scale': a['scale'], 'scale_mode': 'custom', 'w': w, 'h': h,
                                                'x': round(cx - w / 2.0, 4), 'y': round(cy - h / 2.0, 4)})
-        doc = out['document']
+        doc = grown.scaled_by_hand(out['document'], a['scale'], vid=el['id'])
         self._sync_sections(doc)
         return doc, {'id': el['id'], 'scale': a['scale']}
 
@@ -2500,10 +2498,11 @@ class Session(object):
             from sheet2d.bomplace import dropped
             a = dropped(self.doc, a)         # a drag: lines up near the border and the title block, grows with new rows (ADR-370)
         elif name == 'split_table':
-            for key, value in SPLIT_AT.items():
-                a.setdefault(key, value)
             if 'row' not in a and self.selected_row:
                 a['row'] = self.selected_row
+            if 'x1' not in a:
+                from sheet2d.bomplace import split_off
+                a = split_off(self.doc, a)
         elif name == 'accept_suggestion':
             n = sum(1 for s in self.doc['sheets'] for el in s.get('elements') or []
                     if el.get('type') == 'view' and el.get('kind') == 'detail')

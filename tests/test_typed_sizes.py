@@ -209,3 +209,23 @@ def test_an_overall_size_prints_the_decimals_typed_for_it_and_follows_the_model(
     el = dict(el, value='99.0')                 # the engineer's own words stay
     _overall_again(doc, el, [0.0, W + 5, 0.0, H], [0.0, W, 0.0, H], 1.0)
     assert el['value'] == '99.0'
+
+
+@pytest.mark.parametrize('units,typed,want', [('in', 2, '3.543'), ('in', None, '3.54'), ('mm', 2, '90.00'), ('mm', None, '90')])
+def test_a_width_no_bend_changes_reads_the_same_on_the_flat_pattern_as_on_its_view(tmp_path, units, typed, want):
+    """90 mm typed as 90.00 printed 3.543 on sheet 1 and 3.54 on the flat pattern, two rows of the tolerance block (full run, 2026-12-27)."""
+    import bent_parts as B
+    from sheet2d.autodims import overall_text
+    from sheet2d.anchors import view_place, views_of
+    from sheet2d.render import render_sheets
+    from sheet2d.units import shown_units
+    from test_formed_views import drawn
+    doc, _step = drawn(tmp_path, B.strip([60, 60], 90), units=units)
+    if typed is not None:
+        doc['properties']['typed_sizes'] = [[90.0, 'mm', typed, '', {'from': [0, 0, 0], 'to': [0, 90, 0]}]]
+    d = DrawingDocument.from_dict(doc)
+    geom = view_place(d, *views_of(d)['v_right'])['geom']
+    assert overall_text(geom, 'h', geom['extent'][:2], shown_units(d.properties), None) == want
+    flat = [i[3] for i in render_sheets(d)[-1].items if i[0] == 'tx']
+    assert want in flat and any(t.startswith('BLANK %s X ' % want) for t in flat)
+    assert not any(t in flat for t in {'3.543', '3.54', '90.00', '90'} - {want})

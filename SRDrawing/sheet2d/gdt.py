@@ -425,6 +425,54 @@ def settle(el, props, old=None):
             el['x'] = round(x + was - frame_w(el, props), 4)
 
 
+def on_edge(doc, el):
+    """The spot of an edge of its view, within SEAT of where symbol `el` was dropped (sheet mm), or None."""
+    from .anchors import snap, to_model, to_sheet, view_place, views_of
+    at = views_of(doc).get((el.get('bind') or {}).get('view'))
+    place = view_place(doc, *at) if at else None
+    hit = place and snap(place, *to_model(place, float(el['x']), float(el['y'])), SEAT / place['s'], prefer='edge')
+    return hit and to_sheet(place, hit['u'], hit['v'])
+
+
+def slides(el, old):
+    """True for a finish symbol that stood on its edge and was dragged to another spot of that edge: it goes along, arrow and all, as in
+    SOLIDWORKS. Dragged off the edge it gets a leader from where it stood. el: the symbol, its arrow already tried at the new spot."""
+    return old.get('ax') is not None and math.dist(*([float(e[k]) for k in ks] for e, ks in ((old, ('x', 'y')), (old, ('ax', 'ay'))))) < 0.01 and \
+        ((el.get('anchors') or {}).get('a') or {}).get('kind', 'point') != 'point' and math.hypot(float(el['x']) - float(el['ax']), float(el['y']) - float(el['ay'])) <= SEAT
+
+
+def _corner(doc, i):
+    """The lower left corner of the text of dimension or hole callout `i`, or None when it is gone."""
+    from .layoutcheck import element_box
+    from .model import find_element
+    _sheet, of = find_element(doc, i)
+    box = element_box(doc, of) if of and of.get('type') in ('dim', 'hole') else None
+    return box and box[:2]
+
+
+def put_under(doc, el, i=None):
+    """Frame `el` stands under dimension or hole callout `i` (its own when None) from where both are now."""
+    i = i or (el.get('under') or {}).get('id')
+    at = i and _corner(doc, i)
+    el.pop('under', None)
+    if at:
+        el['under'] = {'id': i, 'x': round(float(el['x']) - at[0], 4), 'y': round(float(el['y']) - at[1], 4)}
+
+
+def follow(doc):
+    """Every frame that stands under a dimension or hole callout goes where that went. One whose size was deleted stays."""
+    for _s, el in all_of(doc, 'frame'):
+        if not el.get('under'):
+            continue
+        at = _corner(doc, el['under']['id'])
+        if at is None:
+            el.pop('under')
+            continue
+        x, y = round(at[0] + el['under']['x'], 4), round(at[1] + el['under']['y'], 4)
+        if abs(x - float(el['x'])) > 0.001 or abs(y - float(el['y'])) > 0.001:
+            el['x'], el['y'] = x, y
+
+
 def draw(sh, el, props):
     """One symbol with its leader."""
     path = leader_path(el, props)
@@ -480,7 +528,7 @@ def warnings(doc):
 def said(doc, what):
     """What the frames and datums, or the finish symbols, ask for: for the check of what changed since the release."""
     whats = ('finish',) if what == 'finish' else ('frame', 'datum')
-    skip = ('id', 'type', 'x', 'y', 'ax', 'ay', 'bind', 'anchors', 'round', 'view')
+    skip = ('id', 'type', 'x', 'y', 'ax', 'ay', 'bind', 'anchors', 'round', 'view', 'under')
     return [({k: v for k, v in el.items() if k not in skip and v not in ('', None, False)}, el)
             for _s, el in all_of(doc) if el.get('what') in whats]
 
@@ -490,7 +538,7 @@ def symbols(doc, sheet):
     props, out = doc.properties, []
     for el in sheet.get('elements') or []:
         if el.get('type') == 'gdt':
-            row = {k: v for k, v in el.items() if k not in ('bind', 'anchors', 'round', 'type')}
+            row = {k: v for k, v in el.items() if k not in ('bind', 'anchors', 'round', 'type', 'under')}
             row.update(box=[round(v, 3) for v in box(el, props)], name=name(el),
                        lost=bool(((el.get('anchors') or {}).get('a') or {}).get('lost')))
             if el['what'] == 'frame':

@@ -51,7 +51,7 @@ def _band(side, box, off):
     x0, y0, x1, y1 = box
     t = TEXT_H + 2.0
     if side == 'below':
-        return (x0 - 1, y0 - off - 1, x1 + 1, y0 - off + t)
+        return (x0 - 1, y0 - off - TEXT_H / 2.0 - 1, x1 + 1, y0 - off + t)      # its number stands on the line
     if side == 'above':
         return (x0 - 1, y1 + off - 1, x1 + 1, y1 + off + t)
     if side == 'left':

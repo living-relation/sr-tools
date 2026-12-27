@@ -22,7 +22,7 @@ from .features import DIA, num
 from .font import text_width_mm
 from . import bendplaces, cutouts, leads, ordlines, ownsize
 from .annotate import with_own_text
-from .units import at_hole, bent, degrees_text, tight, worked
+from .units import along, at_hole, bent, degrees_text, tight, whole, worked
 
 SHEET = 'flat'
 VIEW = 'v_flat'
@@ -287,6 +287,26 @@ def ordinate_rows(st, s, with_holes=True):
                         'units': worked(st['units']) if st['bend_places'] else st['units']})
         out.append(sorted(got, key=lambda r: r['v']))
     return tuple(out)
+
+
+def _as_on_views(doc, st, rows):
+    """The rows with a blank size that no bend changes printed as the views of the part print it: with the decimals typed for it in Fusion
+    (ADR-295), so that one size never reads 3.543 on one sheet and 3.54 on another."""
+    from .anchors import is_pictorial, view_basis, view_place, views_of
+    if not st['units'] or not getattr(st['units'], 'typed', ()):
+        return rows
+    for k, size in enumerate((st['blank']['w'], st['blank']['h'])):
+        end = next((r for r in reversed(rows[k]) if not r['name']), None)
+        if end is None or end['units'] is not st['units'] or abs(end['v'] - size) > .05:
+            continue
+        for sheet, el in views_of(doc).values():
+            place = view_place(doc, sheet, el) if el.get('kind') != 'flat' else None
+            basis = view_basis(place) if place and not is_pictorial(place) else None
+            for way, (a, b) in zip(basis[1:], (place['geom']['extent'][:2], place['geom']['extent'][2:])) if basis else ():
+                typed = st['units'].typed_places(size, where=along(way, a, b)) if abs(b - a - size) < .001 else None
+                if typed:
+                    end['units'] = whole(st['units'], typed[0])
+    return rows
 
 
 def _bend_rows(st, k):
@@ -586,7 +606,7 @@ def _marks(sh, doc, sheet, st, place, el):
     x1, y1 = to_sheet(place, st['blank']['w'], st['blank']['h'])
     box = (x0, y0, x1, y1)
     table = uses_hole_table(st)
-    rows, first = ordinate_rows(st, s, with_holes=not table), len(sh.items)
+    rows, first = _as_on_views(doc, st, ordinate_rows(st, s, with_holes=not table)), len(sh.items)
     below, left, above, right = (_ordinate_row(sh, side, place, box, [r for r in rows[k] if r['far'] == far], st, (el, doc.properties))
                                  if far == 0 or any(r['far'] for r in rows[k]) else 0.0
                                  for side, k, far in (('below', 0, False), ('left', 1, False), ('above', 0, True), ('right', 1, True)))

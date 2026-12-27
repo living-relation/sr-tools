@@ -4,6 +4,7 @@ a balloon its distance from its part."""
 import copy
 
 from sheet2d.commands import execute
+from sheet2d.family import TYPED
 from sheet2d.model import DrawingDocument
 from sheet2d.viewsheet import VIEW_NAMES, view_geometry, view_stale
 
@@ -11,7 +12,7 @@ from . import explode_panel, first_explode, links
 
 NEW = 'balloon_new'         # on a BOM row a refresh added to a drawing with balloons, until it has its own (bomlink)
 BY_HAND = 'by_hand'         # on a view, or a balloon, the engineer moved
-SCALED = 'own_scale'        # on a view the engineer gave a scale
+SCALED = 'own_scale'        # on a view the engineer gave a scale: True with its sheet's, family.TYPED for a scale of its own
 
 
 def by_hand(doc, ids):
@@ -28,8 +29,8 @@ def scaled_by_hand(doc, scale, sheet_id=None, vid=None):
     Returns the drawing."""
     for sheet in doc['sheets']:
         for el in links.views(sheet):
-            if el['id'] == vid or sheet['id'] == sheet_id:
-                el[SCALED] = str(scale or 'sheet').strip().lower() != 'sheet'
+            if el['id'] == vid or sheet['id'] == sheet_id and el.get(SCALED) != TYPED:
+                el[SCALED] = str(scale or 'sheet').strip().lower() != 'sheet' and (TYPED if vid else True)
     return doc
 
 

@@ -100,3 +100,20 @@ def test_checks_names_a_view_a_rebuild_drew_at_another_scale(two, monkeypatch):
     assert len(lines) == 1 and 'from scale 1:1 to 1:2' in lines[0]
     ses.command('set_view_scale', {'id': 'a', 'scale': '1:1'})
     assert not [c for c in ses.scene()['sheet_checks'] if 'last Rebuild' in c['text']]
+
+
+def test_a_view_with_a_scale_of_its_own_keeps_it_when_the_sheet_gets_another():
+    """1:12.5 typed for one view became 1:8.4459 with a new sheet scale (full run in Fusion, 2026-12-27)."""
+    from drawing_editor import grown, links
+    doc = _view(_view(_go(None, 'add_sheet', id='s1'), 's1', 'v1', 'front'), 's1', 'v2')
+    doc = _go(doc, 'add_detail_view', sheet='s1', parent='v1', cx=60, cy=80, r=5, scale='4:1', x=200, y=100, w=30, h=30)
+    detail = next(e['id'] for e in doc['sheets'][0]['elements'] if e.get('kind') == 'detail')
+    doc = grown.scaled_by_hand(_go(doc, 'set_view_scale', id='v2', scale='1:12.5'), '1:12.5', vid='v2')
+    doc = grown.scaled_by_hand(doc, '4:1', vid=detail)
+    for scale in ('1:2', '1:3', '1:1.5'):
+        doc = grown.scaled_by_hand(_go(doc, 'set_sheet_scale', sheet='s1', scale=scale), scale, sheet_id='s1')
+        now = links.shown_scales(doc)
+        assert (now['v1'], now['v2'], now[detail]) == (scale, '1:12.5', '4:1') and _box(doc, 's1') == scale
+    doc = grown.scaled_by_hand(_go(doc, 'set_view_scale', id='v2', scale='sheet'), 'sheet', vid='v2')
+    doc = grown.scaled_by_hand(_go(doc, 'set_sheet_scale', sheet='s1', scale='1:4'), '1:4', sheet_id='s1')
+    assert links.shown_scales(doc)['v2'] == '1:4'           # back with the sheet, it goes along again

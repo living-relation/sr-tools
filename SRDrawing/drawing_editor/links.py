@@ -21,7 +21,7 @@ side (the top view below the front, the right view left of it).
 """
 import copy
 
-from sheet2d import family, threads
+from sheet2d import family, tapsymbol, threads
 from sheet2d.annotate import scale_value
 from sheet2d.commands import execute
 from sheet2d.model import DrawingDocument, is_assembly, projection_of, resolved_view, sheet_scale
@@ -157,7 +157,9 @@ def set_cosmetic_threads(doc, vid, on):
         raise ValueError('A part drawing always shows its threads; the choice is for the views of an assembly')
     family.refuse_driven(model, el)
     el['cosmetic_threads'] = bool(on)
-    return doc, {'id': vid, 'cosmetic_threads': bool(on)}
+    after = DrawingDocument.from_dict(doc)
+    views = [(s, v) for s in after.sheets for v in family.views_on(s) if v['id'] == vid] + family.followers(after, vid) if on else []
+    return doc, {'id': vid, 'cosmetic_threads': bool(on), 'too_small': sum(tapsymbol.too_small(after, s, v) for s, v in views)}
 
 
 def delete_view(doc, vid):
