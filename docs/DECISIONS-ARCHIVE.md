@@ -5775,7 +5775,10 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
 - HB: rule 27a, the same (its template 99baebb22610).
 - Added 2026-12-27 (full run in Fusion): two balloons no longer trade places when a leader would run more than 15 mm further over the view for it, and after a new sheet scale the program's balloons leave the border, the tables and the title block too.
-- Tests: `tests/test_sheet_checks.py`.
+- Added 2026-12-27 (handbuilt-cad 8e232f229dfc, rule 27a): two leaders that touch or lie on each other (closer than 0.5 mm) count as two that cross, in Checks and where the program places balloons, because on paper they read as one line.
+  Not two that start at one tip or end at one text. Level ends that face each other keep 3 mm where a balloon gets a new place; a view with nothing crossed or touching stays as it was. Checks now looks at every leader (callouts, notes, flags, symbols), not only at balloons.
+  Daniel picked it in handbuilt-cad's project on 2026-12-27, from a picture of before and after. The 0.5 mm and 3 mm are handbuilt-cad's picks.
+- Tests: `tests/test_sheet_checks.py`, `tests/test_leaders_touch.py`.
 - Reopen if: Daniel says so in words.
 
 ## ADR-357: Any typed scale, and standard scales for an assembly of any size (2026-12-26, Daniel in words; follows handbuilt-cad 21ad221584f5, rules 44a, 44b; changes ADR-209, ADR-298)

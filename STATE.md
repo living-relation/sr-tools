@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 471bee3e
-Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); plain circuit boards (ADR-383); the editor's last tools (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
+Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); plain circuit boards (ADR-383), touching leaders (358); the editor's last tools (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
