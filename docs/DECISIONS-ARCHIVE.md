@@ -4599,6 +4599,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   sub-assembly gives it and the design a new mark (logged in work Fusion, always inside the first step), and that counted as the engineer's change. Fusion runs a step in one go, so only a change
   between two steps is the engineer's. One exception: after the names window Fusion gives the design its new file name a second later, between two steps (every new assembly opened with "The model
   changed", 2026-12-25). While SR Drawing waits for that name, the design's own mark may change; a part's mark may not.
+- 2026-12-27: every step reads the design SR Drawing was clicked on. The parts list step read the design in front, so clicking another tab
+  during the read could pair one design's shape with the other's parts (seen in work Fusion, by script).
 - After a save that stopped because the model changed, Rebuild never says "Nothing changed in the model": when no view, BOM row or property differs it says that nothing this drawing shows changed.
   Nor does it say so when it draws the views again: new sizes may follow in the same message.
 - Tests: `tests/test_rebuild.py`, `tests/test_rebuild_fusion.py`, `tests/test_grown.py`.

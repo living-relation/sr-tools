@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import traceback
+import types
 
 import adsk
 import adsk.core
@@ -137,7 +138,7 @@ class _Side(object):
         import fusion_read
         import model_stamp
         self.design = design
-        self.reader = fusion_read
+        self.reader = types.SimpleNamespace(list_step=lambda out_dir: fusion_read.list_step(out_dir, design))
         self.steady = model_stamp.Steady(lambda: model_stamp.stamp(design), lambda: model_stamp.stamp(design, inside=True))
         self.note = note        # why the vault is not used (no sign-in, sign-in failed, engine blocked)
         self.known = {}         # part numbers and descriptions read so far (each read asks the cloud)
