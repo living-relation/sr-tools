@@ -266,10 +266,13 @@
   "343": {"tests": ["test_balloons_follow_parts.py", "test_angled_face_changes.py"]},
   "344": {"tests": ["test_typed_number_of_another_file.py"]},
   "345": {"tests": ["test_outline_and_layout.py"]},
+  "347": {"tests": ["test_fasteners_from_sr_fastener.py"], "rule": "A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured solid and stops Save to vault; the model is never changed by the program"},
   "349": {"tests": ["test_rules_check.py", "test_standing_rules.py"]},
   "348": {"tests": ["test_explode_by_rows.py", "test_exploded_views.py", "test_sub_assembly_rows.py", "test_rebuild.py"]},
   "350": {"tests": ["test_rev_letter_rule.py"]},
-  "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"}
+  "353": {"tests": ["test_parts_list_up.py"], "rule": "The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's own words change it"},
+  "354": {"tests": ["test_bent_leaders.py", "test_flat_leaders.py", "test_outline_and_layout.py"]},
+  "358": {"tests": ["test_sheet_checks.py"]}
  },
  "replaced": {
   "1": [24],

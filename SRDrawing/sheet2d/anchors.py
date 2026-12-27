@@ -511,6 +511,32 @@ def bind(doc, sheet, el, given=(), view_id=None, snap_mm=SNAP_MM, plain=False):
     return True
 
 
+def write_round(el, place, a):
+    """`round` of a leader whose tip is on a circle of its view: [the circle's middle, its radius along the leader, the tip it goes with],
+    sheet mm, so the bent leader points at the middle (`leads.on_round`)."""
+    from .leads import bent
+    el.pop('round', None)
+    if a.get('kind') not in ROUND_KINDS or not a.get('rim', True) or not a.get('r', a.get('rx')):
+        return
+    c, x = to_sheet(place, float(a['u']), float(a['v'])), float(el['x'])
+    knee = bent(c, (x, float(el['y'])), 1 if x >= float(el['ax']) else -1, float(a.get('r') or a['rx']) * place['s'])[1]
+    tip = to_sheet(place, *point_of(a, to_model(place, *knee)))
+    turn = (tip[0] - c[0]) * (knee[1] - c[1]) - (tip[1] - c[1]) * (knee[0] - c[0])
+    if abs(turn) < 1e-6 * max(1.0, math.dist(knee, c)) * math.dist(tip, c) + 1e-9:      # an arc may not reach that way: its own point stays the tip
+        el['round'] = [round(v, 4) for v in (c[0], c[1], math.dist(tip, c), el['ax'], el['ay'])]
+
+
+def points_at_middle(doc):
+    """`write_round` for every leader of a drawing saved without it."""
+    views = views_of(doc)
+    for sheet in doc.sheets:
+        for el in sheet.get('elements') or []:
+            a, hit = (el.get('anchors') or {}).get('a'), views.get((el.get('bind') or {}).get('view'))
+            place = view_place(doc, *hit) if a and hit and 'ax' in el and el.get('type') in TEXT else None
+            if place is not None and _same(el['bind'], place):
+                write_round(el, place, a)
+
+
 def _write(el, place, old):
     """Put the sheet fields where the anchors and the text's model spots say, for the view's placement `place`.
     `old` is the placement the sheet fields were written for (text points move with the view from there)."""
@@ -540,6 +566,8 @@ def _write(el, place, old):
         mu, mv = point_of(a, toward)
         x, y = to_sheet(place, mu, mv)
         el[fx], el[fy] = round(x, 4), round(y, 4)
+        if fx == 'ax' and texts:
+            write_round(el, place, a)
     if kind == 'center_mark' and anchors.get('c') and anchors['c'].get('r'):
         el['r'] = round(float(anchors['c']['r']) * place['s'], 4)
     if kind == 'dim' and el.get('measure') in ('diameter', 'radius') and anchors.get('p1'):

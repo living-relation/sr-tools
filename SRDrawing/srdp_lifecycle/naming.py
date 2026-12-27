@@ -48,11 +48,13 @@ def _clean(text):
     return re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', re.sub(r'[_\s]+', ' ', text)).strip(' ,.-')
 
 
-def _words(text):
+def _words(text, numbers=False):
+    """The words that say something. numbers: a number by itself is one of them: in a Description an engineer typed it is a size
+    ("BAR, 80 X 20 X 10"); in a file name it is Fusion's count ("bracket 2")."""
     out = []
     for word in re.split(r'[ ,]+', text):
         word = word.strip(' .-')
-        if word and not EMPTY_WORDS.match(word) and not part_numbers.revision_words(word):
+        if word and (numbers and word.isdigit() or not EMPTY_WORDS.match(word)) and not part_numbers.revision_words(word):
             out.append(word.upper())
     return out
 
@@ -62,10 +64,11 @@ def describe(text, typed=False):
     a part noun, or two real words when an engineer typed it as the description."""
     text = _clean(text)
     if ',' in text:                                   # already in order: only tidied
-        parts = [' '.join(_words(p)) for p in text.split(',')]
+        parts = [' '.join(_words(p, typed)) for p in text.split(',')]
         parts = [p for p in parts if p]
         return ', '.join(parts) if _describes(' '.join(parts).split(), typed) else ''
-    pieces = [_words(p) for p in JOINERS.split(text)]
+    text = re.sub(r'(\d)\s*[xX]\s*(?=\d)', r'\1X', text)       # "bar 80 x 20 x 10": a size is one word, and stays
+    pieces = [_words(p, typed) for p in JOINERS.split(text)]
     pieces = [p for p in pieces if p]
     if not _describes([w for p in pieces for w in p], typed):
         return ''

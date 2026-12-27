@@ -3,11 +3,7 @@
 A finished line gets `[closed <date>, why]` in front; the next clean-up moves it to `archives/` word for word.
 
 ## Open questions
-- **L3 Drawing changes that came with release 3 without Daniel's words (asked 2026-12-26):** seven changes to how drawings look were our own or handbuilt-cad's picks. Nothing changes until Daniel answers.
-  (1) engraved letters get no sizes (ADR-341); (2) automatic balloons move aside so no line runs over another balloon (ADR-345); (3) in an exploded view a balloon goes along with its part, and in a view
-  square to an angled face a hole past the edge gets its distance and the view's name stands below the hole places (ADR-343, ADR-340); (4) two exploded views on one sheet keep their own scales, the
-  SCALE box prints the first one's (ADR-332); (5) views that overlap after a Rebuild are laid out again (ADR-298); (6) at most 3 decimals in mm and 4 in inches, 1 or 2 where the model has no exact
-  number (ADR-331); (7) a part both laser cut and machined keeps the looser .XXX ±.008 (ADR-333). a) ⭐ keep all seven · b) take them all out · c) take some out (say which)
+None. (L3 is settled, 2026-12-26: balloons, hole distances and angled views in 3D views stay as built, ADR-340, ADR-343.)
 
 ## Queue
 
@@ -182,4 +178,5 @@ A finished line gets `[closed <date>, why]` in front; the next clean-up moves it
 - 2026-12-26 (Next, ADR-348): on an exploded view a balloon's line may still run over a part of another row (the enclosure: the box's balloon over a duct). `callouts.settle` keeps clear of balloons and their lines, not of parts. Give it the rows' outlines on the sheet, and let the tip move to another side of the part.
 - 2026-12-26 (Next, ADR-348, once it is in a release): look in work Fusion at the exploded view of a machine with sub-assemblies, the 3D explode window on it, and Rebuild on an older drawing whose view takes a sub-assembly apart.
 - 2026-12-26 (ADR-353): Split above and Split below name the wrong side on a list that reads bottom to top: "above" moves the picked row and every later one, and those stand above it, so the cut falls under the picked row. The same on the title block list since ADR-221. Swap the two for such a table, with a test.
+- 2026-12-26 (Daniel, ADR-358, second half): where a view has no room, longer balloon leaders, or the item called out in another view that has room; every item still called out once. Daniel: look at how SOLIDWORKS auto-arranges balloons.
 - 2026-12-26 (Next, before engine v0.2.3): remake the server lock (docs/engine/RELEASE.md step 2); archive.ubuntu.com answers 404 for libexpat1 2.6.1-2ubuntu0.9, seen 2026-12-26, so `server-container-proof` fails for any change under `release/` or `tools/release/`. In the same pull request add the platform pin script as `tools/release/pin-engine.sh` (the go-live thread has it; project file go-live/pin-engine.sh).

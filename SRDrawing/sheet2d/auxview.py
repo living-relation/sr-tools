@@ -22,6 +22,7 @@ the scale or the display changes. Plain Python; only `project` needs the model.
 import hashlib
 import math
 
+from . import leads
 from .features import _dot, hole_key, holes_in_view
 
 LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ'     # no I, O, Q: they read as digits
@@ -671,22 +672,28 @@ OFFSETS = {side: sorted((math.hypot(dx, dy) + 10 * (k != side) + 0.3 * abs(dy), 
                         for dy in range(-60, 61, 5)) for side in (1, -1)}
 
 
-def _spot(lines, p, side, full, words, every, under=None):
-    """(cost, place, its box) of the callout of the hole at p: off every shape of `full`, its leader over none of `words` and through no
-    other hole [(middle, radius)] of `every`; or None when nothing costs less than `under`."""
+def _spot(lines, p, rad, side, full, words, every, under=None):
+    """(cost, place, its box) of the callout of the hole of paper radius `rad` at p: off every shape of `full`, its bent leader (`leads`)
+    over none of `words` and through no other hole [(middle, radius)] of `every`; or None when nothing costs less than `under`."""
     from .autodims import _text_box
-    near = [(q[0] - p[0], q[1] - p[1], r) for q, r in every if math.dist(q, p) > 1e-6]
+    near = [(q, r) for q, r in every if math.dist(q, p) > 1e-6]
+    best = None
     for cost, k, dx, dy in OFFSETS[side]:
-        if under is not None and cost >= under:
-            return None
-        spot, run = (p[0] + k * dx, p[1] + dy), math.hypot(dx, dy)
-        e = (k * dx / run, dy / run)
-        if any(-r < x * e[0] + y * e[1] < run + r and abs(y * e[0] - x * e[1]) < r + 1.0 for x, y, r in near):
+        top = min((c for c in (under, best and best[0]) if c is not None), default=None)
+        if top is not None and cost >= top:
+            break
+        spot = (p[0] + k * dx, p[1] + dy)
+        path = leads.bent(p, spot, k, rad)
+        cost += leads.cost(path)
+        if leads.problem(path) or top is not None and cost >= top:
+            continue
+        runs = leads.legs(path)
+        if any(_far(q, a, b) < r + 1.0 for q, r in near for a, b in runs):
             continue
         box = _corners(_text_box(lines, spot[0], spot[1], k > 0), 1.0)
-        if not any(_meet(box, q) for q in full) and not any(_meet([p, spot], q) for q in words):
-            return cost, spot, box
-    return None
+        if not any(_meet(box, q) for q in full) and not any(_meet([a, b], q) for q in words for a, b in runs):
+            best = cost, spot, box
+    return best
 
 
 def _layout(el, dims, shown, lines, s, side, units, props, scale_lines, room=0.0):
@@ -703,7 +710,7 @@ def _layout(el, dims, shown, lines, s, side, units, props, scale_lines, room=0.0
     for i in sorted(range(len(shown)), key=lambda i: -max(h['v'] for h in shown[i][0])):
         best = None
         for h in shown[i][0][:TRY]:
-            got = _spot(lines[i], at(h['u'], h['v']), side, full, words, every, best and best[0])
+            got = _spot(lines[i], at(h['u'], h['v']), (h.get('rmax') or h['r']) * s, side, full, words, every, best and best[0])
             if got:
                 best = (got[0], h) + got[1:]
         if best is None:
@@ -797,10 +804,13 @@ def clear_callouts(doc):
                 lines, others = hole_callout_lines(el, doc.properties), [(q, r) for q, r in every if math.dist(q, p) > 0.05]
                 now = (float(el['x']), float(el['y']))
                 box = _corners(_text_box(lines, now[0], now[1], float(el['ax']) <= now[0]))
-                if not any(_meet(box, q) for q in full) and not any(_meet([p, now], q) for q in words) \
-                        and not any(_far(q, p, now) < r for q, r in others):
+                rad = float(a.get('r') or 0.0) * here['s']
+                path = leads.bent(p, now, 1 if float(el['ax']) <= now[0] else -1, rad)
+                runs = leads.legs(path)
+                if not leads.problem(path) and not any(_meet(box, q) for q in full) and not any(_meet([p1, p2], q) for q in words for p1, p2 in runs) \
+                        and not any(_far(q, p1, p2) < r for q, r in others for p1, p2 in runs):
                     continue
-                got = min((g for g in (_spot(lines, p, side, full, words, others) for side in (1, -1)) if g), default=None, key=lambda g: g[0])
+                got = min((g for g in (_spot(lines, p, rad, side, full, words, others) for side in (1, -1)) if g), default=None, key=lambda g: g[0])
                 if got:
                     el['x'], el['y'] = (round(c, 4) for c in got[1])
                     A._write(el, here, here)

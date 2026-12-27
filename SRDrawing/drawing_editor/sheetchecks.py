@@ -4,6 +4,7 @@ an item; what prints on a block or the border stops Save to vault (ADR-289). The
 import math
 import re
 
+from sheet2d import leads
 from sheet2d.layoutcheck import _touches
 from sheet2d.model import FRAME_MARGIN, DrawingDocument, _sheet_wh, item_of, note_number
 
@@ -23,7 +24,7 @@ def _touching(doc, sheet):
 def _leaders(doc, sheet):
     """[(balloon, what its line runs over)] on one sheet (ADR-292): another balloon, another balloon's line. A table: `on_blocks`.
     Read from where the balloons are now, so it follows a drag. Two balloons that touch are `_touching`'s."""
-    from sheet2d.callouts import _through, crosses
+    from sheet2d.callouts import _through, tangled
     from sheet2d.canvas import balloon_radius
     found = [(el, (float(el['x']), float(el['y']), float(el['ax']), float(el['ay'])),
               balloon_radius(item_of(doc, el.get('bom_key')) or ''))
@@ -35,9 +36,13 @@ def _leaders(doc, sheet):
                 continue
             if _through(p, q, r2):
                 out.append((el, _name(doc, sheet, other).lower()))
-            elif j < i and not _through(q, p, r) and crosses(p[:2], p[2:], q[:2], q[2:]):
+            elif j < i and not _through(q, p, r) and tangled(p, q, 0.0):
                 out.append((el, 'the line of %s' % _name(doc, sheet, other).lower()))
     return out
+
+
+def _lower(name):
+    return name[:1].lower() + name[1:]
 
 
 def _short(text, n=28):
@@ -79,12 +84,12 @@ def _no_balloon(doc):
 NUMBER_LINES = 6       # more BOM rows with no number than this share one line, so the other problems stay in sight
 
 
-def no_number(doc):
+def no_number(doc, skip=()):
     """One line for each BOM row that shows no Spark part number and no maker's number (Daniel 2026-12-23, ADR-227), one for
     all of them when they are many (ADR-238); a click finds the row, or the first. Save to vault waits for them
-    (`vault_stops`)."""
+    (`vault_stops`). skip: descriptions of rows that are not asked for one (`fastener_rows`)."""
     from sheet2d.bomlink import rows_without_number
-    rows = rows_without_number(doc)
+    rows = [row for row in rows_without_number(doc) if (row.get('desc') or '').strip() not in skip]
     if len(rows) > NUMBER_LINES:
         return [{'text': "%d BOM items have no part number (%s); they are red in the BOM tab. Give each its number in Fusion, or "
                          "type the maker's number in MFR P/N" % (len(rows), _some([str(r.get('item')) for r in rows])),
@@ -123,15 +128,15 @@ def overlap_stops(found):
     return ['%s. Move %s clear' % (_some([line for _s, _e, line in found]), 'it' if len({id(el) for _s, el, _l in found}) == 1 else 'them')] if found else []
 
 
-def vault_stops(doc):
+def vault_stops(doc, skip=()):
     """What on the drawing stops Save to vault, one line each: words or limits that say something else than the model
     (ADR-319), a part whose process nobody picked, so its tolerance block is empty (ADR-301), and a BOM row with no part
-    number (ADR-227)."""
+    number (ADR-227). skip: as for `no_number`."""
     from sheet2d.bomlink import rows_without_number
     from sheet2d.model import PROCESS_OPEN, process_open
     from sheet2d.modelrule import problems
     out = problems(doc) + ([PROCESS_OPEN.rstrip('.')] if process_open(doc.properties) else [])
-    rows = rows_without_number(doc)
+    rows = [row for row in rows_without_number(doc) if (row.get('desc') or '').strip() not in skip]
     if not rows:
         return out
     items = [str(row.get('item')) for row in rows]
@@ -149,11 +154,24 @@ def blank_views(doc):
             if el.get('type') == 'view' and out_of_date(doc, el)]
 
 
-def _typed_fasteners(doc):
-    """One line for the screws, nuts and washers whose number is not SR Fastener's (ADR-201)."""
+def fastener_rows(records):
+    """(must go, measured): the BOM descriptions of the parts that are a fastener SR Fastener has and must be replaced, so
+    nothing else about them is asked, and of the parts whose solid the fastener rule measured, so their words are not judged a
+    second time (ADR-347)."""
+    from srdp_lifecycle.part_numbers import bom_cells, with_name_fields
+    from srdp_lifecycle.sr_fasteners import stopped
+    records = with_name_fields(records or [])
+    return ({bom_cells(rec)['desc'] for rec in records if stopped(rec)} - {''},
+            {bom_cells(rec)['desc'] for rec in records if rec.get('solid_read')} - {''})
+
+
+def _typed_fasteners(doc, measured=()):
+    """One line for the screws, nuts and washers whose number is not SR Fastener's (ADR-201), going by their words: only for
+    a part with no solid that could be measured (its file is gone, or it holds several solids). measured: `fastener_rows`."""
     from srdp_lifecycle.hardware import typed_fastener
     bad = [str(item_of(doc, row.get('key'))) for row in doc.bom
-           if row.get('shown', True) and typed_fastener(row.get('pn'), row.get('desc'), row.get('mfr'))]
+           if row.get('shown', True) and (row.get('desc') or '').strip() not in measured
+           and typed_fastener(row.get('pn'), row.get('desc'), row.get('mfr'))]
     if not bad:
         return []
     return [{'text': 'BOM item%s %s: insert with SR Fastener' % ('' if len(bad) == 1 else 's', _some(bad)),
@@ -309,7 +327,8 @@ def sheet_checks(ses, printed=()):
     out = [{'text': line, 'sheet': sheet.get('id'), 'id': el['id'], 'kind': 'view', 'rebuild': True} for sheet, el, line in blank]
     out += [{'text': line, 'sheet': sheet.get('id'), 'id': el['id'], 'kind': 'view', 'rebuild': fix and ses.step is not None}
             for sheet, el, line, fix in ses.explode.problems(ses.doc)]          # ADR-348
-    out += no_number(doc) + _no_balloon(doc) + _typed_fasteners(doc) + _not_stainless(doc)
+    must_go, measured = fastener_rows((ses.work or {}).get('records'))
+    out += no_number(doc, must_go) + _no_balloon(doc) + _typed_fasteners(doc, measured) + _not_stainless(doc)
     from sheet2d.partdims import SHEET, face_checks
     from sheet2d.smallsteps import step_checks
     for text, sheet, view, size in face_checks(doc):    # one click adds the size where the sheet can hold it (ADR-248)
@@ -365,6 +384,9 @@ def sheet_checks(ses, printed=()):
             add(a, '%s touches %s' % (_name(doc, sheet, a), _name(doc, sheet, b).lower()))
         for el, what in _leaders(doc, sheet):
             add(el, 'The line of %s runs over %s' % (_name(doc, sheet, el).lower(), what))
+        for el, path in leads.of_sheet(doc, sheet) if leads.style(doc) == 'bent' else []:      # ADR-354
+            if leads.problem(path):
+                add(el, 'The line of %s has no bend: %s' % (_lower(_name(doc, sheet, el)), leads.problem(path)))
         views = []
         for ident, boxes in items.items():
             el = by_id[ident]
