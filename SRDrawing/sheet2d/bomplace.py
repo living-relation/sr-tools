@@ -3,10 +3,10 @@ engineer can always drag the bom anywhere they want including in the middle of a
 title block borders it snaps to it so it helps us align it but we can still move it around").
 
 A dragged list goes anywhere on the sheet. Within SNAP mm of the border or of the title block it lines up with that line.
-Set down where the program puts it (on the title block, against the right border) it is the program's again. Anywhere
+Set down where the program puts it (a little above the title block, against the right border) it is the program's again. Anywhere
 else its header stays where it was put and the list grows upward with new rows; a piece cut off by Split keeps its height."""
 from .layoutcheck import TOL_W
-from .model import FRAME_MARGIN, TITLE_W, DrawingDocument, _sheet_wh, bom_regions, layout_bom, title_height
+from .model import FRAME_MARGIN, TITLE_W, DrawingDocument, _sheet_wh, bom_regions, layout_bom, list_base
 
 SNAP = 4.0      # mm of paper
 
@@ -24,7 +24,7 @@ def lines(doc, sheet):
     right = width - FRAME_MARGIN
     blocks = right - TITLE_W - (TOL_W if doc.sheets and doc.sheets[0] is sheet else 0.0)       # the left end of the blocks
     return {'right': [right, blocks], 'left': [FRAME_MARGIN, right - TITLE_W],
-            'base': [FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0), FRAME_MARGIN],
+            'base': [list_base(doc, sheet), FRAME_MARGIN],
             'top': [height - FRAME_MARGIN], 'snap': SNAP}
 
 

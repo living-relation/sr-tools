@@ -61,7 +61,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
 # What the page and the chat may say in the commands that also take facts about the model. The editor gives those facts
 # itself, from the model it has (ADR-319).
 SAID = {'sheet_metal': ('key', 'value', 'notes', 'note', 'text'),
-        'weldment': ('on', 'weld_table', 'notes', 'note', 'text', 'process', 'quality'),
+        'weldment': ('on', 'weld_table', 'cut_list_down', 'notes', 'note', 'text', 'process', 'quality'),
         'part_dimensions': ('id', 'axis', 'at', 'name', 'hidden', 'added')}
 # Commands that read the drawing and change nothing: no undo step.
 READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks')

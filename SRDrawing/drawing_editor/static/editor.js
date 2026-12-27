@@ -3754,6 +3754,7 @@ function weldmentPanel() {
   $('wm-on').checked = w.on;
   $('wm-set').hidden = !w.on;
   $('wm-table').checked = !!w.weld_table;
+  $('wm-down').checked = !!w.cut_list_down;
   $('wm-why').hidden = w.on || !w.suggested;
   $('wm-why').textContent = w.suggested ? 'Looks welded: ' + w.suggested + '. Tick the box if it is.' : '';
   if (!w.on) return;
@@ -3774,6 +3775,7 @@ $('wm-on').addEventListener('change', function (e) {
 $('wm-process').addEventListener('change', function (e) { run('weldment', {process: e.target.value}); });
 $('wm-quality').addEventListener('change', function (e) { run('weldment', {quality: e.target.value}); });
 $('wm-table').addEventListener('change', function (e) { run('weldment', {weld_table: e.target.checked}); });
+$('wm-down').addEventListener('change', function (e) { run('weldment', {cut_list_down: e.target.checked}); });
 $('wm-notes').addEventListener('change', function (e) {
   var key = e.target.getAttribute('data-wmn'), text = e.target.value.trim();
   if (!key && !text) return;

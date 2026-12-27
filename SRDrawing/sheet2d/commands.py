@@ -168,7 +168,7 @@ COMMAND_DOCS['accept_limit'] = (
 
 COMMAND_DOCS['weldment'] = (
     'Weldment (ADR-161). on true marks the assembly as welded (step: the model, read for the cut list), false takes it '
-    'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; notes true with note and text rewords '
+    'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; cut_list_down true turns the cut list around, headings on top (ADR-365); notes true with note and text rewords '
     'a generated note as sheet_metal does. Returns the cut list and the settings.')
 COMMAND_DOCS['place_weld'] = (
     'Place or change a weld symbol on a weldment drawing, ISO 2553 system B (ADR-161): x, y where the reference line '
@@ -2023,6 +2023,10 @@ def _cmd_weldment(doc, args):
         weldment.set_process(doc, args['process'])
     if 'quality' in args:
         weldment.set_quality(doc, args['quality'])
+    if 'cut_list_down' in args:
+        weldment.set_reading(doc, bool(args['cut_list_down']))
+        if any(e.get('type') == 'bom' for s in doc.sheets for e in s.get('elements') or []):
+            _continue_bom_sheets(doc)       # the line that names the next sheet takes room
     if 'weld_table' in args:        # W1, W2 in the symbols' tails and one row per weld (ADR-221)
         weldment.set_table(doc, bool(args['weld_table']), lambda: _cmd_add_sheet(doc, {'name': 'Weld table'})['id'])
     if args.get('notes'):

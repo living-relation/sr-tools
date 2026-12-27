@@ -74,6 +74,17 @@ def set_process(doc, text):
     doc.properties[KEY] = dict(_need(doc), process=_process(text))
 
 
+def set_reading(doc, down):
+    """Which way this drawing's cut list reads: bottom to top like every BOM, or turned around, headings on top (ADR-365)."""
+    d = dict(_need(doc))
+    d.pop('cut_list_down', None)
+    doc.properties[KEY] = dict(d, cut_list_down=True) if down else d
+
+
+def reads_down(props):
+    return bool((data_of(props) or {}).get('cut_list_down'))
+
+
 def set_quality(doc, text):
     """The weld quality as the engineer words it, such as ISO 5817-C ('' takes it back)."""
     doc.properties[KEY] = dict(_need(doc), quality=' '.join(str(text or '').upper().split())[:40])
@@ -617,7 +628,7 @@ def summary(doc):
                      'length': shown(c['length']), 'a1': c['a1'], 'a2': c['a2']})
     return {'on': True, 'process': d.get('process') or '', 'quality': d.get('quality') or '',
             'rows': rows, 'notes': note_rows(doc.properties), 'units': 'in' if inch else 'mm',
-            'weld_table': bool(d.get('weld_table')),
+            'weld_table': bool(d.get('weld_table')), 'cut_list_down': reads_down(doc.properties),
             'kinds': [list(i) for i in KINDS.items()], 'sides': [list(i) for i in SIDES.items()],
             'letters': ['z', 's'] if inch else list(LETTERS)}
 

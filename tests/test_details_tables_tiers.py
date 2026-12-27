@@ -258,7 +258,7 @@ def test_default_anchor_is_bottom_left_and_alt_is_above_title():
     assert abs(seg['x1'] - (10 + sum(D.BOM_COLS_COMPACT))) < 1e-6
     doc, res = _go(doc, 'move_bom', id='t', anchor='above_title')
     seg = res['segment']
-    assert abs(seg['bottom'] - 62.0) < 1e-6 and abs(seg['x1'] - 421.8) < 1e-6
+    assert abs(seg['bottom'] - 65.0) < 1e-6 and abs(seg['x1'] - 421.8) < 1e-6
     assert execute(doc, 'check', {})['result']['warnings'] == []
 
 

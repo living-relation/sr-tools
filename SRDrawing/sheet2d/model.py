@@ -423,6 +423,7 @@ BOM_ANCHORS = ('bottom_left', 'above_title', 'free')
 FRAME_MARGIN = 10.0
 TITLE_W = 178.0
 TITLE_H = 52.0
+LIST_GAP = 3.0      # a parts list the program places stands this far above the title block or strip (ADR-351, handbuilt-cad 102a)
 
 
 def bom_anchor(el):
@@ -443,6 +444,11 @@ def title_height(doc, sheet):
     template = template_for(doc, sheet.get('size') or 'B', continuation=True)
     tops = [float(b['y']) + float(b['h']) for b in template.get('boxes') or [] if b.get('field') != 'tol']
     return (max(tops) - FRAME_MARGIN) if tops else 0.0
+
+
+def list_base(doc, sheet):
+    """The y a parts list the program places stands on: a little above the title block, the draft words between them."""
+    return FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0) + LIST_GAP
 
 
 BOM_REV_ROOM = 25.0      # a parts list on the title block stops this far under the rev log, so both tables can grow (ADR-221)
@@ -468,7 +474,7 @@ def _capacity(doc, sheet, el):
     if anchor == 'bottom_left':
         return height - 2 * FRAME_MARGIN
     if anchor == 'above_title':
-        return _rev_floor(doc, sheet) - FRAME_MARGIN - title_height(doc, sheet) - (7.0 if doc.draft else 0.0)
+        return _rev_floor(doc, sheet) - list_base(doc, sheet)
     if el.get('ybase') is not None:        # a list the engineer dragged grows upward from where its header stands (ADR-370)
         return max(0.0, _grow_top(doc, sheet, el) - float(el['ybase']))
     return 0.0
@@ -490,8 +496,7 @@ def _place(doc, sheet, el, colw, used):
     if anchor == 'bottom_left':
         return FRAME_MARGIN + sum(colw), FRAME_MARGIN + used
     if anchor == 'above_title':
-        base = FRAME_MARGIN + title_height(doc, sheet) + (7.0 if doc.draft else 0.0)
-        return width - FRAME_MARGIN, base + used
+        return width - FRAME_MARGIN, list_base(doc, sheet) + used
     if el.get('ybase') is not None and float(el.get('max_height') or 0) <= 0:
         return float(el.get('x1') or 0), float(el['ybase']) + used
     return float(el.get('x1') or 0), float(el.get('ytop') or 0)
@@ -513,7 +518,7 @@ def layout_bom(doc):
     by split_table carries start_key: it starts at that row, and the region
     before it stops there. Rows that do not fit are listed in overflow (not drawn).
     Every table on every sheet reads bottom to top: the header row at the bottom, item 1 just above it (ADR-353, Daniel: "Bom is
-    always bottom to top"). A drawing saved with another order keeps it until a Rebuild (`savedwords.ORDER`).
+    always bottom to top"); a weldment's cut list too, unless the engineer turned this drawing's around (ADR-365). A drawing saved with another order keeps it until a Rebuild (`savedwords.ORDER`).
     """
     from .canvas import BOM_NOTE_ROOM
     from .savedwords import ORDER, keep
@@ -525,9 +530,9 @@ def layout_bom(doc):
     starts = [index_of.get(el.get('start_key')) if el.get('start_key') else None for _s, el in regions]
     first = regions[0][1] if regions else None
     skipped = []
-    from .weldment import table as cut_table
+    from .weldment import reads_down, table as cut_table
     cut = cut_table(doc.properties)       # a weldment's BOM prints as its cut list (ADR-161)
-    order = keep(doc, ORDER, 'bottom to top') if regions else ''
+    order = keep(doc, ORDER, 'down' if reads_down(doc.properties) else 'bottom to top') if regions else ''
     for n, (sheet, el) in enumerate(regions):
         start = starts[n]
         if start is not None and start > idx:
