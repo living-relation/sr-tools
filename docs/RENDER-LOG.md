@@ -7,6 +7,10 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 ## 2026-12-26 · ADR-349 · the unused way to Fusion's drawing engine is gone
 - No picture: nothing used it, and no line, size or word on a sheet changed. The line tests (`test_xq_golden`, `test_engines`) pass as before.
 
+## 2026-12-26 · ADR-354 · every leader is bent and ends level
+- Folder: `2026-12-26-bent-leaders/`: `before-after.png` (a made-up plate with two holes, a slot, a boss and a note, and a made-up stack of 8 plates with balloons).
+- Result: hole, diameter, slot, note and balloon leaders all leave at an angle and end level at the side; no line crosses another. Cloud; work Fusion next.
+
 ## 2026-12-26 · ADR-353 · the parts list reads bottom to top on every sheet
 - Folder: `2026-12-26-parts-list-bottom-to-top/`: `both-sheets.png` (a made-up list of 70 rows on two sheets).
 - Result: item 1 stands on the header at the bottom of sheet 1, item 40 on the header of sheet 2, later items upward on both. Cloud; work Fusion next.

@@ -57,6 +57,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   feature dimensions, weld marks, hole center lines, hole center marks.
 - Text callouts: plain text placed anywhere, with or without leaders (ADR-099).
 - Every leader tip snaps to any edge or vertex in the drawing and stays attached to it (ADR-099).
+- Every leader leaves its feature at an angle and ends level at the side of its text, balloon or flag; an older drawing keeps its own until Rebuild (ADR-354). A leader over a balloon, a text or another leader is told in Checks and stops no save (ADR-358).
 - Balloon number follows the part its leader is snapped to; a note flag keeps its first note; rev markers have no
   leader (ADR-100).
 - Add balloons (ADR-131): click a part in any standard, exploded, section or detail view; the balloon takes that part's BOM item and
