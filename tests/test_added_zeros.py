@@ -49,7 +49,7 @@ def test_a_size_the_dimensions_sheet_writes_takes_zeros(name, part, plain, want)
 
 def test_the_flat_pattern_takes_zeros_but_not_on_what_the_drawing_works_out(tmp_path):
     ses = _open(Session(_metal(tmp_path, B.tray())), 'flat')
-    for name, want in (('|angle|20', '90.00°'), ('bend_radius|20', 'R2.00'), ('|hole|', '3X ⌀6.00 THRU'), ('below|42', '42.08')):
+    for name, want in (('|angle|20', '90.00°'), ('bend_radius|20', 'R2.00'), ('|hole|', '3X ⌀6.00 THRU'), ('below|42', '2X 42.08')):
         assert _ask(ses, _size(ses, name), 2) == want, name
     for name in ('|allowance|', '|deduction|'):
         assert not _size(ses, name)['parts'][0]['zeros']

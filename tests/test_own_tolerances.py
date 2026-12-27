@@ -40,7 +40,7 @@ def test_a_size_the_dimensions_sheet_writes_takes_a_tolerance(name, part, plain,
 
 def test_the_flat_pattern_takes_tolerances_and_words(tmp_path):
     ses = _open(Session(_metal(tmp_path, B.tray())), 'flat')
-    for name, tol, want in (('below|42', {'kind': 'pm', 'value': .05}, '42.1 ±0.05'), ('|angle|20', {'kind': 'pm', 'value': .5}, '90° ±0.5°'),
+    for name, tol, want in (('below|42', {'kind': 'pm', 'value': .05}, '2X 42.1 ±0.05'), ('|angle|20', {'kind': 'pm', 'value': .5}, '90° ±0.5°'),
                             ('bend_radius|20', {'kind': 'dev', 'plus': .2, 'minus': 0}, 'R2 +0.2/-0'), ('|hole|', {'kind': 'ref'}, '3X (⌀6) THRU')):
         assert ses.command('set_dimension_tol', {'id': _size(ses, name)['id'], 'tol': tol})['text'] == want
     size = _size(ses, '|hole|')
