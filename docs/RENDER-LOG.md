@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-373 · a bend's own radius from inside the bend
+- Folder: `2026-12-27-hb-template-copy/`: `bend-radius-inside.png` (two made-up strips, each with an R2 and an R5 bend).
+- Result: each callout stands in the open side of its bend, over no line; with one radius for all bends there is none, as before. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-361, ADR-369, ADR-372 · one triangle for a view or list, and the ECR column
 - Folder: `2026-12-27-hb-template-copy/`: `rev-triangles-and-ecr-table.png` (the editor's sample sheet: Rev D on two views and a parts list with no room beside it; the table with one, two and no ECR numbers).
 - Result: each triangle stands just off its view's upper right corner or above the list; every date and ECR number is on one line. Cloud; work Fusion next.

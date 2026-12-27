@@ -384,6 +384,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-371: Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in
   Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop.
 - ADR-372: The revision table starts with the ECR number, and its short columns are as wide as their longest text.
+- ADR-373: A bend's own radius is called out from inside the bend, never across the sheet.
 - ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
   one failed or a test ran nowhere.
 - ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.

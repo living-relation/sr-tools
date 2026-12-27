@@ -6048,3 +6048,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 8, the same.
 - Tests: `tests/test_revlog_table.py`.
 - Reopen if: sparkCAD knows which ECR a revision belongs to; then the cell fills itself.
+
+## ADR-373: A bend's own radius is called out from inside the bend, never across the sheet (2026-12-27, Daniel in words; follows handbuilt-cad 492dfe5d75de, rules 54a and 110; adds to ADR-327, ADR-329, ADR-302)
+- Context: Daniel, in handbuilt-cad's project: "The R2 annotation should be placed on the inside of the bend so the leader doesn't cross over the body", and on the choice between arrows and none, "a) No arrows": the note and the
+  bend table give the radius, an odd bend gets one inside.
+- Decision:
+  - Where every bend has the note's radius the formed views have no radius callout, and an outside radius never prints: as ADR-327 has it, nothing changes there.
+  - Where bends differ, each inside radius (and one the engineer typed a tolerance on) is called out from the open side of its bend: its leader and text cross no line of the part. Where no bend of that size has the room it is placed
+    as any other callout.
+  - A drawing issued before keeps its callouts where they are until its next issue.
+  - How a drawing should show something is looked up in the industry standards first, then in accepted shop practice, then in the CAD programs' help; the answer says which standard could not be read.
+- Not built: dragging one of these automatic callouts round the bend. A radius the engineer places with Smart dimension can be dragged.
+- HB: rule 54a and rule 110, the same.
+- Tests: `tests/test_bend_radius_inside.py`, `tests/test_bend_radius_once.py`.
+- Reopen if: Daniel says so in words.

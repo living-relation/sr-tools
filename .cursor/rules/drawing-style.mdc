@@ -82,7 +82,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A slot is sized by its width or end radius and the distance between its two radius centers, never by its overall length (ADR-359).
 - Callouts in ISO syntax. `THRU` only when it goes through; never invent a depth. A thread comes from Fusion's own feature, never from the bore's size; no tap drill prints (ADR-172, ADR-288, ADR-295).
 - A bent part's holes and cutouts are sized on the FLAT PATTERN sheet only; the formed views give every size bending makes (ADR-304, ADR-308, ADR-320).
-- A bend radius prints once, in the note, or in the bend table when bends differ (ADR-327, ADR-329).
+- A bend radius prints in the note; where bends differ, in the bend table and from inside each bend (ADR-327, ADR-329, ADR-373).
 - Sheet metal and weld lines say only what the model or the engineer says; what nobody gave prints NOT READ or ASSUMED (ADR-313).
 - Flat bar: thickness x width and metal, then `FLAT BAR`; no gauge (ADR-239).
 - Weldment: a cut list read from the model, bottom to top, which the engineer can turn around on one drawing; ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279, ADR-365).
@@ -104,7 +104,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Stainless is the default for screws, nuts and washers; Checks lists another finish (ADR-263).
 
 ## No test can hold these: look yourself
-- Look a practice up online first (Machinery's Handbook, Fusion, SOLIDWORKS, Inventor help) and link it in the PR; name a standard only for text you read (ADR-302).
+- Look practice up online: standards, then shop practice, then CAD help; link it in the PR; name a standard only if you read it (ADR-302).
 - A new drawing item offers the options SOLIDWORKS offers for it; cite its help page (ADR-084).
 - Test every drawing change on a part, the FH-200 fuel hanger and the AOI enclosure, look at every picture at print scale, and log it in `docs/RENDER-LOG.md` (ADR-080).
 - A detail view only when it carries a size, a callout or a fit; a sheet only when it carries content.
