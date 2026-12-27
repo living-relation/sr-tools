@@ -78,7 +78,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   line with no crossing leaders. Changed in part by ADR-160, ADR-167, ADR-218, ADR-221, ADR-280, ADR-288, ADR-306.
 - ADR-122: Line tidy before drawing: one line per edge, ends that meet, loops that close.
 - ADR-123: Exploded views on the sheet from sparkCAD's planner, with smart and hand-drawn explode lines. Changed in part by
-  ADR-222, ADR-236.
+  ADR-222, ADR-236, ADR-348.
 - ADR-124: Views reuse finished work and run faster with the same math.
 - ADR-125: Doubtful line bits are checked again on the true faces; contact lines and fillet curves are kept. Changed in part by
   ADR-165.
@@ -86,7 +86,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-127: The engine writes no DXF; the shop DXF is Fusion's own export. Changed in part by ADR-151, ADR-311.
 - ADR-128: Only sparkCAD Engineers use the drawing editor; sign in once, kept in memory for 12 hours. Changed in part by ADR-130,
   ADR-132, ADR-212.
-- ADR-129: The 3D explode window edits an exploded view's steps in the drawing editor. Changed in part by ADR-136.
+- ADR-129: The 3D explode window edits an exploded view's steps in the drawing editor. Changed in part by ADR-136, ADR-348.
 - ADR-131: Hide/show and named explode states live in the editor first; every part in every view links to its BOM row. Changed in
   part by ADR-188, ADR-340, ADR-343.
 - ADR-132: Read-only users get nothing in the drawing editor; they view and download drawings in sparkCAD.
@@ -302,7 +302,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-315: A part drawing says nothing about what goes into a hole.
 - ADR-316: A part with a solid of its own that also holds parts stops Save to vault.
 - ADR-317: One place decides what a BOM row is, and SR BOM reads by it; a sub-assembly that is its own file is one row and one
-  balloon.
+  balloon. Changed in part by ADR-348.
 - ADR-318: A changed material, BOM part number or quantity takes a new rev letter, and sparkCAD says which.
 - ADR-319: The model and its drawing never have different rev letters (a decimal is for layout and spelling only), and nothing
   that comes from the model can be changed on the drawing; a save that breaks this stops, never only warns.
@@ -1190,6 +1190,31 @@ ADR-311; ADR-211 by ADR-213.
 - Tests: `tests/test_fasteners_from_sr_fastener.py`, on real solids (`tests/fastener_solids.py`).
 - Tried in work Fusion on 2026-12-26 with made-up designs: 17 parts in one design, then a frame with a linked arm, an outside screw file linked into both, and that screw file opened by itself.
 - Reopen if: a stop is wrong on a real part and its description can't fairly say what it is.
+
+## ADR-348: An exploded view moves the rows of the parts list, and nothing inside one (2026-12-26, Daniel; HB: rule 25a; carries out ADR-034, changes ADR-123, ADR-129, ADR-317)
+- Context: Daniel: "Drawings with exploded views for the main assembly or the Master as we can call it, should only show exploded views of the sub assemblies and parts as they appear on the bom. Do not explode
+  components that are not listed individually on the BOM." And: "We need to find a way to make that enforced." ADR-034 had the rule since 2026-11-23 without a test. Two things broke it. A bought part of
+  several solids (a wire duct and its cover, a filter) had each solid moved by itself. And a sub-assembly was planned as loose parts, then given the steps of its largest part, which on a big machine were often none:
+  two sub-assemblies stayed on the frame, inside each other.
+- Decision:
+  - One place says what moves in one piece: `sheet2d/bompieces.py`, from the drawing's parts list and the model's assembly tree. A row is one piece at each place it stands: a sub-assembly with its own screws, a bought
+    part with all its solids, a part. The outermost component the list names counts. Equal screws the list counts one by one stay loose.
+  - The planner gets each piece as one part, so it cannot take it apart and looks for a way out for the whole. sparkCAD's own planner files stay as they are; `drawing.ts` joins the pieces and gives every solid the steps of its piece.
+  - Then the rows get clear of each other on the paper (`apart.ts`): a piece that stands in front of or behind a larger one, inside the outline of an open frame too, goes further along its last step or takes one more step along
+    an axis, whichever makes the picture grow least and hits nothing. Only in a model where some row has several solids; a piece with no clear place keeps the planner's steps.
+  - As in handbuilt-cad's DRAWING-RULES 25a: screws of one row may go different ways, each screw whole, and each copy of a row gets one dotted line, not one for each part in it.
+  - There is no view that takes a row apart any more. "Exploded, every item" stands beside "Exploded" only when the file has groups the list does not name.
+  - The 3D explode window shows, picks, moves and hides rows. A click or a drag on any part of a sub-assembly takes all of it, Alt-click too, and its list names the rows. To take a sub-assembly apart the engineer opens its own drawing.
+    What the window sends back is put in one piece again before it is kept, in a saved explode state too.
+  - The check: a view on the sheet, automatic or the engineer's own, in which two solids of one row went different ways, or that shows only the inside of one row, is a line in Checks and stops Save to vault.
+  - A drawing saved before this opens as it was (ADR-330). Checks names the view; Rebuild, or "Use the new list", moves its rows in one piece, in one step to undo. Steps the engineer made stay: the row goes where the part they moved
+    went (the largest, when they moved several).
+  - A sub-assembly's own drawing works the same way with its own list.
+  - One Undo takes back a Rebuild with its exploded views, and Redo brings it back. The page works the smart lines of a view with the engineer's steps out a moment later; they join the Rebuild's step (`explode_relines`). In work
+    Fusion (2026-12-26, ASY-0080) they were a step of their own that came back after every Undo. Nothing is planned again by itself on what an Undo brought back.
+- Rejected: a warning only; steps of the largest part with a larger distance (the planner would still look for a way for each part); a switch to pick single parts (the engineer has the sub-assembly's own drawing for that).
+- Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`, `tests/test_rebuild.py` (Undo).
+- Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.
 
 ## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
 - Context: a released laser cut part was changed to milled, and a milled one to laser cut. sparkCAD refused it, as ADR-335 has it, but only at the last save. Until then SR Drawing said "this is Rev C: click New rev", so the

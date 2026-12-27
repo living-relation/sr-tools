@@ -320,6 +320,8 @@ def sheet_checks(ses, printed=()):
     doc = DrawingDocument.from_dict(ses.doc)
     blank = [] if ses.views.busy() else blank_views(doc)       # while views are being drawn that is no news
     out = [{'text': line, 'sheet': sheet.get('id'), 'id': el['id'], 'kind': 'view', 'rebuild': True} for sheet, el, line in blank]
+    out += [{'text': line, 'sheet': sheet.get('id'), 'id': el['id'], 'kind': 'view', 'rebuild': fix and ses.step is not None}
+            for sheet, el, line, fix in ses.explode.problems(ses.doc)]          # ADR-348
     must_go, measured = fastener_rows((ses.work or {}).get('records'))
     out += no_number(doc, must_go) + _no_balloon(doc) + _typed_fasteners(doc, measured) + _not_stainless(doc)
     from sheet2d.partdims import SHEET, face_checks

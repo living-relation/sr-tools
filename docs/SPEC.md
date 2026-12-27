@@ -145,7 +145,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 - Populated accurately from Fusion, showing all sub-assemblies and parts.
 - One row and one balloon for every sub-assembly that is its own file; its parts, bought ones bolted on inside it included, are on its own
   drawing. An older drawing keeps listing every part until the engineer takes the new list in the window after a Rebuild (ADR-317).
-  In an exploded view it moves in one piece, its own screws included; "Exploded, every part" takes it apart (ADR-317).
+  In an exploded view each row of the parts list moves in one piece, a sub-assembly with its own screws included, also in the engineer's own views; to take a sub-assembly apart, open its own drawing. A view that breaks this is in Checks and stops Save to vault (ADR-348).
 - Columns ITEM, QTY, PART NUMBER, DESCRIPTION, MFR P/N, MATERIAL / FINISH; filled by the N4 rule (ADR-088). Hardware named by type, size and material
   fills its number, description and material from that name (ADR-201). SR BOM's list has the same columns and rules, shows a missing number or
   description in words, and names equal solids under different numbers (ADR-317).
