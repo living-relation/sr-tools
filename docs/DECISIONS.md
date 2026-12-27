@@ -230,7 +230,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-236: A detail of an exploded view shows its explode lines.
 - ADR-237: A graphics window that does not open is an error, never a wrong view.
 - ADR-238: Checks keeps many missing part numbers on one line and names balloons that touch.
-- ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313.
+- ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313,
+  ADR-354.
 - ADR-240: Checks names a step too small to read, and the detail it needs.
 - ADR-241: Title block text stays inside its own box. Changed in part by ADR-258.
 - ADR-242: No engine release that a server would refuse.
@@ -351,12 +352,16 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-342: A model is compared by its measured shape: an unchanged copy is no new part, and a color alone takes no letter.
 - ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
-- ADR-345: A balloon makes room for another one.
+- ADR-345: A balloon makes room for another one. Changed in part by ADR-354.
+- ADR-347: A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured
+  solid and stops Save to vault; the model is never changed by the program.
 - ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
 - ADR-349: A rule is done only when a check holds it. Changed in part by ADR-366.
 - ADR-350: SR Drawing says early that a released part made another way is another part.
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
+- ADR-354: Every leader is bent and ends level at the side of its text.
+- ADR-358: A leader that crosses another annotation never stops a save.
 
 ### Replaced or finished: kept as history
 
@@ -926,6 +931,20 @@ ADR-086 by ADR-311; ADR-094 by ADR-103; ADR-103 by ADR-115; ADR-151 by ADR-311; 
 - Shop files: where ADR-056, ADR-060, ADR-086, ADR-087, ADR-116, ADR-127 or ADR-151 names sliced, nested, G-code or NC files as something the vault takes, ADR-311 counts.
 - Rejected: leaving them in the notes (the repo is where rules live).
 - Reopen if: the owner changes one of them.
+
+## ADR-352: REV in the title block is blank until approval, everywhere; the revision table and the triangles show the next letter (2026-12-26, Daniel; adds to ADR-126, ADR-148)
+- Context: Daniel, 5:38 PM ET: "A file which hasn't been approved may not have a revision letter stamped on it. Period." And at 8:25 PM ET, in handbuilt-cad's project: "no rev should appear until after it is approved or at the
+  moment of approval. The revlog is allowed to show the next approved Rev because that's also tied to the rav markers that are being put down which you do not want to appear blank because the person editing the drawing in
+  Sr drawing needs to keep track of their rev markers."
+  The PDF of Save to vault was right already. The editor's check print and the sheet on the screen had the letter in REV before approval.
+- Decision:
+  - REV is blank on every PDF and on the screen while the drawing is a draft or its rev is not approved, a decimal rev too. sparkCAD stamps it at approval, as before (ADR-126).
+  - The row in the revision table and the triangles show the letter all the time.
+  - The Save to vault window calls its letter "Rev once approved". The sparkCAD strip, the list of Open from vault and the view only words name the approved rev only, none for a part never approved.
+- Rejected: leaving the letter out of the row and the triangles too, for sparkCAD to write in at approval. It was built, and taken out before it was used, on Daniel's second message.
+- HB: not a drawing rule of handbuilt-cad's: it is about approval in the Spark vault. Daniel said it in that project, for the vault.
+- Tests: `tests/test_no_letter_before_approval.py`.
+- Reopen if: Daniel says so in words.
 
 ## ADR-366: Daniel's yes of ADR-284 is the answer each time the workstation files are behind, and this repo's own rule check is the one to follow (2026-12-26, Claude Code, coordinator; changes ADR-284, adds to ADR-349)
 - Context: ADR-284 turned `auto_update` on. Both plugins dropped that switch the same day (workstation-core D-2026-12-24-one-update-question): nothing reads the line, and each new version asks one

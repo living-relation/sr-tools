@@ -268,7 +268,8 @@ def classify(rec):
     name = rec.get('name') or ''
     number = (rec.get('part_number') or '').strip()
     blank = is_blank(number, name) and not rec.get('number_from_name')     # a name that IS the number ("FH-200")
-    source = 'bought' if rec.get('fastener_pn') else ''      # never an item of ours
+    source = 'bought' if rec.get('fastener_pn') or (rec.get('sr_has') or {}).get('level') == 'block' and not is_vault_number(number) else ''
+    # never an item of ours; one that SR Fastener must replace takes no number either (ADR-347)
     if not source:       # no choice by hand: the number decides, so nobody can tick a part bought (ADR-232)
         if not blank and (is_vault_number(number) or rec.get('number_from_name')):
             source = 'made'

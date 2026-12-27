@@ -14,7 +14,7 @@ only in the file name leaves the Description property blank, and that stops Save
 """
 import re
 
-from . import hardware
+from . import hardware, sr_fasteners
 from .materials import missing
 from .part_numbers import (PLACEHOLDER_RE, REV_WORD_RE, VERSION_RE, bom_cells, classify, default_kind, is_shop_hardware, named_hardware,
                            is_vault_number, parse_name, reads_as_catalogue, revision_words)
@@ -64,8 +64,9 @@ def bought_files(records):
 
 
 def check(records):
-    """[{'component', 'id', 'problem', 'level'}] in tree order. Empty when nothing is missing."""
-    out = []
+    """[{'component', 'id', 'problem', 'level'}] in tree order. Empty when nothing is missing. A fastener SR Fastener must replace
+    has a line of its own (sr_fasteners.lines), so what it lacks is not asked for (ADR-347)."""
+    out, records = [], [r for r in records if not sr_fasteners.stopped(r)]
 
     def add(rec, problem, level=BLOCK):
         out.append({'component': rec.get('name') or '', 'id': rec.get('id'), 'problem': problem, 'level': level})

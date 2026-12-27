@@ -42,9 +42,12 @@ def render_sheets(doc):
             break
     n = len(doc.sheets)
     out = []
+    from . import leads
+    shape = leads.style(doc) if leads.used(doc.sheets) else 'bent'
     for index, sheet in enumerate(doc.sheets, 1):
         spec = size_of(doc, sheet.get('size') or 'B')
         canvas = Sheet()
+        canvas.leads = shape
         canvas.page_size = (float(spec['width']), float(spec['height']))
         info = resolved_title(doc, sheet, index, n)
         from .formats import template_for
@@ -142,7 +145,7 @@ def render_sheets(doc):
             elif kind == 'note_flag':
                 number = note_number(doc, el.get('note_key'))
                 if number is not None:
-                    draw_note_flag(canvas, float(el['x']), float(el['y']), float(el['ax']), float(el['ay']), number)
+                    draw_note_flag(canvas, float(el['x']), float(el['y']), float(el['ax']), float(el['ay']), number, dict((id(e), p) for e, p in leads.of_sheet(doc, {'elements': [el]})).get(id(el)))
             keep_items(doc, canvas, el, *start)
             canvas.table_of += [el] * (len(canvas.tables) - len(canvas.table_of))
         canvas.drawn.append((len(canvas.items), None))
@@ -366,6 +369,7 @@ def _paper_scale(doc, sheet, el):
 
 
 def export_pdf(doc, path, info=None):
-    sheets = render_sheets(doc)
+    from .revmarks import shown_copy
+    sheets = render_sheets(shown_copy(doc))
     missing = write_pdf(sheets, path, info)
     return len(sheets), missing

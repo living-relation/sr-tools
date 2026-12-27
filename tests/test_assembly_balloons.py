@@ -173,7 +173,7 @@ def test_a_balloon_line_over_the_parts_list_or_another_balloon_is_told():
     one, two = _balloons(model.to_dict())[:2]
     live = {el['id']: el for el in model.sheets[0]['elements']}
     live[one['id']].update(x=(x0 + x1) / 2, y=y1 + 30.0, ax=(x0 + x1) / 2, ay=y0 - 1.0)
-    live[two['id']].update(x=(x0 + x1) / 2, y=y1 + 15.0, ax=x1 + 60.0, ay=y1 + 90.0)
+    live[two['id']].update(x=(x0 + x1) / 2 - 10.0, y=y1 + 15.0, ax=x1 + 60.0, ay=y1 + 90.0)       # on the upright part of the line of 1
     said = balloon_warnings(model)
     assert 'sheet 1 view v_trimetric: the leader of balloon 1 runs over the parts list' in said
     assert 'sheet 1 view v_trimetric: 1 balloon leader(s) run through another balloon' in said

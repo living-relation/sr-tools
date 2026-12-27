@@ -805,6 +805,8 @@ def take_new_words(doc):
     """This version's words from here on (`savedwords`). A parts list that takes more room by it goes on on another sheet."""
     fitted = not bom_layout(doc)['overflow']
     doc.words = {}
+    from .anchors import points_at_middle
+    points_at_middle(doc)
     if fitted:
         _continue_bom_sheets(doc)
 
@@ -927,7 +929,7 @@ def _settled(doc, sheet, view, placements, radius, own, only=None):
 def make_room(doc, view_id, ids):
     """The program's balloons `ids` of a view that are on another balloon or its line, because no spot was free for them: each gets
     a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
-    from .callouts import _through, crosses
+    from .callouts import bends, tangled
     from .canvas import balloon_radius
     from .partpick import balloon_tip
     sheet, view = find_element(doc, view_id)
@@ -939,8 +941,7 @@ def make_room(doc, view_id, ids):
 
     def bad(b):
         p, r = at[b['id']], size[b['id']]
-        return any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or _through(p, q, size[k]) or _through(q, p, r) or crosses(p[:2], p[2:], q[:2], q[2:])
-                   for k, q in at.items() if k != b['id'])
+        return not bends(p, r) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
     only = [i for i, b in enumerate(ours) if b['id'] in ids and bad(b)]
     if only:
         for b, p in zip(ours, _settled(doc, sheet, view, [at[b['id']] for b in ours], max(size.values()), own, only)):

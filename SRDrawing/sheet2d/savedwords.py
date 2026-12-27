@@ -82,6 +82,9 @@ def differences(document, saved):
     just read with its views."""
     if any(el.get('type') == 'bom' for s in document.get('sheets') or [] for el in s.get('elements') or []):
         saved = dict({ORDER: ['up']}, **(saved or {}))
+    from . import leads
+    if leads.used(document.get('sheets')):
+        saved = dict({leads.KEY: ['straight']}, **(saved or {}))
     if not saved:
         return {}
     now = printed(dict(document, words={}))

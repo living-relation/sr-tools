@@ -99,6 +99,8 @@ def test_every_balloon_is_on_its_own_part_after_the_model_changed(models, tmp_pa
     ses, lock, top, ex, made = _drawing(models, tmp_path, monkeypatch, background)
     try:
         _balloon(ses, made[top, 'pn:PRT-0101']).update(zip('xy', _point_on(ses, top, 2)))        # where the block will be
+        x, y = _drawn_tip(ses, made[top, 'pn:PRT-0102'])
+        _balloon(ses, made[top, 'pn:PRT-0102']).update(x=x + 30.0, y=y + 11.0)                  # and where it will not be
         spots = {bid: _off(ses, bid) for bid in made.values()}
         _new_model(ses, lock, models['moved'], {'Plate': 0, 'Block': 40, 'Pin': 80})
         with lock:

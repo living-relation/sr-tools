@@ -24,6 +24,20 @@ def test_a_name_becomes_a_generic_to_specific_description_or_nothing(name, descr
     assert naming.describe(name) == description
 
 
+@pytest.mark.parametrize('typed, description', [
+    ('BAR, 80 X 20 X 10', 'BAR, 80 X 20 X 10'), ('SPACER, 12 X 1.6', 'SPACER, 12 X 1.6'), ('FRAME, 347 CHECK, SCRATCH', 'FRAME, 347 CHECK, SCRATCH'),
+    ('spacer 12 x 2', 'SPACER, 12X2'), ('Lug 01', 'LUG, 01'),
+])
+def test_a_size_typed_in_the_description_stays(typed, description):
+    """Seen in work Fusion 2026-12-26: the names window offered "BAR, X X" for a part described as BAR, 80 X 20 X 10."""
+    assert naming.describe(typed, typed=True) == description
+    assert naming.suggest_description(_rec(description=typed, name='Component1'))[0] == description
+
+
+def test_a_size_in_a_file_name_stays_and_fusions_count_does_not():
+    assert naming.describe('bar 80 x 20 x 10') == 'BAR, 80X20X10' and naming.describe('bracket 2') == 'BRACKET' and naming.describe('Body12') == ''
+
+
 def _rec(**kw):
     return dict(dict(id='a', name='poop', part_number='PRT-0034', description='', material='Steel', is_root=True,
                      has_children=False), **kw)
@@ -61,7 +75,7 @@ def test_parts_told_apart_only_by_a_number_keep_it():
     assert offered('side plate 2') == ['PLATE, SIDE']                               # nothing to tell apart
     assert offered('side plate 2', 'motor bracket 2') == ['PLATE, SIDE', 'BRACKET, MOTOR']
     assert offered('side plate (1)', 'side plate (2)') == ['PLATE, SIDE'] * 2       # Fusion's own count of one name
-    assert offered('a', 'b', description='Side plate 3') == ['PLATE, SIDE'] * 2     # the engineer's one description for both
+    assert offered('a', 'b', description='Side plate 3') == ['PLATE, SIDE, 3'] * 2  # the engineer's one description for both, as typed
 
 
 @pytest.mark.parametrize('typed, ok', [
