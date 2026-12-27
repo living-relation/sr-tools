@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-381 · tolerance frames, datums and surface finish symbols
+- Folder: `2026-12-27-gdt-symbols/`: `every-symbol.png` (each kind once, made-up values), `on-a-part-in-the-editor.png` (placed by hand on a made-up plate).
+- Result: sizes as in the standard's symbol table; leaders bent; a drawing without such symbols draws as before. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-380 · explode lines moved and bent by hand
 - No picture kept: the lines are drawn as before, only their points move; tried on the editor page in Chromium (drag, Shift, double-click, Delete, Undo).
 

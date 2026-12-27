@@ -319,6 +319,10 @@ The drawing rules are in `.claude/rules/drawing-style.md`, one line each.
 
 `part_dimensions` with `step` (or `features` and `rounds`) makes the sheet `dims`, or brings it up to date with a changed model. Each view there has a `part_dims` element that holds what the model knows about that view (holes, round faces) and the engineer's `edits`; the ordinates, slots, bosses and radii are worked out at each render. Hole callouts are ordinary `hole` elements. `part_tables` draws the hole tables and the note. With `id`, `axis` (`u` across, `v` up) and `at` (the distance in mm) it edits one ordinate: `name` (null restores ours) and `hidden`.
 
+## Tolerance frames, datums and surface finish (ADR-381)
+
+`place_gdt`, `move_gdt` and `delete_gdt` keep one element, `gdt`, whose `what` is `frame`, `datum` or `finish` (`sheet2d/gdt.py`). Numbers are kept as typed, with the units they were typed in. `box` is measured from what draws, so the editor's click box and the layout checks never differ from the print.
+
 ## Weldments (ADR-161)
 
 `weldment` with `on` true and `step` marks an assembly as welded: `vieweng.cutlist.cuts_of` reads each piece's stock, length and cut angles into `properties.weldment.cuts`, and the notes and the weld symbol key are placed on free paper or on a new sheet. `on` false takes it all back. `material` sets process and quality; `notes` true with `note` and `text` rewords a note. The BOM rows stay as they are: `weldment.table` only prints other columns. `place_weld`, `move_weld` and `delete_weld` handle the symbols (element type `weld`, sizes kept in mm, anchor `a` tied to the model). In the editor: the Weldment block, and the Weld symbol tool, which is the Note tool with its own last step.
