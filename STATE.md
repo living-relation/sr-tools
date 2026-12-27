@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: d57177c
-Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337); every save confirms its data (339); exploded balloons (343, 345), moved views fit (298, 332); duplicates (342); typed number of another file, a description stays in its own file (344); the parts list always reads bottom to top (353); every leader is bent (354)
+Last_Verified_SHA: 27ad01c
+Updated: 2026-12-26 -- Claude Code: vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342); typed number of another file (344); parts list reads bottom to top (353, replaces 346); LUG 01, 02 keep numbers (350); every leader is bent (354)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -19,7 +19,7 @@ Updated: 2026-12-26 -- Claude Code: vault rules (334); a copy is a new part (337
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] ADR-353 goes to main alone (PR 461). Then release 4: PRs 452, 458, 457, 456 in that order, then the bent leaders (ADR-354, 358). After it the decimals (356), typed scales (357), engraved text (355), slots (359), holes (360) and HB's template copy (351).
+- [NEXT] Release 4: PRs 458, 457 and 456, then the bent leaders (PR 462), then a look in work Fusion. After it scales (357), engraved text (355), slots (359), holes (360), decimals (356) and HB's template copy (351).
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
