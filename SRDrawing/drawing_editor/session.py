@@ -53,6 +53,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
                 'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
                 'weldment', 'place_weld', 'move_weld', 'delete_weld',   # ADR-161
+                'place_gdt', 'move_gdt', 'delete_gdt',   # tolerance frames, datums, surface finish (ADR-381)
                 'set_dimension_tol',   # ADR-146
                 'set_dimension_text',   # ADR-190
                 'set_arc_condition',     # ADR-137
@@ -2334,13 +2335,14 @@ class Session(object):
         from sheet2d.model import process_problem
         from sheet2d.partdims import warnings as part_warnings
         from sheet2d.sheetmetal import warnings as metal_warnings
+        from sheet2d.gdt import warnings as gdt_warnings
         from sheet2d.weldment import warnings as weld_warnings
         drawing = DrawingDocument.from_dict(self.doc)
         from sheet2d.modelrule import outside_threads
         from srdp_lifecycle.shopfiles import blockers
         shop = [t + '. Save to vault waits for it' for t in blockers(self._shop())] if not self.view_only() else []
         said = (([process_problem(drawing)] if process_problem(drawing) else shop) + metal_warnings(drawing.properties, drawing) +
-                weld_warnings(drawing) + part_warnings(drawing, faces=False) +
+                weld_warnings(drawing) + gdt_warnings(drawing) + part_warnings(drawing, faces=False) +
                 outside_threads(drawing))
         said += [t for t in [self.rev_problem()] if t]
         return [t[:1].upper() + t[1:].replace(': ', '; ') for t in said]
@@ -2473,7 +2475,7 @@ class Session(object):
                 a['features'] = self.model_features(wait=(name == 'smart_dimension'))
         if name == 'weldment' and a.get('on') and self.step is not None:
             a = dict(a, step=self.step)
-        if name in ('place_text_note', 'place_rev_mark', 'place_weld', 'add_note', 'place_note_flag') and not a.get('sheet'):
+        if name in ('place_text_note', 'place_rev_mark', 'place_weld', 'place_gdt', 'add_note', 'place_note_flag') and not a.get('sheet'):
             a = dict(a, sheet=self.sheet_id)
         if name == 'move_bom' and not a.get('max_height') and a.get('ybase') is None:
             from sheet2d.bomplace import dropped

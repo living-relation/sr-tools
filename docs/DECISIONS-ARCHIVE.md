@@ -6074,3 +6074,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule; how an explode line looks is unchanged.
 - Tests: `tests/test_explode_lines_by_hand.py`.
 - Reopen if: Daniel wants a line at an angle to the model's axes.
+
+## ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor (2026-12-27, Daniel 2026-12-07, R4a; finish list line 5)
+- Context: Daniel asked to "add GD&T feature control frames, datum symbols, surface finish symbols and weld symbols as annotations, each with a leader that snaps like the others". Weld symbols were built (ADR-161).
+- Decision:
+  - Three tools under Annotate: Tolerance, Datum, Surface finish. The same two clicks as a note: the edge or hole, then the place. A click on a dimension or hole callout puts the frame right under it; a click on empty sheet gives a frame
+    with no leader. Double-click changes a symbol; it drags, deletes, undoes and follows its view like every other annotation.
+  - The engineer types everything. Nothing is suggested, worked out or filled in, but for the next free datum letter. No symbol is ever placed by the program or its AI helper.
+  - A frame has one or two rows (composite for position and profile), a round zone, M or L, projected, unequal, tangent plane, free state, three datums with M or L, words above and below, all around or all over. A finish symbol has machining
+    required, any process or none allowed, the largest and smallest roughness, process, lay, sampling length and material to remove.
+  - Only what ASME Y14.5-2018 gives no meaning to is refused: a datum on a form tolerance, none on an orientation or runout, a diameter sign or M where the feature has no size. Concentricity and symmetry are not offered: that edition took them
+    out, and the title block names it.
+  - Shapes in letter heights: Goodheart-Willcox "Drafting Symbols" (ASME Y14.5's table) and Machinery's Handbook (ASME Y14.36). Leaders are bent (ADR-354); a datum's triangle stands flat on its edge, so its line leaves square to it.
+  - Checks tells when a frame names a datum the drawing does not show. A changed tolerance, datum or finish counts as a new rev; a moved symbol does not (ADR-334).
+- Checked against later rules: no surface finish line in the title block (ADR-143) stays; "the drawing generator shouldn't be deciding tolerances for us" (2026-12-24) holds, the engineer types them.
+- HB: not a drawing rule; handbuilt-cad has no such symbols, and none prints unless an engineer places it.
+- Tests: `tests/test_gdt_symbols.py`.
+- Reopen if: handbuilt-cad gets its own rule for these symbols.

@@ -48,6 +48,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     from .partdims import readouts as ordinate_readouts     # ADR-160
     from .ownsize import readouts as size_readouts     # ADR-295
     from .weldment import summary as weldment_summary, symbols as weld_symbols     # ADR-161
+    from .gdt import choices as gdt_choices, symbols as gdt_symbols     # ADR-381
     return {
         'ordinates': ordinate_readouts(doc, sheet),
         'sizes': size_readouts(doc, sheet),
@@ -67,6 +68,8 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
         'numbered_notes': _numbered_notes(doc, sheet),
         'welds': weld_symbols(doc, sheet),
         'weldment': weldment_summary(doc),
+        'gdt': gdt_symbols(doc, sheet),
+        'gdt_choices': gdt_choices(doc),
         'views': _views(doc, sheet),
         'revisions': _revisions(doc, sheet),
     }
@@ -371,6 +374,7 @@ def _readouts(doc, sheet):
             'box': [round(float(v), 3) for v in box] if box else None,
             'lost': any(a.get('lost') for a in (el.get('anchors') or {}).values()),
             'tied': bool(el.get('anchors')),
+            'view': (el.get('bind') or {}).get('view') or el.get('view'),
         }
         parts = size_parts(doc, el)
         common['parts'] = part_rows(el, parts)

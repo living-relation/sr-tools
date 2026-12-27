@@ -130,6 +130,13 @@ def _pointed(doc):
     return out
 
 
+def _symbols(doc, what, same_model):
+    """What the tolerance frames and datums, or the finish symbols, ask for, each with the edge or hole it is on while the model
+    is the same (ADR-381)."""
+    from .gdt import said
+    return sorted(_saved([fields, _target(el) if same_model and el.get('anchors') else None]) for fields, el in said(doc, what))
+
+
 def _pointer_moved(then, now):
     """True when words both drawings have point at something else, or at more or fewer places."""
     a, b = _pointed(then), _pointed(now)
@@ -299,6 +306,7 @@ def compare(then, now, same_model=True):
     out += [name for name, changed in (('thread', lambda a, b: _thread_changed(a, b, same_model)), ('flat', _flat_changed)) if changed(then, now)]
     if same_model:      # on another model every place moved, and that is a new letter already
         out += ['thread'] * (_called_threads(then) != _called_threads(now)) + ['note'] * _pointer_moved(then, now)
+    out += [name for name in ('tolerance', 'finish') if _symbols(then, name, same_model) != _symbols(now, name, same_model)]
     if _tolerance_changed(then, now, same_model) or 'process' not in out and _block(then) != _block(now):
         out.append('tolerance')
     words = []

@@ -104,6 +104,9 @@ def render_sheets(doc):
             elif kind == 'weld':
                 from .weldment import draw_symbol, props_of
                 draw_symbol(canvas, el, props_of(doc))
+            elif kind == 'gdt':
+                from .gdt import draw as draw_gdt      # tolerance frames, datums, surface finish (ADR-381)
+                draw_gdt(canvas, el, doc.properties)
             elif kind == 'weld_table':
                 from .weldment import draw_weld_table
                 draw_weld_table(canvas, el, doc)

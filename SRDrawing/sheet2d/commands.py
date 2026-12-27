@@ -11,6 +11,7 @@ string, which is what an agent sends.
 Inside Fusion, call SRDrawing.editor_api() and use that module. Do not
 put the add-in folder on sys.path yourself.
 """
+import copy
 import json
 import math
 import re
@@ -178,6 +179,13 @@ COMMAND_DOCS['place_weld'] = (
     'other_size, length, count, gap, places (drawing units), all_around, field, flat, process (ISO 4063 number).')
 COMMAND_DOCS['move_weld'] = 'Move or change a weld symbol. id is required.'
 COMMAND_DOCS['delete_weld'] = 'Delete a weld symbol. Missing id is a no-op.'
+COMMAND_DOCS['place_gdt'] = (
+    'Place or change a tolerance frame, a datum symbol or a surface finish symbol (ADR-381), all of it as the engineer gives it. what: frame, datum or '
+    'finish; x, y the frame\'s near end, the datum box\'s middle or the point of the finish V; ax, ay the edge it is about (a frame without one has no '
+    'leader; view ties it to a view). frame: rows of char, tol, dia, mod, datums [{letter, mod}], free, tangent, projected, unequal; composite, above, '
+    'below, around. datum: letter. finish: finish, ra, ra_min, method, sampling, lay, allowance, around.')
+COMMAND_DOCS['move_gdt'] = 'Move or change such a symbol. id is required; fields as place_gdt.'
+COMMAND_DOCS['delete_gdt'] = 'Delete such a symbol. Missing id is a no-op.'
 COMMAND_DOCS['part_dimensions'] = (
     'Dimensions sheet of a part drawing (ADR-160). step: make or refresh it from the model (ordinates, hole callouts, '
     'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), name (null restores '
@@ -2079,6 +2087,41 @@ def _cmd_move_weld(doc, args):
     return _cmd_place_weld(doc, args)
 
 
+def _cmd_place_gdt(doc, args):
+    from . import gdt
+    owner, existing = find_element(doc, args.get('id')) if args.get('id') else (None, None)
+    sheet_id = args.get('sheet') or (owner.get('id') if owner else None)
+    if not sheet_id:
+        raise ValueError('sheet is required')
+    old = copy.deepcopy(existing) if existing else None
+    fields = _num_fields(args, ('x', 'y', 'ax', 'ay'))
+    fields.update(gdt.clean(args, doc.properties, old))
+    new = dict(old or {}, **fields)
+    if new['what'] == 'frame' and not new.get('rows'):
+        raise ValueError('a tolerance frame needs its tolerance')
+    if new['what'] == 'datum' and not new.get('letter'):
+        raise ValueError('a datum symbol needs its letter')
+    if new['what'] == 'datum' and new.get('ax') is None:
+        raise ValueError('click the edge the datum is on')
+    el = _upsert(doc, sheet_id, 'gdt', args.get('id'), fields, ('x', 'y'))
+    owner, _el = find_element(doc, el['id'])
+    _bind_points(doc, owner, el, args, ('a', 'ax', 'ay'))
+    gdt.settle(el, doc.properties, old)
+    if el.get('bind'):
+        _bind_points(doc, owner, el, {'view': el['bind'].get('view')}, ('a', 'ax', 'ay'))      # the leader again, from where it now stands
+    return {'id': el['id'], 'tied': bool(el.get('anchors'))}
+
+
+def _cmd_move_gdt(doc, args):
+    if not args.get('id'):
+        raise ValueError('id is required')
+    return _cmd_place_gdt(doc, args)
+
+
+def _cmd_delete_gdt(doc, args):
+    return _delete_element(doc, args.get('id'), 'gdt')
+
+
 def _cmd_delete_weld(doc, args):
     return _delete_element(doc, args.get('id'), 'weld')
 
@@ -2116,6 +2159,9 @@ COMMANDS = {
     'place_weld': _cmd_place_weld,
     'move_weld': _cmd_move_weld,
     'delete_weld': _cmd_delete_weld,
+    'place_gdt': _cmd_place_gdt,
+    'move_gdt': _cmd_move_gdt,
+    'delete_gdt': _cmd_delete_gdt,
     'add_sheet': _cmd_add_sheet,
     'remove_sheet': _cmd_remove_sheet,
     'reorder_sheets': _cmd_reorder,

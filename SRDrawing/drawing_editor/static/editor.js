@@ -70,6 +70,7 @@ function pickOnly(kind, id) {
   selDim = kind === 'dim' ? id : null;
   selNote = kind === 'note' ? id : null;
   selWeld = kind === 'weld' ? id : null;
+  selGdt = kind === 'gdt' ? id : null;
   selHand = null;
   selRev = kind === 'rev' ? id : null;
   selFlag = kind === 'flag' ? id : null;
@@ -185,6 +186,7 @@ function draw() {
   if (det) { svg.classList.add('sec-on'); detDraw(); }
   noteOverlay(svg);
   weldOverlay(svg);
+  gdtOverlay(svg);
   handOverlay(svg);
   if (noteTool) { svg.classList.add('note-on'); noteDraw(); }
   revOverlay(svg);
@@ -217,6 +219,7 @@ function draw() {
   dimPanel();
   notePanel();
   weldmentPanel();
+  gdtPanel();
   revPanel();
   rtFill();
   part();
@@ -386,6 +389,7 @@ function onDown(e) {
   var dimHit = e.target.closest('[data-dim]');
   var noteHit = e.target.closest('[data-note]');
   var weldHit = e.target.closest('[data-weld-id]');
+  var gdtHit = e.target.closest('[data-gdt-id]');
   var handHit = e.target.closest('[data-hand]');
   var view = e.target.closest('[data-view]');
   var head = e.target.closest('[data-drag]');
@@ -415,6 +419,8 @@ function onDown(e) {
     drag = handDown(handHit, start, e.shiftKey);
   } else if (weldHit) {
     drag = {mode: 'weld', id: weldHit.getAttribute('data-weld-id'), el: weldHit, start: start, last: start, moved: false};
+  } else if (gdtHit) {
+    drag = {mode: 'gdt', id: gdtHit.getAttribute('data-gdt-id'), el: gdtHit, start: start, last: start, moved: false};
   } else if (noteHit) {
     drag = {mode: 'note', id: noteHit.getAttribute('data-note'), el: noteHit, start: start, last: start, moved: false};
   } else if (dimHit) {
@@ -477,7 +483,7 @@ function onMove(e) {
   drag.last = p;
   arrangeMove(e.currentTarget, e);
   notesMove(e.currentTarget, e);
-  if ((drag.mode === 'note' || drag.mode === 'weld') && drag.moved) {
+  if ((drag.mode === 'note' || drag.mode === 'weld' || drag.mode === 'gdt') && drag.moved) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
@@ -532,6 +538,7 @@ function onUp(e) {
     return;
   }
   if (done.mode === 'weld') { weldUp(done, p); return; }
+  if (done.mode === 'gdt') { gdtUp(done, p); return; }
   if (done.mode === 'hand') { handUp(done, p); return; }
   if (done.mode === 'note') {
     pickOnly('note', done.id);
@@ -622,7 +629,7 @@ function toUpdate() { return !!(scene.model_changed || scene.views_old); }
 
 function sidebar() {
   $('delete-view').disabled = !(picks.length || singlePick());
-  var picked = ['view-tools', 'dim-tools', 'note-tools', 'weld-tools', 'rev-mark-tools', 'many-tools'].some(function (id) { return !$(id).hidden; });
+  var picked = ['view-tools', 'dim-tools', 'note-tools', 'weld-tools', 'gdt-tools', 'rev-mark-tools', 'many-tools'].some(function (id) { return !$(id).hidden; });
   $('props-none').hidden = picked;
   if (side.picked && !picked && side.tab === 'props') tabBack();
   side.picked = picked;
@@ -1790,7 +1797,7 @@ function checkButton(li, icon, text, title, act) {
 }
 
 // Select the thing a check is about, on its sheet. The Checks tab stays open, so the next one is a click away.
-var GO_KIND = {dim: 'dim', hole: 'dim', text_note: 'note', weld: 'weld', rev_mark: 'rev', note_flag: 'flag', balloon: 'balloon'};
+var GO_KIND = {dim: 'dim', hole: 'dim', text_note: 'note', weld: 'weld', gdt: 'gdt', rev_mark: 'rev', note_flag: 'flag', balloon: 'balloon'};
 function goTo(c) {
   function pick() {
     if (c.kind === 'view') { if (c.id) run('select_view', {id: c.id}); return; }
@@ -3586,7 +3593,7 @@ function noteOverlay(svg) {
 }
 
 function notePanel() {
-  $('note-tool').classList.toggle('on', !!noteTool && !noteTool.weld && !noteTool.flag);
+  $('note-tool').classList.toggle('on', !!noteTool && !noteTool.weld && !noteTool.flag && !noteTool.gdt);
   $('weld-tool').classList.toggle('on', !!noteTool && !!noteTool.weld);
   var n = noteById(selNote);
   if (!n) { selNote = null; $('note-tools').hidden = true; return; }
@@ -3620,6 +3627,7 @@ function noteStop() {
   if (g) g.parentNode.removeChild(g);
   $('note-tool').classList.remove('on');
   $('weld-tool').classList.remove('on');
+  gdtButtons();
 }
 
 function noteDraw() {
@@ -3656,6 +3664,7 @@ function noteMove(svg, e) {
 function noteClick(svg, e) {
   var at = sheetPt(svg, e);
   if (noteTool.phase === 'tip') {
+    if (noteTool.gdt === 'frame' && gdtUnder(e)) return;
     var hit = noteTool.snap;
     if (hit && Math.hypot(hit.x - at.x, hit.y - at.y) < 4 && hit.kind !== 'circle' && hit.kind !== 'arc') {
       noteTool.tip = {x: hit.x, y: hit.y};
@@ -3667,18 +3676,21 @@ function noteClick(svg, e) {
       var f = (scene.frames || []).filter(function (fr) { return at.x >= fr.x && at.x <= fr.x + fr.w && at.y >= fr.y && at.y <= fr.y + fr.h; })[0];
       if (f) { noteTool.tip = at; }      // on a view, not on a line: the leader ends on a face (a dot)
       else if (noteTool.weld) { say('Weld symbol: click the joint on a view.'); return; }
+      else if (noteTool.gdt === 'frame') { noteStop(); gdtOpen('frame', null, at, null); return; }
+      else if (noteTool.gdt) { say('Click an edge on a view.'); return; }
       else if (noteTool.flag) { say('Click something on a view.'); return; }
       else { var p = at; noteStop(); rtOpen(null, p.x, p.y, null); return; }
     }
     noteTool.phase = 'text';
-    say(noteTool.weld ? 'Now click where the symbol goes.' : noteTool.flag ? 'Now click where the flag goes.' : 'Now click where the note text goes.');
+    say(noteTool.weld || noteTool.gdt ? 'Now click where the symbol goes.' : noteTool.flag ? 'Now click where the flag goes.' : 'Now click where the note text goes.');
     noteDraw();
     return;
   }
-  var tip = noteTool.tip, weld = noteTool.weld, flag = noteTool.flag;
+  var tip = noteTool.tip, weld = noteTool.weld, flag = noteTool.flag, gdt = noteTool.gdt;
   noteStop();
   if (flag) { flagPlace(flag, at, tip); return; }
   if (weld) { weldOpen(null, at, tip); return; }
+  if (gdt) { gdtOpen(gdt, null, at, tip); return; }
   rtOpen(null, at.x, at.y + 3, tip);
 }
 
@@ -4024,6 +4036,210 @@ document.addEventListener('keydown', function (e) {
   }
 }, true);
 
+// ---- Tolerance frames, datum and surface finish symbols (ADR-381) ----
+// The same two clicks as a note: the edge, then where the symbol goes. Everything in the box is the engineer's.
+var selGdt = null, gdtClickAt = null, gdtState = null;       // gdtState: {what, id | null, at, tip, view}
+var GDT_NAMES = {frame: 'Geometric tolerance', datum: 'Datum symbol', finish: 'Surface finish'};
+
+function gdtById(id) { return (scene.gdt || []).filter(function (g) { return g.id === id; })[0] || null; }
+
+function gdtButtons() {
+  document.querySelectorAll('[data-gdt]').forEach(function (b) {
+    b.classList.toggle('on', !!noteTool && noteTool.gdt === b.getAttribute('data-gdt'));
+  });
+}
+
+function gdtPanel() {
+  var g = gdtById(selGdt);
+  if (!g) selGdt = null;
+  $('gdt-tools').hidden = !g;
+  if (g) $('gdt-name').textContent = g.name;
+  gdtButtons();
+}
+
+function gdtOverlay(svg) {
+  var H = scene.sheet.height, layer = svg.querySelector('#overlay') || svg;
+  (scene.gdt || []).forEach(function (g) {
+    var b = g.box;
+    var r = secSvg('rect', {'class': 'notehit' + (g.id === selGdt ? ' sel' : '') + (g.lost ? ' lost' : ''), x: b[0], y: H - b[3],
+                            width: b[2] - b[0], height: b[3] - b[1], 'data-gdt-id': g.id}, layer);
+    var t = document.createElementNS(NS, 'title');
+    t.textContent = g.name + (g.lost ? ' (it lost its model edge: delete it and place it again)' : '');
+    r.appendChild(t);
+  });
+}
+
+function gdtStart(what) {
+  noteStart();
+  noteTool.gdt = what;
+  $('note-tool').classList.remove('on');
+  gdtButtons();
+  say(what === 'frame' ? 'Tolerance: click an edge or hole for a leader, a dimension to go under it, or empty sheet. Esc stops.' :
+      GDT_NAMES[what] + ': click the edge. Esc stops.');
+}
+
+// A click on a dimension or hole callout puts the frame right under its text, with no leader: it is about that size.
+function gdtUnder(e) {
+  var hit = e.target.closest('[data-dim]');
+  if (!hit) return false;
+  var id = hit.getAttribute('data-dim');
+  var d = (scene.dimensions || []).concat(scene.callouts || []).filter(function (r) { return r.id === id; })[0];
+  if (!d || !d.box) return false;
+  noteStop();
+  gdtOpen('frame', null, {x: d.box[0], y: d.box[1] - 3.1}, null, d.view);
+  return true;
+}
+
+function gdtUp(done, p) {
+  pickOnly('gdt', done.id);
+  if (done.moved) {
+    var g = gdtById(done.id);
+    run('move_gdt', {id: done.id, x: round4(g.x + (p.x - done.start.x)), y: round4(g.y - (p.y - done.start.y))});
+    return;
+  }
+  var now = Date.now(), again = gdtClickAt && gdtClickAt.id === done.id && now - gdtClickAt.t < 450;
+  gdtClickAt = {id: done.id, t: now};
+  draw();
+  showTab('props', true);
+  if (again) gdtOpen(null, done.id);
+}
+
+function gdtDelete() {
+  var id = selGdt, g = gdtById(id);
+  selGdt = null;
+  run('delete_gdt', {id: id}, function () { say(esc(g ? g.name : 'Symbol') + ' removed. Undo puts it back.'); });
+}
+
+function gdtOptions(rows, value) {
+  return rows.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (r[0] === (value || '') ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join('');
+}
+
+var GDT_MODS = [['', '-'], ['M', 'M'], ['L', 'L']];
+function gdtRowHtml(i, r) {
+  function text(f, label, title, cls) {
+    return '<label data-f="' + f + '" title="' + title + '">' + label + '</label><input type="text" data-f="' + f + '" class="' + (cls || '') + '" aria-label="' + label + '" value="' + esc(r[f] || '') + '">';
+  }
+  function tick(f, label, title) {
+    return '<label data-f="' + f + '" title="' + title + '"><input type="checkbox" data-f="' + f + '"' + (r[f] ? ' checked' : '') + '> ' + label + '</label>';
+  }
+  var datums = [0, 1, 2].map(function (k) {
+    var d = (r.datums || [])[k] || {};
+    return '<input type="text" class="tiny" maxlength="5" data-datum="' + k + '" aria-label="Datum ' + (k + 1) + '" value="' + esc(d.letter || '') + '">' +
+      '<select data-dmod="' + k + '" aria-label="M or L of datum ' + (k + 1) + '">' + gdtOptions(GDT_MODS, d.mod) + '</select> ';
+  }).join('');
+  return '<fieldset data-row="' + i + '"><div class="gdt-form"><label>Tolerance</label><select data-f="char" aria-label="Kind of tolerance">' + gdtOptions(scene.gdt_choices.chars, r.char) + '</select>' +
+    '<label title="As it prints">Value</label><span>' + '<label data-f="dia" title="The zone is round"><input type="checkbox" data-f="dia"' + (r.dia ? ' checked' : '') + '> Ø</label> ' +
+    '<input type="text" class="short" data-f="tol" aria-label="Tolerance value" value="' + esc(r.tol || '') + '"> ' +
+    '<select data-f="mod" title="M: most material. L: least material" aria-label="M or L">' + gdtOptions(GDT_MODS, r.mod) + '</select></span>' +
+    '<label data-f="datums" title="In their order. A-B for two datums used as one">Datums</label><span data-f="datums">' + datums + '</span>' +
+    text('projected', 'Projected height', 'How far the zone stands out of the hole') + text('unequal', 'Unequal, outside', 'How much of a profile zone lies outside the part') +
+    tick('tangent', 'Tangent plane', 'Prints T in a circle') + tick('free', 'Free state', 'Prints F in a circle') + '</div></fieldset>';
+}
+
+function gdtRows() {
+  return Array.prototype.map.call($('gdt-rows').children, function (box) {
+    function val(f) { var el = box.querySelector('input[data-f=' + f + '],select[data-f=' + f + ']'); return el.hidden ? '' : el.type === 'checkbox' ? el.checked : el.value.trim(); }
+    var r = {char: val('char'), tol: val('tol'), dia: val('dia') || false, mod: val('mod'), projected: val('projected'), unequal: val('unequal'),
+             tangent: val('tangent') || false, free: val('free') || false, datums: []};
+    if (!box.querySelector('span[data-f=datums]').hidden) [0, 1, 2].forEach(function (k) {
+      var letter = box.querySelector('[data-datum="' + k + '"]').value.trim().toUpperCase();
+      if (letter) r.datums.push({letter: letter, mod: box.querySelector('[data-dmod="' + k + '"]').value});
+    });
+    return r;
+  });
+}
+
+// Only what this kind of tolerance can have.
+function gdtFit() {
+  var c = scene.gdt_choices, two = $('gdt-two').checked, boxes = $('gdt-rows').children;
+  if (two && boxes.length < 2) {
+    var r = gdtRows()[0];
+    boxes[0].insertAdjacentHTML('afterend', gdtRowHtml(1, {char: r.char, dia: r.dia, mod: r.mod, datums: r.datums.slice(0, 1)}));
+  } else if (!two && boxes.length > 1) boxes[1].remove();
+  Array.prototype.forEach.call(boxes, function (box) {
+    var k = box.querySelector('select[data-f=char]').value;
+    var on = {dia: c.round_zone.indexOf(k) >= 0, mod: c.sized.indexOf(k) >= 0, datums: c.form.indexOf(k) < 0, projected: c.projected.indexOf(k) >= 0, unequal: c.profile.indexOf(k) >= 0};
+    Object.keys(on).forEach(function (f) { box.querySelectorAll('[data-f=' + f + ']').forEach(function (el) { el.hidden = !on[f]; }); });
+  });
+  var kinds = gdtRows().map(function (r) { return r.char; });
+  var both = two && kinds[0] === kinds[1] && (kinds[0] === 'position' || c.profile.indexOf(kinds[0]) >= 0);
+  $('gdt-composite-row').hidden = !both;
+  if (!both) $('gdt-composite').checked = false;
+}
+
+var GDT_TEXTS = {'gdt-ra': 'ra', 'gdt-ra-min': 'ra_min', 'gdt-method': 'method', 'gdt-sampling': 'sampling', 'gdt-allowance': 'allowance'};
+function gdtOpen(what, id, at, tip, view) {
+  var c = scene.gdt_choices, g = (id && gdtById(id)) || {};
+  what = what || g.what;
+  gdtState = {what: what, id: id || null, at: at, tip: tip, view: view};
+  $('gdt-title').textContent = GDT_NAMES[what];
+  document.querySelectorAll('[data-gdt-of]').forEach(function (el) { el.hidden = el.getAttribute('data-gdt-of').split(' ').indexOf(what) < 0; });
+  $('gdt-around').innerHTML = gdtOptions([['', 'This feature']].concat(c.around.slice(1)), g.around);
+  $('gdt-bad').hidden = true;
+  if (what === 'frame') {
+    var rows = g.rows || [{char: 'position'}];
+    $('gdt-rows').innerHTML = rows.map(function (r, i) { return gdtRowHtml(i, r); }).join('');
+    $('gdt-two').checked = rows.length > 1;
+    $('gdt-composite').checked = !!g.composite;
+    $('gdt-above').value = g.above || '';
+    $('gdt-below').value = g.below || '';
+    gdtFit();
+  } else if (what === 'datum') $('gdt-letter').value = g.letter || c.next_letter;
+  else {
+    $('gdt-finish-kind').innerHTML = gdtOptions(c.finishes, g.finish || c.finishes[0][0]);
+    $('gdt-lay').innerHTML = gdtOptions(c.lays, g.lay);
+    Object.keys(GDT_TEXTS).forEach(function (k) { $(k).value = g[GDT_TEXTS[k]] || ''; });
+  }
+  $('gdt-dialog').showModal();
+  var first = what === 'frame' ? $('gdt-rows').querySelector('input[data-f=tol]') : what === 'datum' ? $('gdt-letter') : $('gdt-ra');
+  first.focus();
+  first.select();
+}
+
+function gdtSave() {
+  var s = gdtState, a = {what: s.what};
+  if (s.what === 'frame') {
+    a.rows = gdtRows(); a.composite = $('gdt-composite').checked; a.above = $('gdt-above').value; a.below = $('gdt-below').value;
+  } else if (s.what === 'datum') a.letter = $('gdt-letter').value;
+  else {
+    a.finish = $('gdt-finish-kind').value; a.lay = $('gdt-lay').value;
+    Object.keys(GDT_TEXTS).forEach(function (k) { a[GDT_TEXTS[k]] = $(k).value; });
+  }
+  if (s.what !== 'datum') a.around = $('gdt-around').value;
+  if (s.id) a.id = s.id;
+  else {
+    a.x = round4(s.at.x); a.y = round4(s.at.y);
+    if (s.tip) { a.ax = round4(s.tip.x); a.ay = round4(s.tip.y); }
+    if (s.view) a.view = s.view;
+  }
+  run(s.id ? 'move_gdt' : 'place_gdt', a, function (r) { $('gdt-dialog').close(); pickOnly('gdt', r.id || s.id); draw(); }, function (err) {
+    var text = err.message || String(err);
+    $('gdt-bad').hidden = false;
+    $('gdt-bad').textContent = text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  });
+}
+$('gdt-ok').addEventListener('click', gdtSave);
+$('gdt-edit').addEventListener('click', function () { gdtOpen(null, selGdt); });
+$('gdt-delete').addEventListener('click', gdtDelete);
+$('gdt-rows').addEventListener('change', gdtFit);
+$('gdt-two').addEventListener('change', gdtFit);
+$('gdt-dialog').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); gdtSave(); }
+});
+document.querySelectorAll('[data-gdt]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var what = b.getAttribute('data-gdt'), same = noteTool && noteTool.gdt === what;
+    if (noteTool) noteStop();
+    if (same) say(''); else gdtStart(what);
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selGdt && !document.querySelector('dialog[open]')) {
+    e.preventDefault(); e.stopImmediatePropagation(); gdtDelete();
+  }
+}, true);
+
 // ---- Dots that stay the same size on screen at any zoom (PR 5, f1a) ----
 // A snap or pick dot is `px` screen pixels across whatever the zoom: SOLIDWORKS draws its inference points that way.
 function dotR(px) {
@@ -4126,6 +4342,7 @@ function sheetMenu(svg, e) {
   var dimHit = e.target.closest('[data-dim]');
   var noteHit = e.target.closest('[data-note]');
   var weldHit = e.target.closest('[data-weld-id]');
+  var gdtHit = e.target.closest('[data-gdt-id]');
   var viewHit = e.target.closest('[data-view]');
   var items = [], acts = {};
   function add(label, fn, off) {
@@ -4143,6 +4360,11 @@ function sheetMenu(svg, e) {
     items.push('<div class="ctx-head">Weld symbol</div>');
     add('Properties…', function () { weldOpen(wid); });
     add('Delete', function () { selWeld = wid; weldDelete(); });
+  } else if (gdtHit) {
+    var gid = gdtHit.getAttribute('data-gdt-id');
+    items.push('<div class="ctx-head">' + esc(gdtById(gid).name) + '</div>');
+    add('Properties…', function () { gdtOpen(null, gid); });
+    add('Delete', function () { selGdt = gid; gdtDelete(); });
   } else if (noteHit) {
     var nid = noteHit.getAttribute('data-note');
     items.push('<div class="ctx-head">Note</div>');
@@ -4172,6 +4394,9 @@ function sheetMenu(svg, e) {
     add('Smart dimension', function () { sdStart(); });
     add('Note', function () { noteStart(); });
     if (scene.weldment && scene.weldment.on) add('Weld symbol', weldStart);
+    add('Geometric tolerance', function () { gdtStart('frame'); });
+    add('Datum symbol', function () { gdtStart('datum'); });
+    add('Surface finish', function () { gdtStart('finish'); });
     add('Bolt circle centerline', function () { bcStart(); });
     add('Add sheet', function () { run('add_sheet'); });
   }

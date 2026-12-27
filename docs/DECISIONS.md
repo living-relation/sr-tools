@@ -391,6 +391,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is.
 - ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view.
 - ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse.
+- ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor.
 
 ### Replaced or finished: kept as history
 

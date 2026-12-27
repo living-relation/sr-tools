@@ -783,7 +783,7 @@ def clear_parts_list(doc):
             fit_sheet(doc, sheet.get('id'))
 
 
-CARRIED = ('text_note', 'notes', 'weld_table', 'weld_key', 'balloon', 'note_flag', 'rev_mark', 'weld')
+CARRIED = ('text_note', 'notes', 'weld_table', 'weld_key', 'balloon', 'note_flag', 'rev_mark', 'weld', 'gdt')
 
 
 def _free_box(doc, el):

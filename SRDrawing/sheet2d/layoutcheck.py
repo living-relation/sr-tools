@@ -83,6 +83,9 @@ def element_box(doc, el):
         if kind == 'weld':
             from .weldment import box as weld_box, props_of
             return weld_box(el, props_of(doc))
+        if kind == 'gdt':
+            from .gdt import box as gdt_box
+            return gdt_box(el, doc.properties)
         if kind == 'weld_table':
             from .weldment import table_size
             w, h = table_size(doc)
