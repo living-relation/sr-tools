@@ -397,7 +397,7 @@ class Session(object):
         self.undo_stack.append(doc)
         self.geom_undo.append(lines or None)
         self.from_undo.append(made_from)
-        self.redo_stack = []
+        self.redo_stack, self.explode.held = [], False
         if not self.in_batch:      # an agent batch (ADR-144) trims once, after it becomes one step
             self.trim_undo()
 
@@ -1376,7 +1376,12 @@ class Session(object):
             self.selected_view = made['id']
             return made
         if name == 'replan_exploded':
+            if self.redo_stack and not self.explode.redo:       # an undone Rebuild stays undone; Redo takes the plan
+                self.explode.held = True
+                return {'updated': [], 'missing': [], 'gone': {}}
             return self._replan_exploded()
+        if name == 'explode_relines':
+            return self._explode_relines(a)
         if name == 'explode_editor_data':
             # The 3D explode window (ADR-129) opens on one exploded view or a saved explode state: read-only.
             return self.explode.editor_data(self.doc, a.get('id'), a.get('state'))
@@ -1546,6 +1551,7 @@ class Session(object):
             lines = self.geom_undo.pop() or {}
             self.redo_stack.append((self.doc, {k: view_geometry(k) for k in lines} or None, self._made_from()))
             self._go_to(self.undo_stack.pop(), lines, self.from_undo.pop())
+            self.explode.held, self.explode.redo = self.explode.held or self.explode.redo, False    # a plan on its way is for what was undone
             return {'undone': True}
         if name == 'redo':
             if not self.redo_stack:
@@ -1555,6 +1561,10 @@ class Session(object):
             self.geom_undo.append({k: view_geometry(k) for k in lines or {}} or None)
             self.from_undo.append(self._made_from())
             self._go_to(doc, lines, made_from)
+            if self.explode.held and not self.redo_stack:
+                self.explode.held, self.explode.redo = False, True
+                if self.explode.planned():
+                    self._replan_exploded()
             return {'redone': True}
         if name == 'save':
             return self._save(a.get('path') or self.path)
@@ -2415,6 +2425,18 @@ class Session(object):
         if after and not self.in_batch:
             agent.one_step(self, len(self.undo_stack) - 2)
         return result
+
+    def _explode_relines(self, a):
+        """The smart lines of a view that kept the engineer's steps in a new plan, worked out by the page a moment later. They
+        belong to the step that planned it again: no step to undo of their own, or each Undo would bring them back."""
+        doc = copy.deepcopy(self.doc)
+        self.old_lines = {}
+        if not self.explode.take_lines(doc, a):
+            return {'taken': False}         # undone, changed or deleted meanwhile
+        self.doc, self.dirty = _reanchored(doc), True
+        if self.undo_stack and self.old_lines:
+            self.geom_undo[-1] = dict(self.old_lines, **(self.geom_undo[-1] or {}))
+        return {'taken': True}
 
     def _drawn_from_model(self, result):
         from sheet2d.drawingfile import model_fingerprint

@@ -1180,8 +1180,10 @@ ADR-311; ADR-211 by ADR-213.
   - A drawing saved before this opens as it was (ADR-330). Checks names the view; Rebuild, or "Use the new list", moves its rows in one piece, in one step to undo. Steps the engineer made stay: the row goes where the part they moved
     went (the largest, when they moved several).
   - A sub-assembly's own drawing works the same way with its own list.
+  - One Undo takes back a Rebuild with its exploded views, and Redo brings it back. The page works the smart lines of a view with the engineer's steps out a moment later; they join the Rebuild's step (`explode_relines`). In work
+    Fusion (2026-12-26, ASY-0080) they were a step of their own that came back after every Undo. Nothing is planned again by itself on what an Undo brought back.
 - Rejected: a warning only; steps of the largest part with a larger distance (the planner would still look for a way for each part); a switch to pick single parts (the engineer has the sub-assembly's own drawing for that).
-- Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`.
+- Tests: `tests/test_explode_by_rows.py`, `tests/test_exploded_views.py`, `tests/test_sub_assembly_rows.py`, `tests/test_rebuild.py` (Undo).
 - Reopen if: a sub-assembly without a drawing of its own has to be shown apart on its parent.
 
 ## ADR-350: SR Drawing says early that a released part made another way is another part (2026-12-26, look 20 in work Fusion; adds to ADR-335, takes back its "Rejected")
