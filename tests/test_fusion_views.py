@@ -42,8 +42,11 @@ def test_layout_one_scale_and_third_angle_alignment():
     assert tri['frame'][1] > f[1]  # never beside the front view
 
 
-def test_layout_refuses_when_nothing_fits():
-    big = (0, 1e6, 0, 1e6)
+def test_layout_has_a_scale_for_any_real_size_and_refuses_only_past_the_last_one():
+    """ADR-357: the standard scales go on past 1:200, so views 1 km across get one; there is none only past the last."""
+    km = (0, 1e6, 0, 1e6)
+    assert layout({'front': km, 'top': km, 'right': km, 'trimetric': km}, (253.8, 240.0, 421.8, 263.8))['label'] == '1:20000'
+    big = (0, 1e13, 0, 1e13)
     with pytest.raises(ValueError):
         layout({'front': big, 'top': big, 'right': big, 'trimetric': big}, (253.8, 240.0, 421.8, 263.8))
 
