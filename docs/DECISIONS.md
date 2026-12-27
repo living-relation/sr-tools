@@ -352,6 +352,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
 - ADR-345: A balloon makes room for another one.
+- ADR-347: A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured
+  solid and stops Save to vault; the model is never changed by the program.
 - ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
 - ADR-349: A rule is done only when a check holds it.
 - ADR-350: SR Drawing says early that a released part made another way is another part.
