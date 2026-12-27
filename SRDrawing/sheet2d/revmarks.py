@@ -1,8 +1,9 @@
 """Rev markers and New Rev (ADR-098, ADR-100, ADR-148).
 
 New Rev adds the next rev-log row (letter, date, the engineer's initials, a free-text description) and turns on the
-rev-marker tool. A rev marker is the rev letter in a triangle, put beside each thing that changed. Rules (ADR-148,
-handbuilt-cad DRAWING-RULES 33; credit: handbuilt-cad, read-only, ADR-009):
+rev-marker tool. A rev marker is the rev letter in a triangle: one near each view that changed and one beside the parts list,
+however many things changed there; the description in the revision table says what (Daniel 2026-12-26, ADR-361). Rules
+(ADR-148, handbuilt-cad DRAWING-RULES 33; credit: handbuilt-cad, read-only, ADR-009):
 
 - No missing markers (Daniel 2026-12-15: "there can't be missing rev balloons in the drawing"). Every full letter
   in the rev log after Rev A needs at least one marker on the drawing, the drawing's own letter included. Old
@@ -11,10 +12,12 @@ handbuilt-cad DRAWING-RULES 33; credit: handbuilt-cad, read-only, ADR-009):
 - Letter revs only (Daniel 2026-12-19, ADR-153): the rev-marker tool works only while a full letter rev that New Rev
   started is open (not yet approved); the engineer turns it on and off as often as needed. A clerical rev (C.01, a
   drawing-only change) adds no row and places, deletes or adds no marker.
-- A marker is pinned to what changed: a balloon (it follows the balloon), a BOM row, a note in the notes block, a
-  spot in a view (it follows the view), or a spot on the sheet. It has no leader (ADR-100).
-- The engine puts it in the nearest free spot round that thing: clear of every line, text, other marker, the
-  title block, tolerance block, rev log and border. With no free spot it is not placed and the engineer is told.
+- A marker is pinned to what changed and follows it: a view (a click on it or on one of its balloons), the parts list, the
+  notes, or a spot on the sheet. A second click there for the same letter adds none. It has no leader (ADR-100).
+- A view's marker stands just off its upper right corner, never on a view; the parts list's and the notes' beside them. The
+  engine takes the nearest free spot: clear of every line, text, other marker, the title block, tolerance block, rev log and
+  border, with more room to dimension lines. Where the full size fits nowhere it is smaller; with no room at all it is not
+  placed and the engineer is told.
 - The row's date: New Rev writes today's date as a draft date. sparkCAD's approval sets the real date (Daniel
   2026-12-15 card pick "Approval date"): the vault PDF leaves a draft date blank and the stamp map names its box
   (`revdate`), and `approve_rev` writes the approval date into the drawing.
@@ -28,8 +31,8 @@ import datetime
 import math
 
 from .revs import (
-    RevEntry,
     base_letter,
+    ecr_numbers,
     is_clerical,
     letter_to_index,
     next_letter,
@@ -40,36 +43,39 @@ from .revs import (
 
 TEXT_H = 3.0          # letter height in the triangle, sheet mm
 SIDE_MIN = 6.5        # the triangle's side, sheet mm (wider for AA, AB ...)
+SMALL = 0.7           # a marker that fits nowhere at full size is this much of it (ADR-361)
 CLEAR = 0.8           # free space kept round a marker, sheet mm
+BESIDE_MAX = 20.0     # a parts list's marker stands no further than this beside it, else just above or below it
+DIM_CLEAR = 1.5       # and to a dimension, extension or leader line
 CELL = 0.5            # the free-spot grid, sheet mm
 RING_STEP = 1.0       # the search grows by this much each ring, sheet mm
 RING_MAX = 60.0       # farthest a marker goes from what it marks, sheet mm
 PIN_KINDS = ('balloon', 'bom', 'note', 'view')
-MISSING_TEXT = 'Rev %s has no rev marker on the drawing: put one beside each thing that changed (ADR-148)'
+MISSING_TEXT = 'Rev %s has no rev marker on the drawing: put one near each view that changed, or beside the parts list (ADR-148)'
 
 
 # ---------------------------------------------------------------- the triangle
-def side_of(letter):
+def side_of(letter, small=False):
     from .font import text_width_mm
-    return max(SIDE_MIN, text_width_mm(str(letter), TEXT_H, True) * 1.9 + 2.2)
+    return max(SIDE_MIN, text_width_mm(str(letter), TEXT_H, True) * 1.9 + 2.2) * (SMALL if small else 1.0)
 
 
-def triangle(x, y, letter):
+def triangle(x, y, letter, small=False):
     """Corner points of the marker centred on x, y: point up, flat base."""
-    s = side_of(letter)
+    s = side_of(letter, small)
     h = s * math.sqrt(3) / 2.0
     return [(x, y + h * 2.0 / 3.0), (x + s / 2.0, y - h / 3.0), (x - s / 2.0, y - h / 3.0)]
 
 
-def box_of(x, y, letter):
-    s = side_of(letter)
+def box_of(x, y, letter, small=False):
+    s = side_of(letter, small)
     h = s * math.sqrt(3) / 2.0
     return (x - s / 2.0, y - h / 3.0, x + s / 2.0, y + h * 2.0 / 3.0)
 
 
-def draw_rev_mark(canvas, x, y, letter):
-    canvas.pl(triangle(x, y, letter), 'tb', closed=True)
-    canvas.txt(x, y - 0.2, str(letter), h=TEXT_H, bold=True)
+def draw_rev_mark(canvas, x, y, letter, small=False):
+    canvas.pl(triangle(x, y, letter, small), 'tb', closed=True)
+    canvas.txt(x, y - 0.2, str(letter), h=TEXT_H * (SMALL if small else 1.0), bold=True)
 
 
 # ---------------------------------------------------------------- where a marker sits
@@ -109,6 +115,36 @@ def _bom_rows(doc, sheet):
     return out
 
 
+def _view_of(sheet, balloon):
+    """The view a balloon belongs to: its own, else the nearest; None on a sheet with no view."""
+    views = [el for el in sheet.get('elements') or [] if el.get('type') == 'view']
+    own = next((v for v in views if v.get('id') == balloon.get('view')), None)
+    x, y = float(balloon['x']), float(balloon['y'])
+
+    def gap(v):
+        vx, vy, w, h = (float(v[k]) for k in ('x', 'y', 'w', 'h'))
+        return math.hypot(max(vx - x, x - vx - w, 0.0), max(vy - y, y - vy - h, 0.0))
+    return own or (min(views, key=gap) if views else None)
+
+
+def area_of(doc, sheet, pin):
+    """What a marker stands for: a view, a parts list or the notes, each marked once for a letter (ADR-361); None for a spot."""
+    kind = (pin or {}).get('kind')
+    if kind == 'balloon':
+        el = _el_by_id(sheet, pin.get('id'))
+        view = _view_of(sheet, el) if el is not None else None
+        return ('view', view['id']) if view is not None else None
+    if kind == 'view':
+        return ('view', pin.get('id'))
+    if kind == 'bom':
+        from .scene import piece_geometry
+        for i, piece in enumerate(piece_geometry(doc, sheet.get('id'))):
+            if any(row['key'] == pin.get('key') for row in piece['rows']):
+                return ('bom', i)
+        return None
+    return ('note',) if kind == 'note' else None
+
+
 def pin_point(doc, sheet, pin):
     """The sheet point a pin stands for now, or None when its thing is gone."""
     kind = (pin or {}).get('kind')
@@ -119,6 +155,8 @@ def pin_point(doc, sheet, pin):
         el = _el_by_id(sheet, pin.get('id'))
         if el is None or el.get('type') != 'view':
             return None
+        if 'px' not in pin:             # the whole view: its upper right corner
+            return (float(el['x']) + float(el['w']), float(el['y']) + float(el['h']))
         return (float(el['x']) + float(pin.get('px') or 0), float(el['y']) + float(pin.get('py') or 0))
     if kind == 'bom':
         for key, x0, y0, _x1, y1 in _bom_rows(doc, sheet):
@@ -143,14 +181,15 @@ def mark_xy(doc, sheet, el):
 
 
 def pin_at(doc, sheet, x, y):
-    """What a click at x, y marks: a balloon under it, a BOM row, a note, a view, else nothing (a sheet spot)."""
+    """What a click at x, y marks: the view of a balloon under it, a BOM row, a note, a view, else nothing (a sheet spot)."""
     from .canvas import balloon_radius
     from .model import item_of
     for el in sheet.get('elements') or []:
         if el.get('type') == 'balloon':
             r = balloon_radius(item_of(doc, el.get('bom_key')) or 0)
             if math.hypot(float(el['x']) - x, float(el['y']) - y) <= r + 1.0:
-                return {'kind': 'balloon', 'id': el['id']}
+                view = _view_of(sheet, el)
+                return {'kind': 'view', 'id': view['id']} if view is not None else {'kind': 'balloon', 'id': el['id']}
     for key, x0, y0, x1, y1 in _bom_rows(doc, sheet):
         if x0 <= x <= x1 and y0 <= y <= y1:
             return {'kind': 'bom', 'key': key}
@@ -161,7 +200,7 @@ def pin_at(doc, sheet, x, y):
         if el.get('type') == 'view':
             vx, vy, w, h = (float(el[k]) for k in ('x', 'y', 'w', 'h'))
             if vx <= x <= vx + w and vy <= y <= vy + h:
-                return {'kind': 'view', 'id': el['id'], 'px': round(x - vx, 4), 'py': round(y - vy, 4)}
+                return {'kind': 'view', 'id': el['id']}
     return None
 
 
@@ -189,6 +228,7 @@ class _Grid(object):
             if hidden is not None:
                 sheet['elements'].append(hidden)
         taken, nx, ny, step = self.taken, self.nx, self.ny, CELL / 2.0
+        more = DIM_CLEAR - CLEAR
         for it in canvas.items:
             if it[0] == 'pl' and len(it[1]) >= 2:
                 pts = it[1] + ([it[1][0]] if it[3] else [])
@@ -199,6 +239,9 @@ class _Grid(object):
                         i = min(nx - 1, max(0, int((x0 + (x1 - x0) * t) / CELL)))
                         j = min(ny - 1, max(0, int((y0 + (y1 - y0) * t) / CELL)))
                         taken[j * nx + i] = 1
+                        if it[2] == 'dim' and not k % 2:
+                            px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                            self._fill((px - more, py - more, px + more, py + more))
             elif it[0] == 'tx' and str(it[3]).strip():
                 _x, _y, text, th, ha, va = it[1], it[2], str(it[3]), float(it[4]), it[5], it[6]
                 lines = text.split('\n')
@@ -210,7 +253,7 @@ class _Grid(object):
         for rect in [r for _name, r in keepouts(doc, sheet, index, self.w, self.h)] + canvas.tables:
             self._fill(rect)        # a table is solid, its empty cells too (handbuilt-cad DRAWING-RULES 33, ADR-201)
         if avoid_views:
-            # A marker for a balloon or note stays outside the view frames, beside what it marks. A BOM row's may
+            # A marker for a view or a note stays outside the view frames, beside what it marks. The parts list's may
             # use the empty part of a frame next to the table (lines are still kept clear), so it stays near its row.
             for el in sheet.get('elements') or []:
                 if el.get('type') == 'view':
@@ -246,10 +289,32 @@ class _Grid(object):
         return True
 
 
-def free_spot(doc, sheet, ax, ay, letter, start=0.0, skip_id=None, avoid_views=False):
-    """The nearest spot to (ax, ay), at least `start` mm away, where the marker touches nothing; None if none."""
+def free_spot(doc, sheet, ax, ay, letter, start=0.0, skip_id=None, avoid_views=False, row=None):
+    """(x, y, small) of the nearest spot to (ax, ay), at least `start` mm away, where the marker touches nothing: at full size,
+    else smaller; None if none. row: a parts list's (x0, x1): beside it first, level with the row, left before right."""
     grid = _Grid(doc, sheet, skip_id, avoid_views)
-    s = side_of(letter)
+    for look in ([lambda small: _beside(grid, row, ay, letter, small)] if row else []) + [
+            lambda small: _near(grid, ax, ay, letter, start, small)]:
+        for small in (False, True):
+            spot = look(small)
+            if spot is not None:
+                return spot + (small,)
+    return None
+
+
+def _beside(grid, row, y, letter, small):
+    half = side_of(letter, small) / 2.0 + CLEAR
+    y -= half / math.sqrt(3) / 2.0       # the triangle's middle, not its centre, on the row's line
+    for x0, way in ((row[0] - half, -1.0), (row[1] + half, 1.0)):
+        for i in range(int(BESIDE_MAX / CELL)):
+            x = x0 + way * i * CELL
+            if grid.free(box_of(x, y, letter, small)):
+                return round(x, 3), round(y, 3)
+    return None
+
+
+def _near(grid, ax, ay, letter, start, small):
+    s = side_of(letter, small)
     r = max(start, s * 0.6)
     while r <= RING_MAX:
         n = max(12, int(2 * math.pi * r / 2.0))
@@ -257,7 +322,7 @@ def free_spot(doc, sheet, ax, ay, letter, start=0.0, skip_id=None, avoid_views=F
         for k in range(n):
             a = math.pi / 4.0 + 2 * math.pi * k / n          # start up and to the right
             x, y = ax + r * math.cos(a), ay + r * math.sin(a)
-            if grid.free(box_of(x, y, letter)):
+            if grid.free(box_of(x, y, letter, small)):
                 best = (round(x, 3), round(y, 3))
                 break
         if best is not None:
@@ -353,7 +418,7 @@ def shown_copy(doc):
 def revdate_box(doc, sheet_width, sheet_height):
     """(x, y, w, h) sheet mm of the newest rev-log row's DATE cell on sheet 1, its text height, and whether that
     row's date is a draft. None with no rev log rows."""
-    from .canvas import REVLOG_COLS, REVLOG_RH, revlog_layout
+    from .canvas import REVLOG_COLS, revlog_layout
     from .model import FRAME_MARGIN
     from .revs import REVLOG_MAX_ROWS, table_rows
     rows = table_rows(doc.revlog, REVLOG_MAX_ROWS)
@@ -362,9 +427,8 @@ def revdate_box(doc, sheet_width, sheet_height):
     _cells, hts, (_hd, ho), tot = revlog_layout(rows)
     x1, y1 = sheet_width - FRAME_MARGIN, sheet_height - FRAME_MARGIN
     y0 = y1 - tot
-    x_date = x1 - REVLOG_COLS[3]
-    del REVLOG_RH
-    return {'box': (x_date, y0, REVLOG_COLS[3], hts[-1]), 'text_h': ho, 'rev': rows[-1].rev,
+    x_date = x1 - REVLOG_COLS[-1]
+    return {'box': (x_date, y0, REVLOG_COLS[-1], hts[-1]), 'text_h': ho, 'rev': rows[-1].rev,
             'draft': rows[-1].rev in draft_letters(doc)}
 
 
@@ -386,7 +450,7 @@ def cmd_new_rev(doc, args):
     letter = base_letter(args['rev']) if args.get('rev') else next_letter(latest) if latest else 'A'
     if latest and letter_to_index(letter) <= letter_to_index(latest):
         raise ValueError('Rev %s is not after Rev %s, the newest in the revision table' % (letter, latest))
-    doc.revlog = release_entries(doc.revlog, letter, str(args.get('desc') or ''), by, args.get('date') or _today())
+    doc.revlog = release_entries(doc.revlog, letter, str(args.get('desc') or ''), by, args.get('date') or _today(), args.get('ecr'))
     doc.rev_drafts = draft_letters(doc) | {letter}
     doc.properties['rev'] = letter
     doc.properties['approved'] = doc.properties['approved_date'] = ''       # the new rev is not approved yet (ADR-306)
@@ -422,18 +486,21 @@ def cmd_new_rev_info(doc, args):
 
 
 def cmd_edit_rev_desc(doc, args):
-    """The description cell is free text, editable any number of times (ADR-098). Rev A is always Initial."""
+    """The description cell is free text, and the ECR number the engineer's to type, any number of times (ADR-098, ADR-372). What
+    is not given stays. Rev A is always Initial."""
     letter = base_letter(args.get('rev') or '')
-    if letter == 'A':
+    ecr = ', '.join(ecr_numbers(args['ecr'])) if args.get('ecr') is not None else None
+    if letter == 'A' and args.get('desc') is not None:
         raise ValueError('Rev A is always "Initial"')
     hit = False
     for i, e in enumerate(doc.revlog):
         if not is_clerical(e.rev) and base_letter(e.rev) == letter:
-            doc.revlog[i] = RevEntry(e.rev, str(args.get('desc') or ''), e.by, e.date)
+            doc.revlog[i] = e = e._replace(desc=e.desc if args.get('desc') is None else str(args['desc']), ecr=e.ecr if ecr is None else ecr)
+            now = {'rev': letter, 'desc': e.desc, 'ecr': e.ecr}
             hit = True
     if not hit:
         raise ValueError('rev %s is not in the rev log' % letter)
-    return {'rev': letter, 'desc': str(args.get('desc') or '')}
+    return now
 
 
 def cmd_approve_rev(doc, args):
@@ -445,7 +512,7 @@ def cmd_approve_rev(doc, args):
     hit = False
     for i, e in enumerate(doc.revlog):
         if not is_clerical(e.rev) and base_letter(e.rev) == letter:
-            doc.revlog[i] = RevEntry(e.rev, e.desc, e.by, date)
+            doc.revlog[i] = e._replace(date=date)
             hit = True
     if not hit:
         raise ValueError('rev %s is not in the rev log' % letter)
@@ -496,18 +563,29 @@ def cmd_place_rev_mark(doc, args):
     else:
         x, y = float(args['x']), float(args['y'])
         pin = pin_at(doc, sheet, x, y) if given else None
+    area = area_of(doc, sheet, pin)
+    if area and area[0] == 'view' and pin['kind'] == 'balloon':
+        pin = {'kind': 'view', 'id': area[1]}
+    for el in sheet.get('elements') or []:
+        if area and el.get('type') == 'rev_mark' and el.get('rev') == letter and area_of(doc, sheet, el.get('pin')) == area:
+            at = mark_xy(doc, sheet, el)        # one for each view and one for the list, however much changed (ADR-361)
+            return {'id': el['id'], 'rev': letter, 'x': at[0], 'y': at[1], 'pin': el.get('pin'), 'already': True}
     ax, ay = (pin_point(doc, sheet, pin) if pin else None) or (x, y)
     start = 0.0
     if pin and pin['kind'] == 'balloon':
         from .canvas import balloon_radius
         start = balloon_radius(9) + side_of(letter) * 0.45
-    spot = free_spot(doc, sheet, ax, ay, letter, start=start,
-                     avoid_views=bool(pin) and pin['kind'] in ('balloon', 'note'))
+    row = next(((x0, x1) for key, x0, _y0, x1, _y1 in _bom_rows(doc, sheet) if key == pin.get('key')), None) \
+        if pin and pin['kind'] == 'bom' else None
+    spot = free_spot(doc, sheet, ax, ay, letter, start=start, row=row,
+                     avoid_views=bool(pin) and pin['kind'] in ('balloon', 'note', 'view'))
     if spot is None:
         raise ValueError('no free spot near there for a rev marker; make room or click another spot')
     id_ = args.get('id') or alloc_id(doc, 'rmk')
     _observe(doc, id_)
     el = {'id': id_, 'type': 'rev_mark', 'rev': letter, 'x': spot[0], 'y': spot[1]}
+    if spot[2]:
+        el['small'] = True
     if pin:
         el.update(pin=pin, dx=round(spot[0] - ax, 4), dy=round(spot[1] - ay, 4))
     sheet.setdefault('elements', []).append(el)
@@ -580,17 +658,18 @@ COMMANDS = {
 }
 DOCS = {
     'new_rev': 'New Rev (ADR-098, ADR-148): add the next rev-log row (letter, today as a draft date until sparkCAD '
-               'approves it, by = initials, desc free text) and set the drawing\'s letter. Refused while the newest '
+               'approves it, by = initials, desc free text, ecr = the change request\'s number, may be blank) and set the drawing\'s letter. Refused while the newest '
                'rev is not approved. Every rev after A then needs at least one rev marker.',
     'new_rev_info': 'The letter New Rev would add, and whether New Rev is allowed now. Changes nothing.',
     'remove_rev': 'Take back the rev New Rev started (rev), with its rev markers. Refused once sparkCAD approved it.',
-    'edit_rev_desc': 'Edit a rev-log row\'s description (rev, desc). Rev A is always "Initial".',
+    'edit_rev_desc': 'Edit a rev-log row\'s description and ECR number (rev, desc, ecr); what is not given stays. Rev A is always "Initial".',
     'approve_rev': 'sparkCAD approved a rev (rev, date): its row takes the approval date and stops being a draft.',
     'place_rev_mark': 'A rev marker (triangle with the letter, no leader, ADR-100/148) for rev (default the '
-                      'drawing\'s letter) beside what is at x, y on sheet: a balloon, BOM row, note or view spot it '
-                      'then follows, else a sheet spot. The engine picks the nearest spot clear of every line, '
-                      'text, marker, block and the border. pin false: no pin; or pin {kind balloon id | bom key | '
-                      'note key | view id px py} names the thing (then x, y are not needed). Only during a '
+                      'drawing\'s letter) for what is at x, y on sheet: a view (or its balloon), the parts list or the '
+                      'notes, which it then follows, else a sheet spot. One for each view and one for the list per rev: '
+                      'where one stands already it answers that one with already true. The engine picks the nearest spot '
+                      'off the view and clear of every line, text, marker, block and the border. pin false: no pin; or pin '
+                      '{kind view id | bom key | note key | balloon id} names the thing (then x, y are not needed). Only during a '
                       'letter rev New Rev opened; a clerical rev places none.',
     'move_rev_mark': 'Move a rev marker to x, y; it stays pinned to the same thing. id is required.',
     'delete_rev_mark': 'Delete a rev marker, only during a letter rev New Rev opened. Missing id is a no-op. Says '

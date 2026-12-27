@@ -13,7 +13,7 @@ from .engines import SHADED
 from .pdf import write_pdf
 from .section import draw_section_mark, section_out_of_date
 from .exploded import as_one, exploded_out_of_date, view_trails
-from . import auxview, ordlines
+from . import auxview, ordlines, threads
 from .detailview import detail_out_of_date
 from .viewsheet import draw_view_lines, geometry_pct, min_line_mm, small_feature_mm, view_geometry, view_stale
 
@@ -74,7 +74,7 @@ def render_sheets(doc):
                 if old:
                     draw_out_of_date(canvas, shown, caption, old)
                     continue
-                geom = view_geometry(el.get('geom'))
+                geom = threads.for_view(doc, el, view_geometry(el.get('geom')))     # none on an assembly (ADR-379)
                 if geom is not None and el.get('kind') == 'detail':
                     from .detailview import lines_to_draw   # drawn sharp at its own scale (ADR-165)
                     lines = lines_to_draw(el, geom)
@@ -141,7 +141,7 @@ def render_sheets(doc):
             elif kind == 'rev_mark':
                 from .revmarks import draw_rev_mark, mark_xy   # ADR-148: follows what it marks
                 mx, my = mark_xy(doc, sheet, el)
-                draw_rev_mark(canvas, mx, my, el.get('rev') or '')
+                draw_rev_mark(canvas, mx, my, el.get('rev') or '', bool(el.get('small')))
             elif kind == 'note_flag':
                 number = note_number(doc, el.get('note_key'))
                 if number is not None:

@@ -60,7 +60,13 @@ def test_clerical_and_model_bumps():
 def test_dates():
     import datetime
     assert R.to_ddmmyy('2026-10-17') == '17/10/26'
-    assert R.to_ddmmyy('7/3/2026') == '07/03/26'
+    assert R.to_ddmmyy('7/3/26') == '07/03/26'
+    assert R.to_ddmmyy('12/27/2026') == R.to_ddmmyy('27/12/2026') == '27/12/26'      # one way to read it (ADR-369)
+    try:
+        R.to_ddmmyy('7/3/2026')
+        raise AssertionError('a date with two readings was accepted')
+    except ValueError as err:
+        assert 'year-month-day' in str(err)
     assert R.to_ddmmyy(datetime.date(2026, 1, 2)) == '02/01/26'
     try:
         R.to_ddmmyy('Oct 17')

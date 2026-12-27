@@ -100,7 +100,7 @@ def test_a_section_is_cut_again_when_its_cut_moves_and_is_blank_until_then(tmp_p
     geom = view_geometry(sec['geom'])
     assert geom['hatch'] and geom['cut_sig']
     texts = [item[3] for item in render_sheets(_doc(doc))[0].items if item[0] == 'tx']
-    assert 'SECTION A-A' in texts and OUT_OF_DATE not in texts and texts.count('A') == 4  # 2 zone letters + 2 at the arrows
+    assert 'SECTION A-A' in texts and OUT_OF_DATE not in texts and texts.count('A') == 5  # 2 zone letters, 2 at the arrows, 1 in the revision table (ADR-352)
     doc, _ = _go(doc, 'place_view', id='v_sec', cut=[[cx - 20, cy + 3], [cx + 20, cy + 3]])
     texts = [item[3] for item in render_sheets(_doc(doc))[0].items if item[0] == 'tx']
     assert OUT_OF_DATE in texts  # never the old cut's lines

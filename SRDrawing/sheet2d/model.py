@@ -63,6 +63,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'process_confirmed',                                  # False until the engineer says how the part is made, ADR-221
                    'callouts_beside',                                    # callouts stand beside the views; absent: as last issued, ADR-263
                    'words_mean',                                         # what the engineer said a changed text means, ADR-319
+                   'radius_in_bend',                                     # a bend's radius stands in the bend's open side; absent: as last issued, ADR-373
                    'lines_to_features',                                  # the ordinates' lines run to their features; absent: as last issued, ADR-324
                    'first_explode')                                      # the first exploded view is still to come, ADR-201
 TITLE_FIELDS = (
@@ -90,8 +91,10 @@ _EMPTY_PROPS = {
 
 
 def _entry_dict(e, drafts=()):
-    e = e if isinstance(e, RevEntry) else RevEntry(e['rev'], e.get('desc', ''), e.get('by', ''), e.get('date', ''))
+    e = e if isinstance(e, RevEntry) else _as_entry(e)
     out = {'rev': e.rev, 'desc': e.desc, 'by': e.by, 'date': e.date}
+    if e.ecr:
+        out['ecr'] = e.ecr
     if e.rev in drafts:
         out['draft'] = True        # the date is New Rev's; sparkCAD's approval date replaces it (ADR-148)
     return out
@@ -100,7 +103,8 @@ def _entry_dict(e, drafts=()):
 def _as_entry(e):
     if isinstance(e, RevEntry):
         return e
-    return RevEntry(str(e.get('rev') or ''), str(e.get('desc') or ''), str(e.get('by') or ''), str(e.get('date') or ''))
+    return RevEntry(str(e.get('rev') or ''), str(e.get('desc') or ''), str(e.get('by') or ''), str(e.get('date') or ''),
+                    str(e.get('ecr') or ''))
 
 
 class DrawingDocument(object):
@@ -299,6 +303,13 @@ def process_steps(doc):
     return list((note or {}).get('processes') or split(process_text(doc)[0]))
 
 
+def is_assembly(doc):
+    """More than one part, or one placed more than once. A weldment is not: it is drawn as one part."""
+    from .weldment import data_of
+    return data_of(doc.properties) is None and (      # one row placed once is a part
+        len(doc.bom) > 1 or any(float(row.get('qty') or 1) > 1 or row.get('sub') for row in doc.bom))
+
+
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
     (ADR-166, ADR-168). An assembly mixes part types, so it gets the general block whatever its note says, unless it is a
@@ -307,7 +318,7 @@ def props_with_process(doc):
     text = process_text(doc)[0]
     if data_of(doc.properties) is not None:
         return dict(doc.properties, process=text)
-    if len(doc.bom) > 1 or any(float(row.get('qty') or 1) > 1 or row.get('sub') for row in doc.bom):      # one row placed once is a part
+    if is_assembly(doc):
         return dict(doc.properties, process=text if process_kind(text) in ('harness', 'pcb') else 'ASSEMBLY')
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
 

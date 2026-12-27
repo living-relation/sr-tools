@@ -387,7 +387,7 @@ def _cmd_add_revision(doc, args):
         raise ValueError('by is required (initials of the person who asked for the change)')
     by = check_initials(by)
     letter, _clerical = parse_rev(args.get('rev'))
-    doc.revlog = release_entries(doc.revlog, args.get('rev'), args.get('desc') or '', by, args.get('date'))
+    doc.revlog = release_entries(doc.revlog, args.get('rev'), args.get('desc') or '', by, args.get('date'), args.get('ecr'))
     current = doc.properties.get('rev') or ''
     try:
         current_letter = parse_rev(current)[0] if current else ''

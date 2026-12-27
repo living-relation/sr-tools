@@ -159,6 +159,42 @@ def on_paper(lines, infos, scale):
     return without_chamfers(out, ends)
 
 
+def shown(doc, el):
+    """Whether a view shows its threads. An assembly drawing shows none until the engineer turns them on for the view, as in
+    SOLIDWORKS (handbuilt-cad DRAWING-RULES 16e, ADR-379); a part and a weldment always do."""
+    from .model import is_assembly
+    return not is_assembly(doc) or bool(el.get('real_threads')) or turned_on(doc, el)
+
+
+def turned_on(doc, el):
+    """The view's own choice; a view that follows another shows what that one shows (ADR-209), and so does a detail nobody chose for."""
+    from . import family
+    from .model import find_element
+    seen = set()
+    while el is not None and el.get('id') not in seen:
+        seen.add(el.get('id'))
+        up = family.driver(doc, el)
+        if up is None and el.get('kind') == 'detail' and el.get('cosmetic_threads') is None:
+            up = find_element(doc, el.get('parent'))[1]
+        if up is None:
+            return bool(el.get('cosmetic_threads'))
+        el = up
+    return False
+
+
+def for_view(doc, el, geom):
+    """The view's geometry as this drawing shows it: with its thread lines, or the plain outline without them."""
+    if not geom or shown(doc, el):
+        return geom
+    kept = geom.get('_plain')
+    if not kept or kept[0] is not geom.get('lines'):
+        lines = geom.get('lines') or []
+        plain = [line for line in lines if not line.get('mark')]
+        out = geom if len(plain) == len(lines) else dict({k: v for k, v in geom.items() if not k.startswith('_')}, lines=plain)
+        kept = geom['_plain'] = (geom.get('lines'), None if out is geom else out)
+    return kept[1] or geom
+
+
 def without_chamfers(lines, ends):
     """The lines of an end view without the round edges a chamfer leaves on a thread's own circle; its thin arc is there instead.
     ends: [(center u, center v, crest radius, root radius)]."""

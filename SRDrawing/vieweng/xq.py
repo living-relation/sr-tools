@@ -174,7 +174,7 @@ def _generic(name):
     base = re.sub(r'(\s*\(\d+\))?(:\d+)?$', '', name.strip())
     return base.upper() in GENERIC_NAMES
 
-BUILD_TAG = 'b7'  # b7: no lines between the flats of a cut-up curve; b6: curves sampled to defl at quarter points too; b5: smooth bodies carry no edges; b4: threads carry pitch and ends; small parts by size (ADR-114)
+BUILD_TAG = 'b8'  # b8: a screw's thread end knows whether the shank goes on as wide; b7: no lines between the flats of a cut-up curve; b6: curves sampled to defl at quarter points too; b5: smooth bodies carry no edges; b4: threads carry pitch and ends; small parts by size (ADR-114)
 BUILD_MEMO_SIZE = 2
 BUILD_DISK_KEEP = 3
 _BUILD_MEMO = {}
@@ -1760,8 +1760,8 @@ def _faces_axis(face, origin, axis):
 def _find_threads(shape):
     """Every modeled thread in the shape, one per axis:
     (origin, axis, r_min, r_max, z0, z1, internal, pitch, ends). ends says, for z0 and z1, whether the thread
-    stops against material there (a thread-end line, ADR-114) or runs out into the air (a screw tip, a hole
-    mouth)."""
+    stops against material there (a thread-end line, ADR-114; FLUSH: a shank as wide as the thread, so the part has no
+    step there, ADR-379) or runs out into the air (a screw tip, a hole mouth)."""
     import numpy as np
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp_Explorer
@@ -1809,6 +1809,9 @@ def _find_threads(shape):
     return out
 
 
+FLUSH = 2
+
+
 def _thread_ends(within, origin, axis, r0, r1, z0, z1, internal, pitch):
     """(z0 stops in material, z1 stops in material). Probed just past each end: inside a hole at 1.2 x the major
     radius (material past the bottom, air past the mouth), on a screw at half the minor radius (the shank past
@@ -1834,6 +1837,11 @@ def _thread_ends(within, origin, axis, r0, r1, z0, z1, internal, pitch):
         if internal and not inside:         # a thin floor right past its end
             middle = (z0 + z1) / 2.0
             inside = within.metal(tuple(map(float, o + 0.5 * r0 * side)), tuple(map(float, sign * a)), sign * middle, sign * end + step, air=True)
+        elif inside and not internal:       # the shank past the end: as wide as the thread, or thinner (an undercut)
+            other, r = np.cross(a, side), r1 - 0.1 * (r1 - r0)
+            round_it = [o + (end + sign * step) * a + r * d for d in (side, -side, other, -other)]
+            if sum(bool(within(tuple(map(float, p)))) for p in round_it) >= 2:
+                inside = FLUSH
         out.append(inside)
     return tuple(out)
 
@@ -1846,7 +1854,8 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
     lines; internal = thick minor, thin major. Hidden parts are left out, or dashed ('hid') when the view shows
     hidden lines. End view: a thin 3/4 arc at the other diameter (ADR-096), also where a chamfer has an edge of that size:
     the sheet leaves that edge out (`sheet2d.threads.on_paper`). A slanted view shows a plain hole or cylinder (ADR-351).
-    Every line carries 'thread' (its index in `threads`) and 'thread_part' (major, minor, end or arc)."""
+    Every line carries 'thread' (its index in `threads`) and 'thread_part' (major, minor, end or arc), and 'mark' when it is
+    only the thread's own: without those the part is a plain outline (an assembly drawing, ADR-379)."""
     import numpy as np
     lines = []
     infos = []
@@ -1871,7 +1880,7 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
                 turns[round(along, 2)] = turns.get(round(along, 2), 0.0) + turn
         return bool(turns) and max(turns.values()) < 1.95 * np.pi
 
-    def emit(run, style, index, part, vis=None, min_len=0.0):
+    def emit(run, style, index, part, vis=None, min_len=0.0, mark=False):
         dense = _densify(run, max(px, 1e-6))
         if vis is None:
             vis = np.ones(len(dense), bool) if wire else _visible(dense, image, to_win, tol)
@@ -1893,6 +1902,8 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
                     if i - start >= 2 and np.linalg.norm(np.diff(piece, axis=0), axis=1).sum() >= min_len:
                         lines.append({'kind': 'poly', 'style': sty, 'thread': index, 'thread_part': part,
                                       'pts': [(float(x), float(y)) for x, y in piece]})
+                        if mark or style == 'thr':
+                            lines[-1]['mark'] = True
                     start = None
         return vis
 
@@ -1917,14 +1928,18 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
             across = np.linspace(-r1, r1, 25)
             # A screw's end line runs through its core: each point is tested where the core's front face is.
             lift = np.zeros_like(across) if internal else 0.98 * np.sqrt(np.maximum(r0 * r0 - across ** 2, 0.0))
+            core = lift
             for end, stops in zip((z0, z1), ends):
+                lift = core
                 # A thread that stops in material gets its thread-end line; a screw's thread that runs out at
                 # the tip gets the tip's outline across its major diameter, so the end is closed.
                 if stops or not internal:
                     run = o + end * a + across[:, None] * w
+                    if stops == FLUSH and not internal:         # on the shank's own surface
+                        lift = np.sqrt(np.maximum(r1 * r1 - across ** 2, 0.0))
                     seen = None if wire else _visible(_densify(run + lift[:, None] * t, max(px, 1e-6)), image,
                                                       to_win, tol)
-                    emit(run, 'vis', index, 'end', vis=seen, min_len=0.25 * r1)
+                    emit(run, 'vis', index, 'end', vis=seen, min_len=0.25 * r1, mark=internal or stops == FLUSH)
             p0 = o + z0 * a
             p1 = o + z1 * a
             infos.append({'thread': index, 'internal': bool(internal), 'r0': float(r0), 'r1': float(r1),
@@ -1947,8 +1962,8 @@ def _thread_lines(threads, toward, right, up, image, to_win, dz, px, defl, wire=
                 e2 = np.cross(a, e1)
                 th = np.linspace(0.0, 2.0 * np.pi, 97)
                 ring = r1 * (np.cos(th)[:, None] * e1 + np.sin(th)[:, None] * e2)
-                for end in (z0, z1):
-                    emit(o + end * a + ring, 'vis', index, 'end', min_len=0.25 * r1)
+                for end, stops in zip((z0, z1), ends):
+                    emit(o + end * a + ring, 'vis', index, 'end', min_len=0.25 * r1, mark=stops == FLUSH)
             elif not rim_at(o, a, r1, 0.04):
                 e1 = rt - (rt @ a) * a
                 e1 /= np.linalg.norm(e1)
@@ -2046,13 +2061,15 @@ def _end_circle(pts, threads, sides):
     if len(pts) < 3:
         return False
     for index in sides:
-        origin, axis, r0, r1 = threads[index][:4]
+        origin, axis, r0, r1, z0, z1, _internal, pitch, ends = threads[index]
         a = np.asarray(axis, float)
         rel = pts - np.asarray(origin, float)
         z = rel @ a
         rad = np.linalg.norm(rel - z[:, None] * a, axis=1)
         if np.ptp(z) < 0.02 * r1 and np.ptp(rad) < 0.05 * r1 and rad.mean() > 0.5 * r0:
-            return True
+            # The rim of a shank as wide as the thread is no step of the part: the thread-end line is drawn there (ADR-379).
+            return not any(stops == FLUSH and abs(z.mean() - end) < 0.5 * (pitch or 0.0) and rad.mean() > r0 + 0.9 * (r1 - r0)
+                           for end, stops in zip((z0, z1), ends))
     return False
 
 

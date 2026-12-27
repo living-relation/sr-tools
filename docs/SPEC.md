@@ -55,6 +55,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 - Auto insert and auto annotate options at generation time, and in the app per sheet or per view.
 - Auto-placeable at generation or per sheet: item numbers, hole table, hole and thread callouts,
   feature dimensions, weld marks, hole center lines, hole center marks.
+- An assembly's views show no thread lines until `Cosmetic threads` is ticked in a view's properties (ADR-379).
 - Text callouts: plain text placed anywhere, with or without leaders (ADR-099).
 - Every leader tip snaps to any edge or vertex in the drawing and stays attached to it (ADR-099).
 - Every leader leaves its feature at an angle and ends level at the side of its text, balloon or flag; an older drawing keeps its own until Rebuild (ADR-354). A leader over a balloon, a text or another leader is told in Checks and stops no save (ADR-358).
@@ -136,7 +137,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   A part drawing says nothing about what goes into a hole: size as modeled, THRU or depth, and what the engineer types (ADR-315).
 - No flat pattern in Fusion: the blank is worked out from the bent model, or the drawing says why it cannot be. With one, the two are compared (ADR-268).
   The sheet names each bend location, says when 0,0 is off the metal and which side it shows, and prints sizes as other drawings do, the bend allowance and deduction one place finer (ADR-273, ADR-295).
-  A bend's inside radius prints once, in the note; bends with different radii each have an `R INSIDE` callout on the formed views, and the outside radius never prints (ADR-327).
+  A bend's inside radius prints once, in the note; bends with different radii each have an `R INSIDE` callout on the formed views, from the open side of the bend (ADR-373), and the outside radius never prints (ADR-327).
   Then the bend table gives each bend's own inside radius and allowance, read from the bent model. Hole leaders on the flat pattern keep off bend lines and words (ADR-329).
   MATERIAL prints the model's own words; a radius nobody read prints NOT READ and a K the model did not give is marked assumed (ADR-313).
   K lives only in Fusion's sheet metal rule. Checks says when the bends between two edges could use up the tolerance block if K is a little off, and where to change it; it never stops a save (ADR-371).
@@ -172,11 +173,11 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - Fully functioning revision table. Model and drawing revision must match.
 - New Rev (editor action, ADR-098) adds a row: rev letter, date and initials fill automatically; the description
-  cell is free text, editable any number of times. It also turns on the rev-marker tool (triangle with the rev
-  letter, as many as needed). The rev log is never filled from the vault's history (comments only).
+  cell is free text, editable any number of times, and so is the ECR number, which may be blank (ADR-372). Dates print
+  MM/DD/YYYY (ADR-369). It also turns on the rev-marker tool (a triangle with the rev letter). The rev log is never filled from the vault's history (comments only).
 - No missing rev markers (ADR-148): every rev after A has at least one marker on the drawing; old markers stay; Save to
-  vault refuses a drawing with a missing one. Markers follow the balloon, BOM row, note or view they mark and sit
-  clear of every line and text. The row's date is a draft until sparkCAD stamps the approval date; New rev
+  vault refuses a drawing with a missing one. One marker near each view that changed, one beside the parts
+  list, one for the notes, however much changed there (ADR-361); each follows what it marks and sits clear of every line, text and view. The row's date is a draft until sparkCAD stamps the approval date; New rev
   asks sparkCAD for that date and writes it into the drawing (ADR-178).
 - The drawing never has another rev letter than its model, and nothing from the model can be changed on the drawing (ADR-319). A changed shape, material, BOM part number or quantity (sparkCAD
   says so, ADR-318), thread, flat pattern, tolerance, process, weld, finish or note meaning takes the next letter on both; the save stops without it. Layout and spelling go out as the next
