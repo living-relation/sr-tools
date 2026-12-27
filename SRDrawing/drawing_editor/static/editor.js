@@ -70,6 +70,7 @@ function pickOnly(kind, id) {
   selDim = kind === 'dim' ? id : null;
   selNote = kind === 'note' ? id : null;
   selWeld = kind === 'weld' ? id : null;
+  selHand = null;
   selRev = kind === 'rev' ? id : null;
   selFlag = kind === 'flag' ? id : null;
   balSel = kind === 'balloon' ? id : null;
@@ -184,6 +185,7 @@ function draw() {
   if (det) { svg.classList.add('sec-on'); detDraw(); }
   noteOverlay(svg);
   weldOverlay(svg);
+  handOverlay(svg);
   if (noteTool) { svg.classList.add('note-on'); noteDraw(); }
   revOverlay(svg);
   if (revTool) svg.classList.add('revmark-on');
@@ -384,6 +386,7 @@ function onDown(e) {
   var dimHit = e.target.closest('[data-dim]');
   var noteHit = e.target.closest('[data-note]');
   var weldHit = e.target.closest('[data-weld-id]');
+  var handHit = e.target.closest('[data-hand]');
   var view = e.target.closest('[data-view]');
   var head = e.target.closest('[data-drag]');
   var balloon = e.target.closest('[data-balloon]');
@@ -408,6 +411,8 @@ function onDown(e) {
     var key = row.getAttribute('data-key'), under = viewUnder(sheetPt(svg, e));
     if (!under) { drag = {mode: 'row', key: key, start: start}; return; }
     drag = {mode: 'view', frame: under, ids: followers(under.id), key: key, start: start, last: start, moved: false};
+  } else if (handHit && !revTool) {
+    drag = handDown(handHit, start, e.shiftKey);
   } else if (weldHit) {
     drag = {mode: 'weld', id: weldHit.getAttribute('data-weld-id'), el: weldHit, start: start, last: start, moved: false};
   } else if (noteHit) {
@@ -476,6 +481,7 @@ function onMove(e) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
+  if (drag.mode === 'hand' && drag.moved) handGhost(drag, p);
   if (drag.mode === 'dim' && drag.moved) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
@@ -526,6 +532,7 @@ function onUp(e) {
     return;
   }
   if (done.mode === 'weld') { weldUp(done, p); return; }
+  if (done.mode === 'hand') { handUp(done, p); return; }
   if (done.mode === 'note') {
     pickOnly('note', done.id);
     if (!done.moved) {
@@ -991,6 +998,96 @@ function exClick(svg, e) {
   exStopDraw();
   run('add_explode_line', {id: id, a: a, b: at});
 }
+
+// ---- explode lines drawn by hand (ADR-380): click one to pick it, drag a piece of it sideways, an end in or out, Shift+drag for the
+// whole line, double-click for a bend, Delete takes it off. The engine keeps every piece along its model axis. ----
+var selHand = null;       // {view, index}
+var handClickAt = null;
+
+function handPts(view, index) {
+  var f = frameById(view);
+  return (f && f.hand_pts || [])[index] || null;
+}
+
+function handOverlay(svg) {
+  var H = scene.sheet.height, g = svg.querySelector('#overlay') || svg;
+  if (selHand && !handPts(selHand.view, selHand.index)) selHand = null;
+  (scene.frames || []).forEach(function (f) {
+    (f.hand_pts || []).forEach(function (pts, i) {
+      var on = selHand && selHand.view === f.id && selHand.index === i;
+      function mark(el, part) {
+        el.setAttribute('data-hand', f.id);
+        el.setAttribute('data-index', i);
+        el.setAttribute('data-part', part);
+        return el;
+      }
+      for (var k = 0; k + 1 < pts.length; k++) {
+        var at = {x1: pts[k][0], y1: H - pts[k][1], x2: pts[k + 1][0], y2: H - pts[k + 1][1]};
+        if (on) secSvg('line', Object.assign({'class': 'handline'}, at), g);
+        var hit = mark(secSvg('line', Object.assign({'class': 'handhit'}, at), g), k);
+        var t = document.createElementNS(NS, 'title');
+        t.textContent = 'Explode line: drag to move, Shift+drag for the whole line, double-click for a bend';
+        hit.appendChild(t);
+      }
+      if (on) [0, pts.length - 1].forEach(function (k) {
+        mark(secSvg('circle', {'class': 'handend', cx: pts[k][0], cy: H - pts[k][1], r: dotR(5)}, g), k ? 'end' : 'start');
+      });
+    });
+  });
+}
+
+function handDown(el, start, whole) {
+  var part = el.getAttribute('data-part');
+  var a = {id: el.getAttribute('data-hand'), index: +el.getAttribute('data-index')};
+  if (part === 'start') a.end = 0; else if (part === 'end') a.end = -1; else if (!whole) a.segment = +part;
+  return {mode: 'hand', args: a, start: start, last: start, moved: false};
+}
+
+function handGhost(d, p) {
+  document.querySelectorAll('.handghost').forEach(function (x) { x.remove(); });
+  var svg = $('sheet').querySelector('svg'), H = scene.sheet.height, a = d.args;
+  var pts = handPts(a.id, a.index).map(function (q) { return [q[0], H - q[1]]; }), dx = p.x - d.start.x, dy = p.y - d.start.y;
+  if (a.end !== undefined) { var k = a.end ? pts.length - 1 : 0; pts = [pts[k ? k - 1 : 1], [pts[k][0] + dx, pts[k][1] + dy]]; }
+  else {
+    if (a.segment !== undefined && pts.length > 2) pts = pts.slice(a.segment, a.segment + 2);
+    pts = pts.map(function (q) { return [q[0] + dx, q[1] + dy]; });
+  }
+  secSvg('polyline', {'class': 'handghost', points: pts.map(function (q) { return q.join(','); }).join(' ')}, svg);
+}
+
+function handUp(done, p) {
+  document.querySelectorAll('.handghost').forEach(function (x) { x.remove(); });
+  var a = done.args, now = Date.now();
+  function pick(said) {
+    pickOnly('view');
+    function mine() { selHand = {view: a.id, index: a.index}; draw(); if (said) say(said); }
+    if (scene.selected_view === a.id) mine(); else run('select_view', {id: a.id}, mine);
+    showTab('props', true);
+  }
+  if (done.moved) {
+    pick();
+    run('move_explode_line', Object.assign({dx: round4(p.x - done.start.x), dy: round4(done.start.y - p.y)}, a));
+    return;
+  }
+  var again = handClickAt && handClickAt.id === a.id && handClickAt.index === a.index && now - handClickAt.t < 450;
+  handClickAt = {id: a.id, index: a.index, t: again ? 0 : now};
+  if (again) {
+    pick();
+    run('bend_explode_line', {id: a.id, index: a.index, at: [round4(p.x), round4(scene.sheet.height - p.y)]},
+        function () { say('Bend added. Drag it to where you want it; dragged back onto the line it goes away.'); });
+  } else pick('Drag a piece to move it, an end to make it longer or shorter, Shift+drag for the whole line. Double-click adds a bend, Delete removes the line.');
+}
+
+document.addEventListener('keydown', function (e) {
+  if (!selHand || x3d || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') { selHand = null; draw(); e.stopImmediatePropagation(); return; }
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+  var h = selHand;
+  selHand = null;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  run('delete_explode_line', {id: h.view, index: h.index}, function () { say('Explode line removed. Undo puts it back.'); });
+}, true);
 
 // ---- balloons on parts (ADR-131, ADR-100): click a part on any view, its BOM item fills the balloon ----
 var balMode = false;   // "Add balloons" is on

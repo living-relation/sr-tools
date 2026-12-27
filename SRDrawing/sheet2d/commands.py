@@ -107,6 +107,8 @@ COMMAND_DOCS = {
     'move_view': 'Move or change a view frame. id is required.',
     'add_explode_line': 'Draw one explode line on an exploded view (ADR-123): from a to b, sheet mm. It is bent to the nearest model axis and kept when the view redraws.',
     'delete_explode_line': 'Delete one hand-drawn explode line of an exploded view by its index.',
+    'move_explode_line': 'Drag a hand-drawn explode line of an exploded view by dx, dy (sheet mm): the whole line; with segment (0 is the first) only that piece, the ones beside it stretch; with end 0 or -1 that end runs in or out. Every piece keeps its model axis (ADR-380).',
+    'bend_explode_line': 'Put a bend in a hand-drawn explode line at the sheet point at [x, y]; move_explode_line then drags it into place (ADR-380).',
     'explode_lines_to_hand': 'Edit an exploded view\'s smart explode lines by hand: copy the lines it shows into hand-drawn lines and turn the smart lines off.',
     'delete_view': 'Delete a view frame. Its projected children become free views. Missing id is a no-op.',
     'view_caption': 'The caption lines a view will print (empty at the sheet scale).',
@@ -1344,6 +1346,21 @@ def _cmd_delete_explode_line(doc, args):
     return {'id': el['id'], 'count': len(sketch)}
 
 
+def _cmd_move_explode_line(doc, args):
+    from .exploded import move_hand_line
+    el = _exploded_view(doc, args)
+    pts = move_hand_line(doc, el, args.get('index', -1), args.get('dx') or 0, args.get('dy') or 0, args.get('segment'), args.get('end'))
+    return {'id': el['id'], 'index': int(args['index']), 'bends': len(pts) - 2}
+
+
+def _cmd_bend_explode_line(doc, args):
+    from .exploded import bend_hand_line
+    el = _exploded_view(doc, args)
+    if not args.get('at'):
+        raise ValueError('at (sheet mm) is required')
+    return {'id': el['id'], 'index': int(args.get('index', -1)), 'bends': len(bend_hand_line(doc, el, args.get('index', -1), args['at'])) - 2}
+
+
 def _cmd_explode_lines_to_hand(doc, args):
     from .exploded import lines_to_hand
     el = _exploded_view(doc, args)
@@ -2143,6 +2160,8 @@ COMMANDS = {
     'place_view': _cmd_place_view,
     'add_explode_line': _cmd_add_explode_line,
     'delete_explode_line': _cmd_delete_explode_line,
+    'move_explode_line': _cmd_move_explode_line,
+    'bend_explode_line': _cmd_bend_explode_line,
     'explode_lines_to_hand': _cmd_explode_lines_to_hand,
     'set_view_scale': _cmd_set_view_scale,
     'set_sheet_scale': _cmd_set_sheet_scale,
@@ -2249,6 +2268,8 @@ delete_text_note = _bind('delete_text_note')
 place_view = _bind('place_view')
 add_explode_line = _bind('add_explode_line')
 delete_explode_line = _bind('delete_explode_line')
+move_explode_line = _bind('move_explode_line')
+bend_explode_line = _bind('bend_explode_line')
 explode_lines_to_hand = _bind('explode_lines_to_hand')
 move_view = _bind('move_view')
 delete_view = _bind('delete_view')

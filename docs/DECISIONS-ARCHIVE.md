@@ -6062,3 +6062,15 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 54a and rule 110, the same.
 - Tests: `tests/test_bend_radius_inside.py`, `tests/test_bend_radius_once.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse (2026-12-27, Daniel 2026-12-08; finish list line 5; adds to ADR-123)
+- Context: Daniel asked that the engineer "can add, move, reshape and delete explode lines by hand as plain sketch lines on the drawing". Adding and deleting were built; a line in the wrong place had to be deleted and drawn again.
+- Decision:
+  - A click on a hand-drawn line picks it. Dragging a piece moves that piece and the ones beside it stretch; dragging an end makes the line longer or shorter; Shift and drag moves the whole line. A double-click puts a bend in, as
+    SOLIDWORKS' jog line; a bend dragged back onto the line goes away. Delete removes the picked line, not only the last one.
+  - Every piece stays along its model axis (ADR-111), so no line can become crooked. The automatic lines are edited after `Edit lines`, as before.
+  - No new button: the mouse, Shift, double-click and Delete do it.
+- Checked against later rules: only the drawing editor edits lines, the vault's viewer never does (2026-12-08); exploded views show the parts list's rows (ADR-348), which this does not touch.
+- HB: not a drawing rule; how an explode line looks is unchanged.
+- Tests: `tests/test_explode_lines_by_hand.py`.
+- Reopen if: Daniel wants a line at an angle to the model's axes.
