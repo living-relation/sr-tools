@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 90a4aa4
-Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); copies (337); every save confirms (339); exploded balloons (343, 345); duplicates (342); made another way is said early (350); the parts list reads bottom to top (353); rules held by checks (349)
+Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); copies (337); exploded balloons (343, 345); duplicates (342); made another way is said early (350); the parts list reads bottom to top (353); rules held by checks (349); workstation files (366)
 
 ## Current Goal
 - Objective: SparkCAD Phase 1 "drawings look right": SR Drawing makes the first package (ADR-085) on exact lines (ADR-083),
@@ -19,12 +19,12 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 - Detail: Released on staging with real saves from Fusion: fuel hanger ASY-0007 (Rev B), its flange PRT-0036 and strut PRT-0037, sheet metal PRT-0040, weldment ASY-0008 (A.01), printed part PRT-0047 (A.02).
 
 ## Next Single Step
-- [NEXT] Release 3 and the parts list that reads bottom to top (353) are on main (90a4aa4). Next, one after another: rules held by checks (349), outside fasteners (347), no letter before approval (352); then a look in work Fusion. The duplicate stop (342) waits for vault step 0324.
+- [NEXT] Release 3 and the parts list that reads bottom to top (353) are on main (90a4aa4). Next, one after another: outside fasteners (347), bent leaders (354), no letter before approval (352); then a look in work Fusion. The duplicate stop (342) waits for vault step 0324.
 
 ## Pointers
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
-- Latest_ADR: ADR-353 (the parts list reads bottom to top), ADR-350 (made another way = another part, said early), ADR-349 (a rule is done only when a check holds it)
-- Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
+- Latest_ADR: ADR-366 (workstation files and which rule check to follow), ADR-353 (the parts list reads bottom to top), ADR-350 (made another way = another part)
+- Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8
