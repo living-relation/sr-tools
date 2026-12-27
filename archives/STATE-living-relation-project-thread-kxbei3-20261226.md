@@ -13,7 +13,7 @@ Updated: 2026-12-26 -- Claude Code
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Merge after release 4, in the place the go-live thread gives it
+- [NEXT] PR 468 is on hold with everything after release 4: merge only on the coordinator's word (second in line, after 466). Whole suite passed here (2,951). Look points K1 to K3 are written.
 
 ## Pointers
 - Branch_States: none
