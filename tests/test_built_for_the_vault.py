@@ -90,7 +90,7 @@ def test_putting_a_preference_back_says_nothing_and_a_refused_one_is_kept_for_th
             def itemByName(_name):
                 return None                         # this Fusion has no Design preferences: one cannot be set
 
-    watch = fusion_settings.Watch(lambda: Prefs)
+    watch = fusion_settings.Watch(lambda: Prefs, None, by_command=())
     assert [r['state'] for r in watch.check()] == ['put_back', 'put_back', 'failed']
     assert general.defaultDesignType == 0 and general.isAutomaticSaveOnCloseEnabled is False
     assert watch.missing() == ['Preferences > General > Design > Assembly and Hybrid Designs > Default Edit-in-Place '

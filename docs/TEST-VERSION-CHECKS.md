@@ -5,28 +5,26 @@ check only what that batch changed. When everything on the finish list is in, do
 New made-up parts or copies only. Keep an empty design open during a scripted check (BACKLOG, Fusion crashes).
 Cross a point off here when it passed; a fault goes to its thread and stays here until fixed.
 
-## The workflow run (first, Daniel 2026-12-26: the workflow in the real screens comes before drawing standards)
-A made-up part and a small assembly, with an engineer, an approver and a read-only login, a picture of each screen:
-design in Fusion, SR Drawing, Save to vault, check in, submit, approve, start change, Rev B, one reject, one roll back, view as read-only.
-Result as a table: step, seen or failed, who fixes it. A fault is fixed before anything else joins.
+## The workflow run (done 2026-12-27 on the test server, all 14 steps tried; Daniel 2026-12-26: the workflow comes before drawing standards)
+Seen: a part and an assembly with sub-assemblies from Fusion to approved, view only, start change, reject, Rev B, roll back, a copied part, cancel, a second
+engineer and a read-only login. No crash. Faults:
+- Revision table said "(NO REV LOG)" before the first save, and two holes that became one size kept two "2X" notes: fixed, seen in work Fusion.
+- RB: after a roll back a new change opened the newer model under the older drawing: fixed (ADR-303). Seen in work Fusion: Open from vault brings the approved
+  model back in about 5 seconds, the old versions stay in the history, an own save in this check-out stays. Left, fixed after that try:
+  - RB1: Start change in the strip with the newer model open and unchanged: that window closes and the approved model opens by itself.
+  - RB2: the same with an unsaved change: the message says Save As or close, and a save over the file is refused.
+  - RB3: a window with an older version: the strip says it cannot be saved, and the refused save has no "check it out" button.
+- Vault's side (platform repo): the "Released after this assembly" notice after a roll back, and Delete offered to an engineer who may not delete: fixed, seen.
+- F2: no fault. The screw's Description says 316 stainless, which SR Fastener lacks, so it is a warning by rule (ADR-347).
 
-## Batch 4 (in the integration branch since 2026-12-26)
-- R2 (ADR-342, vault step 0324): Save As of a vault part, unchanged, with a new part number and description, Save to vault: the vault names
-  the part that has this model. Change a hole: it goes in. Unchanged model under change: no new letter.
-- V1 (vault step 0325): a new part's first Save to vault goes as before; a second engineer sees it at once, checked out to its author.
-- V2: before approval the strip in Fusion and Open from vault show no rev letter; after approval the letter; under change the approved letter.
-- X1 (ADR-348): an assembly with two sub-assemblies and a loose part: the exploded page moves each sub-assembly as one block, one balloon per BOM row.
+## Batch 4 (in the integration branch since 2026-12-26; what the workflow run passed is crossed off)
+- R2 (rest, ADR-342): an unchanged model under change gets no new letter.
+- X1 (rest, ADR-348): one balloon per BOM row on the exploded page of an assembly with two sub-assemblies and a loose part.
 - X2: the sub-assembly's own drawing takes its own parts apart.
 - X3: in the 3D explode window a click on a part of a sub-assembly picks the whole sub-assembly.
-- X5: change the model, Rebuild, wait for the exploded view: one Undo brings the whole old drawing back, Redo the new one.
-- N1 to N4 (ADR-352): REV is blank on the screen, the check print and the vault's PDF until approval; the revision table and the triangles show the letter;
-  the Save to vault window says "Rev once approved".
-- F1 to F4 (ADR-347): a screw SR Fastener has, brought in from elsewhere, is named in Checks, stops Save to vault and shows in SR BOM's checks; one line only.
-  With a material SR Fastener lacks in its Description the stop goes and a warning stays.
 - F5 (by hand): a screw placed with SR Fastener's own button gets no line.
 - F6 (ADR-169): the names window keeps a number typed in a Description ("Side plate 3" proposes "PLATE, SIDE, 3").
-- L1 (ADR-354): hole, slot, diameter, radius, chamfer, note and balloon leaders leave at an angle and end in a level line at the text or balloon.
-- L2: a hole's leader starts on the circle and points at its middle.
+- L2 (ADR-354): a hole's leader starts on the circle and points at its middle.
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 - L4 (ADR-358): a crowded view with crossing balloon leaders still saves; Checks lists the crossing.
 
@@ -37,14 +35,9 @@ Result as a table: step, seen or failed, who fixes it. A fault is fixed before a
   and the borders (Alt: stays where let go), grows upward after a Rebuild, and a cut-off piece keeps its height.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
   an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
-- M (ADR-368): a part's material counts only once an engineer confirmed it. Passed in work Fusion on 2026-12-26 (the names window, Save to
-  vault, a linked part, Save As, two materials in one part, a changed SR Fastener). Left to see, on what was fixed after that run:
-  - M1: a part named "PLATE, SIDE, STEEL" set to aluminum: the names window still asks "says steel", though it offers "PLATE, SIDE".
-  - M2: in Save to vault a printed part whose material does not fit shows its warning line, with the new Material box above it.
-  - M3: Checks on an assembly with an unconfirmed linked part says to open that part's own design and click SR Drawing.
-  - M4: the names window says from the start that nobody confirmed the materials shown, also while one is still missing.
-  - M5: a single part: the note on the Save to vault page names the window's own Material box, and that save confirms it.
-  - M6 (by hand): pick a material in the names window with the mouse, then the button. Never by script: that crashed Fusion.
+- M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
+  crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
+- M7: Save to vault on a part nobody said how it is made: type the process note in that window; the red line about it goes at once.
 
 ## Owed from earlier (features Daniel asked for)
 - Required Fusion settings are put back at a connection, read live (ADR-211).

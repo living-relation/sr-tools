@@ -196,7 +196,8 @@ def _edges(x0, cols):
 def revlog_layout(rows, max_h=REVLOG_MAX_H):
     """Wrapped cell lines and row heights for the rev log.
 
-    Returns (cells, heights, (hd, ho), total_height).
+    Returns (cells, heights, (hd, ho), total_height). A drawing no save has signed yet shows the row its first save
+    fills in: A, Initial (ADR-352, the row shows the letter all the time).
     """
     if isinstance(rows, int):
         rows = [None] * rows
@@ -205,7 +206,7 @@ def revlog_layout(rows, max_h=REVLOG_MAX_H):
         cells = []
         hts = []
         for e in (rows or [None]):
-            c = ('-', '(NO REV LOG)', '', '') if e is None else (e.rev, e.desc, e.by, e.date)
+            c = ('A', 'Initial', '', '') if e is None else (e.rev, e.desc, e.by, e.date)
             ls = []
             for k, x in enumerate(c):
                 if k in (1, 2):

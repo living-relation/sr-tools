@@ -451,12 +451,23 @@ def _open_model(body):
     import vault_open
     _opening = True
     try:
-        _door.tell('done', vault_open.open_model(adsk.core.Application.get(), _lock, body))
+        _door.tell('done', vault_open.open_model(adsk.core.Application.get(), _lock, body, adsk.doEvents))
     except ValueError as e:
         _door.tell('failed', str(e))
     except Exception as e:
         adsk.core.Application.get().log('SR Drawing, Open from vault:\n' + traceback.format_exc())
         _door.tell('failed', 'Fusion could not open the model (%s).' % (str(e).strip().splitlines() or [type(e).__name__])[0])
+    finally:
+        _opening = False
+
+
+def _put_right(wanted):
+    """The strip started a change (ADR-303): the model it starts from is the vault's."""
+    global _opening
+    import vault_open
+    _opening = True
+    try:
+        return vault_open.put_right(adsk.core.Application.get(), _lock, wanted, adsk.doEvents)
     finally:
         _opening = False
 
@@ -774,7 +785,8 @@ def _settings():
     try:
         if _settings_watch is None:
             from srdp_lifecycle import fusion_settings
-            _settings_watch = fusion_settings.Watch(lambda: adsk.core.Application.get().preferences)
+            _settings_watch = fusion_settings.Watch(lambda: adsk.core.Application.get().preferences,
+                                                    lambda text: adsk.core.Application.get().executeTextCommand(text))
         _settings_watch.check()
         return _settings_watch.missing()
     except Exception as e:
@@ -871,7 +883,7 @@ def _start_strip(app, ui):
     _strip = vault_strip.Strip(app, ui, _lock, _token, lambda: _vault_config()[1], _ask_sign_in,
                                lambda doc: adsk.fusion.Design.cast(doc.products.itemByProductType('DesignProductType')),
                                pathlib.Path(os.path.join(_HERE, 'strip_page', 'strip.html')).as_uri(), wire, dock,
-                               changed=lambda: _lock.signed_in() if _lock else None)
+                               changed=lambda: _lock.signed_in() if _lock else None, put_right=_put_right)
     _watch(app.registerCustomEvent(vault_strip.EVENT), adsk.core.CustomEventHandler,
            lambda args: _strip.answered(json.loads(args.additionalInfo)))
     _watch(app.documentActivated, adsk.core.DocumentEventHandler, lambda args: _strip.came_up())
