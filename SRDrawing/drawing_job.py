@@ -94,7 +94,8 @@ def fresh_state(words=None):
 
 
 def _confirmed(state, side, read, locked):
-    """The rename step for the words confirmed in the Save to vault window."""
+    """The step that writes what was confirmed in the Save to vault window into Fusion: the name, and the part's material
+    when it was confirmed or changed there (ADR-368), so the drawing is always made from the model."""
     words, first = state['words'], read[0]
     number, text = words['number'], naming.tidy(words['description'])
     if locked:
@@ -102,9 +103,19 @@ def _confirmed(state, side, read, locked):
     used = '' if number == first.get('part_number') or not hasattr(side, 'number_used') else side.number_used(number)
     if used:
         raise Refused('The number %s is in use already %s.' % (number, used))
-    return {'phase': 'rename', 'start': 0, 'numbers': {}, 'approved': {first['id']: {
+    picked = {'materials': {first['id']: words['material']}} if words.get('material') else {}     # ADR-368
+    if words.get('only_material'):      # number, description and file name stay: only the material goes into the model
+        return dict(picked, phase='number', start=0, numbers={})
+    return dict(picked, phase='rename', start=0, numbers={}, approved={first['id']: {
         'name': naming.new_name(number, text), 'number': number, 'description': text, 'around': first.get('around') or [],
-        'is_root': True}}}
+        'is_root': True}})
+
+
+def _material_names(side, records):
+    """What the Save to vault window offers for the material of a made part (ADR-368); [] for anything else."""
+    if not records or records[0].get('has_children') or not materials.needs(records[0]) or not hasattr(side, 'material_names'):
+        return []
+    return list(side.material_names()['short'])
 
 
 def a_copy(state):
@@ -128,7 +139,7 @@ def answered(state, answer):
     picked = {cid: a['material'] for cid, a in (answer or {}).items() if a.get('material')}
     told = {row['id']: row['vault_material'] for row in state['rows'] if answer and row.get('vault_material')}
     picked.update(told)         # sparkCAD's material replaces the one in Fusion (ADR-224)
-    after = {'numbers': numbers, 'materials': picked, 'replace': sorted(told)}
+    after = {'numbers': numbers, 'materials': picked}
     if approved:
         return dict(after, phase='rename', start=0, approved=approved)
     return dict(after, phase='number', start=0)
@@ -425,6 +436,7 @@ def step(state, work, side, render_mode='Exact Lines'):
             'number_problems': (state.get('solids') or []) + numbered['problems'] + _renumbered(read, numbers) + part_numbers.shared_notes(read),
             'vault_note': note or numbered['vault_note'],
             'vault_descriptions': vault_sync.kept(records, said), 'vault_drives': drives, 'vault_materials': changes,
+            'material_names': _material_names(side, records),
             'render_mode': render_mode,
             'step': None, 'bom_json': None, 'f3d': None, 'capture_problems': [],
         })
@@ -452,7 +464,7 @@ def step(state, work, side, render_mode='Exact Lines'):
             return _written(state, dict(state, start=at + 1), side.rename_part(ids[at], new))
         return {'phase': 'number', 'start': 0, 'numbers': state.get('numbers') or {}, 'problems': problems,
                 'wanted': {cid: new['description'] for cid, new in approved.items()},
-                'materials': state.get('materials') or {}, 'replace': state.get('replace') or [],
+                'materials': state.get('materials') or {},
                 'cloud_late': state.get('cloud_late', False)}
     if phase == 'number':
         left, problems = dict(state['numbers']), list(state.get('problems') or [])
@@ -467,8 +479,7 @@ def step(state, work, side, render_mode='Exact Lines'):
                 return dict(state, materials={}, problems=problems + ['No material was written. ' + why])
             cid = next(iter(picked))
             name = picked.pop(cid)
-            refused = (side.write_material(cid, name, True) if cid in (state.get('replace') or []) else
-                       side.write_material(cid, name)) or []
+            refused = side.write_material(cid, name) or []
             return _written(state, dict(state, materials=picked), refused)
         if hasattr(side, 'settle'):
             side.settle()

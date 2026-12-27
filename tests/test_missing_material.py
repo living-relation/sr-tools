@@ -21,10 +21,11 @@ def test_only_made_parts_are_asked_and_a_linked_one_is_set_in_its_own_design():
     assert [r['id'] for r in materials.missing(recs)] == ['b', 'n', 'l']
     assert [(r['id'], r['rename'], r['needs_material']) for r in materials.ask_rows(recs, [])] == [
         ('b', False, True), ('n', False, True)]
-    assert [p['id'] for p in preflight.check(recs) if p['problem'] == 'no material'] == ['b', 'n', 'l']
+    assert [(p['id'], p['problem']) for p in preflight.check(recs) if p['problem'].startswith('no material')] == [
+        ('b', 'no material'), ('n', 'no material'), ('l', 'no material; set it in its own design')]
     left = flow.vault_blockers({'records': recs})
     assert left[0] == 'PRT-0001 BRACKET: no material' and left[2].endswith('set it in its own design')
-    assert flow.fix_note({'records': recs}).endswith('pick the material in the window that opens')
+    assert flow.fix_note({'records': recs}).endswith('confirm the material in the window that opens')
     assert flow.fix_note({'records': [recs[4]]}) == ''
 
 
@@ -116,14 +117,14 @@ def test_fusions_default_counts_only_once_it_was_picked(fusion):
     found = _read(design)
     assert (found['p'], found['m'], found['o']) == (('Steel', True), ('Nylon 6 / Steel', True), ('Nylon 6 / Brass', False))
     assert lf.write_material(design, 'p', 'Steel') == [] and _read(design)['p'] == ('Steel', False)
-    assert lf.write_material(design, 'm', 'Brass') == [] and _read(design)['m'] == ('Nylon 6 / Brass', False)    # own one kept
+    assert lf.write_material(design, 'm', 'Brass') == [] and _read(design)['m'] == ('Brass', False)      # one part, one material (ADR-368)
     assert 'no material called Gone' in lf.write_material(design, 'o', 'Gone')[0][1]
 
 
 def test_sparkcads_material_replaces_every_bodys_own(fusion):
     """ADR-224: the Data Card names the material, so a body's own one does not stay."""
     design = _Design(inside=[_part('o', 'Nylon 6', 'Brass')])
-    assert lf.write_material(design, 'o', 'Aluminum 6061', True) == [] and _read(design)['o'] == ('Aluminum 6061', False)
+    assert lf.write_material(design, 'o', 'Aluminum 6061') == [] and _read(design)['o'] == ('Aluminum 6061', False)
     assert lf.has_material(design, 'Brass') and not lf.has_material(design, 'Gone')
 
 
