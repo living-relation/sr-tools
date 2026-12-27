@@ -250,6 +250,9 @@ def test_an_item_saved_before_the_file_was_kept_says_why_its_model_does_not_open
         flow.model_wanted(answer)
     answer['handover'] = {'fusion_file': 'urn:one', 'fusion_version': 4, 'fusion_unsaved': True}
     assert flow.model_wanted(answer) == {'number': 'PRT-1', 'file': 'urn:one', 'version': 4, 'unsaved': True, 'view_only': ''}
+    client = NS(cards=lambda numbers: {numbers[0]: {'checked_out_at': '1970-01-01T01:00:00+00:00'}})
+    assert flow.model_wanted(dict(answer, checked_out_at=flow._since(client, 'PRT-1')))['since'] == 3600.0
+    assert flow._since(NS(cards=lambda numbers: {}), 'PRT-1') is None and flow._since(NS(), 'PRT-1') is None
 
 
 def test_the_editor_can_start_on_the_vault_window_with_nothing_open():
@@ -312,6 +315,74 @@ def test_looking_opens_the_version_the_vault_has_and_marks_it():
     said = vault_open.open_model(app, lock, _wanted(view_only=''))
     assert [d.dataFile.versionNumber for d in app.open_docs] == [3, 5] and 'checked out to you' in said and 'newer than' in said
     assert lock.seen(app.open_docs[0]) and not lock.seen(app.open_docs[1])
+
+
+def _dated(app, *saved):
+    """The file's versions with when each was saved, and Fusion's promote."""
+    def version(n, at):
+        def promote():
+            app.promoted.append(n)
+            app.file = make_file([*saved_now[0], 9000.0])
+            return True
+        return NS(id='urn:one', versionNumber=n, dateModified=at, promote=promote)
+
+    def make_file(times):
+        saved_now[0] = times
+        file = version(len(times), times[-1])
+        file.latestVersionNumber, file.latestVersion = len(times), file
+        file.versions = [version(i + 1, at) for i, at in enumerate(times)]
+        return file
+    saved_now, app.promoted = [None], []
+    app.file = make_file(list(saved))
+    return app
+
+
+def test_a_change_after_a_roll_back_starts_from_the_vaults_version():
+    """Work Fusion, 2026-12-27: PRT-0729 rolled back from B to A; the next change opened Rev B's model under Rev A's drawing."""
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    said = vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == [3] and app.activeDocument.dataFile.versionNumber == 6
+    assert 'has version 3' in said and 'as version 6' in said and 'history' in said and 'newer than' not in said
+
+
+def test_what_this_change_saved_in_fusion_is_never_put_aside():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 8500.0)
+    said = vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == [] and app.activeDocument.dataFile.versionNumber == 5 and 'newer than' in said
+    for more in ({}, {'since': 8000.0, 'version': 5}, {'since': 8000.0, 'version': 0}):     # not known, or nothing newer
+        app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+        vault_open.open_model(app, _lock(app), _wanted(**dict({'view_only': ''}, **more)))
+        assert app.promoted == [] and app.activeDocument.dataFile.versionNumber == 5
+
+
+def test_a_changed_model_on_screen_stops_the_vaults_version_from_coming_back():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    app.open_docs.append(Doc(app, app.file, 5, modified=True))
+    with pytest.raises(ValueError, match='changes that are not saved'):
+        vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == []
+
+
+def test_a_cloud_that_is_slow_says_to_open_it_again():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    for v in app.file.versions:
+        v.promote = lambda: True
+    with pytest.raises(ValueError, match='once more in a minute'):
+        vault_open.open_model(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert not app.open_docs
+
+
+def test_a_change_started_in_the_strip_gets_the_vaults_version_too():
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    app.open_docs.append(Doc(app, app.file, 5))
+    said = vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
+    assert app.promoted == [3] and app.activeDocument.dataFile.versionNumber == 6 and 'has version 3' in said
+    for right in (_wanted(view_only='', since=4500.0), _wanted(since=8000.0), _wanted(view_only='')):
+        app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+        assert vault_open.put_right(app, _lock(app), right) == '' and not app.promoted and not app.open_docs
+    app = _dated(App(5), 1000.0, 2000.0, 3000.0, 4000.0, 5000.0)
+    app.open_docs.append(Doc(app, app.file, 5, modified=True))
+    assert 'changes that are not saved' in vault_open.put_right(app, _lock(app), _wanted(view_only='', since=8000.0))
 
 
 def test_the_same_window_goes_from_view_only_to_change_unless_it_was_changed_on_screen():
