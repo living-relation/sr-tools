@@ -403,6 +403,33 @@ def lines(records):
     return out + ([WAY_OUT] if out else [])
 
 
+def remade_line(rec):
+    """What is wrong when a part SR Fastener placed has another material in Fusion than its number stands for (ADR-368), or ''.
+    SR Fastener gives each part its material with its number, so another one was set by hand afterwards: the mass is wrong, and
+    the part is no longer what the parts list says. A material of the same kind under an older or the library's name passes."""
+    number, material = (rec.get('fastener_pn') or '').strip(), (rec.get('material') or '').strip()
+    if not number or not material:
+        return ''
+    from . import materials
+    try:
+        cat = core()[1]
+    except OSError:
+        return ''
+    said = (rec.get('finish') or '').strip()
+    same = [f for key, f in (cat.get('finishes') or {}).items() if said and said in (f.get('name'), f.get('code'), key)]
+    if not same:
+        return ''
+    known = {n for f in same for n in (f.get('material'), f.get('base')) if n} | set((cat.get('alloy_materials') or {}).values())
+    if material in known or materials.kinds(material) & materials.kinds(' '.join(sorted({f['name'] for f in same}))):
+        return ''
+    return 'its material in Fusion is %s, but %s is %s. Delete it and place it again with SR Fastener' % (material, number, same[0]['name'])
+
+
+def remade(records):
+    """One line per SR Fastener part whose material was changed, for Save to vault and SR BOM."""
+    return ['%s: %s%s' % (r.get('fastener_pn'), remade_line(r), _elsewhere(r)) for r in records if remade_line(r)]
+
+
 def notes(records):
     """What Checks says besides: nothing here stops a save."""
     out = [n for n in [(records[0].get('fasteners_unread') if records else '')] if n]

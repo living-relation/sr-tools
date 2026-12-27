@@ -1,6 +1,7 @@
 """Which components get a vault part number, and of which kind (ADR-058, ADR-064).
 
-A component record is a dict: id, name, part_number, description, material, material_soft, is_root, has_children,
+A component record is a dict: id, name, part_number, description, material, material_soft, material_count,
+material_confirmed (ADR-368), is_root, has_children,
 kind_override ('' | PRT | SUB | ASY | CBL | WIR).
 Made or bought is never a choice by hand: the part number alone decides (ADR-232).
 """

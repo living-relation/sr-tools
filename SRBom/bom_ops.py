@@ -56,7 +56,7 @@ def rules():
 def _write(design, cid, comp, key, val):
     """Write one cell on one component. Returns why not, or ''."""
     if key == 'material':
-        return ''.join(why for _name, why in drawing()[0].write_material(design, cid, val, replace=True))
+        return ''.join(why for _name, why in drawing()[0].write_material(design, cid, val))
     field = 'description' if key == 'description' else 'partNumber'
     try:
         if field == 'description':

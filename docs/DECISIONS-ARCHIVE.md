@@ -5761,6 +5761,44 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_sheet_checks.py`.
 - Reopen if: Daniel says so in words.
 
+## ADR-368: A part's material counts only once an engineer confirmed it in SR Tools (2026-12-26, Daniel in words; changes ADR-201; adds to ADR-224, ADR-319, ADR-339, ADR-347)
+- Context: Daniel: "None of the RTR frames should actually be aluminum what tells you that that's what it is? Or is it just the material that happens to be elected in Fusion by default because in the past typically no one
+  really used that properly. I'm looking to enforce using that properly in the future so pretty much all frame stuff for large router tables is steel if you're not sure just ask". Fusion cannot tell a chosen material from its
+  default: a solid's material is a plain value, the default is each person's own setting, and an imported STEP gets the default of that PC on that day (Autodesk's API reference and support articles, read 2026-12-26). Until now
+  only this PC's default counted as "no material" (ADR-201), so a default from another PC or another day went to the title block, the parts list and the vault as if somebody chose it. On the MATERIAL box, in the handbuilt-cad
+  project the same day: "model by default. User may overwrite in drawing editor".
+- Decision:
+  - SR Tools keeps its own record on the part of the material an engineer confirmed. A made part's material counts only when that record names the very material the part has now. No record, or another material than the
+    recorded one (it was changed in Fusion's own window since): it is asked again.
+  - Until then Save to vault waits, and Checks and SR BOM say "nobody confirmed its material ... yet". The printed sheet does not change: the title block and the parts list print the model's material, confirmed or
+    not (ADR-367, Daniel: "model by default").
+  - Confirmed in the window in Fusion, at the SR Drawing click: every part of the design in one list, each with the material its file has shown as picked, so one look and Save confirms a whole assembly. Fusion's default is
+    never offered as a yes. A confirmed material that did not change is not asked again.
+  - Confirmed in the Save to vault window too (ADR-339): it shows a made part's material at every save. One nobody confirmed is confirmed by that save. Another one picked or typed there, as Fusion names it, is set in the
+    Fusion model first, then every file is made new from the model, so the drawing never says another material than the model (ADR-319 stays). Only a person who may save the part changes it; sparkCAD gives a released part
+    its next letter for a changed material, as before.
+  - One part has one material. Solids of one part with different materials stop the save, and the material confirmed goes on every solid of the part. This changes ADR-201, where a solid with its own material kept it.
+  - An SR Fastener is what its number says. A placed fastener whose material in Fusion is another kind than its number stands for stops the save, in Checks and SR BOM too: delete it and place it again with SR Fastener. The same
+    kind under the library's own name passes (ADR-347 covers fasteners from other sources).
+  - A description that names another material than the model ("PLATE, SIDE, STEEL" on aluminum) is asked about in both windows and is a warning in Checks. It never stops: "SPACER, STEEL FRAME" may rightly be aluminum. Only
+    words that mean nothing else count, never a bare number and never the file name (the lesson of ADR-347).
+  - SR Tools never sets, guesses or changes a material by itself. A linked part is confirmed in its own design. A material from sparkCAD's Data Card is set as before, on the engineer's approval (ADR-224), and counts as confirmed.
+  - A read from before this rule says nothing about the record and counts as before: every material but Fusion's default.
+- Rejected: trusting every material that is not this PC's default (the old rule: the default differs by PC and by day). Guessing from the shape or the name (cut and bent sheet is mild steel, machined with many holes is
+  aluminum): Daniel's rule of thumb for the router tables can be a hint beside the material at most, and is not built. A material typed on the drawing only (handbuilt-cad's CAD rule 27): model and drawing would differ.
+  Stopping for a description that names another material: it may be right.
+- Not built: sparkCAD still takes a save without a material; the stop is in SR Tools. How the MATERIAL box prints is ADR-367.
+- Files: `SRDrawing/srdp_lifecycle/materials.py` (the rule and the lines), `SRDrawing/lifecycle_fusion.py` (the record and the write), `SRDrawing/rename_dialog.py` (the window in Fusion), `SRDrawing/drawing_editor/vaultwindow.py`
+  (the Save to vault window: `material`, `confirmed`, and `set_material`, the one call by which a material chosen anywhere in the editor reaches the model), `SRDrawing/srdp_lifecycle/sr_fasteners.py` (`remade`).
+- Tried in work Fusion on 2026-12-26 with made-up designs and real saves to the test vault: every point passed. A new solid and an
+  imported STEP solid both get this PC's default ("Steel"), also a STEP exported as aluminum; the record is read through a link from the
+  parent assembly and survives Save As, a saved copy and closing and reopening. Found there and fixed in the same PR: the Material box had
+  taken the id of the printed-part warning line; a description offered without its metal word lost the question; Checks did not say where a
+  linked part is put right. Not tried: picking in the window's drop-down by mouse (a script that set it crashed Fusion).
+- Tests: `tests/test_material_confirmed.py`, `tests/test_missing_material.py`, `tests/test_confirm_before_save.py`.
+- HB: CAD rule 27 differs. There the material on the drawing and in the BOM counts and Fusion's is only a file property; here the model's counts, and one typed in the editor goes into the model first.
+- Reopen if: Fusion's own window is to count as a confirmation, or the vault is to refuse a made part without a material.
+
 ## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)
 - Context: Daniel: "why do full github checks take so long? 40 plus minutes?" The 20 full runs before this took 28 to 44 minutes, 41 in the middle, and nearly
   all of it was one list of 3000 tests on one machine. Each push also left the run of the push before it going, so one pull request held up to four machines.
