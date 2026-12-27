@@ -97,3 +97,28 @@ def test_a_short_line_takes_no_bend_and_a_line_that_is_not_there_is_named():
         go(doc_with(path((2, 4))), 'bend_explode_line', index=0, at=[100, 100])
     with pytest.raises(ValueError, match='no hand-drawn explode line 3'):
         go(doc_with(path((2, 40))), 'move_explode_line', index=3, dx=1, dy=1)
+
+
+def _to_hand(*smart):
+    doc = doc_with()
+    register_view_geometry('hand:v', {'name': 'exploded', 'basis': basis_of('trimetric'), 'extent': (-100.0, 100.0, -100.0, 100.0), 'lines': [],
+                                      'explode_lines': {'simple': [list(s) for s in smart], 'all': []}})
+    doc['sheets'][0]['elements'][0]['explode_lines'] = 'simple'
+    return go(doc, 'explode_lines_to_hand')
+
+
+def test_an_automatic_line_with_a_corner_stays_one_line_when_a_piece_is_dragged():
+    """It came as two lines, and dragging one opened the corner (full run in Fusion, 2026-12-27)."""
+    whole = path((2, 40), (0, 30))
+    for second in (whole[1:], whole[:0:-1]):            # whichever way the planner drew it
+        doc, sketch = _to_hand(whole[:2], second)
+        assert len(sketch) == 1 and runs_along(sketch[0]['pts'], 2, 0)
+        _doc, sketch = go(doc, 'move_explode_line', index=0, segment=1, dx=0, dy=8)
+        assert len(sketch) == 1 and runs_along(sketch[0]['pts'], 2, 0)
+
+
+def test_lines_that_run_on_or_meet_three_together_stay_apart():
+    a, b, c = path((2, 40), (2, 30))
+    assert len(_to_hand((a, b), (b, c))[1]) == 2                    # two parts on one axis
+    side = (b, (b[0] + axis(0, 20)[0], b[1] + axis(0, 20)[1]))
+    assert len(_to_hand((a, b), (b, c), side)[1]) == 3

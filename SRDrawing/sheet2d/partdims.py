@@ -205,6 +205,9 @@ def shown(geom, facts, faces=((), ()), join=True):
     slots, used = _slots(arcs, segs)
     cut = []
     for s in slots:
+        if any(math.dist(g[:2], s['ends'][0]) < 0.05 for g in facts.get('given') or []):      # the opposite view sizes this slot
+            cut.append(s)
+            continue
         f = face(s['ends'][0], s['r'])
         if f is not None and f[3]:
             cut.append(s)
@@ -1094,8 +1097,10 @@ def _split_sides(facts, geoms):
         gone = set(shown(geoms[name], front)['missed_at']) | _cut_behind(front) if front else set(range(len(back['holes'])))
         gives = gone - set(shown(geoms[other], back)['missed_at'])
         back['holes'] = [h for n, h in enumerate(back['holes']) if n in gives]
-        back['rounds'] = []         # its corners and bosses are the partner's
+        rounds, back['rounds'] = back['rounds'], []         # its corners and bosses are the partner's
         if front:
+            ends = [e for s in shown(geoms[name], front)['slots'] for e in s['ends']]
+            back['given'] = [b for f, b in zip(front['rounds'], rounds) if any(math.dist(f[:2], e) < 0.05 for e in ends)]      # and so are its slots, edges and all
             front['holes'] = [h for n, h in enumerate(front['holes']) if n not in gives]
 
 
@@ -1275,7 +1280,7 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
         for el in items:
             name = names.get(el.get('view'), el.get('id')) if el.get('type') == 'part_dims' else None
             if name in facts:
-                for key in ('flat', 'letters', 'texts'):
+                for key in ('flat', 'letters', 'texts', 'given'):
                     el.pop(key, None)
                 el.update(facts[name])
         formedpart.follow(doc)
@@ -1673,8 +1678,13 @@ def unread_steps(doc):
     from vieweng.holes import BROKEN_EDGE, THIN
     rows = doc.properties.get('hole_unread') or []
     said = _said(doc) if rows else ''
-    edges = re.search(r'\b(BREAK|DEBUR|CHAMFER)', said)
-    return [('%s%s: %s' if THIN in why else '%s%s is not called out (%s): add a note with its size') % ('%dX ' % n if n > 1 else '', what, why)
+    edges, units = re.search(r'\b(BREAK|DEBUR|CHAMFER)', said), shown_units(doc.properties)
+    taps = [t['dia'] for t in doc.properties.get('tapped') or () if t.get('dia')]
+
+    def size(m):        # as the callout of that hole prints it: a tapped bore is 5.0 in both, not 5.03 here
+        bore = next((d for d in taps if abs(d - float(m.group(1))) < .02), None)
+        return DIA + num(bore or float(m.group(1)), units, kind='tapped' if bore else 'dia')
+    return [('%s%s: %s' if THIN in why else '%s%s is not called out (%s): add a note with its size') % ('%dX ' % n if n > 1 else '', re.sub(DIA + r'([\d.]+)', size, what), why)
             for _axis, what, why, n in rows if not (edges and why == BROKEN_EDGE)]
 
 

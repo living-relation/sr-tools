@@ -1433,6 +1433,8 @@ function viewPanel() {
   $('view-cosmetic-row').hidden = f.cosmetic_threads === null;
   cosmetic.checked = !!f.cosmetic_threads;
   cosmetic.disabled = !!f.follows;
+  $('view-cosmetic-row').title = f.follows ? 'Set on ' + from + ', or Break link' :
+    'An assembly drawing shows no thread lines until you turn them on for a view. Threads under 3.2 mm across on paper get no arc, and a 3D view shows none';
   exTools(f);
 }
 
@@ -1538,8 +1540,13 @@ function part() {
   var text = $('part');
   var sel = scene.selection;
   var on = !!(sel && sel.key);
-  $('split-above').disabled = !on;
-  $('split-below').disabled = !on;
+  ['above', 'below'].forEach(function (where) {       // beside the cut of a split table the same button joins it again
+    var b = $('split-' + where), join = on && sel.join && sel.join[where];
+    b.disabled = !on;
+    b.lastElementChild.textContent = (join ? 'Join ' : 'Split ') + where;
+    b.title = (join ? 'Join the table again with the piece ' + where + ' this row' : 'Split the table ' + where + ' this row') +
+      ". Drag a table's top band to move that piece";
+  });
   if (sel && sel.thumbnail) {
     img.src = sel.thumbnail;
     img.alt = (sel.pn || sel.key) + ' thumbnail';
@@ -2578,7 +2585,10 @@ $('view-real-threads').addEventListener('change', function () {
   run('set_real_threads', {id: scene.selected_view, on: $('view-real-threads').checked});
 });
 $('view-cosmetic-threads').addEventListener('change', function () {
-  run('set_cosmetic_threads', {id: scene.selected_view, on: $('view-cosmetic-threads').checked});
+  run('set_cosmetic_threads', {id: scene.selected_view, on: $('view-cosmetic-threads').checked}, function (res) {
+    var n = res.too_small;
+    if (n) say(n + (n > 1 ? ' threads get' : ' thread gets') + ' no arc here: under 3.2 mm across on paper there is no room for it. A larger scale or a detail view shows it.');
+  });
 });
 // Delete on the ribbon is the Delete key: whatever is selected, one thing or several (ADR-190).
 $('delete-view').addEventListener('click', function () {
@@ -2589,11 +2599,16 @@ $('apply-lines').addEventListener('click', function () {
   if (String(scene.views.small_part_pct) !== $('small-part').value) opts.small_part_pct = $('small-part').value;
   run('set_view_options', opts);
 });
+function splitOrJoin(where) {
+  var sel = scene.selection, join = sel.join && sel.join[where];
+  if (join) run('merge_tables', {id: join});
+  else run('split_table', {row: sel.key, where: where});
+}
 $('split-above').addEventListener('click', function () {
-  run('split_table', {row: scene.selection.key, where: 'above'});
+  splitOrJoin('above');
 });
 $('split-below').addEventListener('click', function () {
-  run('split_table', {row: scene.selection.key, where: 'below'});
+  splitOrJoin('below');
 });
 $('bang').addEventListener('click', function () { showTab('checks'); });
 
@@ -4105,7 +4120,7 @@ function gdtUnder(e) {
   var d = (scene.dimensions || []).concat(scene.callouts || []).filter(function (r) { return r.id === id; })[0];
   if (!d || !d.box) return false;
   noteStop();
-  gdtOpen('frame', null, {x: d.box[0], y: d.box[1] - 3.1}, null, d.view);
+  gdtOpen('frame', null, {x: d.box[0], y: d.box[1] - 3.1}, null, d.view, id);
   return true;
 }
 
@@ -4187,10 +4202,10 @@ function gdtFit() {
 }
 
 var GDT_TEXTS = {'gdt-ra': 'ra', 'gdt-ra-min': 'ra_min', 'gdt-method': 'method', 'gdt-sampling': 'sampling', 'gdt-allowance': 'allowance'};
-function gdtOpen(what, id, at, tip, view) {
+function gdtOpen(what, id, at, tip, view, under) {
   var c = scene.gdt_choices, g = (id && gdtById(id)) || {};
   what = what || g.what;
-  gdtState = {what: what, id: id || null, at: at, tip: tip, view: view};
+  gdtState = {what: what, id: id || null, at: at, tip: tip, view: view, under: under};
   $('gdt-title').textContent = GDT_NAMES[what];
   document.querySelectorAll('[data-gdt-of]').forEach(function (el) { el.hidden = el.getAttribute('data-gdt-of').split(' ').indexOf(what) < 0; });
   $('gdt-around').innerHTML = gdtOptions([['', 'This feature']].concat(c.around.slice(1)), g.around);
@@ -4230,6 +4245,7 @@ function gdtSave() {
     a.x = round4(s.at.x); a.y = round4(s.at.y);
     if (s.tip) { a.ax = round4(s.tip.x); a.ay = round4(s.tip.y); }
     if (s.view) a.view = s.view;
+    if (s.under) a.under = s.under;
   }
   run(s.id ? 'move_gdt' : 'place_gdt', a, function (r) { $('gdt-dialog').close(); pickOnly('gdt', r.id || s.id); draw(); }, function (err) {
     var text = err.message || String(err);

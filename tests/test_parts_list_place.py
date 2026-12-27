@@ -1,5 +1,7 @@
 """Where a parts list lands when the engineer drags it (ADR-370): anywhere on the sheet, lined up when it comes near the border or
 the title block, and it grows with new rows where it was put."""
+import pytest
+
 import os
 
 from sheet2d.bomplace import SNAP, dropped
@@ -139,3 +141,54 @@ def test_a_table_saved_with_a_top_and_a_height_stays_as_it_is():
     doc = _list()
     old = execute(doc, 'move_bom', {'id': 'bom', 'x1': 200.0, 'ytop': 180.0, 'max_height': 120.0})['document']
     assert _seg(old)[0] == 200.0 and _seg(old)[2] == 180.0 and _el(old).get('ybase') is None
+
+
+def _split_session():
+    from drawing_editor.session import Session
+    doc = _list()
+    for i, (x, y, w, h) in enumerate(((40, 60, 120, 60), (290, 170, 120, 75))):        # the second one stands where a new piece used to land
+        doc = execute(doc, 'place_view', {'id': 'v%d' % i, 'sheet': 's1', 'x': x, 'y': y, 'w': w, 'h': h})['document']
+    return Session(doc)
+
+
+def _pieces(ses):
+    from sheet2d.scene import piece_geometry
+    return {p['id']: p for p in piece_geometry(ses.doc, 's1')}
+
+
+def _pick(ses, key):
+    ses.command('select_bom_row', {'key': key})
+    return ses.scene()['selection']
+
+
+@pytest.mark.parametrize('where', ['above', 'below'])
+def test_a_split_goes_where_the_button_says_and_the_piece_lands_on_free_paper(where):
+    """It landed on the 3D view (full run in Fusion, 2026-12-27)."""
+    ses = _split_session()
+    key = ses.doc['bom'][3]['key']
+    whole = next(iter(_pieces(ses).values()))
+    level = {r['key']: r['y0'] for r in whole['rows']}
+    ses.command('split_table', {'row': key, 'where': where})
+    old, new = _pieces(ses)['bom'], next(p for i, p in _pieces(ses).items() if i != 'bom')
+    split_off = {r['key'] for p in (old, new) if key not in {r['key'] for r in p['rows']} for r in p['rows']}
+    assert split_off == {k for k, y in level.items() if (y > level[key] if where == 'above' else y < level[key])}
+    assert len(old['rows']) + len(new['rows']) == len(whole['rows'])
+    boxes = [(e['x'], e['y'], e['x'] + e['w'], e['y'] + e['h']) for e in ses.doc['sheets'][0]['elements'] if e['type'] == 'view']
+    for b in boxes + [tuple(old[k] for k in ('x0', 'y0', 'x1', 'y1'))]:
+        assert new['x1'] <= b[0] or new['x0'] >= b[2] or new['y1'] <= b[1] or new['y0'] >= b[3]
+
+
+@pytest.mark.parametrize('where', ['above', 'below'])
+def test_a_split_table_joins_again_from_the_rows_at_its_cut(where):
+    """Only Undo put the two together (full run in Fusion, 2026-12-27)."""
+    ses = _split_session()
+    before, other = _pieces(ses)['bom'], {'above': 'below', 'below': 'above'}[where]
+    keys = [r['key'] for r in sorted(before['rows'], key=lambda r: r['y0'])]
+    assert _pick(ses, keys[3])['join'] == {'above': None, 'below': None}
+    ses.command('split_table', {'row': keys[3], 'where': where})
+    beside = keys[4] if where == 'above' else keys[2]
+    here, there = _pick(ses, keys[3])['join'], _pick(ses, beside)['join']
+    assert here[where] and here[where] == there[other] and not here[other] and not there[where]
+    assert _pick(ses, keys[0])['join'] == {'above': None, 'below': None}
+    ses.command('merge_tables', {'id': here[where]})
+    assert _pieces(ses) == {'bom': before}

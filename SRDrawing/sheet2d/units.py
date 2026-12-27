@@ -275,6 +275,11 @@ def worked(units):
     return _shown(units, places=units.places, mm_places=units.mm_places, own=units.own, exact=False)
 
 
+def whole(units, places):
+    """`units` for one size known to print with that many places (`typed_places`)."""
+    return _shown(units, places=places, mm_places=places, own=units.own, exact=False)
+
+
 def degree_places(degrees, close=1e-3):
     """The decimals of an angle as the model has it, up to 2 (22.5), else 0: the nearest whole degree (handbuilt-cad DRAWING-RULES
     50a). close: how near a number counts as exact; an angle measured between a view's lines is less sure."""

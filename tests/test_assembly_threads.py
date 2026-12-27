@@ -45,6 +45,18 @@ def test_only_an_assembly_leaves_its_threads_out(bom, props, want):
     assert _shown(_doc(bom, **props)) == want
 
 
+@pytest.mark.parametrize('scale,left_out', [('1:2', 2), ('1:1', 0)])
+def test_turning_threads_on_says_how_many_are_too_small_for_an_arc(scale, left_out):
+    """An M6 at 1:2 has no room for its arc (handbuilt-cad's own limit), and nothing said so (full run, 2026-12-27)."""
+    doc = _doc(TWO)
+    doc['properties'].update(scale=scale, tapped=[{'a': [0, 0, 5], 'b': [0, 12, 5], 'dia': 5.035, 'major': 6.0, 'length': 12.0}])
+    register_view_geometry('at:g', {'name': 'front', 'extent': (-9.0, 9.0, 0.0, 10.0), 'lines': BOX + [
+        {'kind': 'circle', 'style': 'vis', 'c': (0.0, 5.0), 'r': 2.5175}], 'threads': []})
+    _doc2, got = links.set_cosmetic_threads(doc, 'front', True)
+    assert got['too_small'] == left_out         # the front view and the one that follows it
+    assert links.set_cosmetic_threads(doc, 'front', False)[1]['too_small'] == 0
+
+
 def test_a_view_turned_on_takes_its_followers_and_details_along():
     doc, _ = links.set_cosmetic_threads(_doc(TWO), 'front', True)
     assert _shown(doc) == {'front', 'side', 'close'}

@@ -180,3 +180,57 @@ def test_drawing_one_symbol_leaves_the_rest_of_the_sheet_alone():
     sh.line((0, 0), (1, 1))
     gdt.draw(sh, {'type': 'gdt', 'what': 'datum', 'letter': 'A', 'x': 10, 'y': 30, 'ax': 10, 'ay': 10}, {})
     assert sh.items[0][1] == [(0.0, 0.0), (1.0, 1.0)] and len(sh.items) > 3
+
+
+def _callout(doc, **more):
+    return _go(doc, 'place_hole_callout', id='h1', sheet='s1', view='v_top', count=2, dia=8.0, depth='THRU', **more)[0]
+
+
+def _under(doc, frame='f1'):
+    x, y = _el(doc, 'h1')['x'], _el(doc, 'h1')['y']
+    return _go(doc, 'place_gdt', id=frame, sheet='s1', x=x, y=y - 12, view='v_top', under='h1', **_frame())[0]
+
+
+def _apart(doc, a='f1', b='h1'):
+    return _el(doc, a)['x'] - _el(doc, b)['x'], _el(doc, a)['y'] - _el(doc, b)['y']
+
+
+def test_a_frame_under_a_callout_goes_where_the_callout_goes():
+    """It stayed behind when the callout moved to the other side of its hole (full run in Fusion, 2026-12-27)."""
+    doc = _plate('gdt:under')
+    ax, ay = _sheet_pt(doc, 20, 20)
+    doc = _under(_callout(doc, x=ax + 20, y=ay + 15, ax=ax, ay=ay))
+    was, first = _apart(doc), dict(_el(doc, 'f1'))
+    doc, _ = _go(doc, 'move_hole_callout', id='h1', x=ax + 45, y=ay + 25)
+    assert _apart(doc) == pytest.approx(was, abs=1e-3) and _el(doc, 'f1')['x'] > first['x'] + 20
+    doc, _ = _go(doc, 'move_view', id='v_top', x=200, y=60)
+    assert _apart(doc) == pytest.approx(was, abs=1e-3)
+    doc, _ = _go(doc, 'move_gdt', id='f1', x=_el(doc, 'f1')['x'] + 5, y=_el(doc, 'f1')['y'] - 3)     # its own place is the new one
+    now = _apart(doc)
+    assert now == pytest.approx((was[0] + 5, was[1] - 3), abs=1e-3)
+    doc, _ = _go(doc, 'move_hole_callout', id='h1', x=_el(doc, 'h1')['x'] - 10, y=_el(doc, 'h1')['y'])
+    assert _apart(doc) == pytest.approx(now, abs=1e-3)
+
+
+def test_a_frame_whose_callout_is_deleted_stays_where_it_is():
+    doc = _plate('gdt:alone')
+    ax, ay = _sheet_pt(doc, 20, 20)
+    doc = _under(_callout(doc, x=ax + 20, y=ay + 15, ax=ax, ay=ay))
+    was = _el(doc, 'f1')
+    doc, _ = _go(doc, 'delete_hole_callout', id='h1')
+    now = _el(doc, 'f1')
+    assert (now['x'], now['y']) == (was['x'], was['y']) and 'under' not in now
+
+
+def test_a_finish_symbol_dragged_along_its_edge_takes_its_arrow_along():
+    """The symbol moved and its arrowhead stayed where it had stood (full run in Fusion, 2026-12-27)."""
+    doc = _plate('gdt:slide')
+    doc, on = _place(doc, 40, 40, 1, 1, what='finish', finish='machined', ra='3.2')
+    x, y = _sheet_pt(doc, 25, 40)
+    doc, _ = _go(doc, 'move_gdt', id=on['id'], x=x, y=y + 0.8)
+    el = _el(doc, on['id'])
+    assert (el['ax'], el['ay']) == pytest.approx((x, y), abs=0.05) and (el['x'], el['y']) == pytest.approx((x, y), abs=0.05)
+    assert gdt.leader_path(el, {}) is None
+    doc, _ = _go(doc, 'move_gdt', id=on['id'], x=x + 20, y=y + 18)          # off the edge: a leader from where it stood
+    el = _el(doc, on['id'])
+    assert (el['ax'], el['ay']) == pytest.approx((x, y), abs=0.05) and leads.problem(gdt.leader_path(el, {})) is None

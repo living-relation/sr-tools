@@ -102,6 +102,9 @@ def test_dimension_moves_to_the_free_side_when_blocked():
     box = (20.0, 80.0, 140.0, 120.0)
     assert _pick_side(box, ('below', 'above'), [], None) == 'below'
     assert _pick_side(box, ('below', 'above'), [(0.0, 60.0, 400.0, 75.0)], None) == 'above'
+    below = box[1] - 9.0            # a list whose top is just under the line: the number on the line was on it (full run, 2026-12-27)
+    assert _pick_side(box, ('below', 'above'), [(0.0, 60.0, 400.0, below - 1.7)], None) == 'above'
+    assert _pick_side(box, ('below', 'above'), [(0.0, 60.0, 400.0, below - 2.5)], None) == 'below'
     assert _pick_side((40.0, 80.0, 140.0, 120.0), ('left', 'right'), [], (11.0, 11.0, 421.0, 268.0)) == 'left'
     assert _pick_side((14.0, 80.0, 140.0, 120.0), ('left', 'right'), [], (11.0, 11.0, 421.0, 268.0)) == 'right'
 

@@ -4649,6 +4649,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Seen in work Fusion on 2026-12-24, a made-up plate: end zeros stay ("2.150 mm", "100.00 mm", "5.0 mm") in an inch design with General Precision 3, so neither changes the text. All 17 typed sizes came with the
   right hole or distance. The sizes were set through the API; one typed by hand in the dimension box is still to be looked at.
 - 2026-12-26, look 20: a hole typed 12.0 across and 12.0 up printed 12 up, because equal distances were both read as the one across. The way Fusion says the dimension runs (across or up) decides now.
+- Added 2026-12-27 (full run in Fusion): a width no bend changes prints on the flat pattern, and in BLANK, with the decimals its view on sheet 1 has. It read 3.543 there and 3.54 here, two rows of the block. A hole named in Checks prints as its callout does.
 - Tests: `tests/test_typed_sizes.py`, `tests/test_part_dimensions.py`, `tests/test_dimension_text.py`, `tests/addins/srexport/test_sidecar.py`.
 - Reopen if: Fusion's typed text turns out to follow a setting of the person who opens the file.
 
@@ -5771,6 +5772,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   stops the save, a leader too (ADR-289, ADR-336), as in handbuilt-cad.
 - Not built yet, the second half of the same words (BACKLOG): longer leaders, and an item called out in another view that has room.
 - HB: rule 27a, the same (its template 99baebb22610).
+- Added 2026-12-27 (full run in Fusion): two balloons no longer trade places when a leader would run more than 15 mm further over the view for it, and after a new sheet scale the program's balloons leave the border, the tables and the title block too.
 - Tests: `tests/test_sheet_checks.py`.
 - Reopen if: Daniel says so in words.
 
@@ -5785,6 +5787,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - Right after a new scale the program's balloons move clear of each other, of the view's caption, and to where their leaders bend. The engineer's own stay.
 - Kept difference: 1:30, which handbuilt-cad's list does not have.
 - HB: rule 44a and rule 44b, the same (its template 21ad221584f5), but for 1:30.
+- Added 2026-12-27 (full run in Fusion): a scale given to one view, a detail too, stays as given when the sheet gets another scale (1:12.5 became 1:8.4459). `Sheet` in the scale list puts the view back with its sheet.
 - Tests: `tests/test_typed_scales.py`.
 - Reopen if: Daniel says so in words.
 
@@ -5802,6 +5805,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - A piece cut off with Split keeps the height the engineer gave it. A table saved with a top and a height stays as it is.
 - Not in this entry: the room between the title block and a list the program places. handbuilt-cad decides it (rule 102a); it comes with the template copy.
 - HB: not a drawing rule; handbuilt-cad has no editor.
+- Added 2026-12-27 (full run in Fusion): a piece cut off with Split lands on the nearest free paper, not on a view. Above and below are as the list reads on the sheet, bottom to top. With the row beside the cut picked, the same button says Join and puts the table together again; no new button. A size of the first sheet keeps its number off the list's top line.
 - Tests: `tests/test_parts_list_place.py`.
 - Reopen if: Daniel says so in words.
 
@@ -5818,6 +5822,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - A slot of a bent part is sized on the flat pattern sheet only (ADR-304, ADR-308), also when the drawing was made before ADR-308.
 - A saved drawing keeps the words it was saved with until Rebuild or Update views (ADR-330).
 - HB: rule 53, rule 65, rule 81a, the same.
+- Added 2026-12-27 (full run in Fusion): a slot cut right through shows from both sides; the view that sizes it does so alone, and the opposite view gives its long edges no size. A hole level with such an edge keeps its own.
 - Tests: `tests/test_slot_centers.py`, `tests/test_flat_cutouts.py`, `tests/test_part_dimensions.py`, `tests/test_drafting_practice.py`.
 - Reopen if: Daniel says so in words.
 
@@ -6015,6 +6020,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - A part drawing and a weldment, which is drawn as one part, show their threads as before. A thread size in a callout or a note stays.
 - `VIEW_RULES` is not raised: no size and no callout of an older drawing is wrong by it.
 - HB: rule 16e, the same; there the choice is a line in the drawing's spec.
+- Added 2026-12-27 (full run in Fusion): when threads are turned on, the editor says how many get no arc because they are under 3.2 mm across on paper (handbuilt-cad's own limit, rule 16b); the tick of a view that follows another says which one sets it. A 3D view shows plain cylinders (16b).
 - Tests: `tests/test_assembly_threads.py`.
 - Reopen if: Daniel says so in words.
 
@@ -6077,6 +6083,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - No new button: the mouse, Shift, double-click and Delete do it.
 - Checked against later rules: only the drawing editor edits lines, the vault's viewer never does (2026-12-08); exploded views show the parts list's rows (ADR-348), which this does not touch.
 - HB: not a drawing rule; how an explode line looks is unchanged.
+- Added 2026-12-27 (full run in Fusion): two automatic lines that meet at a corner become one line with a bend under `Edit lines`, so a dragged piece keeps the corner closed.
 - Tests: `tests/test_explode_lines_by_hand.py`.
 - Reopen if: Daniel wants a line at an angle to the model's axes.
 
@@ -6094,6 +6101,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - Checks tells when a frame names a datum the drawing does not show. A changed tolerance, datum or finish counts as a new rev; a moved symbol does not (ADR-334).
 - Checked against later rules: no surface finish line in the title block (ADR-143) stays; "the drawing generator shouldn't be deciding tolerances for us" (2026-12-24) holds, the engineer types them.
 - HB: not a drawing rule; handbuilt-cad has no such symbols, and none prints unless an engineer places it.
+- Added 2026-12-27 (full run in Fusion): a surface finish symbol dragged along its edge takes its arrow along; dragged off it, it gets a leader from where it stood. A tolerance frame placed under a size or a hole callout goes where that goes; when the size is deleted it stays.
 - Tests: `tests/test_gdt_symbols.py`.
 - Reopen if: handbuilt-cad gets its own rule for these symbols.
 

@@ -357,6 +357,14 @@ def _through(p, q, r):
     return _near_line(_reach(p)[0], q, r)
 
 
+FAR_SIDE = 15.0     # mm: a balloon whose leader runs this much further than it has to is on the wrong side of the view
+
+
+def _longer(a, b):
+    """How many mm the leaders of balloons a and b grow together when the two trade places."""
+    return math.dist(b[:2], a[2:4]) + math.dist(a[:2], b[2:4]) - math.dist(a[:2], a[2:4]) - math.dist(b[:2], b[2:4])
+
+
 def off_bubbles(placed, r, passes=20):
     """Swap balloons while that leaves fewer leaders running through another balloon or across another leader."""
     placed = list(placed)
@@ -378,7 +386,7 @@ def off_bubbles(placed, r, passes=20):
                     continue
                 a, b = placed[i], placed[j]
                 placed[i], placed[j] = (b[0], b[1], a[2], a[3], b[4]), (a[0], a[1], b[2], b[3], a[4])
-                if trouble(i, j) < before:
+                if trouble(i, j) < before and _longer(a, b) < FAR_SIDE:
                     swapped = True
                 else:
                     placed[i], placed[j] = a, b
@@ -450,7 +458,8 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
         return not bends(p, clear - 1.2) or bool(text and (runs_into(p, text) or on_box(p, clear - 1.2, text))) or any(clash(p, o) for o in rest)
 
     def over(p):
-        return any(runs_into(p, box) for box in others)
+        """True when a balloon or its leader is on something else on the sheet, or over the border."""
+        return any(runs_into(p, box) for box in others) or not _free(p[0], p[1], others, (), sheet[0], sheet[1], clear - 1.2)
 
     rooms, looks = {}, [LOOKS]
 
@@ -501,7 +510,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 new = list(placed)
                 new[i], new[k] = b[:2] + a[2:], a[:2] + b[2:]
                 gain = trouble(placed, i, k) - trouble(new, i, k)
-                if gain > 0 and (best is None or gain > best[0]):
+                if gain > 0 and (best is None or gain > best[0]) and _longer(a, b) < FAR_SIDE:
                     best = (gain, new)
         return best and best[1]
     placed = [tuple(p) for p in placed]
@@ -538,6 +547,20 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
             cost = far + inside(path_of(q), outline)
             if cost < best and _free(q[0], q[1], blockers, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not over(q):
                 placed[i], best = q, cost
+        p = placed[i]
+        run, least = inside(path_of(p), outline), None
+        for dx, dy in _SETTLE_OFFSETS if run > FAR_SIDE else ():        # on the wrong side of the view: beside its own part instead
+            q, far = (p[2] + dx, p[3] + dy, p[2], p[3]), math.hypot(dx, dy)
+            if far >= (run if least is None else least[0]):
+                break
+            if _hits_hull(q[0], q[1], clear, outline):
+                continue
+            cost = far + inside(path_of(q), outline)
+            if cost < (run if least is None else least[0]) and _free(q[0], q[1], loose, centers, sheet[0], sheet[1], clear) \
+                    and not bad(q, rest) and not over(q):
+                least = cost, q
+        if least:
+            placed[i] = least[1]
     return placed
 
 

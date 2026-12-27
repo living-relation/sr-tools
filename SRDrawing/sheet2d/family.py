@@ -91,9 +91,12 @@ def _step_details(doc, vid, old, new):
                 step_detail(doc, sheet, el, old, new)
 
 
+TYPED = 'view'          # own_scale of a view the engineer gave a scale of its own (drawing_editor.grown): a new sheet scale leaves it
+
+
 def step_detail(doc, sheet, el, old, new):
     d = el.get('detail') or {}
-    if d.get('scale') and (d.get('scale_mode') or 'custom') == 'custom' and scale_value(d['scale']):
+    if el.get('own_scale') != TYPED and d.get('scale') and (d.get('scale_mode') or 'custom') == 'custom' and scale_value(d['scale']):
         d['scale'] = scale_label(step_value(scale_value(d['scale']), old, new))
 
 
@@ -184,16 +187,22 @@ def set_view_scale(doc, sheet, el, text):
 
 
 def set_sheet_scale(doc, sheet, text):
-    """One sheet's scale: every view on it moves the same number of steps; children on other sheets follow."""
+    """One sheet's scale: every view on it moves the same number of steps, but for one the engineer gave a scale of its own; children on
+    other sheets follow."""
     frames = _Frames(doc)
     old, new = scale_value(sheet_scale(doc, sheet)), scale_value(text)
     on = views_on(sheet)
     before = {el['id']: shown_value(doc, sheet, el) for el in on}
+    main = main_view(sheet)
+    kept = {el['id']: resolved_view(doc, sheet, el).get('scale') or sheet_scale(doc, sheet) for el in on
+            if el.get('own_scale') == TYPED and el is not main and driver_of(el) is None and el.get('kind') != 'detail'}
     _put_sheet_scale(doc, sheet, text)
     for el in on:
         if el.get('kind') == 'detail':
             if old:
                 step_detail(doc, sheet, el, old, new)
+        elif el['id'] in kept:          # the engineer's own scale for this view (ADR-357), as typed
+            el['scale'] = _own_text(doc, sheet, before[el['id']], kept[el['id']])
         elif el.get('scale') and scale_value(el['scale']):
             el['scale'] = _own_text(doc, sheet, step_value(before[el['id']], old, new) if old else before[el['id']])
     mine = {el['id'] for el in on}

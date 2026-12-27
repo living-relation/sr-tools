@@ -123,6 +123,12 @@ def test_checks_says_what_is_not_called_out():
     doc['properties']['hole_unread'] = [['Z', '⌀6 X 6° cone in the ⌀5 hole', 'a taper', 2], ['Z', '⌀5.5 X 90° cone in the ⌀5 hole', 'a broken edge', 1]]
     assert warnings(DrawingDocument.from_dict(doc)) == ['2X ⌀6 X 6° cone in the ⌀5 hole is not called out (a taper): add a note with its size',
                                                         '⌀5.5 X 90° cone in the ⌀5 hole is not called out (a broken edge): add a note with its size']
+    doc['properties'].update(tapped=[{'dia': 5.035}], hole_unread=[['Z', 'depth in the ⌀5.03 hole', 'why', 1], ['Z', 'depth in the ⌀9.25 hole', 'why', 1]])
+    said = warnings(DrawingDocument.from_dict(doc))
+    assert '⌀5.0 hole' in said[0] and '⌀9.25 hole' in said[1]       # as their callouts print them (full run, 2026-12-27)
+    doc['properties'].update(units='in')
+    assert '⌀.20 hole' in warnings(DrawingDocument.from_dict(doc))[0]
+    doc['properties'].update(units='mm', tapped=[], hole_unread=[['Z', '⌀5.5 X 90° cone in the ⌀5 hole', 'a broken edge', 1], ['Z', '⌀6 X 6° cone in the ⌀5 hole', 'a taper', 2]])
     doc['notes'] = [{'text': 'BREAK ALL EDGES .25'}]
     assert len(warnings(DrawingDocument.from_dict(doc))) == 1
 

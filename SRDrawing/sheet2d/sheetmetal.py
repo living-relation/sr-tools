@@ -68,7 +68,7 @@ def state(props):
         return None
     units = shown_units(props)
     taps = props.get('tapped')
-    key = hashlib.sha1(json.dumps([d, units, taps], sort_keys=True).encode('utf-8')).hexdigest()
+    key = hashlib.sha1(json.dumps([d, units, taps, props.get('typed_sizes')], sort_keys=True).encode('utf-8')).hexdigest()
     if key not in _CACHE:
         if len(_CACHE) > 16:
             _CACHE.clear()

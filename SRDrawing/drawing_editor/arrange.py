@@ -2,7 +2,9 @@
 sheet. Like links.py, every function takes a drawing dict, never changes it, and returns (new drawing dict, result)."""
 import copy
 
+from sheet2d import gdt
 from sheet2d.commands import execute
+from sheet2d.model import DrawingDocument
 
 from . import links
 
@@ -74,6 +76,12 @@ def move_items(doc, ids, dx, dy):
                 _slide(sheet, el, dx, dy, views)
         elif el.get('type') in MOVES and not ((el.get('bind') or {}).get('view') in carried):
             el['x'], el['y'] = round(float(el['x']) + dx, 4), round(float(el['y']) + dy, 4)
+    drawing = DrawingDocument.from_dict(doc)
+    for _s, el in gdt.all_of(drawing, 'frame'):
+        if el['id'] in ids and el.get('under'):
+            gdt.put_under(drawing, el)          # from where it was put now
+    gdt.follow(drawing)
+    doc = drawing.to_dict()
     for i, x, y in marks:           # a marker pinned to a thing keeps its place beside it (revmarks)
         doc = execute(doc, 'move_rev_mark', {'id': i, 'x': x, 'y': y})['document']
     return doc, {'ids': [el['id'] for _s, el in found]}

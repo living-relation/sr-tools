@@ -370,8 +370,11 @@ def finish(doc, vid, parts, near=None):
 
 
 def tie(doc, vid, rows):
-    """The program's balloons of view `vid` on the BOM items of `rows` {BOM row: its leader tip}, each tied to its part."""
+    """The program's balloons of view `vid` on the BOM items of `rows` {BOM row: its leader tip}, each tied to its part. One on a
+    round edge has its arrow on the side of its balloon now: where that leaves the line no room to bend, the balloon moves a little."""
+    from sheet2d.commands import make_room
     from sheet2d.partpick import _frame, link_for
+    from sheet2d.model import find_element
     drawing = DrawingDocument.from_dict(doc)
     sheet, el = links.find_view(doc, vid)
     geom = view_geometry(el['geom'])
@@ -380,3 +383,9 @@ def tie(doc, vid, rows):
         if item.get('type') == 'balloon' and item.get('view') == vid and item.get('auto') and item['bom_key'] in rows:
             u, v = to_view(float(item['ax']), float(item['ay']))
             item['link'] = link_for(drawing, el, geom, rows[item['bom_key']]['solid'], u, v)
+    drawing = DrawingDocument.from_dict(doc)
+    ours = {b['id']: b for b in links.find_view(doc, vid)[0]['elements'] if b.get('type') == 'balloon' and b.get('view') == vid and b.get('auto')}
+    make_room(drawing, vid, list(ours))
+    for item in find_element(drawing, vid)[0]['elements']:
+        if item.get('id') in ours:
+            ours[item['id']].update(x=item['x'], y=item['y'])

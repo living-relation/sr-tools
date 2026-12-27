@@ -253,3 +253,17 @@ def for_view(doc, el, geom, scale):
         out = clip_lines(out, geom['clip'])
     geom['_tapsymbols'] = (key, out)
     return out
+
+
+def too_small(doc, sheet, el):
+    """How many threads a view sees from their end that get no arc at its scale (`thin_radius`), for the editor to say so."""
+    from .anchors import view_place
+    place = view_place(doc, sheet, el)
+    if place is None:
+        return 0
+
+    def ends(scale):
+        own = [line for line in place['geom']['lines'] if line.get('thread_part') == 'arc']
+        return {tuple(round(v, 3) for v in line['end']) for line in for_view(doc, el, place['geom'], scale) + own
+                if line.get('end') and thin_radius(*line['end'][2:], scale) is not None}
+    return len(ends(1e6) - ends(place['s']))

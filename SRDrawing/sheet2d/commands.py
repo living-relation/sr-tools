@@ -182,7 +182,7 @@ COMMAND_DOCS['delete_weld'] = 'Delete a weld symbol. Missing id is a no-op.'
 COMMAND_DOCS['place_gdt'] = (
     'Place or change a tolerance frame, a datum symbol or a surface finish symbol (ADR-381), all of it as the engineer gives it. what: frame, datum or '
     'finish; x, y the frame\'s near end, the datum box\'s middle or the point of the finish V; ax, ay the edge it is about (a frame without one has no '
-    'leader; view ties it to a view). frame: rows of char, tol, dia, mod, datums [{letter, mod}], free, tangent, projected, unequal; composite, above, '
+    'leader; view ties it to a view; under: the dimension or hole callout it stands under and goes with). frame: rows of char, tol, dia, mod, datums [{letter, mod}], free, tangent, projected, unequal; composite, above, '
     'below, around. datum: letter. finish: finish, ra, ra_min, method, sampling, lay, allowance, around.')
 COMMAND_DOCS['move_gdt'] = 'Move or change such a symbol. id is required; fields as place_gdt.'
 COMMAND_DOCS['delete_gdt'] = 'Delete such a symbol. Missing id is a no-op.'
@@ -232,6 +232,8 @@ def execute(document, command, args=None):
     reanchor(doc)
     from .modelrule import settle
     settle(doc)               # nothing typed stands in for the model's own number (ADR-319)
+    from .gdt import follow
+    follow(doc)               # a tolerance frame under a callout goes with it (ADR-381)
     _follow_rev_marks(doc)    # rev markers follow what they mark (ADR-148)
     return {'document': doc.to_dict(), 'result': result}
 
@@ -964,8 +966,9 @@ def _settled(doc, sheet, view, placements, radius, own, only=None):
 
 def make_room(doc, view_id, ids):
     """The program's balloons `ids` of a view that are on another balloon or its line, or on the view's caption, because no spot was free for
-    them: each gets a clean place, and its neighbors move for it (ADR-345). The engineer's stay. doc: a DrawingDocument."""
-    from .callouts import bends, on_box, tangled
+    them, or that a new scale put on a table or over the border: each gets a clean place, and its neighbors move for it (ADR-345). The engineer's
+    stay. doc: a DrawingDocument."""
+    from .callouts import FAR_SIDE, _free, bends, inside, on_box, path_of, tangled
     from .canvas import balloon_radius
     from .layoutcheck import caption_box
     from .partpick import balloon_tip
@@ -977,9 +980,15 @@ def make_room(doc, view_id, ids):
     at = {b['id']: (float(b['x']), float(b['y'])) + tuple(balloon_tip(doc, b)) for b in all_}
     size = {b['id']: balloon_radius(item_of(doc, b.get('bom_key')) or '') for b in all_}
 
+    spec = size_of(doc, sheet.get('size') or 'B')
+    frame = tuple(float(view[k]) for k in 'xywh')
+    frame = frame[:2] + (frame[0] + frame[2], frame[1] + frame[3])
+    outline = _view_outline(doc, sheet, view)
+    around = [box for box in _balloon_blockers(doc, sheet, view) if tuple(box) != frame]
+
     def bad(b):
         p, r = at[b['id']], size[b['id']]
-        return not bends(p, r) or bool(caption and on_box(p, r, caption)) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
+        return bool(outline) and inside(path_of(p), outline) > FAR_SIDE or not _free(p[0], p[1], around, (), float(spec['width']), float(spec['height']), r) or not bends(p, r) or bool(caption and on_box(p, r, caption)) or any(math.hypot(p[0] - q[0], p[1] - q[1]) < r + size[k] or tangled(p, q, max(r, size[k])) for k, q in at.items() if k != b['id'])
     only = [i for i, b in enumerate(ours) if b['id'] in ids and bad(b)]
     if only:
         for b, p in zip(ours, _settled(doc, sheet, view, [at[b['id']] for b in ours], max(size.values()), own, only)):
@@ -1861,11 +1870,11 @@ def _cmd_split_table(doc, args):
     if anchor not in BOM_ANCHORS:
         raise ValueError('anchor must be one of %s' % ', '.join(BOM_ANCHORS))
     piece['anchor'] = anchor
-    for k in ('x1', 'ytop', 'max_height'):
+    for k in ('x1', 'ytop', 'max_height', 'ybase'):
         if args.get(k) is not None:
             piece[k] = float(args[k])
-    if anchor == 'free' and not all(k in piece for k in ('x1', 'ytop', 'max_height')):
-        raise ValueError('a free piece needs x1, ytop and max_height')
+    if anchor == 'free' and not (piece.get('x1') is not None and (piece.get('ybase') is not None or 'ytop' in piece and 'max_height' in piece)):
+        raise ValueError('a free piece needs x1 and ybase, or x1, ytop and max_height')
     elements = sheet['elements']
     if source in elements:
         elements.insert(elements.index(source) + 1, piece)
@@ -1887,6 +1896,19 @@ def _cmd_merge_tables(doc, args):
     return {'removed': el['id'], 'segments': layout['segments'], 'overflow': layout['overflow']}
 
 
+def _joins(doc, drawn, at, key):
+    """{'above', 'below'}: the split piece that joins the table again when the row at its cut is picked, None where the table is not cut."""
+    out = {'above': None, 'below': None}
+    if at is not None:
+        cut = {el['id'] for _s, el in bom_regions(doc) if el.get('start_key')}
+        first, last = ('below', 'above') if drawn[at]['up'] else ('above', 'below')
+        if key == drawn[at]['rows'][0] and drawn[at]['id'] in cut and at:
+            out[first] = drawn[at]['id']
+        if key == drawn[at]['rows'][-1] and at + 1 < len(drawn) and drawn[at + 1]['id'] in cut:
+            out[last] = drawn[at + 1]['id']
+    return out
+
+
 def _cmd_select_row(doc, args):
     key = args.get('key')
     row = next((r for r in doc.bom if r.get('key') == key), None)
@@ -1901,13 +1923,15 @@ def _cmd_select_row(doc, args):
                 comps = el.get('components') or []
                 if key in comps or (row.get('component') and row['component'] in comps):
                     highlight.append({'sheet': sheet['id'], 'element': el['id'], 'type': 'view'})
-    piece = next((s['id'] for s in bom_layout(doc)['segments'] if key in s['rows']), None)
+    drawn = [s for s in bom_layout(doc)['segments'] if s['rows']]
+    at = next((i for i, s in enumerate(drawn) if key in s['rows']), None)
+    piece = drawn[at]['id'] if at is not None else None
     from .bomlink import linked_mfr
     return {'key': key, 'item': row.get('item'), 'pn': row.get('pn') or '', 'table_piece': piece,
             'thumbnail': row.get('thumbnail'), 'component': row.get('component'), 'highlight': highlight,
             'desc': row.get('desc') or '', 'qty': row.get('qty'), 'mat': row.get('mat') or '',
             'mfr': row.get('mfr') or '', 'mfr_edited': bool(row.get('mfr_edited')), 'mfr_linked': linked_mfr(row),
-            'review': row.get('review')}
+            'review': row.get('review'), 'join': _joins(doc, drawn, at, key)}
 
 
 def _cmd_marks(doc, args):
@@ -2121,8 +2145,17 @@ def _cmd_place_gdt(doc, args):
         raise ValueError('click the edge the datum is on')
     el = _upsert(doc, sheet_id, 'gdt', args.get('id'), fields, ('x', 'y'))
     owner, _el = find_element(doc, el['id'])
+    if old and new['what'] == 'finish' and 'ax' not in args and ('x' in args or 'y' in args) and old.get('ax') is not None:
+        as_was = copy.deepcopy(el)
+        el['ax'], el['ay'] = gdt.on_edge(doc, el) or (el['x'], el['y'])
+        _bind_points(doc, owner, el, {'ax': el['x'], 'ay': el['y'], 'view': (el.get('bind') or {}).get('view')}, ('a', 'ax', 'ay'))
+        if not gdt.slides(el, old):
+            el.clear()
+            el.update(as_was)
     _bind_points(doc, owner, el, args, ('a', 'ax', 'ay'))
     gdt.settle(el, doc.properties, old)
+    if new['what'] == 'frame' and (args.get('under') or el.get('under')):
+        gdt.put_under(doc, el, args.get('under'))
     if el.get('bind'):
         _bind_points(doc, owner, el, {'view': el['bind'].get('view')}, ('a', 'ax', 'ay'))      # the leader again, from where it now stands
     return {'id': el['id'], 'tied': bool(el.get('anchors'))}

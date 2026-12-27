@@ -665,6 +665,32 @@ def bend_hand_line(doc, el, index, at):
     return line['pts']
 
 
+def _one_path(lines):
+    """The lines with two that meet at a corner as one line with a bend, so that dragging a piece keeps the corner closed. The planner gives a
+    part that moves two ways a line for each. Lines that run on straight are two parts', and a spot where three meet is no bend."""
+    out = [[tuple(map(float, p)) for p in line] for line in lines]
+    near = lambda p, q: math.dist(p, q) < 1e-3
+
+    def turn(p, a, b):
+        (x0, y0), (x1, y1) = (p[0] - a[0], p[1] - a[1]), (b[0] - p[0], b[1] - p[1])
+        return abs(x0 * y1 - y0 * x1) > 0.01 * math.hypot(x0, y0) * math.hypot(x1, y1)
+
+    def pair():
+        for i, one in enumerate(out):
+            for a in (one, one[::-1]):
+                there = [(j, b) for j, two in enumerate(out) if j != i for b in (two, two[::-1]) if near(a[-1], b[0])]
+                if len(there) == 1 and not near(a[0], a[-1]) and turn(a[-1], a[-2], there[0][1][1]):
+                    return i, there[0][0], a + there[0][1][1:]
+        return None
+    while True:
+        hit = pair()
+        if hit is None:
+            return out
+        i, j, joined = hit
+        out[min(i, j)] = joined
+        del out[max(i, j)]
+
+
 def lines_to_hand(el):
     """Edit the smart lines by hand: copy the lines the view shows now into hand lines and turn the smart lines
     off, so each can be moved or deleted. Returns how many were copied."""
@@ -673,7 +699,7 @@ def lines_to_hand(el):
     if geom is None:
         raise ValueError('%s: draw the exploded view first' % el.get('id'))
     mode = line_mode(el)
-    smart = [] if mode == 'off' else (geom.get('explode_lines') or {}).get(mode) or []
+    smart = _one_path([] if mode == 'off' else (geom.get('explode_lines') or {}).get(mode) or [])
     sketch = el.setdefault('sketch', [])
     for pts in smart:
         sketch.append({'pts': [[round(float(p[0]), 4), round(float(p[1]), 4)] for p in pts]})
