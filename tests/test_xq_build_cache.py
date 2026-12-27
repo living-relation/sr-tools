@@ -96,3 +96,17 @@ def test_the_exploded_views_panel_shows_no_file_path():
     from drawing_editor.explode_panel import plain
     assert 'x.json' not in plain(PermissionError(13, 'Access is denied', 'x.json'))
     assert plain(RuntimeError('no solids')) == 'no solids'
+
+
+def test_the_content_of_a_step_decides_not_its_name_or_date(tmp_path, cache):
+    """ADR-053. load_shape says whether it had to read the STEP."""
+    import shutil
+    from vieweng import xq
+    step = _box_step(tmp_path / 'box.step')
+    assert xq.load_shape(step)[2] is True
+    renamed = str(tmp_path / 'other name.step')
+    shutil.copyfile(step, renamed)
+    os.utime(renamed, (1, 1))
+    assert xq.load_shape(renamed)[2] is False                   # same content, other name and date: read once
+    _box_step(step, (41.0, 20.0, 10.0))
+    assert xq.load_shape(step)[2] is True                     # same name, other content: read again

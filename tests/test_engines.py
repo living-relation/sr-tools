@@ -1,4 +1,4 @@
-"""View engines: XQ and Fusion. The old mesh line engine is not a choice."""
+"""View engines: XQ and no other (ADR-072, ADR-083)."""
 import math
 
 import pytest
@@ -8,10 +8,11 @@ from sheet2d.engines.curves import bridge_gaps, fit_chain, fit_circle, fit_ellip
 from sheet2d.commands import execute
 
 
-def test_engines_are_xq_and_fusion_only():
-    assert engine_names() == ('xq', 'fusion')
-    with pytest.raises(ValueError):
-        get_engine('mesh')
+def test_our_own_engine_is_the_only_one():
+    assert engine_names() == ('xq',)
+    for other in ('mesh', 'fusion'):
+        with pytest.raises(ValueError):
+            get_engine(other)
     draft, mode, note = engine_for_preset('draft')
     assert draft.name == 'xq' and mode == 'quick'
     hq, hq_mode, _note = engine_for_preset('hq')
@@ -20,9 +21,6 @@ def test_engines_are_xq_and_fusion_only():
         assert note == ''
     else:
         assert 'XQ' in note
-    assert 'Fusion' in get_engine('fusion').available()[1]
-    with pytest.raises(RuntimeError, match='inside Fusion'):
-        get_engine('fusion').project_view('front')
 
 
 def test_line_styles_are_normalized_and_hidden_lines_kept_for_the_hidden_lines_visible_mode():

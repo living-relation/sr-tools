@@ -326,7 +326,7 @@ def bought_file_note(records):
 def _same_as_name(rec):
     """Why a part with something typed in Part Number is still on the list: it is the file's name again (ADR-291)."""
     number = (rec.get('part_number') or '').strip()
-    return ' (its Part Number only repeats its name; if that is the maker\'s number, add what the part is to the name)' \
+    return ' (its Part Number only repeats its file name; if that is the maker\'s number, add a description to the file name)' \
         if re.search(r'\d', number) and part_numbers.same_as_name(number, rec.get('fusion_name') or rec.get('name')) else ''
 
 
