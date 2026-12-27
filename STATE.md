@@ -1,6 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
+Last_Verified_SHA: 2cbdb0e
 Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules (334); copies (337); duplicates (342); made another way said early (350); parts list bottom to top (353); rules held by checks (349); outside fasteners stopped (347); every leader is bent (354); REV blank (352)
 
 ## Current Goal
@@ -24,6 +25,6 @@ Updated: 2026-12-26 -- Claude Code: exploded views by BOM row (348); vault rules
 - Backlog: BACKLOG.md (SR Fastener's hole reading passed in work Fusion, ADR-299, 300, 312; the split makes one file per imported part, passed in work Fusion, and saves the design after it, ADR-214)
 - Branch_States: generated
 - Latest_ADR: ADR-358 (a crossed leader stops no save), ADR-354 (bent leaders), ADR-352 (REV blank until approval)
-- Last_Cleanup: 2026-12-26 @ 0074822 (AGENTS, rules, SPEC, BACKLOG, DECISIONS); workstation-core template_id 7b63200b7814
-- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); living-relation/flat-hole-words-1224 (held, BACKLOG); claude/project-thread-suylj3 (in use).
+- Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7b63200b7814
+- Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113); claude/project-thread-suylj3 (in use).
 - Question_Counter: Y8

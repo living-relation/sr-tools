@@ -2,12 +2,12 @@
 
 This repo was named `sr-drawing-pack` until 2026-12-21 (ADR-157); older docs and records use that name.
 
-**Research stage: not ready for use. Milestones and done criteria are in `docs/SPEC.md`.**
+**In test before go-live: SR Tools releases run in Fusion on the work PC against the test server; no real drawing is released with it yet. Milestones and done criteria are in `docs/SPEC.md`.**
 
 Goal: a drawing editor for Autodesk Fusion designs in the handbuilt-cad sheet style (title block, revision
 table, the drawing's own BOM). The app drafts most of the drawing from the model; the engineer has full
 control in an editor window opened from Fusion. Output: PDF. The engine writes no DXF; the shop DXF is Fusion's own (ADR-127). Views are made from
-a STEP plus sr-export's `bom.json`, in four render modes (ADR-028, ADR-029, ADR-040).
+a STEP plus sr-export's `bom.json`, in two render modes, Exact Lines and Quick Look (ADR-028, ADR-029, ADR-052).
 
 - Milestones and requirements: [docs/SPEC.md](docs/SPEC.md)
 - Decisions: [docs/DECISIONS.md](docs/DECISIONS.md)
