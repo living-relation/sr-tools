@@ -364,6 +364,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-358: A leader that crosses another annotation never stops a save.
 - ADR-371: Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in
   Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop.
+- ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
+  one failed or a test ran nowhere.
 
 ### Replaced or finished: kept as history
 

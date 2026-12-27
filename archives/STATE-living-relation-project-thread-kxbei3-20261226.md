@@ -13,7 +13,7 @@ Updated: 2026-12-26 -- Claude Code
 - Detail: none
 
 ## Next Single Step
-- [NEXT] PR 468 is finish list line 2 (batch 5): it waits, unmerged, until the workflow run (line 1), the shared assembly (line 3) and the vault's upload checks are done; then after 466 and 467 (join the branch, checks pass, merge).
+- [NEXT] PR 468 is finish list line 2 (batch 5): it waits, unmerged, until the workflow run (line 1), the shared assembly (line 3) and the vault's upload checks are done; then after 467 and 470 (join the branch, checks pass, merge).
 
 ## Pointers
 - Branch_States: none
