@@ -52,7 +52,17 @@ engineer and a read-only login. No crash. Faults:
 - G3 (ADR-382): on a part with an inside feature, draw a Broken-out section round it and click its depth in another view; type another depth, drag it, Undo. Same on an assembly. Rebuild after a model change: cut again.
 - X1 (ADR-380): on an exploded view, Edit lines, then drag a piece of a line, an end, the whole line with Shift; double-click for a bend; Delete.
 - K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
-  an own tolerance row wide enough takes the line away. Save to vault is never stopped by it.
+  Save to vault is never stopped by it. (The rows of the block come from how the part is made; the editor has no place to type one.)
+- L1 to L9, the full run's drawing faults of 2026-12-27, fixed; look at each once on the same parts:
+  - L1 (ADR-358): the exploded view of each made-up assembly has no balloon line across it, also with another sheet scale.
+  - L2 (ADR-357): type 1:12.5 for one view, then give the sheet another scale: the view keeps 1:12.5.
+  - L3 (ADR-359): the long plate: BOTTOM gives the slot no size, and the counterbored hole beside it still has its 25.
+  - L4 (ADR-381): a finish symbol dragged along its edge takes its arrow along; a tolerance frame under a hole callout goes with the callout, also after a break in the view.
+  - L5 (ADR-380): Edit lines on a view with a line round a corner: drag one piece, the corner stays closed.
+  - L6 (ADR-370): split a parts list: the piece lands on free paper; with the row beside the cut picked the button says Join and puts it together.
+  - L7 (ADR-379): turn Cosmetic threads on at 1:2: the status line says how many threads are too small for an arc; the grey tick in TOP says it is set on FRONT.
+  - L8 (ADR-295): the bent part's width reads the same on sheet 1, on the flat pattern and in BLANK.
+  - L9: the made-up stand: no size on the parts list.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 - H1 (ADR-213, 214): import a STEP with two parts, answer Yes to the split: the design is an Assembly design afterwards and Save to vault goes without a change by hand.

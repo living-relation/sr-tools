@@ -64,8 +64,8 @@ Pass an `id` or `key` when you create something. Sending the same command again 
 | `load_bom_components` | A list of records with `part_number`, `description`, `material`, `qty` |
 | `bom_from_components` | Roll the assembly component list up to one row per part and place the table (`anchor`: `bottom_left` default, or `above_title`) |
 | `place_bom` / `move_bom` / `remove_bom` | A BOM table piece: `sheet`, `anchor` (`bottom_left` default, `above_title`, `free`); a free piece also takes `x1`, `ytop`, `max_height` (mm) |
-| `split_table` | Split a BOM piece `above` or `below` a `row`. The new piece keeps its header; `anchor` or `x1`/`ytop`/`max_height` place it |
-| `merge_tables` | Merge a split piece back into the piece before it |
+| `split_table` | Split a BOM piece `above` or `below` a `row`. The new piece keeps its header; `anchor`, `x1`/`ybase` or `x1`/`ytop`/`max_height` place it. The editor picks the nearest free paper, and reads above and below as they are on the sheet |
+| `merge_tables` | Merge a split piece back into the piece before it. In the editor the Split button says Join when the picked row is beside a cut |
 | `select_bom_row` | A row's `thumbnail`, and the balloons and views to highlight for it |
 | `layout_bom` | Which rows fit in each region |
 | `place_balloon` / `move_balloon` / `delete_balloon` | An item balloon. Stores `bom_key`, not a frozen number. Dragging keeps `ax` and `ay` |

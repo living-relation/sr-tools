@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-295, 357, 358, 359, 370, 379, 380, 381 · faults of the full run in work Fusion
+- Folder: `2026-12-27-full-run-faults/`: `exploded-balloons.png` (eight made-up parts), `stand-overall-size.png` (the run's stand, rebuilt), `editor-split-join.png`.
+- Result: no leader runs across the view on five made-up assemblies; the stand's (100) stands above its view, clear of the list; the rest is in tests with the run's own sizes. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-382 · broken-out section views
 - Folder: `2026-12-27-view-cuts/`: `editor-broken-out.png` (a counterbored hole in a made-up plate, cut to its middle from the front).
 - Result: hatched inside the shape only, a thin edge, the rest of the view as before; a view without one draws as before. Cloud; work Fusion next.
