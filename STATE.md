@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 471bee3e
+Last_Verified_SHA: 9f0798cb
 Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (ADR-351 to ADR-379); the editor's last tools are in (ADR-380 to ADR-382); the full run's drawing faults are fixed (L1 to L9). Question IDs: the coordinator hands them out
 
 ## Current Goal
@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Finish list: one pull request to main with batches 4 and 5, once sparkCAD on the test server takes the new date format; then the one full run (line 6).
+- [NEXT] Finish docs/DANIEL-TEST-STEPS.md from the full run's report (finish list line 6), then one pull request to main with its fixes, then Daniel's own test.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
