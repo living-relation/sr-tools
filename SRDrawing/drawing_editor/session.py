@@ -42,7 +42,7 @@ FROM_FUSION = 'open the design in Fusion, then click Rebuild'
 ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'delete_balloon', 'accept_suggestion',
                 'reset_bom_mfr', 'check_bom_row',
                 'dismiss_suggestion', 'set_view_options',
-                'add_explode_line', 'delete_explode_line', 'explode_lines_to_hand',
+                'add_explode_line', 'delete_explode_line', 'explode_lines_to_hand', 'move_explode_line', 'bend_explode_line',
                 # Smart dimensions tied to the model (ADR-135, Daniel X6a 2026-12-12)
                 'smart_dimension', 'move_annotation', 'set_dimension_units', 'delete_dimension',
                 'delete_hole_callout', 'place_center_mark', 'delete_center_mark',
@@ -2501,6 +2501,7 @@ class Session(object):
         scene = build_scene(self.doc, self.sheet_id, self.selected_row, look=lambda doc, drawn: printed.extend(on_blocks(doc, drawn)))
         sheet = next(s for s in self.doc['sheets'] if s['id'] == self.sheet_id)
         from sheet2d.engines import QUALITIES, VIEW_STYLES, display_of, mode_label
+        from sheet2d.exploded import hand_lines_on_sheet
         frames = []
         projection = links.projection(self.doc)
         model = DrawingDocument.from_dict(self.doc)
@@ -2517,6 +2518,7 @@ class Session(object):
                 'cosmetic_threads': turned_on(model, el) if assembly else None,      # a part always shows them (ADR-379)
                 'explode_lines': el.get('explode_lines') or 'simple' if el.get('kind') == 'exploded' else None,
                 'hand_lines': len(el.get('sketch') or []),
+                'hand_pts': hand_lines_on_sheet(model, el) if el.get('sketch') else [],
                 'direction': el.get('view') if el.get('kind') == 'exploded' else None,
                 'section': _section_info(el) if el.get('kind') == 'section' else None,
                 'detail': {'letter': el.get('letter') or '', 'scale': scale_label(links._shown_scale(self.doc, sheet, el))}
