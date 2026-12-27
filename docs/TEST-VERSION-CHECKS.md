@@ -43,6 +43,8 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - T5 (ADR-359): a slot reads `2X R3` with a place for each radius center, on a flat pattern and on a milled part; one with a floor `2X R5 ↧ 6`.
 - T16 (ADR-359): Sheet tab, `Slots`: pick each of the four ways; the Dimensions sheet and the flat pattern both follow, Undo takes it back; `Slot crosses` shows for the last three.
 - T15 (ADR-384): no hole, slot or radius words on the part, flat pattern too; a plain plate with two holes at 2:1: the hole note's leader stays clear of the plate's corners.
+- T17 (ADR-385): a 3D printed part: `MJF` prints `.XXX ±.030`; Sheet tab, `Build direction`, pick the axis that points up in Fusion: columns `XY` and `Z` and one arrow beside a view, pointing the way the
+  part stands in Fusion; drag it, move its view, Undo. A milled part has no such list.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
