@@ -746,9 +746,9 @@ def split_keep(design, cid, part):
     return False            # looked at once more: Fusion can write over it
 
 
-def save_design(design):
+def save_design(design, note='SR Drawing: the parts inside are linked files now'):
     """Save the design, with the changed parts it uses, as a new version of its own file: '' or why not."""
-    saved = design.parentDocument.save('SR Drawing: the parts inside are linked files now')
+    saved = design.parentDocument.save(note)
     return '' if saved else 'Fusion did not save it'
 
 

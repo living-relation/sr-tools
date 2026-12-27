@@ -2008,7 +2008,7 @@ class Session(object):
         self.exports['pdf'] = files['drawing_pdf']
         if 'parts_list' in wanted:
             files['parts_list'] = exports.write_parts_list(vault_doc, self._beside('.parts-list.csv'))['path']
-        note = self._explode_pair(files, was['sha256'] if was and was['same'] else None)
+        note = self._explode_pair(files, was['sha256'] if was and was['same'] else None) + self._save_in_fusion()
         out_root = os.path.join(self.work['folder'], 'packages')
         try:
             res = flow.save_to_vault(work, files, wanted, attachments, out_root, client,
@@ -2068,6 +2068,16 @@ class Session(object):
         except Exception:  # noqa: BLE001 - the button in the window opens it
             opened = False
         return {'sparkcad_url': url, 'opened': opened}
+
+    def _save_in_fusion(self):
+        """A design read with changes Fusion has not saved is saved there too, before it goes to the vault: its part number and
+        confirmed material are among them, and once the item is approved Fusion may not save it any more (ADR-298). Returns a note
+        for the message, '' when it is saved. The vault's record already names that next version (ADR-303)."""
+        root = vaultwindow._root(self)
+        if root.get('fusion_version') and not root.get('fusion_unsaved'):
+            return ''
+        why = self.rebuild.save_design(root.get('fusion_version') or 0)
+        return why and ' The design is not saved in Fusion (%s). Save it there now.' % why.rstrip('.')
 
     def _explode_pair(self, files, sent_sha=None):
         """ADR-136: the drawing's named explode states and the 3D copy they were made on go with Save to vault, so

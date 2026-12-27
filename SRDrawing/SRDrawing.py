@@ -407,6 +407,8 @@ def _asked(what, body):
     name = body.get('file') or 'the design of this drawing'
     if what == 'stamp':
         return _stamp_now(design, body.get('look')) if design is not None else {'stamp': ''}, None
+    if what == 'save':
+        return _save_drawn(design, body.get('version') or 0), None
     if _opening:
         return {'problem': 'Fusion is opening a model from the vault. Click Rebuild when it is done.'}, None
     if design is None and _lock is not None and _lock.looked_at(body.get('number') or ''):
@@ -443,6 +445,27 @@ def _stamp_now(design, look, seconds=LOOK_S):
                 del _looks[old]
         return {'reading': True}
     return {'stamp': with_words(stamp(design), said(design, known))}
+
+
+def _save_drawn(design, version):
+    """Save to vault saves the design it takes too (ADR-298): {'problem': why it is not saved}, {} when nothing is left to do.
+    version: the one SR Drawing read, 0 for a design never saved. Saved since then: that version has it, and another one would
+    look newer than the vault's (ADR-303)."""
+    if design is None:
+        return {}
+    doc = design.parentDocument
+    if not doc.isSaved:
+        return {'problem': 'it has no Fusion file yet'}
+    from lifecycle_fusion import file_version, save_design
+    if not doc.isModified or file_version(design).get('fusion_version') != version:
+        return {}
+    if _app_ui()[1].activeCommand not in ('', 'SelectCommand'):     # Fusion saves nothing inside a command
+        return {'problem': 'a command is open there'}
+    try:
+        why = (_lock.save_problem(design) if _lock else '') or save_design(design, 'Saved to the vault by SR Drawing')
+    except Exception as e:
+        why = str(e).strip() or type(e).__name__
+    return {'problem': why} if why else {}
 
 
 def _asked_model(body):
