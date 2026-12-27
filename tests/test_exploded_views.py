@@ -299,7 +299,9 @@ def test_editor_panel_places_an_exploded_view_and_replans_after_a_model_change(b
     assert result == {'updated': [made['id']], 'missing': [], 'gone': {}} and ses.scene()['explode']['stale'] == []
     ses.command('undo', {})
     assert ses.scene()['explode']['stale'] == [made['id']]
-    ses.command('replan_exploded', {})
+    assert ses.command('replan_exploded', {})['updated'] == [] and ses.can_undo()      # undone stays undone, and Redo is there
+    ses.command('redo', {})
+    assert ses.scene()['explode']['stale'] == []
     # The editor ships a newer sparkCAD planner (W4a): views planned by the old one are offered for re-planning.
     _s, el = links.find_view(ses.doc, made['id'])
     el['explode']['planner'] = 0

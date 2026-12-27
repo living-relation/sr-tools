@@ -31,7 +31,7 @@ function post(command, args) {
 }
 
 function run(command, args, after, failed) {
-  if (['explode_plan', 'replan_exploded', 'bom_offer'].indexOf(command) < 0) rb.keep = null;    // not the engineer's doing
+  if (['explode_plan', 'replan_exploded', 'explode_relines', 'bom_offer'].indexOf(command) < 0) rb.keep = null;    // not the engineer's doing
   queue = queue.then(function () {
     return post(command, args).then(function (next) {
       load(next);
@@ -1229,15 +1229,13 @@ function x3dDone(newState) {
 // After a model change, views that kept hand-edited steps or line picks get their smart lines worked out again here.
 var exReline = false;
 function exRelines(ids) {
-  if (exReline || !ids.length) return;
+  if (exReline || !ids.length || scene.drawing && scene.drawing.updating) return;
   exReline = true;
   var id = ids[0];
   Promise.all([post('explode_editor_data', {id: id}), x3dLoad(), x3dCopy()]).then(function (got) {
     var d = got[0].result;
     var lines = got[1].linesFor(got[2], 'model.glb', d.paths, d.shown, d.holds, d.blocks, d.picks, d.hidden || []);
-    run('set_explode_steps', {id: id, paths: d.paths, picks: d.picks, pick_names: d.pick_names || {}, edited: d.edited,
-                              hidden: d.hidden || [], hidden_names: d.hidden_names || {}, lines: lines},
-        function () { exReline = false; });
+    run('explode_relines', {id: id, paths: d.paths, lines: lines}, function () { exReline = false; }, function () { exReline = false; });
   }).catch(function (err) { exReline = false; showError(err); });
 }
 

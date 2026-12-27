@@ -99,7 +99,8 @@ Help text goes in a tooltip, not a paragraph.
   its answer (`explode_plan`). The planner gets each row of the parts list as one part (`pieces`, ADR-348). Cards: Exploded; Exploded every item and one per group when the file has groups the list does not name. Drag or double-click places
   one (`place_exploded_view`), drawn from the model with the parts moved. A selected exploded view has Explode lines
   (Simple / All / Off), Looks from, Draw explode line (two clicks, bent onto a model axis), Edit lines by hand, Delete
-  last hand line. A model change leaves it "Out of date" until the new plan comes in (`replan_exploded`).
+  last hand line. A model change leaves it "Out of date" until the new plan comes in (`replan_exploded`). The smart lines
+  of a view that kept the engineer's steps follow in the same step to undo (`explode_relines`).
   `explode_panel.py`; drawing in `sheet2d/exploded.py`, `vieweng.xq.render_exploded`, copy in `vieweng/explode_copy.py`.
 - **3D explode window** (ADR-129): **Edit explode in 3D…** on a selected exploded view opens sparkCAD's own 3D scene
   (`/explode-editor.js`, `static/explode-editor.js`, built by `tools/explode_bundle/build.sh`) over the editor with the

@@ -65,6 +65,7 @@ class ExplodeViews(object):
         self.plan = None       # the planner's answer for this copy, from the page
         self._pieces = (None, [])
         self.redo = False      # a Rebuild, or a new parts list: views planned by the rows as they were take the plan (ADR-348)
+        self.held = False      # an Undo came before the plan it was for: Redo takes the plan
         self._run = 0
         self._thread = None
         self._proc = None
@@ -75,6 +76,7 @@ class ExplodeViews(object):
         run = self._run
         self._stop_process()
         self.error = self.seconds = self.copy = self.plan = self.sha = None
+        self.held = False
         self.version += 1
         if self.session.step is None:
             self.state = NO_MODEL
@@ -274,10 +276,17 @@ class ExplodeViews(object):
         now = variants.get(ex.get('variant')) or variants.get('all')
         return bool(now) and blocks(now.get('blocks')) != blocks(ex.get('blocks'))
 
+    def _late(self, ex):
+        """True for a view that has not taken this plan yet and can."""
+        try:
+            return self._behind(ex) and bool(self._again(ex))
+        except ValueError:
+            return False                # its sub-assembly is gone from the plan
+
     def due(self, doc):
-        """True when a Rebuild has exploded views to put right: one takes a row apart, or was made by other rows."""
-        return any(fix for _s, _el, _line, fix in self.problems(doc)) or any(
-            el.get('kind') == 'exploded' and self._old_rows(el.get('explode') or {}) for sheet in doc.get('sheets') or [] for el in links.views(sheet))
+        """True when a Rebuild has exploded views to put right: one takes a row apart, or was made by other rows or for another plan."""
+        return any(fix for _s, _el, _line, fix in self.problems(doc)) or self.planned() and any(
+            el.get('kind') == 'exploded' and (self._old_rows(el.get('explode') or {}) or self._late(el['explode'])) for sheet in doc.get('sheets') or [] for el in links.views(sheet))
 
     def _wants(self, ex):
         from sheet2d.bompieces import split
@@ -291,6 +300,7 @@ class ExplodeViews(object):
 
     # ---- what the page shows ----
     def summary(self, doc):
+        from sheet2d.bompieces import split
         placed = set()
         on_states = set()
         stale = []
@@ -304,7 +314,7 @@ class ExplodeViews(object):
                         on_states.add(ex['state'])
                     if self._wants(ex):
                         stale.append(el['id'])
-                    elif ex.get('lines_stale'):
+                    elif ex.get('lines_stale') and not split(ex, self.pieces()):        # one that takes a row apart waits for a Rebuild
                         relines.append(el['id'])
         return {
             'state': self.state, 'error': self.error, 'seconds': self.seconds, 'version': self.version,
@@ -544,6 +554,23 @@ class ExplodeViews(object):
         if self.session.step is not None:
             self.session.views.linked(doc)
         return doc, {'id': a.get('id'), 'state': sid, 'views': views}
+
+    def take_lines(self, doc, a):
+        """explode_relines: the smart lines `lines` for the steps `paths` of view `id`, and of its saved state. False when the view
+        does not wait for them any more."""
+        from sheet2d.exploded import set_steps
+        el = next((el for sheet in doc.get('sheets') or [] for el in links.views(sheet) if el['id'] == a.get('id')), None)
+        ex = (el or {}).get('explode') or {}
+        if not ex.get('lines_stale') or a.get('paths') != ex.get('paths') or not isinstance(a.get('lines'), dict):
+            return False
+        sid = ex.get('state')
+        for one in [ex] + ([state_of(doc, sid)['explode']] if sid else []):
+            set_steps(one, one['paths'], one.get('picks'), one.get('edited'), a['lines'], one.get('pick_names'))
+        if sid:
+            self._push(doc, sid)
+        if self.session.step is not None:
+            self.session.views.linked(doc)
+        return True
 
     # ---- saved explode states (X4a, ADR-131) ----
     def _push(self, doc, sid):
