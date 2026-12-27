@@ -22,7 +22,7 @@ Updated: 2026-12-27 -- Claude Code: the goal and the finish list are in the repo
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-375 (one test version and the finish list), ADR-366 (workstation files, which rule check to follow), ADR-358
+- Latest_ADR: ADR-375 (one test version and the finish list), ADR-368 (a material counts once an engineer confirmed it), ADR-366 (workstation files, which rule check to follow)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

@@ -137,7 +137,7 @@ def _saved(vault, number):
 def test_the_window_shows_a_new_part_and_then_its_revision(part):
     ses, fusion, vault = part
     assert _window(ses) == {'file': 'PRT-0001 PLATE', 'renamed': '', 'number': 'PRT-0001', 'description': 'PLATE', 'rev': 'A', 'new': True,
-                            'released': '', 'number_open': True}
+                            'released': '', 'number_open': True, 'material': {'name': 'Steel', 'confirmed': True, 'note': '', 'names': []}}
     assert _press(ses, number='PRT-0001', description='Plate')['uploaded'] and fusion.reads == 0
     record, _folder = _saved(vault, 'PRT-0001')
     assert {f['role']: (f['part_number'], f['description']) for f in record['files'] if 'part_number' in f} == dict.fromkeys(

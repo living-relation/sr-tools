@@ -136,7 +136,7 @@ class LidSide(Side):
 
 
 def _lid(number=OLD, name=None, **note):
-    lid = one_part(name or number + ' PLATE', Group(number), 'urn:lid', **note)
+    lid = one_part(name or number + ' PLATE', Group(number), 'urn:lid', **dict({lf.MATERIAL_CHOSEN: 'Aluminum 6061'}, **note))    # confirmed (ADR-368)
     lid.rootComponent.bRepBodies.item = lambda _i: types.SimpleNamespace(name='Body1', material=types.SimpleNamespace(name='Aluminum 6061'))
     return lid
 
