@@ -531,8 +531,8 @@ def k_note(props):
     if off >= G.K_SPREAD:
         return None
     return ('%s between two edges of the part. A K factor off by %s moves those edges apart by more than the \u00b1%s of the tolerance '
-            'block. Check K with a test bend and set it in Fusion: Sheet Metal tab, Modify, Sheet Metal Rules Library, right-click the '
-            'rule, Edit' % ('1 bend lies' if count == 1 else '%d bends lie' % count,
+            'block. Check K with a test bend and set it in the rule in Fusion (Sheet Metal tab, Modify, Sheet Metal Rules Library, '
+            'right-click the rule, Edit)' % ('1 bend lies' if count == 1 else '%d bends lie' % count,
                             ('%.2f' % (math.ceil(off * 100 - 1e-9) / 100)).lstrip('0'), A._row_value(row, inch)))
 
 

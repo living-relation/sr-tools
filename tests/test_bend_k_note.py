@@ -47,8 +47,12 @@ def test_one_bend_stays_quiet_and_four_speak_up():
 
 
 def test_it_is_a_line_in_checks_and_never_stops_a_save():
+    from drawing_editor.session import Session
     doc = strip(6, .125)
     assert line(doc) and not any('K factor' in p for p in SM.release_problems(doc['properties']))
+    said, = [t for t in Session(doc).part_checks() if 'K factor' in t]
+    assert said.startswith('Sheet metal; 6 bends lie between two edges') and ':' not in said     # a colon reads as a part's name there
+    assert not any('K factor' in t for t in Session(strip(1, .125)).part_checks())
 
 
 def test_the_tolerance_is_read_from_the_block_in_force():
@@ -95,3 +99,20 @@ def test_against_the_same_part_unfolded_with_another_k_factor(tmp_path, shape):
     pairs = list(zip(one['poly'], other['poly']))
     moved = max(math.dist((b[0] - d[0], b[1] - d[1]), (a[0] - c[0], a[1] - c[1])) for a, b in pairs for c, d in pairs)
     assert moved == pytest.approx(reach * 0.05, abs=2e-3) and n == (4 if shape == 'hat' else 2)
+
+
+def test_from_a_bent_model_to_the_checks_tab(tmp_path):
+    """3 mm sheet, no flat pattern in Fusion: the blank is worked out from the bent model, and Checks reads the bends from it."""
+    from drawing_editor.session import Session
+    from test_unfold import _facts, _step
+
+    def checks(segs, name):
+        doc = execute(None, 'add_sheet', {'id': 's1'})['document']
+        doc = execute(doc, 'set_drawing_units', {'units': 'mm', 'source': 'fusion'})['document']
+        facts = _facts(thickness=3.0, radius=3.0, radii=[3.0])
+        doc = execute(doc, 'sheet_metal', {'facts': facts, 'step': _step(tmp_path, B.strip(segs, t=3.0, r=3.0), name)})['document']
+        doc = execute(doc, 'sheet_metal', {'key': 'cut', 'value': 'laser'})['document']
+        return [t for t in Session(doc).part_checks() if 'K factor' in t]
+    assert checks([40, 90, 40], 'one.step') == []
+    said, = checks([40, 90, 40, -90, 40, -90, 40, 90, 40], 'four.step')
+    assert said.startswith('Sheet metal; 4 bends lie between two edges of the part. A K factor off by .05 moves those edges apart by more than the \u00b10.8 of')
