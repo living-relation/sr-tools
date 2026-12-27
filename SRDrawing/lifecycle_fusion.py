@@ -11,7 +11,7 @@ import fastener_read
 from srdp_lifecycle.part_ids import ids_in
 
 ATTR_GROUP = 'SRDrawingPack'
-MATERIAL_CHOSEN = 'material_chosen'      # the material an engineer picked in SR Drawing's window (ADR-201)
+MATERIAL_CHOSEN = 'material_chosen'      # the material an engineer confirmed in SR Tools (ADR-201, ADR-368)
 # sr-fastener writes its universal part number and finish here (fastener_place.make_component).
 FASTENER_GROUP = 'srfastener'
 SREXPORT_FILES = ('sidecar_ops.py', 'sidecar_core.py', 'part_ids.py')
@@ -192,12 +192,14 @@ def default_material(design):
 
 
 def _material(comp, default):
-    """(name, True when nobody chose it). Fusion shows a component's material only when all its bodies share one, so
-    mixed bodies are read one by one (seen live 2026-12-22). Fusion's default counts once it was picked here."""
+    """(name, True when it is Fusion's default and nobody chose it, how many materials its solids have, True when an engineer
+    confirmed this very material in SR Tools). Fusion shows a component's material only when all its bodies share one, so mixed
+    bodies are read one by one (seen live 2026-12-22). Fusion cannot say who set a material, so only SR Tools' own record on
+    the part tells a confirmed one from one that came with the file (ADR-368)."""
     own = _safe(lambda: comp.material.name, '') if _safe(lambda: comp.material) else ''
     names = [own] if own else list(dict.fromkeys(n for n in (_safe(lambda: b.material.name, '') for b in _bodies(comp)) if n))
-    chosen = _attr(comp, MATERIAL_CHOSEN)
-    return ' / '.join(names), bool(default and default in names and chosen != default)
+    chosen, name = _attr(comp, MATERIAL_CHOSEN), ' / '.join(names)
+    return name, bool(default and default in names and chosen != default), len(names), bool(name) and chosen == name
 
 
 def _bodies(comp):
@@ -227,7 +229,7 @@ def _record(comp, is_root, default, linked, around=(), known=None, in_file=False
     from fusion_read import pieces
     from srdp_lifecycle.imported import best_name
     known = {} if known is None else known
-    material, unchosen = _material(comp, default)
+    material, unchosen, count, confirmed = _material(comp, default)
     number, description = _part_fields(comp, around, known, part_id)
     name = best_name([comp.name] + [c.name for c in around]) if around else comp.name
     return {
@@ -239,6 +241,8 @@ def _record(comp, is_root, default, linked, around=(), known=None, in_file=False
         'description': description,
         'material': material,
         'material_soft': unchosen,          # Fusion's default material: nobody has chosen one yet (ADR-201)
+        'material_count': count,            # more than one: the solids of this part differ (ADR-368)
+        'material_confirmed': confirmed,    # an engineer confirmed this very material in SR Tools (ADR-368)
         'is_root': is_root,
         'has_children': (_safe(lambda: comp.occurrences.count, 0) or 0) > 0,
         'is_linked': linked,
@@ -1004,10 +1008,11 @@ def has_material(design, name):
     return _find_material(design, name) is not None
 
 
-def write_material(design, cid, name, replace=False):
-    """Give a part the material the engineer picked (ADR-201): every body that has none or Fusion's default takes it; a
-    body with its own material keeps it. replace: sparkCAD's Data Card names the material (ADR-224), so every body
-    takes it. Returns [(component name, problem)]."""
+def write_material(design, cid, name):
+    """Give a part the material an engineer confirmed (ADR-368): every solid of the part takes it, since one part has one
+    material, and the part keeps the record that it was confirmed. The same material as before only writes the record.
+    A material from sparkCAD's Data Card is set the same way, on the engineer's approval (ADR-224).
+    Returns [(component name, problem)]."""
     comp = components_by_id(design).get(cid)
     if comp is None:
         return [(cid, 'component not found')]
@@ -1019,13 +1024,13 @@ def write_material(design, cid, name, replace=False):
         return [(comp.name, 'the material %s was not written. %s' % (name, shared))]
     try:
         for body in _bodies(comp):
-            if replace or (_safe(lambda: body.material.name, '') or '') in ('', default):
+            if (_safe(lambda: body.material.name, '') or '') != name:
                 body.material = material
         comp.attributes.add(ATTR_GROUP, MATERIAL_CHOSEN, name)
     except Exception as e:
         return [(comp.name, 'could not take the material %s (%s)' % (name, str(e).splitlines()[0] if str(e) else 'error'))]
-    left, unchosen = _material(comp, default)
-    if unchosen or name not in left.split(' / '):
+    left, _unchosen, _count, confirmed = _material(comp, default)
+    if left != name or not confirmed:
         return [(comp.name, 'Fusion did not keep the material %s' % name)]
     return []
 

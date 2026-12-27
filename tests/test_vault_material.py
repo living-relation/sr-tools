@@ -16,8 +16,8 @@ class MaterialSide(RenameSide):
         self.calls.append('has ' + name)
         return name in LIBRARY
 
-    def write_material(self, cid, name, replace=False):
-        assert cid == 'b' and replace, 'sparkCAD\'s material replaces the one in Fusion'
+    def write_material(self, cid, name):
+        assert cid == 'b'
         self.calls.append('write_material')
         self.material = name
         return []
