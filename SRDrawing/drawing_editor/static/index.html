@@ -145,6 +145,7 @@
   .rev-rows input { width: 100%; font-size: 12px; }
   .rev-rows input.ecr { width: 5.5em; }
   .rev-rows .draft { color: #8a6d00; }
+  #sheet svg text { white-space: pre; }      /* the tolerance block's columns, as the PDF prints them */
   .revhit { fill: #000; fill-opacity: 0; stroke: none; cursor: move; }
   .revhit.sel { fill: #f5c400; fill-opacity: 0.25; stroke: #c99a00; stroke-width: 0.3; }
   svg.revmark-on { cursor: crosshair; }
@@ -724,7 +725,7 @@
           <table class="cells"><tbody id="bom-cell-rows"></tbody></table>
           <label class="row mfr-row" title="The one BOM cell you can type. Enter applies it. Right-click the row to reset it"><span>MFR P/N</span><input id="mfr-input" type="text" maxlength="80" spellcheck="false"></label>
           <p id="mfr-linked" class="muted"></p>
-          <label id="board-row" class="row mfr-row" title="A circuit board shows as a plain board with its connectors, tallest parts and what touches another part. Type other parts by name, with commas; none for the bare board; all for every part; blank for the automatic choice" hidden><span>Board parts</span><input id="board-parts" type="text" maxlength="400" spellcheck="false"></label>
+          <label id="board-row" class="row mfr-row" title="A circuit board shows as a plain board with its connectors, tallest parts and what touches another part. Type other parts by name, with commas; none for the bare board, where only a part that sets the overall size of the assembly stays; all for every part; blank for the automatic choice" hidden><span>Board parts</span><input id="board-parts" type="text" maxlength="400" spellcheck="false"></label>
           <p id="board-shown" class="muted" hidden></p>
         </div>
         <div class="actions">
@@ -793,6 +794,7 @@
       <details class="sec" id="s-scale" open>
         <summary>Size and scale</summary>
         <label class="row" title="Every sheet of the drawing has this size. Views stay where they are: look at Checks after a change"><span>Sheet size</span><select id="sheet-size"></select></label>
+        <label class="row" id="build-row" title="Which way the part is built up on the printer, as a model axis. The tolerance block then shows width and length (XY) apart from height (Z), and sheet 1 gets an arrow" hidden><span>Build direction</span><select id="build-axis"></select></label>
         <label class="row" id="slots-row" title="One way for every slot of this drawing, on the flat pattern too" hidden><span>Slots</span><select id="slot-style"></select></label>
         <label class="row" id="slot-marks-row" title="Which centers of a slot get a cross" hidden><span>Slot crosses</span><select id="slot-marks"></select></label>
         <div id="scales"></div>

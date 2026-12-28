@@ -76,6 +76,9 @@ def element_box(doc, el):
         if kind == 'rev_mark':
             from .revmarks import box_of
             return box_of(float(el['x']), float(el['y']), el.get('rev') or '', bool(el.get('small')))
+        if kind == 'build_mark':
+            from .builddir import box as build_box
+            return build_box(doc, el)
         if kind == 'note_flag':
             number = note_number(doc, el.get('note_key'))
             return note_flag_box(float(el['x']), float(el['y']), number if number is not None else 0,

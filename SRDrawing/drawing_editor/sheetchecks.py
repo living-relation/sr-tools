@@ -78,7 +78,7 @@ def _name(doc, sheet, el):
         from sheet2d.gdt import name
         return name(el)
     return {'rev_mark': 'Rev marker %s' % (el.get('rev') or ''), 'weld': 'Weld symbol', 'weld_key': 'The weld key', 'weld_table': 'The weld table',
-            'notes': 'The notes list'}.get(kind)
+            'notes': 'The notes list', 'build_mark': 'The build direction arrow'}.get(kind)
 
 
 def _no_balloon(doc):

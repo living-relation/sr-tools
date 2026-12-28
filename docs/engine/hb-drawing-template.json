@@ -1,5 +1,5 @@
 {
-  "template_id": "7f93d066dbcb",
+  "template_id": "bb735b89ceef",
   "matched": "2026-12-27",
   "copy": "SRDrawing",
   "kept_differences": [
@@ -7,6 +7,8 @@
     "Rules 4a and 57a (handbuilt-cad e9006ec2c654): sparkCAD approves every revision, so the letter always waits for the approval and there is no one letter a day",
     "Rule 33 (ADR-361): the engineer clicks what changed; the drawing is not compared with the revision before it, and the notes have a triangle of their own",
     "Rules 58a and 92 (ADR-378): a weldment that does not say its kind opens with an empty tolerance block and cannot be saved to the vault; handbuilt-cad makes no drawing until it is said",
+    "Rule 58 (handbuilt-cad bb735b89ceef): no search for typed tolerances; there it finds the ones an agent may have added, here only the engineer types one, so none is held or listed",
+    "Rule 58c (ADR-385): no room for the build direction arrow is a line in Checks; handbuilt-cad stops the drawing",
     "Rule 83a (ADR-371): no K factor table of a user; the K comes only from Fusion's sheet metal rule, because Fusion makes the DXF with that K",
     "Rule 108a (ADR-354): a leader with no bend is a line in Checks; handbuilt-cad holds the drawing for it",
     "Rule 111 (ADR-351): no NOT READY mark; Checks tells an open item, and a save stops only where one of our decisions says so",

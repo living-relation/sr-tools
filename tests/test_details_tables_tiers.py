@@ -41,7 +41,7 @@ def test_default_tiers_by_units():
     printed = {'units': 'in', 'part_type': 'print_mjf'}       # a pick kept in drawings made before the process note
     assert A.block_text(printed) == A.block_text({'units': 'in', 'process': 'PROCESS: MJF, PA12'})
     assert A.block_value(dict(printed, process='PROCESS: 5-AXIS MACHINED'), 3) == .005      # the process note decides
-    assert A.block_value(printed, 3) == .02 and A.tol_units(A.block_text(printed)) == {'in'}
+    assert A.block_value(printed, 3) == .03 and A.tol_units(A.block_text(printed)) == {'in'}
     assert A.tol_units('GENERAL TOLERANCES ISO 2768-c (IN INCHES):') == {'in'}       # an engineer's own text may name it
     assert A.tol_units(A.block_text(printed) + ' MM') == {'in', 'mm'}
     assert '\u00b1.005' in A.block_text(dict(printed, tol_tiers=[{'decimals': 3, 'value': 0.005}]))   # the engineer's own rows

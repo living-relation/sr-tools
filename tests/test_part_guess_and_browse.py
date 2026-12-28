@@ -77,7 +77,7 @@ def test_the_window_suggests_the_note_and_the_tolerance_follows_it(monkeypatch):
     assert got['ask'] is False                 # a drawing made before the question never asks
     assert 'Aluminum 6061' in v['material_warning'] and _tolerance(ses) == .13 and not ses.can_undo()
     ses.command('set_process', {'text': ses.scene()['process']['suggested']})
-    assert _tolerance(ses) == .5 and ses.scene()['process']['text'] == 'PROCESS: MJF, PA12'
+    assert _tolerance(ses) == .76 and ses.scene()['process']['text'] == 'PROCESS: MJF, PA12'
     ses.command('set_process', {'text': '5-axis machined, then anodized'})
     v = ses.scene()['vault']
     assert ses.scene()['process']['text'] == 'PROCESS: 5-axis machined, then anodized'
@@ -136,7 +136,7 @@ def test_only_a_process_written_in_the_description_counts_as_chosen(monkeypatch)
     ses.command('set_process', {'text': got['suggested']})          # on the sheet, but nobody said so yet
     assert _tolerance(ses) is None
     ses.command('set_process', {'text': got['suggested'], 'confirm': True})
-    assert _tolerance(ses) == 1.0 and '\u00b1' in _block(ses) and not vault_stops(DrawingDocument.from_dict(ses.doc))
+    assert _tolerance(ses) == .89 and '\u00b1' in _block(ses) and not vault_stops(DrawingDocument.from_dict(ses.doc))
     ses.command('set_process', {'text': ''})                        # taken away again: the question is open again
     assert _tolerance(ses) is None and 'NOT SET' in _block(ses)
     ses.command('place_text_note', {'sheet': 's1', 'x': 20, 'y': 60, 'text': 'Process: CNC milled'})     # typed counts as said
@@ -166,7 +166,7 @@ def test_a_process_typed_as_a_note_on_the_sheet_counts_and_is_not_doubled(monkey
     ses = _session(monkeypatch)
     ses.command('place_text_note', {'sheet': 's1', 'x': 20, 'y': 60, 'text': 'Process: SLS nylon'})
     got = ses.scene()['process']
-    assert got['text'].strip() == 'Process: SLS nylon' and got['own'] and not got['suggested'] and _tolerance(ses) == .5
+    assert got['text'].strip() == 'Process: SLS nylon' and got['own'] and not got['suggested'] and _tolerance(ses) == .89
 
 
 def test_a_part_can_have_several_steps_and_each_is_kept_on_its_own(monkeypatch):

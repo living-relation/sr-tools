@@ -86,7 +86,7 @@ def _made(props):
     note = str(props.get('process') or '')
     part_type = str(props.get('part_type') or '').strip().lower()
     if not note and (part_type in PRINTED_PART_TYPES or part_type.startswith('print_')):
-        note = '3D PRINTED'     # a drawing made before the process note (ADR-166) keeps its printed part type
+        note = {'print_mjf': 'MJF', 'print_fff': 'FDM'}.get(part_type, '3D PRINTED')     # a drawing made before the process note (ADR-166) keeps its printed part type
     sheet = block_facts(props)
     if sheet is not None:
         if sheet.get('override'):
@@ -100,9 +100,10 @@ def _made(props):
     return note, props.get('material'), props.get('thin_mm') if P.is_plate_cut(note) else None, None
 
 
-def block_tiers(props):
+def block_tiers(props, axis='z'):
     """The rows in force for a drawing: its own, else the ones for how it is made (ADR-218): inches .X, .XX and .XXX;
-    millimetres X, X.X and X.XX, the inch rows converted (handbuilt-cad 0105). [] when the unit is not read yet and for a harness."""
+    millimetres X, X.X and X.XX, the inch rows converted (handbuilt-cad 0105). [] when the unit is not read yet and for a harness.
+    axis: a 3D print's height ('z') or its width and length ('xy') (ADR-385)."""
     if props.get('tol_tiers'):
         return normalize_tiers(props['tol_tiers'])
     from .model import process_open
@@ -110,8 +111,8 @@ def block_tiers(props):
     if made is None:
         return []
     if units_key(props.get('units')) == 'in':
-        return [{'decimals': d + 1, 'value': v} for d, v in enumerate(P.dec_rows(*made[:3]))]
-    return [{'decimals': d, 'value': v} for d, v in enumerate(P.mm_rows(*made[:3]))]
+        return [{'decimals': d + 1, 'value': v} for d, v in enumerate(P.dec_rows(*made[:3], axis=axis))]
+    return [{'decimals': d, 'value': v} for d, v in enumerate(P.mm_rows(*made[:3], axis=axis))]
 
 
 def block_angle(props):
@@ -123,11 +124,11 @@ def block_angle(props):
 
 
 def block_value(props, decimals):
-    """The block ± tolerance for a dimension shown with `decimals` digits, or None."""
-    for t in block_tiers(props):
-        if t['decimals'] == decimals:
-            return t['value']
-    return None
+    """The block ± tolerance for a dimension shown with `decimals` digits, or None; None also where a 3D print's two columns differ,
+    because the block then gives no one value for it."""
+    from .builddir import columns
+    found = {t['value'] for axis in ('z', 'xy')[:1 + columns(props)] for t in block_tiers(props, axis) if t['decimals'] == decimals}
+    return found.pop() if len(found) == 1 else None
 
 
 def _tier_pattern(decimals, inch):
@@ -146,7 +147,8 @@ def fmt_tol_value(v, inch):
 def block_text(props):
     """The text of the tolerance box: one simple block for every way of making a part (ADR-218, handbuilt-cad
     DRAWING-RULES 58): the unit, TOLERANCES, a row per number of decimals with that process's values, the angles and
-    the ASME line. A harness has its own length rows; engraved marks add a row; a sheet metal part drawn as modeled
+    the ASME line. A harness has its own length rows; engraved marks add a row; a 3D print whose build
+    direction is given has two columns (ADR-385); a sheet metal part drawn as modeled
     says no tolerance applies; with no unit read the line UNITS NOT SET and the angles only, never a guess.
     Tiers set on the drawing print as its rows in either unit."""
     from .sheetmetal import block_facts
@@ -166,12 +168,32 @@ def block_text(props):
     if harness:
         lines += P.harness_rows(inch)
     else:
-        lines.append('TOLERANCES:')
-        lines += ['  %-6s\u00b1%s' % (_tier_pattern(t['decimals'], inch), _row_value(t, inch)) for t in tiers]
+        from .builddir import columns
+        if columns(props):
+            lines += _two_columns(block_tiers(props, 'xy'), tiers, inch)
+        else:
+            lines.append('TOLERANCES:')
+            lines += ['  %-6s\u00b1%s' % (_tier_pattern(t['decimals'], inch), _row_value(t, inch)) for t in tiers]
         lines.append(angle)
         if 'laser_engrave' in P.keys(props.get('process')):
             lines.append(P.engraved_row(inch))
     return '\n'.join(lines + [ASME_LINE])
+
+
+def _two_columns(flat, height, inch):
+    """A 3D print's rows with the values for width and length (XY) and for height (Z) side by side (ADR-385), each column starting
+    at one place in the sheet's font."""
+    from .font import text_width_mm
+    rows = [('TOLERANCES:', 'XY', 'Z')] + [
+        ('  ' + _tier_pattern(a['decimals'], inch), '\u00b1' + _row_value(a, inch), '\u00b1' + _row_value(b, inch)) for a, b in zip(flat, height)]
+
+    def pad(text, wide):
+        while text_width_mm(text + ' ', 1.0) <= wide:
+            text += ' '
+        return text
+    first = max(text_width_mm(r[0], 1.0) for r in rows) + 1.6
+    second = first + max(text_width_mm(r[1], 1.0) for r in rows) + 2.4
+    return [pad(pad(a, first) + b, second) + c for a, b, c in rows]
 
 
 def _row_value(tier, inch):
