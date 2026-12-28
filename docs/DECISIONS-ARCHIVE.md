@@ -6223,6 +6223,6 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - How a part is made changes only its tolerance block. It was so here already; a test holds it now.
 - Kept differences: in `docs/engine/hb-drawing-template.json` (no setting for a section at the wall between two holes, because the engineer cuts it with the section and detail tools; no lighter sheet for
   a bought part; a hidden hole in an angled face has its place asked for in Checks; a new model never adds a view to a drawing that has its Dimensions sheet).
-- HB: rules 21b, 21d, 50e, 54, 81 at f0bafe5b2f70. Its rules 49 and 58 changed only in checks we do not have.
+- HB: rule 54, with 21b, 21d, 50e and 81, at f0bafe5b2f70. Its rules 49 and 58 changed only in checks we do not have.
 - Tests: `tests/test_counts_in_their_view.py`, `tests/test_cut_along_holes.py`, `tests/test_facing_holes.py`, `tests/test_hole_steps.py`, `tests/test_unfold.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
