@@ -9,7 +9,7 @@ Plain Python: no Fusion and no OCP."""
 from . import processes as P
 
 AXES = ('+X', '-X', '+Y', '-Y', '+Z', '-Z')
-LONG, WIDE = 34.0, 13.0         # its room along and across the arrow, sheet mm
+LONG, WIDE, UPRIGHT = 34.0, 13.0, 24.0         # its room along the arrow and across it, lying and upright (the words beside it), sheet mm
 GAPS = (8, 14, 22, 32, 44, 58, 74, 92)          # how far from the view it may stand
 ALONG = (0.5, 0.2, 0.8, 0.0, 1.0)
 FIRST = ('front', 'right', 'top', 'left', 'back', 'bottom')
@@ -60,7 +60,7 @@ def _name(el):
 
 
 def size(d):
-    return (WIDE, LONG) if d[1] else (LONG, WIDE)
+    return (UPRIGHT, LONG) if d[1] else (LONG, WIDE)
 
 
 def _spot(grid, el, d):

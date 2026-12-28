@@ -2719,12 +2719,15 @@ def _section_info(el):
 
 
 def _reanchored(doc):
-    """The drawing with every annotation tied to a view put where its view now shows it (ADR-135)."""
+    """The drawing with every annotation tied to a view put where its view now shows it (ADR-135), and the build direction arrow
+    beside its view (ADR-385)."""
+    from sheet2d import builddir
     from sheet2d.anchors import reanchor
     from sheet2d.viewcuts import settle
     drawing = DrawingDocument.from_dict(doc)
     settle(drawing)
     reanchor(drawing)
+    builddir.follow(drawing)
     return drawing.to_dict()
 
 

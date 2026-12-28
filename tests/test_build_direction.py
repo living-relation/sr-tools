@@ -147,3 +147,31 @@ def test_the_sheet_tab_offers_it_for_a_print_only():
     here, other = build_scene(D(doc), 's1')['build'], build_scene(D(doc), 'dims')['build']
     assert here['axis'] == '-Y' and here['box'] and other['box'] is None
     assert build_scene(D(print_part('bd8', 'CNC MILLED')), 's1')['build'] is None
+
+
+@pytest.mark.parametrize('command', ['drag_view', 'move_items'])
+def test_it_follows_its_view_dragged_in_the_editor(command):
+    """The page moves a view on another road than the engine's own command, and the arrow stayed behind (work Fusion, 2026-12-27)."""
+    from drawing_editor import links
+    from drawing_editor.session import Session
+    ses = Session(links.ensure_links(do(print_part('bd9' + command), 'set_build_direction', axis='+Z')))
+    was = marks(ses.doc)[0][1]
+    view = {'id': 'v_front'} if command == 'drag_view' else {'ids': ['v_front']}
+    ses.command(command, dict(view, dx=12, dy=10))
+    now = marks(ses.doc)[0][1]
+    assert (now['x'], now['y']) == pytest.approx((was['x'] + 12, was['y'] + 10))
+
+
+@pytest.mark.parametrize('axis', B.AXES)
+def test_the_arrow_and_its_words_stay_in_their_room(axis):
+    from sheet2d.canvas import Sheet
+    from sheet2d.font import text_width_mm
+    doc = D(do(print_part('bd10' + axis), 'set_build_direction', axis=axis))
+    el = next(e for e in doc.sheets[0]['elements'] if e['type'] == 'build_mark')
+    x0, y0, x1, y1 = B.box(doc, el)
+    sheet = Sheet()
+    B.draw(sheet, doc, el)
+    for _tx, x, _y, text, h, ha, _va, _rot, bold, *_ in [i for i in sheet.items if i[0] == 'tx']:
+        w = max(text_width_mm(line, h, bold) for line in text.split('\n'))
+        left = x if ha == 'left' else x - w
+        assert x0 <= left and left + w <= x1, text
