@@ -174,8 +174,15 @@ The values follow how the part is made (the process note); a note that names sev
 | press brake | `BENT` | ±2 (.1) | ±0.8 (.03) | ±0.50 (.020) |
 | welded sheet metal; plasma; sawn | `ROUGH` | ±2 (.1) | ±1.5 (.06) | ±0.76 (.030) |
 | large weldment | `LARGE WELDMENT` | ±5 (.2) | ±3.2 (.13) | ±1.60 (.063) |
-| MJF, SLS, SLA or other print | ISO 2768-c | ±4 (.2) | ±0.8 (.03) | ±0.50 (.020) |
-| FDM / FFF print | ISO 2768-v | ±8 (.3) | ±1.5 (.06) | ±1.00 (.039) |
+| MJF, SLS, SLA: width and length | `PRINT XY` | ±2 (.1) | ±0.8 (.03) | ±0.50 (.020) |
+| FDM / FFF, or a print that names no method: width and length | `FDM XY` | ±2 (.1) | ±0.8 (.03) | ±0.64 (.025) |
+| SLA: height | `SLA Z` | ±2 (.1) | ±0.8 (.03) | ±0.64 (.025) |
+| MJF: height | `MJF Z` | ±2 (.1) | ±1.0 (.04) | ±0.76 (.030) |
+| SLS, FDM / FFF, or no method named: height | `LAYER Z` | ±2 (.1) | ±1.0 (.04) | ±0.89 (.035) |
+
+A 3D print has a column `XY` (width and length) and a column `Z` (height) once the engineer picks its `Build direction` on the Sheet tab, a
+model axis; sheet 1 then has one arrow marked `Z`, `BUILD DIRECTION`, beside a view that sees it from the side. It can be dragged and goes
+with its view. With no direction the block has one column, the height values. Nobody but the engineer picks it (ADR-385).
 
 The values are the ones people normally use, from shops' and makers' own pages that handbuilt-cad names (ADR-378). A note or a weldment that
 says welded and not which kind has no rows until it is said. The mm rows are kept; the inch block prints them converted. The values are locked: they

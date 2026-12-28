@@ -194,6 +194,7 @@ function draw() {
   cutOverlay(svg);
   if (noteTool) { svg.classList.add('note-on'); noteDraw(); }
   revOverlay(svg);
+  buildOverlay(svg);
   if (revTool) svg.classList.add('revmark-on');
   svg.addEventListener('dblclick', function (e) {
     if (sec) { e.preventDefault(); secFinish(); }
@@ -407,6 +408,8 @@ function onDown(e) {
   if (revHit) {
     var m0 = revMarkById(revHit.getAttribute('data-revmark'));
     drag = {mode: 'rev', id: m0.id, x: m0.x, y: m0.y, start: start, last: start, moved: false};
+  } else if (e.target.closest('[data-buildmark]')) {
+    drag = {mode: 'build', el: e.target.closest('[data-buildmark]'), x: scene.build.box[0], y: scene.build.box[1], start: start, last: start, moved: false};
   } else if (head) {
     drag = {mode: 'bom', id: head.getAttribute('data-drag'), x1: parseFloat(head.getAttribute('data-x1')),
             ytop: parseFloat(head.getAttribute('data-ytop')), start: start, last: start, moved: false,
@@ -493,7 +496,7 @@ function onMove(e) {
   drag.last = p;
   arrangeMove(e.currentTarget, e);
   notesMove(e.currentTarget, e);
-  if ((drag.mode === 'note' || drag.mode === 'weld' || drag.mode === 'gdt') && drag.moved) {
+  if ((drag.mode === 'note' || drag.mode === 'weld' || drag.mode === 'gdt' || drag.mode === 'build') && drag.moved) {
     drag.el.setAttribute('transform', 'translate(' + (p.x - drag.start.x) + ' ' + (p.y - drag.start.y) + ')');
     drag.el.classList.add('sel');
   }
@@ -546,6 +549,10 @@ function onUp(e) {
     pickOnly('rev', done.id);
     if (!done.moved) { draw(); showTab('props', true); return; }
     run('move_rev_mark', {id: done.id, x: round4(done.x + (p.x - done.start.x)), y: round4(done.y - (p.y - done.start.y))});
+    return;
+  }
+  if (done.mode === 'build') {
+    if (done.moved) run('move_build_mark', {x: round4(done.x + (p.x - done.start.x)), y: round4(done.y - (p.y - done.start.y))});
     return;
   }
   if (done.mode === 'weld') { weldUp(done, p); return; }
@@ -1523,8 +1530,39 @@ function slotRows() {
   });
 }
 
+// How a 3D print is built up: the engineer's answer, for the tolerance block's two columns and the arrow on sheet 1 (ADR-385).
+$('build-axis').addEventListener('change', function (e) {
+  e.target.blur();
+  run('set_build_direction', {axis: e.target.value});
+});
+
+function buildRow() {
+  var b = scene.build;
+  $('build-row').hidden = !b;
+  if (!b) return;
+  $('build-axis').innerHTML = [''].concat(b.axes).map(function (a) {
+    return '<option value="' + a + '"' + (a === b.axis ? ' selected' : '') + '>' + (a || 'Not given') + '</option>';
+  }).join('');
+}
+
+function buildOverlay(svg) {
+  var b = scene.build && scene.build.box;
+  if (!b) return;
+  var r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'title');
+  r.setAttribute('class', 'revhit');
+  r.setAttribute('x', b[0]);
+  r.setAttribute('y', scene.sheet.height - b[3]);
+  r.setAttribute('width', b[2] - b[0]);
+  r.setAttribute('height', b[3] - b[1]);
+  r.setAttribute('data-buildmark', '1');
+  t.textContent = 'Build direction: drag to move, change it on the Sheet tab';
+  r.appendChild(t);
+  (svg.querySelector('#overlay') || svg).appendChild(r);
+}
+
 function scales() {
   slotRows();
+  buildRow();
   var host = $('scales');
   host.innerHTML = '';
   $('sheet-size').innerHTML = (scene.sheet_sizes || []).map(function (s) {

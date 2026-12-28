@@ -66,6 +66,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'radius_in_bend',                                     # a bend's radius stands in the bend's open side; absent: as last issued, ADR-373
                    'lines_to_features',                                  # the ordinates' lines run to their features; absent: as last issued, ADR-324
                    'slot_style', 'slot_marks',                           # how the engineer wants the slots sized; absent: by the end radius, ADR-359
+                   'build_direction',                                    # the model axis a 3D print is built along, the engineer's word, ADR-385
                    'boards',                                             # which parts of a circuit board the engineer wants to see, ADR-383
                    'boards_drawn',                                       # how the views show the circuit boards, ADR-383
                    'first_explode')                                      # the first exploded view is still to come, ADR-201

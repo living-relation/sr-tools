@@ -388,13 +388,15 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
   one failed or a test ran nowhere.
 - ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.
-- ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is.
+- ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is. Changed in part
+  by ADR-385.
 - ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view.
 - ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse.
 - ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor.
 - ADR-382: A view can be cropped, broken and cut open in the drawing editor, and its sizes stay the true ones.
 - ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
 - ADR-384: The words of a callout never stand on the part.
+- ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height.
 
 ### Replaced or finished: kept as history
 

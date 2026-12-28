@@ -21,6 +21,7 @@ tested (63): the drawing keeps lines, not the depth of a face. On an assembly on
 import math
 import re
 
+from . import builddir
 from .anchors import ROUND_KINDS, is_pictorial, snap_index, to_model, to_sheet, view_basis, view_place
 from .units import shown_units, watch_sizes
 
@@ -693,4 +694,4 @@ def problems(doc, name, skip=()):
     out += _twice(doc, rows, lambda el: name(by_id[id(el)], el))
     with watch_sizes() as sizes:
         canvases = render_sheets(doc)
-    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _model_note(doc)
+    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _model_note(doc) + builddir.problems(doc)

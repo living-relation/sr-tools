@@ -153,6 +153,8 @@ COMMAND_DOCS = {
     'export_pdf': 'Write the PDF. Returns the path, page count, and warnings.',
     'save': 'Save the drawing JSON.',
     'load': 'Replace this drawing with a JSON file.',
+    'set_build_direction': 'The model axis a 3D print is built along (axis +X to -Z, empty takes it back), only ever the engineer\'s word (ADR-385): the tolerance block then has an XY and a Z column and sheet 1 an arrow marked Z.',
+    'move_build_mark': 'Drag the build direction arrow to x, y (its lower left corner); it stays with its view.',
     'set_slots': 'How the drawing sizes its slots, one way for all of them, the engineer\'s own pick (ADR-359): slot_style radius (default), center_to_center, overall or separate; slot_marks all, ends or center for the last three.',
     'set_sheet_size': 'Change the size of every sheet. All sheets share one size.',
     'set_projection': 'First- or third-angle projection for the whole drawing. Generated views are laid out again.',
@@ -235,6 +237,8 @@ def execute(document, command, args=None):
     settle(doc)               # nothing typed stands in for the model's own number (ADR-319)
     from .gdt import follow
     follow(doc)               # a tolerance frame under a callout goes with it (ADR-381)
+    from . import builddir
+    builddir.follow(doc)      # and so does the arrow of a 3D print's build direction (ADR-385)
     _follow_rev_marks(doc)    # rev markers follow what they mark (ADR-148)
     return {'document': doc.to_dict(), 'result': result}
 
@@ -308,6 +312,16 @@ def _cmd_reorder(doc, args):
     by_id = {s['id']: s for s in doc.sheets}
     doc.sheets = [by_id[i] for i in order]
     return {'order': [s['id'] for s in doc.sheets]}
+
+
+def _cmd_set_build_direction(doc, args):
+    from . import builddir
+    return builddir.put(doc, args.get('axis'))
+
+
+def _cmd_move_build_mark(doc, args):
+    from . import builddir
+    return builddir.move(doc, args['x'], args['y'])
 
 
 def _cmd_set_slots(doc, args):
@@ -2330,6 +2344,8 @@ COMMANDS = {
     'export_pdf': _cmd_export,
     'save': _cmd_save,
     'load': _cmd_load,
+    'set_build_direction': _cmd_set_build_direction,
+    'move_build_mark': _cmd_move_build_mark,
     'set_slots': _cmd_set_slots,
     'set_sheet_size': _cmd_set_sheet_size,
     'set_projection': _cmd_set_projection,
@@ -2437,6 +2453,8 @@ check = _bind('check')
 export_pdf = _bind('export_pdf')
 save = _bind('save')
 load = _bind('load')
+set_build_direction = _bind('set_build_direction')
+move_build_mark = _bind('move_build_mark')
 set_slots = _bind('set_slots')
 set_sheet_size = _bind('set_sheet_size')
 set_projection = _bind('set_projection')

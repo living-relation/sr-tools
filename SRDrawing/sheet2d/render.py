@@ -145,6 +145,9 @@ def render_sheets(doc):
             elif kind == 'text_note':
                 from .richtext import draw_text_note
                 draw_text_note(canvas, el)
+            elif kind == 'build_mark':
+                from .builddir import draw as draw_build_mark      # a 3D print's build direction (ADR-385)
+                draw_build_mark(canvas, doc, el)
             elif kind == 'rev_mark':
                 from .revmarks import draw_rev_mark, mark_xy   # ADR-148: follows what it marks
                 mx, my = mark_xy(doc, sheet, el)
