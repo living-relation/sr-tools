@@ -8,6 +8,9 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 - No picture kept. A part under 2 % of the model is drawn as its outline; its left and lower sides were taken for lines inside it (a point just outside was rounded into the part) and left out.
 - Result: a made-up board with 40 parts of 1.6 x 0.8 mm shows each one whole from above and in 3D. Seen first in work Fusion (T18). Small screws and pins gain the same missing sides.
 
+## 2026-12-28 · Checks names a section and a detail as the sheet does
+- No picture: only the words in Checks change (`section A-A`, not `sec_a`), nothing on a sheet. Seen in work Fusion.
+
 ## 2026-12-28 · ADR-387 · counts per view, places of hidden holes, FAR SIDE from the face shown
 - Folder: `2026-12-28-counts-and-places/`: `hidden-holes.png` (a made-up tray with two holes in its wall: the section counts and places them), `covered-corners.png` (a made-up bracket: the upright hides two of four corners from above, so the view from below says 4X).
 - Result: words and lines clear of the part and of each other in five made-up parts, in every direction a section can look. Cloud; work Fusion later (T19).

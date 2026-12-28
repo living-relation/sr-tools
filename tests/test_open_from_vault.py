@@ -274,3 +274,12 @@ def test_the_editor_page_has_no_dxf_controls():
     html = open(os.path.join(here, 'index.html'), encoding='utf-8').read()
     js = open(os.path.join(here, 'editor.js'), encoding='utf-8').read()
     assert 'dxf' not in (html + js).lower()
+
+
+def test_a_server_that_is_off_is_told_in_plain_words():
+    """The message showed the web page's code (work Fusion, 2026-12-28)."""
+    from srdp_lifecycle import vault_client as V
+    page = b'<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>nginx</body></html>'
+    said = str(V._refused(502, V._reason(page), V._hint(page)))
+    assert '(HTTP 502)' in said and '<' not in said
+    assert V._reason(b'no such file') == 'no such file' and V._reason(b'{"error": "too big"}') == 'too big'

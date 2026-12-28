@@ -1717,6 +1717,8 @@ def face_checks(doc, parts=None):
 
 
 def _view_name(el):
+    if el.get('letter') and el.get('kind') in ('section', 'detail'):
+        return '%s %s' % (el['kind'], '%s-%s' % (el['letter'], el['letter']) if el['kind'] == 'section' else el['letter'])
     return ' '.join(str(el.get('label') or el.get('id')).split()).lower()
 
 
