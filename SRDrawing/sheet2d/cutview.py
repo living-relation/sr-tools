@@ -1,5 +1,6 @@
-"""A section along a hole that no view can show, on a sheet of its own, with the hole's callout at its wall (handbuilt-cad DRAWING-RULES 21c, 21d;
-ADR-309). It is an ordinary section view: el['along'] on it keeps which hole it was cut for, so it goes along when the model changes."""
+"""A section along a hole that no view can show, on a sheet of its own, with the hole's callout at its wall and the places of the holes it cuts
+through (handbuilt-cad DRAWING-RULES 21c, 21d; ADR-309, ADR-387). It is an ordinary section view: el['along'] on it keeps which hole it was cut for and
+which dimensions give the places, so all of it goes along when the model changes."""
 import math
 
 from . import auxview
@@ -11,6 +12,9 @@ GAP = 34.0          # sheet mm between the two views: the cut line's arrow and l
 SIDE = 26.0         # beside them: the cut line's ends
 PROBE = 'cutview:'  # views drawn only to look for holes in
 CALLOUT = 60.0      # and the callout
+OFF, NEXT = 10.0, {'h': 7.0, 'v': 10.0}     # the first place dimension stands this far out, the next ones this much farther
+LINE = 6.0          # how far the cut line goes past the view
+PAST = 14.0         # and the dimension of its own place past that
 # the view that is cut, which way the section looks at the viewer, and its cut line along right or up of that view (`auxview.section_sheet`)
 CUTS = (('top', (0.0, -1.0, 0.0), 'right'), ('front', (1.0, 0.0, 0.0), 'up'), ('front', (0.0, 0.0, 1.0), 'right'))
 
@@ -22,6 +26,11 @@ def is_cut(el):
 def is_callout(el):
     """A callout at the wall of a hole that a section was cut along: there is no round edge there to match it by."""
     return el.get('type') == 'hole' and bool(el.get('along'))
+
+
+def is_place(el):
+    """A dimension that this module made for where such a hole is."""
+    return el.get('type') == 'dim' and bool(el.get('along'))
 
 
 def _open_ends(rec):
@@ -85,10 +94,19 @@ def _key(rec):
 
 
 def _groups(features, which):
-    out = {}
+    """[(key, [holes of that callout which one section cuts through])]: a count covers only what its view shows, and a section shows the holes
+    whose axes lie in its cutting plane (handbuilt-cad `auxview.one_cut`, ADR-387)."""
+    out = []
     for i in sorted(which):
-        out.setdefault(_key(features['holes'][i]), []).append(i)
-    return out
+        rec = features['holes'][i]
+        key, choice = _key(rec), _choice(rec['dir'])
+        level = _dot(rec['center'], choice[1]) if choice else 0.0
+        same = next((g for g in out if g[0] == key and g[2] is choice and abs(g[3] - level) < 0.01), None)
+        if same:
+            same[1].append(i)
+        else:
+            out.append((key, [i], choice, level))
+    return [g[:2] for g in out]
 
 
 def update(doc, step, features, angled=(), workers=None):
@@ -97,39 +115,55 @@ def update(doc, step, features, angled=(), workers=None):
     old = [e for s in doc.sheets for e in s['elements'] if is_cut(e)]
     if not old and not features.get('holes'):
         return
-    groups, told = _groups(features, hidden(doc, step, features, angled)), doc.properties.setdefault('cut_told', [])
+    groups, told = _groups(features, hidden(doc, step, features, angled)), doc.properties.setdefault('cut_told', [])     # told: once for each section
     middle = lambda i: features['holes'][i]['center']
-    for el in old:
-        key = tuple(el['along']['key'])
-        if key not in groups:           # another size now: the nearest hole the same way that has no section yet
-            way = key[0].split('|')[0]
-            near = [(min(math.dist(middle(i), el['along']['at']) for i in ids), k) for k, ids in groups.items()
-                    if k[0].split('|')[0] == way and k[0] not in told]
-            key = min(near, default=(0, None))[1]
-        if key is None:
-            drop(doc, el)
-            continue
-        ids = groups.pop(key)
-        _aim(doc, step, features, el, min(ids, key=lambda i: math.dist(middle(i), el['along']['at'])), len(ids), key, workers)
-        told += [key[0]] if key[0] not in told else []
-    for key, ids in groups.items():
-        if key[0] not in told and _make(doc, step, features, ids, key, workers):
-            told.append(key[0])
+    far = lambda el, ids: min(math.dist(middle(i), el['along']['at']) for i in ids)
+    pairs = sorted(((far(el, g[1]), n, m) for n, el in enumerate(old) for m, g in enumerate(groups) if g[0] == tuple(el['along']['key'])), key=lambda p: p[0])
+    kept, taken = {}, set()
+    for _d, n, m in pairs:              # each section keeps to the nearest cut of its own holes
+        if n not in kept and m not in taken:
+            kept[n] = m
+            taken.add(m)
+    for n, el in enumerate(old):
+        m, key = kept.get(n), el['along']['key'][0]
+        if m is None:                   # another size now: the nearest hole the same way that has no section yet
+            way = key.split('|')[0]
+            m = min(((far(el, g[1]), i) for i, g in enumerate(groups) if i not in taken and g[0][0].split('|')[0] == way and g[0][0] not in told), default=(0, None))[1]
+            if key in told:             # its own holes are gone or can be seen
+                told.remove(key)
+            if m is None:
+                drop(doc, el)
+                continue
+            taken.add(m)
+            told.append(groups[m][0][0])
+        key, ids = groups[m]
+        _aim(doc, step, features, el, ids, key, workers)
+    left = {}
+    for key, ids in [g for i, g in enumerate(groups) if i not in taken]:
+        left.setdefault(key[0], []).append((key, ids))
+    for name, rows in left.items():
+        gone = told.count(name) - sum(1 for e in (e for s in doc.sheets for e in s['elements'] if is_cut(e)) if e['along']['key'][0] == name)
+        for key, ids in rows[max(0, gone):]:        # as many as the engineer deleted stay deleted
+            if _make(doc, step, features, ids, key, workers):
+                told.append(name)
     if not told:
         doc.properties.pop('cut_told')
 
 
 def unplaced(doc):
-    """The letters of these sections that give a hole's size and have no dimension yet for where it is."""
-    dims = {e.get('view') for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'dim'}
-    return [e['letter'] for s in doc.sheets for e in s.get('elements') or [] if is_cut(e) and e['id'] not in dims]
+    """The letters of these sections that give a hole's size and not where it is: a hole in an angled face, or a place the engineer deleted."""
+    dims = [e for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'dim']
+    there, own = {e['id'] for e in dims}, {e.get('view') for e in dims if not is_place(e)}
+    given = lambda e: e['along'].get('places') and all(i in there for i in e['along']['places']) or e['id'] in own
+    return [e['letter'] for s in doc.sheets for e in s.get('elements') or [] if is_cut(e) and not given(e)]
 
 
 def drop(doc, el):
-    """Take a section off with its callout, and its sheet when nothing else was put there."""
+    """Take a section off with its callout and its places, and its sheet when nothing else was put there."""
     from .anchors import unbind_view
+    mine = el['along'].get('places') or []
     for sheet in doc.sheets:
-        sheet['elements'] = [e for e in sheet['elements'] if e is not el and not (is_callout(e) and e.get('view') == el['id'])]
+        sheet['elements'] = [e for e in sheet['elements'] if e is not el and not (is_callout(e) and e.get('view') == el['id']) and not (is_place(e) and e['id'] in mine)]
     unbind_view(doc, el['id'])
     doc.sheets[:] = [s for s in doc.sheets if not str(s.get('id')).startswith('cut') or any(e.get('id') != 'v_' + s['id'] for e in s['elements'])]
 
@@ -139,7 +173,7 @@ def _line(where, box, at, way):
     from . import anchors as A
     u0, u1, v0, v1 = box
     x, y = A.to_sheet(where, *at)
-    (x0, y0), (x1, y1), room = A.to_sheet(where, u0, v0), A.to_sheet(where, u1, v1), 6.0
+    (x0, y0), (x1, y1), room = A.to_sheet(where, u0, v0), A.to_sheet(where, u1, v1), LINE
     return [[round(c, 4) for c in p] for p in {
         'top': ((x1 + room, y), (x0 - room, y)), 'side': ((x, y1 + room), (x, y0 - room)), 'front': ((x0 - room, y), (x1 + room, y))}[way]]
 
@@ -153,14 +187,101 @@ def _way(choice):
     return 'side' if choice[2] == 'up' else 'front' if choice[1][2] else 'top'
 
 
-def _aim(doc, step, features, el, i, count, key, workers=None):
-    """Cut the section through hole i of the model and put its callout at the wall there."""
+def _across(basis, vec):
+    """0 when vec runs across a view with this basis, 1 when up, or None."""
+    return next((k for k in (0, 1) if abs(abs(_dot(basis[k + 1], vec)) - 1.0) < 1e-3), None)
+
+
+def _spots(features, ids, basis):
+    """(0 | 1, [(place, hole)] from the low edge up): where the holes of one cut stand across the section and in what order. (None, []) for a hole in an
+    angled face: its place is the engineer's to give."""
+    holes, choice = features['holes'], _choice(features['holes'][ids[0]]['dir'])
+    k = _across(basis, _cross(holes[ids[0]]['dir'], choice[1])) if choice and holes[ids[0]]['axis'] else None
+    out = []
+    for at, i in sorted((_dot(holes[i]['center'], basis[k + 1]), i) for i in ids) if k is not None else ():
+        if not out or at - out[-1][0] > 0.02:
+            out.append((at, i))
+    return k, out
+
+
+def _side(cut, basis, features, ids):
+    """(True when the callout stands left of the section, the hole it points at, True when the places stand above it): the side the holes are
+    nearest to, and the hole whose leader crosses no other one's lines."""
+    holes, ext = features['holes'], cut['extent']
+    k, _rows = _spots(features, ids, basis)
+    at = lambda i: _tip({'geom': cut}, holes[i])
+    left = sum(at(i)['u'] for i in ids) / len(ids) < (ext[0] + ext[1]) / 2
+    pick = ids[0] if k is None else max(ids, key=lambda i: at(i)['v']) if k else (min if left else max)(ids, key=lambda i: at(i)['u'])
+    return left, pick, k == 0 and at(pick)['v'] > (ext[2] + ext[3]) / 2
+
+
+def _places(doc, el, features, ids):
+    """The dimensions that say where the holes of a section are: from the low edge of the section to each axis, and in the view it is cut from to the
+    cut line (handbuilt-cad `auxview.section_sheet` ord_at, ADR-387). They follow the model; where the engineer moved one it stays, and one the
+    engineer deleted stays deleted."""
+    from . import anchors as A
+    from .autodims import edge_point
+    from .model import alloc_id, find_element
+    from .smartdim import _finish, _offset_through
+    sheet, parent = find_element(doc, el['parent'])
+    here, where = A.view_place(doc, sheet, el), A.view_place(doc, sheet, parent)
+    basis, holes, jobs = A.view_basis(here), features['holes'], []
+    k, rows = _spots(features, ids, basis)
+    if k is not None:
+        left, _pick, above = _side(here['geom'], basis, features, ids)
+        side = ('left' if left else 'right') if k else ('above' if above else 'below')
+        sign = 1 if side in ('right', 'above') else -1
+        box = here['geom']['extent']
+        edge = A.to_sheet(here, box[1 if sign > 0 else 0], box[3 if sign > 0 else 2])[0 if k else 1]
+        for n, (at, i) in enumerate(rows):
+            rec, orient = holes[i], 'hv'[k]
+            deep = rec.get('depth') or 0.0
+            ends = [_dot(rec['center'], basis[2 - k]), _dot([c - deep * a for c, a in zip(rec['center'], _open_ends(rec)[0])], basis[2 - k])]
+            far = (max if sign > 0 else min)(ends)
+            p1, p2 = edge_point(here['geom'], orient, 'min', side, here['s']), ((far, at) if k else (at, far))
+            jobs.append((el['id'], here, orient, p1, p2, edge + sign * (OFF + n * NEXT[orient])))
+        look = _choice(holes[ids[0]]['dir'])[1]
+        j = _across(A.view_basis(where), look)
+        orient, side = 'hv'[j], ('left' if j else 'below')
+        end = min(el['cut'], key=lambda p: p[1 - j])
+        jobs.append((parent['id'], where, orient, edge_point(where['geom'], orient, 'min', side, where['s']), A.to_model(where, *end), end[1 - j] - PAST))
+    names = el['along'].setdefault('places', [])
+    for name in names[len(jobs):]:
+        sheet['elements'] = [e for e in sheet['elements'] if not (is_place(e) and e['id'] == name)]
+    del names[len(jobs):]
+    for n, (vid, place, orient, a, b, line) in enumerate(jobs):
+        old = next((e for e in sheet['elements'] if n < len(names) and e.get('id') == names[n]), None)
+        if n < len(names) and old is None:
+            continue                    # the engineer deleted it
+        ends = [{'u': round(p[0], 5), 'v': round(p[1], 5), 'kind': 'point'} for p in (a, b)]
+        s1, s2 = A.to_sheet(place, *a), A.to_sheet(place, *b)
+        if old is None:
+            made = {'id': alloc_id(doc, 'dim'), 'view': vid, 'type': 'dim', 'measure': 'linear', 'orient': orient, 'along': True, 'anchors': {'p1': ends[0], 'p2': ends[1]},
+                    'x1': 0.0, 'y1': 0.0, 'x2': 0.0, 'y2': 0.0, 'offset': _offset_through(orient, s1, s2, (line, line))}
+            _finish(doc, sheet, made, place)
+            names.append(made['id'])
+        else:
+            old.update(view=vid, orient=orient, anchors={'p1': ends[0], 'p2': ends[1]}, bind=A._snapshot(place))
+            A._write(old, place, place)
+
+
+def _room(features, ids, cut, basis):
+    """(mm the places take beside the section, below it, above it)."""
+    k, rows = _spots(features, ids, basis)
+    deep = OFF + (len(rows) - 1) * NEXT['hv'[k or 0]] + 4.0 if rows else 0.0
+    above = bool(rows) and _side(cut, basis, features, ids)[2]
+    return (deep + 2.0 if k else 0.0), (deep if k == 0 and not above else 0.0), (deep if above else 0.0)
+
+
+def _aim(doc, step, features, el, ids, key, workers=None):
+    """Cut the section through these holes of the model, and put its callout at the wall of one and its places there."""
     from . import anchors as A
     from .modelchange import _refit
     from .model import find_element
     from .section import project_section
     from .viewsheet import _section_due
-    rec = features['holes'][i]
+    old = el['along'].get('at') or features['holes'][ids[0]]['center']
+    rec = features['holes'][min(ids, key=lambda i: math.dist(features['holes'][i]['center'], old))]
     sheet, parent = find_element(doc, el['parent'])
     where = A.view_place(doc, sheet, parent) if parent else None
     choice = _choice(rec['dir'])
@@ -169,13 +290,15 @@ def _aim(doc, step, features, el, i, count, key, workers=None):
     basis, at = A.view_basis(where), rec['center']
     if math.dist(at, el['along'].get('at') or (math.inf,) * 3) > 1e-4:
         el['cut'] = _line(where, where['geom']['extent'], (_dot(at, basis[1]), _dot(at, basis[2])), _way(choice))
-    el['along'] = {'key': list(key), 'at': [round(float(c), 5) for c in at]}
+    el['along'].update(key=list(key), at=[round(float(c), 5) for c in at])
     if _section_due(doc, el):
         project_section(step, doc, el, workers)
         _refit(doc, [el['id']])
     call = next((e for s in doc.sheets for e in s['elements'] if is_callout(e) and e.get('view') == el['id']), None)
+    here = A.view_place(doc, sheet, el)
     if call is not None:
-        _callout(doc, el, call, features, i, count)
+        _callout(doc, el, call, features, _side(here['geom'], A.view_basis(here), features, ids)[1], len(ids))
+    _places(doc, el, features, ids)
 
 
 def _tip(place, rec):
@@ -250,8 +373,10 @@ def _make(doc, step, features, ids, key, workers=None):
     width, height = _sheet_wh(doc, sheet)
     m = FRAME_MARGIN + 1.0
     taken, bounds = [r for _n, r in keepouts(doc, sheet, 1, width, height)], (m, m, width - m, height - m)
-    count, here = len(ids), {'geom': cut}
-    on_left = _tip(here, rec)['u'] < (cu0 + cu1) / 2
+    count, looks = len(ids), A.view_basis(A.view_place(doc, sheet, el))
+    on_left, pick, _above = _side(cut, looks, features, ids)
+    aside, below, over = _room(features, ids, cut, looks)
+    own = LINE + PAST + 4.0 if any((aside, below, over)) else 0.0       # the place of the cut line
     lines = hole_callout_lines({'feature': _seen(rec)[1], 'count': count, 'dia': rec['dia']}, doc.properties)
     way, first_angle = _way(choice), projection_of(doc) == 'first'
     for s, label in STD_SCALES:
@@ -260,34 +385,43 @@ def _make(doc, step, features, ids, key, workers=None):
         pw, ph = (geom['extent'][1] - geom['extent'][0]) * s, (geom['extent'][3] - geom['extent'][2]) * s
         cw, ch = (cu1 - cu0) * s, (cv1 - cv0) * s
         beside = way == 'side'
-        w = pw + GAP + cw if beside else max(pw, cw)
-        h = max(ph, ch) if beside else ph + GAP + ch
-        left, right = (CALLOUT, SIDE) if on_left else (SIDE, CALLOUT)
-        mid = auxview._free((-w / 2 - left, -h / 2 - 18.0, w / 2 + right, h / 2 + 24.0), taken, bounds, (width / 2, height / 2 + 15))
+        # third angle: the section stands where the arrows come from
+        after = (way != 'front') != first_angle
+        gap = GAP + (CALLOUT + aside if on_left == after else 0.0) if beside else GAP + (below if not after else over)
+        w = pw + gap + cw if beside else max(pw, cw)
+        h = max(ph, ch) if beside else ph + gap + ch
+        left, right = (CALLOUT + aside, SIDE) if on_left else (SIDE, CALLOUT + aside)
+        if beside:
+            left, right = (SIDE if on_left == after else x for x in (left, right))
+        else:
+            left = max(left, own)
+        mid = auxview._free((-w / 2 - left, -h / 2 - max(18.0 + (below if beside or after else 0.0), own if beside else 0.0), w / 2 + right,
+                             h / 2 + 24.0 + (over if beside or not after else 0.0)), taken, bounds, (width / 2, height / 2 + 15))
         if mid is None:
             continue
         lay(s, label)
         x0, y0 = mid[0] - w / 2, mid[1] - h / 2
-        # third angle: the section stands where the arrows come from
-        after = (way != 'front') != first_angle
         if beside:
-            px, cx = (x0, x0 + pw + GAP) if after else (x0 + cw + GAP, x0)
+            px, cx = (x0, x0 + pw + gap) if after else (x0 + cw + gap, x0)
             py = y0 + (h - ph) / 2
             cy = py + (cv0 - geom['extent'][2]) * s
         else:
-            py, cy = (y0 + ch + GAP, y0) if after else (y0, y0 + ph + GAP)
+            py, cy = (y0 + ch + gap, y0) if after else (y0, y0 + ph + gap)
             px = x0 + (w - pw) / 2
             cx = px + (cu0 - geom['extent'][0]) * s
         parent['x'], parent['y'], el['x'], el['y'], el['w'], el['h'] = (round(v, 4) for v in (px, py, cx, cy, cw, ch))
+        if below:
+            el['caption_drop'] = round(below, 3)
         lay(s, label)
         el['along']['at'] = [round(float(c), 5) for c in rec['center']]
         project_section(step, doc, el, workers)
         call = {'id': alloc_id(doc, 'hole'), 'type': 'hole', 'view': el['id'], 'ax': 0.0, 'ay': 0.0, 'x': 0.0, 'y': 0.0}
         here = A.view_place(doc, sheet, el)
-        tip = A.to_sheet(here, *(lambda a: (a['u'], a['v']))(_tip(here, rec)))
-        call['x'], call['y'] = round(cx - 10.0 if on_left else cx + cw + 10.0, 4), round(min(max(tip[1] + 12.0, cy + 5.0 * len(lines)), cy + ch + 12.0), 4)
+        tip = A.to_sheet(here, *(lambda a: (a['u'], a['v']))(_tip(here, features['holes'][pick])))
+        call['x'], call['y'] = round(cx - 10.0 - aside if on_left else cx + cw + 10.0 + aside, 4), round(min(max(tip[1] + (16.0 if aside else 12.0), cy + 5.0 * len(lines)), cy + ch + (16.0 if aside else 12.0)), 4)
         sheet['elements'].append(call)
-        _callout(doc, el, call, features, ids[0], count)
+        _callout(doc, el, call, features, pick, count)
+        _places(doc, el, features, ids)
         return True
     doc.sheets.remove(sheet)
     return False

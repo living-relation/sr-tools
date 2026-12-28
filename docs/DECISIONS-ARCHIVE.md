@@ -6207,3 +6207,22 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: not a drawing rule; handbuilt-cad's rule 16f (how a board looks on an assembly) is ADR-383 and does not change.
 - Tests: `tests/test_board_one_item.py`.
 - Reopen if: Daniel wants a part on a board counted, or a real board is not seen as one.
+
+## ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every process is dimensioned alike (2026-12-28, handbuilt-cad da8ced585ee6 and f0bafe5b2f70; changes ADR-309, ADR-360, adds to ADR-304)
+- Context: handbuilt-cad merged Daniel's words of 2026-12-26 as its rules 21b, 21d, 21e, 50e, 54 and 81. "Anytime you use a 2x or 3x on a dimension call out, everything that it's calling out has to be
+  visible in that view normal to the screen." "You may dimension or annotate a hole that goes all the way through starting from the opposite face shown". "The way that slots are dimensions doesn't
+  change based on the way the part is made". Its changes are copied without asking (ADR-284).
+- Decision:
+  - Corner radii: the view that shows every corner of a size calls it out, and the view from behind is added when only that one does. When neither shows all, each counts what it shows, none twice.
+    Corners that metal covers from both sides are never counted; Checks names them.
+  - A through hole with a counterbore or countersink on a face the sheet does not show is called out from the face shown, and that step ends in `, FAR SIDE`. No view is added for it any more. A sheet
+    that has a view of that face calls it out there, without the words. A blind hole there still gets its own view. The comma is SOLIDWORKS' own.
+  - A section along holes no view can show counts only the holes it cuts through; equal holes beside its cutting plane get a section of their own. It gives their places too: from the low edge of the
+    section to each axis, and to the cut line in the view it is cut from. Those are ordinary dimensions: the engineer can move, change or delete them, and they follow the model.
+  - A counterbore or countersink in bent sheet metal no longer brings "one face is cut back more than the other"; a pocket or a slanted edge still does.
+  - How a part is made changes only its tolerance block. It was so here already; a test holds it now.
+- Kept differences: in `docs/engine/hb-drawing-template.json` (no setting for a section at the wall between two holes, because the engineer cuts it with the section and detail tools; no lighter sheet for
+  a bought part; a hidden hole in an angled face has its place asked for in Checks; a new model never adds a view to a drawing that has its Dimensions sheet).
+- HB: rule 54, with 21b, 21d, 50e and 81, at f0bafe5b2f70. Its rules 49 and 58 changed only in checks we do not have.
+- Tests: `tests/test_counts_in_their_view.py`, `tests/test_cut_along_holes.py`, `tests/test_facing_holes.py`, `tests/test_hole_steps.py`, `tests/test_unfold.py`.
+- Reopen if: handbuilt-cad changes one of these rules.

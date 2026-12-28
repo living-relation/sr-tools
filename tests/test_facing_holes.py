@@ -237,8 +237,8 @@ def test_a_blind_hole_that_becomes_a_through_hole_is_called_out_once(tmp_path):
 @pytest.mark.parametrize('tools,note', [
     (drill(6, 12) + drill(10, 4) + drill(6, 12, top=True) + drill(10, 4, top=True), '⌀6.0 ↧ 12.0 / ⌴ ⌀10.0 ↧ 4.0'),
     (drill(6, H) + drill(12, 3) + drill(12, 3, top=True), '⌀6.0 THRU / ⌴ ⌀12.0 ↧ 3.0 BOTH SIDES'),
-    (drill(6, H) + drill(12, 3) + drill(12, 3, top=True) + drill(16, 1), '⌀6.0 THRU / ⌴ ⌀12.0 ↧ 3.0 BOTH SIDES / ⌴ ⌀16.0 ↧ 1.0 FAR SIDE'),
-    (drill(6, H) + drill(12, 3) + drill(12, 4, top=True), '⌀6.0 THRU / ⌴ ⌀12.0 ↧ 4.0 / ⌴ ⌀12.0 ↧ 3.0 FAR SIDE')])
+    (drill(6, H) + drill(12, 3) + drill(12, 3, top=True) + drill(16, 1), '⌀6.0 THRU / ⌴ ⌀12.0 ↧ 3.0 BOTH SIDES / ⌴ ⌀16.0 ↧ 1.0, FAR SIDE'),
+    (drill(6, H) + drill(12, 3) + drill(12, 4, top=True), '⌀6.0 THRU / ⌴ ⌀12.0 ↧ 4.0 / ⌴ ⌀12.0 ↧ 3.0, FAR SIDE')])
 def test_what_is_the_same_on_both_faces_is_said_once(tmp_path, tools, note):
     """handbuilt-cad DRAWING-RULES 21b (ADR-309): the steps of one through hole, never two holes."""
     got = model_features(block(tmp_path, tools))
@@ -257,13 +257,28 @@ def test_a_count_covers_only_the_holes_its_view_shows(tmp_path):
 
 
 @needs_screen
-def test_a_through_hole_stepped_on_the_far_face_is_called_out_from_there(tmp_path):
-    """handbuilt-cad DRAWING-RULES 21b: no FAR SIDE where a view can look at the step; stepped on both faces it stays one callout in front."""
+def test_a_through_hole_stepped_on_the_far_face_is_called_out_from_the_face_shown(tmp_path):
+    """Dan 2026-12-26: "You may dimension or annotate a hole that goes all the way through starting from the opposite face shown", ending in far side
+    (handbuilt-cad DRAWING-RULES 21b, ADR-387). No view is added for it; a blind hole there still gets its own."""
+    def callouts(name, *more):
+        clear_view_geometry()
+        step = block(tmp_path, sum(more, drill(6, H) + drill(12, 3)), name, long=100.0)
+        doc, _r = build_step_sheet(step, 'BLOCK', key=name, mode='exact', small_pct=0)
+        doc = execute(doc, 'part_dimensions', {'step': step, 'overall': True})['document']
+        assert not [w for w in partdims.warnings(DrawingDocument.from_dict(doc)) if 'hole' in w.lower()]
+        return sorted(c for s in doc['sheets'] for c in _callouts(doc, s['id']))
+    assert callouts('alone') == [('d_top', '⌀6 THRU / ⌴ ⌀12 ↧ 3, FAR SIDE')]
+    assert callouts('blind', drill(5, 10, x=80)) == [('d_bottom', '⌀5 ↧ 10'), ('d_bottom', '⌀6 THRU / ⌴ ⌀12 ↧ 3')]
+
+
+@needs_screen
+def test_a_far_step_is_called_out_from_its_own_face_when_the_sheet_shows_it(tmp_path):
+    """handbuilt-cad DRAWING-RULES 21b: no FAR SIDE where a view looks at the step; stepped on both faces it stays one callout in front."""
     clear_view_geometry()
-    step = block(tmp_path, drill(6, H) + drill(12, 3) + drill(6, H, x=50) + drill(12, 3, x=50) + drill(10, 5, top=True, x=50) + drill(6, H, x=80), long=100.0)
+    step = block(tmp_path, drill(6, H) + drill(12, 3) + drill(6, H, x=50) + drill(12, 3, x=50) + drill(10, 5, top=True, x=50) + drill(6, H, x=80) + drill(5, 10, x=90), long=100.0)
     doc, _r = build_step_sheet(step, 'BLOCK', key='far', mode='exact', small_pct=0)
     doc = execute(doc, 'part_dimensions', {'step': step, 'overall': True})['document']
-    want = [('d_bottom', '⌀6 THRU / ⌴ ⌀12 ↧ 3'), ('d_top', '⌀6 THRU'), ('d_top', '⌀6 THRU / ⌴ ⌀10 ↧ 5 / ⌴ ⌀12 ↧ 3 FAR SIDE')]
+    want = [('d_bottom', '⌀5 ↧ 10'), ('d_bottom', '⌀6 THRU / ⌴ ⌀12 ↧ 3'), ('d_top', '⌀6 THRU'), ('d_top', '⌀6 THRU / ⌴ ⌀10 ↧ 5 / ⌴ ⌀12 ↧ 3, FAR SIDE')]
     for _again in range(2):
         assert sorted(c for s in doc['sheets'] for c in _callouts(doc, s['id'])) == want
         assert not [w for w in partdims.warnings(DrawingDocument.from_dict(doc)) if 'hole' in w.lower()]

@@ -125,7 +125,7 @@ def test_a_view_square_to_an_angled_face(tmp_path):
     callouts and the hole places from the face's corner. The front view gets the arrow A, the angle, and the end of the arm."""
     from sheet2d.drawingfile import read_drawing_file, write_drawing_file
     doc, step = _drawn(tmp_path, strut())
-    want = ['2X ⌀4.5 THRU', '2X ⌀4.5 THRU / ⌵ ⌀9.5 X 90°', '2X ⌀6.6 THRU / ⌵ ⌀12.6 X 90° FAR SIDE']
+    want = ['2X ⌀4.5 THRU', '2X ⌀4.5 THRU / ⌵ ⌀9.5 X 90°', '2X ⌀6.6 THRU / ⌵ ⌀12.6 X 90°, FAR SIDE']
     for again in range(3):         # made, brought up to date, then every view drawn again from the model
         if again:
             doc = execute(doc, 'part_dimensions' if again < 2 else 'update_views', {'step': step})['document']
