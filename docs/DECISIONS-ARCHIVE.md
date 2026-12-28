@@ -6182,7 +6182,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - Width and length: MJF, SLS, SLA `.1 / .03 / .020`, `2 / 0.8 / 0.50`; FDM and a print that names no method `.1 / .03 / .025`, `2 / 0.8 / 0.64`.
   - Height: MJF `.1 / .04 / .030`, `2 / 1.0 / 0.76`; SLA `.1 / .03 / .025`, `2 / 0.8 / 0.64`; SLS, FDM and no method named `.1 / .04 / .035`, `2 / 1.0 / 0.89`.
   - The engineer picks `Build direction` on the Sheet tab, a model axis; the list is there for a 3D printed part only. The program never picks or suggests one.
-  - With it the block has the columns `XY` and `Z`, and sheet 1 one arrow marked `Z`, `BUILD DIRECTION`, beside a view that sees it from the side, the front view first. It can be dragged and goes with its view.
+  - With it the block has the columns `XY` and `Z`, and sheet 1 one arrow marked `Z`, `BUILD DIRECTION`, beside a view that sees it from the side, the front view first. It can be dragged and goes with its view. It also goes with a view dragged in the editor, and an upright arrow
+    keeps room for the words beside it (both seen in work Fusion, 2026-12-27).
   - Without it the block has one column, the height values, because any size could lie along the build.
   - A part that is printed and then machined or welded takes the looser value of each row in each column. The engineer's own block wins, and then there is no arrow.
   - Where the two columns differ, a tolerance the engineer gives a size always prints, also when it equals one of them.

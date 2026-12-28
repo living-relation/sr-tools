@@ -20,7 +20,6 @@ All 14 steps of `docs/DANIEL-TEST-STEPS.md` pass, no crash. Done by script: pick
 Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (ADR-298), the Data Card offer both ways (ADR-260), L1 to L9, H1, H2.
 - Fault: a part not saved in Fusion before its approval stopped its assembly: fixed, and seen in work Fusion the same evening (H4), with L4, C1, T5, T15 and T16.
 - Small: on the exploded page a dotted line runs over its own part's face, as handbuilt-cad draws it.
-- M1 (ADR-223): change a drawing, close it without saving, wait ten minutes: its program is gone from Task Manager. Click SR Drawing: the changes are back, not saved.
 
 ## Batch 4 (in the integration branch since 2026-12-26; what the workflow run passed is crossed off)
 - X1 (rest, ADR-348): one balloon per BOM row on the exploded page of an assembly with two sub-assemblies and a loose part.
@@ -40,8 +39,7 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
   two blind holes that face each other each have their own callout.
 - T3 (ADR-360): a tapped through hole whose bore ends a hair short of the face: Checks says so, the callout gives the depth.
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
-- T17 (ADR-385): a 3D printed part: `MJF` prints `.XXX ±.030`; Sheet tab, `Build direction`, pick the axis that points up in Fusion: columns `XY` and `Z` and one arrow beside a view, pointing the way the
-  part stands in Fusion; drag it, move its view, Undo. A milled part has no such list.
+- T17 (ADR-385): a 3D printed part with an upright `Build direction`: drag its view, the arrow goes along, and the words beside it stay off the part (the blocks, the two columns and the arrow's way passed on ff1d1b88).
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
