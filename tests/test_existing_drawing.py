@@ -163,6 +163,20 @@ def test_a_drawing_nobody_touched_is_made_new_from_the_model(tmp_path):
     assert not ses.model_changed() and _hole_x(ses) == 60.0
 
 
+def test_changes_closed_without_saving_come_back_at_the_next_click_also_on_a_drawing_never_saved(tmp_path):
+    """The editor ended and kept them in a file (ADR-223): such a drawing was worked on, so it is not made new."""
+    import argparse
+    from drawing_editor import server
+    first, work = _click(tmp_path, 'one')
+    ses = _editor(first, work)
+    _note(ses)
+    assert ses.keep_unsaved()
+    second, work2 = _click(tmp_path, 'two')
+    assert second.get('existing') and second['drawing'] == first['drawing']
+    back = server.session_from_args(argparse.Namespace(from_vault=None, fusion=work2, step=None, drawing=second['drawing']))
+    assert back.dirty and 'KEEP ME' in _texts(back.doc)
+
+
 def test_the_same_model_exported_again_does_not_ask_for_new_views(tmp_path):
     first, work = _click(tmp_path, 'one')
     _save(first, work)

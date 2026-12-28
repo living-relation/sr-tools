@@ -854,7 +854,7 @@ def blocked(doc, sheet, parts=None, pairs=True):
         x, y = _note_at(doc)
         out.append((x, y, x + text_width_mm(NOTE, ORD_H), y + ORD_H))
     for el in sheet.get('elements') or []:
-        if el.get('type') in ('hole', 'dim', 'text_note', 'balloon', 'note_flag', 'rev_mark'):
+        if el.get('type') in ('hole', 'dim', 'text_note', 'balloon', 'note_flag', 'rev_mark', 'build_mark'):
             b = element_box(doc, el)
             if b:
                 out.append(b)

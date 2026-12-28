@@ -50,6 +50,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     from .weldment import summary as weldment_summary, symbols as weld_symbols     # ADR-161
     from .gdt import choices as gdt_choices, symbols as gdt_symbols     # ADR-381
     from .slotstyle import summary as slots_summary
+    from .builddir import summary as build_summary
     return {
         'ordinates': ordinate_readouts(doc, sheet),
         'sizes': size_readouts(doc, sheet),
@@ -70,6 +71,7 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
         'welds': weld_symbols(doc, sheet),
         'weldment': weldment_summary(doc),
         'slots': slots_summary(doc),
+        'build': build_summary(doc, sheet),
         'gdt': gdt_symbols(doc, sheet),
         'gdt_choices': gdt_choices(doc),
         'views': _views(doc, sheet),

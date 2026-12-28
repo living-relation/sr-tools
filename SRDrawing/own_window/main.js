@@ -83,7 +83,7 @@ function guard(contents) {
     asking = true;
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning', title: 'SR Drawing', message: 'This drawing has changes that are not saved.',
-      detail: 'They are kept on this PC for 12 hours and come back when you open the drawing again.',
+      detail: 'They are kept on this PC and come back when you open the drawing again.',
       buttons: ['Keep editing', 'Close without saving'], defaultId: 0, cancelId: 0, noLink: true,
     });
     asking = false;

@@ -3,6 +3,8 @@ import socket
 import threading
 import time
 
+import pytest
+
 from drawing_editor import server as srv
 
 
@@ -29,15 +31,17 @@ def test_ends_a_minute_after_the_last_page_closes_not_on_a_reload():
     assert w.over(False)
 
 
-def test_unsaved_changes_are_kept_for_hours():
+def test_unsaved_changes_that_are_in_no_file_stay_in_memory_for_hours():
     now = [0.0]
     w = srv.PageWatch(clock=lambda: now[0])
     w.opened()
     w.closed()
+    now[0] = 599
+    assert not w.over(True)
     now[0] = 11 * 3600
-    assert not w.over(True) and w.over(False)
+    assert w.over(True) and not w.over(True, in_memory=True)
     now[0] = 12 * 3600
-    assert w.over(True)
+    assert w.over(True, in_memory=True)
 
 
 def test_a_slow_browser_gets_ten_minutes():
@@ -70,23 +74,23 @@ def test_a_real_connection_keeps_the_server_and_closing_it_ends_the_server_but_n
     httpd.server_close()
 
 
-def test_an_update_that_waits_ends_the_editor_after_ten_minutes_and_keeps_the_unsaved_changes():
-    """ADR-223: without it an editor closed with changes not saved held SR Tools' update up for 12 hours."""
+@pytest.mark.parametrize('kept, update, hours, ends', [
+    (True, False, 0, True), (None, False, 0, False), (None, True, 0, True), (None, False, 12, True)])
+def test_a_closed_drawing_gives_its_memory_back_after_ten_minutes_and_keeps_the_unsaved_changes(kept, update, hours, ends):
+    """Eight closed drawings held 5 GB on the work PC (2026-12-27): each stayed 12 hours for changes that were not saved."""
     now = [0.0]
     w = srv.PageWatch(clock=lambda: now[0])
     w.opened()
-    assert not w.over(True, update_waiting=True)                # a page is open: never
+    assert not w.over(True)                                     # a page is open: never
     w.closed()
-    now[0] = 599
-    assert not w.over(True, update_waiting=True)
-    now[0] = 600
-    assert w.over(True, update_waiting=True) and not w.over(True)
+    asked, looks = [], []
 
-    class Kept(Ses):
-        dirty, kept = True, 0
+    class Unsaved(Ses):
+        dirty = True
 
         def keep_unsaved(self):
-            Kept.kept += 1
+            asked.append(now[0])
+            return kept
 
     class Httpd:
         busy, page, down = threading.Lock(), w, 0
@@ -94,8 +98,19 @@ def test_an_update_that_waits_ends_the_editor_after_ten_minutes_and_keeps_the_un
         def shutdown(self):
             Httpd.down += 1
 
-    srv.end_when_closed(Httpd(), Kept(), 0, sleep=lambda s: None, update_waiting=lambda: True)
-    assert (Kept.kept, Httpd.down) == (1, 1)
+    class Enough(Exception):
+        pass
+
+    def sleep(_s):
+        looks.append(1)
+        now[0] = {1: 599, 2: 600 + hours * 3600}.get(len(looks), now[0])
+        if len(looks) > 3:
+            raise Enough()
+    try:
+        srv.end_when_closed(Httpd(), Unsaved(), 0, sleep=sleep, update_waiting=lambda: update)
+    except Enough:
+        pass
+    assert Httpd.down == (1 if ends else 0) and min(asked) >= 600
 
 
 def test_kept_changes_come_back_once_and_never_over_a_newer_save(tmp_path):

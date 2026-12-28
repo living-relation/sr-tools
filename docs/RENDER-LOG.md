@@ -4,6 +4,13 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-27 · ADR-385 · the build direction arrow goes with its view and keeps its words off the part
+- No picture: only the arrow's place changes. A view dragged in the editor takes it along, and an upright arrow keeps 24 mm of width, not 13. Seen in work Fusion.
+
+## 2026-12-27 · ADR-385 · 3D print tolerance blocks per print method
+- Folder: `2026-12-27-print-tolerances/`: `before-after.png` (a made-up mount: the block before, with no build direction, with one; the whole sheet), `editor.png`.
+- Result: XY and Z columns and one arrow clear of the views; without a direction the height values in one column. Cloud; work Fusion next.
+
 ## 2026-12-27 · ADR-359, ADR-384 · slots by their radius centers, callouts off the part
 - Folder: `2026-12-27-slots-and-callouts/`: `before-after.png` (a made-up flat pattern and a made-up plate with a through slot and one with a floor).
   `four-ways-plate.png`, `four-ways-flat.png`, `editor.png`: the four ways an engineer can pick.

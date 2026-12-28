@@ -49,6 +49,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'sheet_metal',   # one answer: material, gauge, cut or mode (ADR-158)
                 'accept_limit',   # a shape limit accepted by name, never by an agent (ADR-255)
                 'set_process',   # the process note, how the part is made (ADR-166)
+                'set_build_direction', 'move_build_mark',   # how a 3D print is built (ADR-385)
                 'set_slots',   # how the drawing sizes its slots (ADR-359)
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
                 'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
@@ -140,7 +141,10 @@ class Session(object):
         self._follow_model()
 
     def keep_unsaved(self):
-        """The editor ends for an SR Tools update with changes not saved: keep them beside the drawing (ADR-223)."""
+        """The editor ends with changes not saved: keep them beside the drawing (ADR-223). None when they can't be kept, or
+        when it is view only: those files go with the editor (ADR-303)."""
+        if self.view_only():
+            return None
         try:
             return docio.keep_unsaved(self.doc, self.path, self.source)
         except Exception:
@@ -2715,12 +2719,15 @@ def _section_info(el):
 
 
 def _reanchored(doc):
-    """The drawing with every annotation tied to a view put where its view now shows it (ADR-135)."""
+    """The drawing with every annotation tied to a view put where its view now shows it (ADR-135), and the build direction arrow
+    beside its view (ADR-385)."""
+    from sheet2d import builddir
     from sheet2d.anchors import reanchor
     from sheet2d.viewcuts import settle
     drawing = DrawingDocument.from_dict(doc)
     settle(drawing)
     reanchor(drawing)
+    builddir.follow(drawing)
     return drawing.to_dict()
 
 

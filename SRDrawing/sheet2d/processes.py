@@ -89,8 +89,8 @@ def is_soft(material):
 
 # One simple block for every process (handbuilt-cad DRAWING-RULES 58, `dwg.TOL_STD` and `dwg.TOL_CLASS`; ADR-222, ADR-378): the
 # numbers people normally use by decimal places, whatever the part's size, looser only where a process cannot hold them.
-# They come from shops' and makers' own pages, named in handbuilt-cad; 3D prints keep the ISO 2768-1 rows until it has
-# rows per print method. The mm block prints these values; the inch block prints them converted.
+# They come from shops' and makers' own pages, named in handbuilt-cad. A 3D print has one block per print method, with rows for
+# width and length (XY) and for height (Z) (rule 58c, ADR-385). The mm block prints these values; the inch block prints them converted.
 TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
     'CAD': (2.0, 0.3, 0.13),            # .1  .01  .005
     'PCB': (2.0, 0.3, 0.2),             # .1  .01  .008
@@ -99,8 +99,11 @@ TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
     'BENT': (2.0, 0.8, 0.5),            # .1  .03  .020
     'ROUGH': (2.0, 1.5, 0.76),          # .1  .06  .030
     'LARGE WELDMENT': (5.0, 3.2, 1.6),  # .2  .13  .063
-    'ISO 2768-c': (4.0, 0.8, 0.5),      # .2  .03  .020
-    'ISO 2768-v': (8.0, 1.5, 1.0),      # .3  .06  .039
+    'PRINT XY': (2.0, 0.8, 0.5),        # .1  .03  .020     MJF, SLS, SLA: width and length
+    'FDM XY': (2.0, 0.8, 0.64),         # .1  .03  .025     FDM and a print that names no method: width and length
+    'SLA Z': (2.0, 0.8, 0.64),          # .1  .03  .025     height
+    'MJF Z': (2.0, 1.0, 0.76),          # .1  .04  .030     height
+    'LAYER Z': (2.0, 1.0, 0.89),        # .1  .04  .035     SLS, FDM and no method named: height
 }
 # The rows each process takes. A tighter tolerance goes beside its own dimension, never in the block. Welded with no kind
 # has none: the engineer says which (`weld_kind_open`).
@@ -109,8 +112,9 @@ TOL_CLASS = {
     'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
     'pcb': 'PCB', 'waterjet': 'CUT .010', 'press_brake': 'BENT',
     'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'ROUGH', 'large_weldment': 'LARGE WELDMENT',
-    'mjf': 'ISO 2768-c', 'sls': 'ISO 2768-c', 'sla': 'ISO 2768-c', 'printed': 'ISO 2768-c', 'fdm': 'ISO 2768-v',
+    'mjf': 'PRINT XY', 'sls': 'PRINT XY', 'sla': 'PRINT XY', 'fdm': 'FDM XY', 'printed': 'FDM XY',      # width and length
 }
+PRINT_Z = {'mjf': 'MJF Z', 'sls': 'LAYER Z', 'sla': 'SLA Z', 'fdm': 'LAYER Z', 'printed': 'LAYER Z'}     # height
 SOFT_CLASS = 'CUT .010'                 # machined plastic and wood
 # A thick cut holds less: (limit in inches, the limit itself counts as thick, its rows). Other cuts keep theirs at any thickness.
 THICK_CUT = {'laser': (0.25, True, 'CUT .010'), 'co2_laser': (0.25, True, 'CUT .010'), 'punch': (0.13, False, 'PUNCH .015')}
@@ -137,29 +141,37 @@ def _thick(key, t_mm):
     return rows if t_mm > limit * 25.4 + (-1e-6 if counts else 1e-9) else None
 
 
-def tol_classes(note=None, material=None, t_mm=None):
+def print_keys(note):
+    """The 3D print methods a note names; 'printed' only when it names none ("MJF, PA12" is MJF)."""
+    named = [k for k in keys(note) if k in PRINT_Z]
+    return [k for k in named if k != 'printed'] or named
+
+
+def tol_classes(note=None, material=None, t_mm=None, axis='z'):
     """The TOL_STD rows a process note's block is made from, in that order: one per named process (none named: the
-    generic one), with those of machined plastic or wood and of a thick cut added."""
-    named = [k for k in keys(note) if k in TOL_CLASS]
-    cls = {TOL_CLASS[k] for k in named} or {TOL_CLASS['generic']}
+    generic one), with those of machined plastic or wood and of a thick cut added. axis: a 3D print's height ('z', the looser,
+    right for any size while nobody said how it is built) or its width and length ('xy')."""
+    prints = print_keys(note)
+    named = [k for k in keys(note) if k in TOL_CLASS and (k not in PRINT_Z or k in prints)]
+    cls = {PRINT_Z[k] if axis == 'z' and k in PRINT_Z else TOL_CLASS[k] for k in named} or {TOL_CLASS['generic']}
     if is_soft(material) and kind(note) in ('machined', 'generic', ''):
         cls.add(SOFT_CLASS)
     cls |= {_thick(k, t_mm) for k in named}
     return tuple(c for c in TOL_STD if c in cls)
 
 
-def mm_rows(note=None, material=None, t_mm=None):
+def mm_rows(note=None, material=None, t_mm=None, axis='z'):
     """The mm block's (X, X.X, X.XX) values; several processes: the loosest of each row, so no
     step is held tighter than it can make."""
-    rows = [TOL_STD[c] for c in tol_classes(note, material, t_mm)]
+    rows = [TOL_STD[c] for c in tol_classes(note, material, t_mm, axis)]
     return tuple(max(r[i] for r in rows) for i in range(3))
 
 
-def dec_rows(note=None, material=None, t_mm=None):
+def dec_rows(note=None, material=None, t_mm=None, axis='z'):
     """The inch block's (.X, .XX, .XXX) values: the mm rows converted and rounded (half up) to 1, 2 and 3 decimals,
     so both blocks allow the same amount per row."""
     return tuple(math.floor(v / 25.4 * 10 ** d + 0.5 + 1e-9) / 10 ** d
-                 for v, d in zip(mm_rows(note, material, t_mm), (1, 2, 3)))
+                 for v, d in zip(mm_rows(note, material, t_mm, axis), (1, 2, 3)))
 
 
 def harness_rows(inch):

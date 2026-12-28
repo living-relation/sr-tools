@@ -3505,7 +3505,9 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
     Kept changes older than the saved drawing are dropped.
   - An editor with its page open is never ended. When an update has waited three days, Fusion says so at start, once a day:
     save, close the editor windows and Fusion, wait a minute, start again.
-  - Without a waiting update nothing changes: unsaved work is kept in memory for 12 hours as before.
+  - Without a waiting update nothing changes: unsaved work is kept in memory for 12 hours as before. Changed on 2026-12-27: every closed drawing with changes not saved ends after ten minutes and
+    keeps them in that file, since eight of them held 5 GB on the work PC. They come back at the next click on SR Drawing, also on a drawing never saved, and sparkCAD's newer drawing does not
+    take their place. Only changes that can't be kept in a file (view only, no file yet) stay in memory for 12 hours.
 - Reaching a PC that is stuck now: the fix arrives like any update, the next time Fusion and the editor are all closed (or
   `pull.cmd`). An editor of the old version that still runs keeps blocking until it ends by itself (12 hours after its page
   closed) or its window is closed after saving.
@@ -6172,3 +6174,19 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 108b, the same. The corner is ours; handbuilt-cad has no words for it yet.
 - Tests: `tests/test_callouts_off_part.py`, `tests/test_flat_leaders.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height (2026-12-27, Daniel in words; follows handbuilt-cad c187e4b8b7ab, rule 58c; changes ADR-378)
+- Context: Daniel, in another project, passed on by handbuilt-cad's: "we should use different tolerances for length and width XY versus height Z". On the picture of the block and the arrow Daniel picked "Yes, as pictured". A print
+  holds its size within a layer better than from layer to layer. Until now all prints but FDM had one set and FDM a looser one.
+- Decision (inches `.X / .XX / .XXX`, then mm `X / X.X / X.XX`):
+  - Width and length: MJF, SLS, SLA `.1 / .03 / .020`, `2 / 0.8 / 0.50`; FDM and a print that names no method `.1 / .03 / .025`, `2 / 0.8 / 0.64`.
+  - Height: MJF `.1 / .04 / .030`, `2 / 1.0 / 0.76`; SLA `.1 / .03 / .025`, `2 / 0.8 / 0.64`; SLS, FDM and no method named `.1 / .04 / .035`, `2 / 1.0 / 0.89`.
+  - The engineer picks `Build direction` on the Sheet tab, a model axis; the list is there for a 3D printed part only. The program never picks or suggests one.
+  - With it the block has the columns `XY` and `Z`, and sheet 1 one arrow marked `Z`, `BUILD DIRECTION`, beside a view that sees it from the side, the front view first. It can be dragged and goes with its view. It also goes with a view dragged in the editor, and an upright arrow
+    keeps room for the words beside it (both seen in work Fusion, 2026-12-27).
+  - Without it the block has one column, the height values, because any size could lie along the build.
+  - A part that is printed and then machined or welded takes the looser value of each row in each column. The engineer's own block wins, and then there is no arrow.
+  - Where the two columns differ, a tolerance the engineer gives a size always prints, also when it equals one of them.
+- HB: rule 58c, the same. There a sheet with no room for the arrow is not made; here Checks says so.
+- Tests: `tests/test_build_direction.py`, `tests/test_process_blocks.py`.
+- Reopen if: handbuilt-cad changes a value; it changes there first.
