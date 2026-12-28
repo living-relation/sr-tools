@@ -28,7 +28,7 @@ SHEET = 'dims'
 SHEET2 = 'dims2'         # the views from behind, when they leave the first sheet too little room (ADR-251)
 SHEETS = (SHEET, SHEET2)
 VIEWS = (('front', 'd_front'), ('top', 'd_top'), ('right', 'd_right'))
-# The view from the other side, on the sheet only when it shows a hole its partner cannot (ADR-244).
+# The view from the other side, on the sheet only when it shows a hole (ADR-244) or a round corner (ADR-387) its partner cannot.
 BEHIND = {'front': 'back', 'top': 'bottom', 'right': 'left'}
 # It is its partner turned half round, so this axis of it runs the other way: its 0 is at the far end, on the partner's 0 edge.
 TURNED = {'d_back': 'u', 'd_left': 'u', 'd_bottom': 'v'}
@@ -181,7 +181,7 @@ def shown(geom, facts, faces=((), ()), join=True):
     ordinate, all of them unless a flat pattern sheet gives the blank's (`formedpart`, which also takes out its holes and slots)."""
     from .anchors import snap_index
     from .autodims import _drawn_circle
-    out = {'holes': [], 'slots': [], 'bosses': [], 'centers': [], 'radii': [], 'edges': ([], []), 'missed': 0, 'missed_at': []}
+    out = {'holes': [], 'slots': [], 'bosses': [], 'centers': [], 'radii': [], 'round': [], 'edges': ([], []), 'missed': 0, 'missed_at': []}
     flat = facts.get('flat')
     for n, (u, v, r, rmax, g, *far) in enumerate(facts['holes']):
         if flat and formedpart.on_flat(facts, (u, v)):
@@ -206,6 +206,7 @@ def shown(geom, facts, faces=((), ()), join=True):
     def face(c, r):
         return next((f for f in facts['rounds'] if abs(f[2] - r) < 0.03 and math.dist(f[:2], c) < 0.05), None)
     slots, used = _slots(arcs, segs)
+    out['round'] = [tuple(a['c']) for a in arcs]
     cut = []
     for s in slots:
         if any(math.dist(g[:2], s['ends'][0]) < 0.05 for g in facts.get('given') or []):      # the opposite view sizes this slot
@@ -1118,8 +1119,8 @@ def readouts(doc, sheet):
 
 # ---------------------------------------------------------------- build
 def _cut_behind(facts):
-    """The places in a view's list of the through holes stepped on their far face only: the view that looks at that face calls them out, with no
-    FAR SIDE (handbuilt-cad DRAWING-RULES 21b, ADR-360)."""
+    """The places in a view's list of the through holes stepped on their far face only: a view of that face on the sheet calls them out, with no
+    FAR SIDE. No view is added for them (handbuilt-cad DRAWING-RULES 21b, ADR-387)."""
     out = set()
     for n, h in enumerate(facts['holes']):
         rec = facts['groups'][h[4]]
@@ -1128,10 +1129,45 @@ def _cut_behind(facts):
     return out
 
 
+def _split_rounds(name, front, back):
+    """({(inside, radius): [middles]} the view called `name` gives, the same for the one from behind it): a count covers only the corners its own view shows
+    (handbuilt-cad DRAWING-RULES 54, ADR-387). The front one calls out a size when it shows every corner of it, else the one from behind when that one does,
+    else each calls out what it shows and none is counted twice. front, back: `shown`."""
+    k = 'uv'.index(TURNED[IDENTS[BEHIND[name]]])
+    turn = lambda p: (-p[0], p[1]) if k == 0 else (p[0], -p[1])
+    ours, theirs = ([(g['inside'], g['r'], list(zip(g['middles'], g['at']))) for g in what['radii']] for what in (front, back))
+    gives, takes = {(i, r): [m for m, _p in rows] for i, r, rows in ours}, {}
+    for inside, r, rows in theirs:
+        key = next((q for q in gives if q[0] == inside and abs(q[1] - r) < 0.015), (inside, r))
+        mine = next((q for i, s, q in ours if (i, s) == key), [])
+        same = lambda a, b: math.dist(a[0], turn(b[0])) < 0.05 and math.dist(a[1], turn(b[1])) < r      # half the corner may be covered on one side
+        new = [m for m, p in rows if not any(same(q, (m, p)) for q in mine)]
+        if new and all(any(same(q, row) for row in rows) for q in mine):
+            gives.pop(key, None)
+            takes[key] = [m for m, _p in rows]
+        elif new:
+            takes[key] = new
+    return gives, takes
+
+
+def _corners(facts, what):
+    """The round corners of the model along a view that it does not call out: [(u, v), radius, inside]. The ends of slots, and what stands round a hole, are none."""
+    known = [tuple(h[:2]) for h in facts['holes']] + [e for s in what['slots'] for e in s['ends']] + [tuple(b['c']) for b in what['bosses']] + what['round']
+    return [(tuple(f[:2]), f[2], f[3]) for f in facts['rounds'] if not f[4] and len(f) < 6 and not any(math.dist(f[:2], c) < 0.05 for c in known)]
+
+
+def _keep_rounds(rounds, what, given):
+    """A view's round faces without the corners that the opposite view calls out. given: {(inside, radius): [middles]} it keeps itself."""
+    def out(f):
+        return any(g['inside'] == f[3] and abs(g['r'] - f[2]) < 0.015 and any(math.dist(m, f[:2]) < 0.05 for m in g['middles'])
+                   and not any(math.dist(m, f[:2]) < 0.05 for (i, r), ms in given.items() if i == f[3] and abs(r - f[2]) < 0.015 for m in ms) for g in what['radii'])
+    return [f for f in rounds if f[4] or not out(f)]
+
+
 def _split_sides(facts, geoms):
     """Each hole belongs to one of two opposite views: the one from behind keeps only the holes its partner does not show or that are stepped on its side only,
-    and the partner no longer counts those as missed. facts, geoms: {view name: ...}; facts change. The two views list the
-    model's holes in the same order."""
+    and the partner no longer counts those as missed. The round corners go by size (`_split_rounds`). facts, geoms: {view name: ...}; facts change. The two views
+    list the model's holes in the same order."""
     for name, other in BEHIND.items():
         if other not in facts:
             continue
@@ -1139,9 +1175,14 @@ def _split_sides(facts, geoms):
         gone = set(shown(geoms[name], front)['missed_at']) | _cut_behind(front) if front else set(range(len(back['holes'])))
         gives = gone - set(shown(geoms[other], back)['missed_at'])
         back['holes'] = [h for n, h in enumerate(back['holes']) if n in gives]
-        rounds, back['rounds'] = back['rounds'], []         # its corners and bosses are the partner's
+        rounds, back['rounds'] = back['rounds'], []         # its bosses are the partner's
         if front:
-            ends = [e for s in shown(geoms[name], front)['slots'] for e in s['ends']]
+            seen, behind = shown(geoms[name], front), shown(geoms[other], dict(back, rounds=rounds))
+            gives_r, takes_r = _split_rounds(name, seen, behind)
+            back['rounds'] = [f for f in rounds if not f[4] and any(i == f[3] and abs(r - f[2]) < 0.015 and math.dist(m, f[:2]) < 0.05
+                                                                 for (i, r), ms in takes_r.items() for m in ms)]
+            front['rounds'] = _keep_rounds(front['rounds'], seen, gives_r)
+            ends = [e for s in seen['slots'] for e in s['ends']]
             back['given'] = [b for f, b in zip(front['rounds'], rounds) if any(math.dist(f[:2], e) < 0.05 for e in ends)]      # and so are its slots, edges and all
             front['holes'] = [h for n, h in enumerate(front['holes']) if n not in gives]
 
@@ -1199,8 +1240,8 @@ def _sheet_facts(doc, features, rounds):
 
 
 def views_behind(doc, step, features, rounds):
-    """{'bottom' | 'back' | 'left': geometry key}: the views from behind that show a hole the first sheet's views cannot
-    (ADR-244). They are drawn here, from the model; only for a drawing with no dimensions sheet yet."""
+    """{'bottom' | 'back' | 'left': geometry key}: the views from behind that show a hole (ADR-244) or a round corner (ADR-387) the first sheet's
+    views cannot. They are drawn here, from the model; only for a drawing with no dimensions sheet yet."""
     from .engines import small_part_pct
     from .project import basis_of
     from .viewsheet import project_display, register_view_geometry, view_geometry
@@ -1209,16 +1250,16 @@ def views_behind(doc, step, features, rounds):
     facts, geoms = _sheet_facts(doc, features, rounds)
     out = {}
     for name in facts:
-        missed, other = set(shown(geoms[name], facts[name])['missed_at']) | _cut_behind(facts[name]), BEHIND[name]
-        text = letters.facing(doc.properties, basis_of(other))
-        if not missed and not text:
+        what, other = shown(geoms[name], facts[name]), BEHIND[name]
+        missed, text, covered = set(what['missed_at']), letters.facing(doc.properties, basis_of(other)), _corners(facts[name], what)
+        if not missed and not text and not covered:
             continue
         src = next(e for e in doc.sheets[0]['elements'] if e.get('id') == 'v_' + name)
         view = project_display(step, other, dict(src, breakout=None), small_part_pct(doc.properties.get('small_part_pct')))
         key = register_view_geometry('%s:%s' % (str(src['geom']).rsplit(':', 1)[0], other), view)
         geom = view_geometry(key)
-        still = shown(geom, _facts(doc, features, rounds, view_basis({'geom': geom})))['missed_at']
-        if text or missed - set(still):
+        there = shown(geom, _facts(doc, features, rounds, view_basis({'geom': geom})))
+        if text or missed - set(there['missed_at']) or covered and _split_rounds(name, what, there)[1]:
             out[other] = key
     return out
 
@@ -1238,6 +1279,28 @@ def _count_unseen(doc, features, rounds, have):
     doc.properties.pop('unseen_holes', None)
     if n:
         doc.properties['unseen_holes'] = n
+
+
+def _count_covered(doc, features, rounds):
+    """Keep, for the drawing check, the round corners along X, Y or Z that no view of the Dimensions sheets shows: other metal covers them from both sides
+    (handbuilt-cad DRAWING-RULES 54, ADR-387). Bent sheet metal has none: its bend note gives the bends, its flat pattern the blank's corners."""
+    doc.properties.pop('covered_radii', None)
+    if formedpart.flat_of(doc):
+        return
+    drawn = {IDENTS[n]: [] for n in IDENTS}
+    for _el, view, _place, what in _all_parts(doc):
+        if view['id'] in drawn:
+            drawn[view['id']] += what['round']
+    facts, geoms = _sheet_facts(doc, features, rounds)
+    out = {}
+    for name in facts:
+        k, other = 'uv'.index(TURNED[IDENTS[BEHIND[name]]]), drawn[IDENTS[BEHIND[name]]]
+        there = drawn[IDENTS[name]] + [(-u, v) if k == 0 else (u, -v) for u, v in other]
+        for c, r, inside in _corners(facts[name], shown(geoms[name], facts[name])):
+            if not any(math.dist(c, q) < 0.05 for q in there):
+                out[(round(r, 2), bool(inside))] = out.get((round(r, 2), bool(inside)), 0) + 1
+    if out:
+        doc.properties['covered_radii'] = [[r, inside, n] for (r, inside), n in sorted(out.items())]
 
 
 def _dimensioned(what):
@@ -1335,6 +1398,7 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
             auxview.clear_callouts(doc)
         _count_unseen(doc, features, rounds, dict(
             {v.get('id'): 0 for v in items}, **{IDENTS[n]: _here(f) for n, f in facts.items() if n in BEHIND.values()}))
+        _count_covered(doc, features, rounds)
         return True
     first = doc.sheets[0]
     chosen, bare = {}, set()
@@ -1420,6 +1484,7 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
         place_hole_callouts(doc, sheet)
     if step:
         cutview.update(doc, step, features, auxview.place(doc, step, features))
+    _count_covered(doc, features, rounds)
     return True
 
 
@@ -1671,9 +1736,9 @@ def _said(doc):
 
 def undrawn_radii(doc):
     """[(radius mm, True for an inside corner, how many)]: rounded corners along no X, Y or Z axis, so no front, top or
-    right view draws their arc (handbuilt-cad DRAWING-RULES 54), that nothing on the drawing gives: no radius dimension
+    right view draws their arc (handbuilt-cad DRAWING-RULES 54), and those that metal covers in every view (`_count_covered`), that nothing on the drawing gives: no radius dimension
     of that size (on a view the engineer added along the corner) and no note, callout or dimension text that names it."""
-    rows = doc.properties.get('tilted_radii') or []
+    rows = [r for k in ('tilted_radii', 'covered_radii') for r in doc.properties.get(k) or []]
     if not rows:
         return []
     from .sheetmetal import bend_radii
@@ -1758,7 +1823,7 @@ def warnings(doc, faces=True):
     ords, units = ordinates(parts), shown_units(doc.properties)
     out += [text for text, _sheet, _view, _size in face_checks(doc, parts)] if faces else []
     for r, inside, n in undrawn_radii(doc):
-        out.append('%sR%s %s has no view that looks straight at it: add a view square to it, or a note with the radius'
+        out.append('%sR%s %s has no view that shows its arc: add a view square to it, a section where metal covers it, or a note with the radius'
                    % ('%dX ' % n if n > 1 else '', num(r, units, kind='rad'), 'INSIDE' if inside else 'OUTSIDE'))
     for el, _v, _p, _w in parts:
         for e in el.get('edits') or []:

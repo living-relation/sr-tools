@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-28 · ADR-387 · counts per view, places of hidden holes, FAR SIDE from the face shown
+- Folder: `2026-12-28-counts-and-places/`: `hidden-holes.png` (a made-up tray with two holes in its wall: the section counts and places them), `covered-corners.png` (a made-up bracket: the upright hides two of four corners from above, so the view from below says 4X).
+- Result: words and lines clear of the part and of each other in five made-up parts, in every direction a section can look. Cloud; work Fusion later (T19).
+
 ## 2026-12-28 · ADR-386 · a circuit board's own drawing is a part's
 - No picture kept: the views are the same as before; the parts list and balloons are gone. Tried in the cloud with a made-up board of 45 parts: four views, overall sizes, no Dimensions sheet (it would size every resistor).
 

@@ -307,14 +307,14 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-303: Open from vault opens the drawing, the Fusion model, or both; view only unless it is checked out first. Changed in part
   by ADR-334, ADR-338.
 - ADR-304: A bent part's holes are on the flat pattern sheet only, and every bent size is on the formed views. Changed in part by
-  ADR-320, ADR-327.
+  ADR-320, ADR-327, ADR-387.
 - ADR-305: A hole in an angled face is sized in a view square to that face.
 - ADR-306: DATE in the title block is the approval date, and nothing goes out blank.
 - ADR-307: A maker's number typed on the drawing goes in the hand-over record too.
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
   no word says what a cut-out is for. Changed in part by ADR-324, ADR-359.
 - ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show. Changed in part by
-  ADR-360.
+  ADR-360, ADR-387.
 - ADR-310: One of our numbers on two parts stops Save to vault.
 - ADR-311: A shop file is made from the model in the same save; nothing sliced or nested goes to the vault. Changed in part by
   ADR-334, ADR-335.
@@ -371,7 +371,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save.
 - ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length.
-- ADR-360: THRU means all the way through, and a hole is called out only where it is seen.
+- ADR-360: THRU means all the way through, and a hole is called out only where it is seen. Changed in part by ADR-387.
 - ADR-361: One revision triangle near each view that changed and one beside the parts list, however much changed there.
 - ADR-362: A scan or a mesh gets no part drawing.
 - ADR-364: Groove angle and root gap print on the weld symbol, and leave the weld table.
@@ -398,6 +398,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-384: The words of a callout never stand on the part.
 - ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
+- ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
+  process is dimensioned alike.
 
 ### Replaced or finished: kept as history
 

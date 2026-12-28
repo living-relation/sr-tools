@@ -57,6 +57,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'cut_told',                                           # and those that got a section along the hole, ADR-309
                    'aux_told',                                           # directions and callouts that got an auxiliary view, ADR-305
                    'tilted_radii',                                       # rounded corners along no model axis, ADR-227
+                   'covered_radii',                                      # round corners along one that no view shows, ADR-387
                    'model_steps',                                        # flat faces along X, Y, Z, ADR-222
                    'unseen_holes',                                       # holes no standard view shows, ADR-160
                    'customer', 'spark_logo',                             # who owns the design, and the logo it carries, ADR-204

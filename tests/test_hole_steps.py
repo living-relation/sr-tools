@@ -58,7 +58,7 @@ def read(tmp_path):
 def test_every_countersink_angle_prints_on_both_faces(read, deg):
     """100 and wider were left off; 90 printed as 9 and 100 as 1 (work Fusion, 2026-12-24)."""
     big = 5.5 if deg < 10 else 6 if deg < 50 else 9
-    near, far = ['⌀5 THRU', '⌵ ⌀%g X %g°' % (big, deg)], ['⌀5 THRU', '⌵ ⌀%g X %g° FAR SIDE' % (big, deg)]
+    near, far = ['⌀5 THRU', '⌵ ⌀%g X %g°' % (big, deg)], ['⌀5 THRU', '⌵ ⌀%g X %g°, FAR SIDE' % (big, deg)]
     part = B.cut(plate(6), bore(5, -1, 7), sink(big, 5, deg, 6))
     assert read(part) == (near, []) and read(part, 'bottom') == (far, [])
     part = B.cut(plate(6), bore(5, -1, 7), sink(big, 5, deg, 0, up=False))
@@ -67,20 +67,20 @@ def test_every_countersink_angle_prints_on_both_faces(read, deg):
 
 def test_both_faces(read):
     s = B.cut(plate(8), bore(5, -1, 9))
-    assert read(B.cut(s, sink(9, 5, 90, 8), sink(8, 5, 100, 0, up=False)))[0] == ['⌀5 THRU', '⌵ ⌀9 X 90°', '⌵ ⌀8 X 100° FAR SIDE']
+    assert read(B.cut(s, sink(9, 5, 90, 8), sink(8, 5, 100, 0, up=False)))[0] == ['⌀5 THRU', '⌵ ⌀9 X 90°', '⌵ ⌀8 X 100°, FAR SIDE']
     assert read(B.cut(s, sink(9, 5, 90, 8), sink(9, 5, 90, 0, up=False)))[0] == ['⌀5 THRU', '⌵ ⌀9 X 90° BOTH SIDES']
     two = B.cut(s, bore(12, 6, 9), bore(10, -1, 3))
-    assert read(two)[0] == ['⌀5 THRU', '⌴ ⌀12 ↧ 2', '⌴ ⌀10 ↧ 3 FAR SIDE']
-    assert read(two, 'bottom')[0] == ['⌀5 THRU', '⌴ ⌀10 ↧ 3', '⌴ ⌀12 ↧ 2 FAR SIDE']
-    assert read(B.cut(s, bore(9, 5, 9), sink(9, 5, 90, 0, up=False)))[0] == ['⌀5 THRU', '⌴ ⌀9 ↧ 3', '⌵ ⌀9 X 90° FAR SIDE']
-    assert read(B.cut(s, bore(9, -1, 2)))[0] == ['⌀5 THRU', '⌴ ⌀9 ↧ 2 FAR SIDE']
+    assert read(two)[0] == ['⌀5 THRU', '⌴ ⌀12 ↧ 2', '⌴ ⌀10 ↧ 3, FAR SIDE']
+    assert read(two, 'bottom')[0] == ['⌀5 THRU', '⌴ ⌀10 ↧ 3', '⌴ ⌀12 ↧ 2, FAR SIDE']
+    assert read(B.cut(s, bore(9, 5, 9), sink(9, 5, 90, 0, up=False)))[0] == ['⌀5 THRU', '⌴ ⌀9 ↧ 3', '⌵ ⌀9 X 90°, FAR SIDE']
+    assert read(B.cut(s, bore(9, -1, 2)))[0] == ['⌀5 THRU', '⌴ ⌀9 ↧ 2, FAR SIDE']
 
 
 def test_near_is_the_face_the_view_looks_at(read):
     s = B.cut(plate(4), bore(5, -1, 5), sink(9, 5, 90, 4))      # cut from its +Z face
     for axis, deg, view, behind in (((1, 0, 0), 90, 'front', 'back'), ((0, 1, 0), 90, 'right', 'left')):
         assert read(turned(s, axis, deg), view)[0][1] == '⌵ ⌀9 X 90°'
-        assert read(turned(s, axis, -deg), view)[0][1] == '⌵ ⌀9 X 90° FAR SIDE'
+        assert read(turned(s, axis, -deg), view)[0][1] == '⌵ ⌀9 X 90°, FAR SIDE'
         assert read(turned(s, axis, -deg), behind)[0][1] == '⌵ ⌀9 X 90°'
 
 
@@ -135,7 +135,7 @@ def test_checks_says_what_is_not_called_out():
 
 def test_a_callout_saved_before_keeps_its_words():
     old = {'dia': 6.6, 'through': True, 'cbore': [12.0, 2.8], 'fcbore': [9.0, 1.0], 'csk': None}
-    assert hole_note(old, shown_units({'units': 'mm'})) == ['⌀6.6 THRU', '⌴ ⌀12 ↧ 2.8', '⌴ ⌀9 ↧ 1 FAR SIDE']
+    assert hole_note(old, shown_units({'units': 'mm'})) == ['⌀6.6 THRU', '⌴ ⌀12 ↧ 2.8', '⌴ ⌀9 ↧ 1, FAR SIDE']
 
 
 def test_a_depth_prints_the_models_own_number(tmp_path):

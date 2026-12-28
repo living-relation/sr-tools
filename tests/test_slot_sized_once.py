@@ -23,7 +23,7 @@ def bore(x, y, z, d, deep, way=(0, 0, 1)):
 def words(tmp_path_factory):
     where = tmp_path_factory.mktemp('slot')
     plate = B.cut(B.box(0, 0, 0, 600, 100, 16), B.box(90, 25, -1, 40, 10, 18), bore(90, 30, -1, 10, 18), bore(130, 30, -1, 10, 18),
-                  bore(300, 25, -1, 9, 18), bore(300, 25, -1, 16, 9), bore(40, 70, -1, 8, 18), bore(560, 70, -1, 8, 18), bore(0, 50, 8, 6, 60, (1, 0, 0)))
+                  bore(300, 25, -1, 9, 18), bore(300, 25, -1, 16, 9), bore(40, 70, -1, 8, 18), bore(560, 70, -1, 8, 18), bore(450, 70, -1, 7, 9), bore(0, 50, 8, 6, 60, (1, 0, 0)))
     step = str(where / 'plate.step')
     tp.write_step(step, [(plate, 'plate')])
     doc = build_step_sheet(step, 'PLATE', key='slot-once', mode='exact', small_pct=0, units='mm')[0]

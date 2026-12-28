@@ -317,3 +317,20 @@ def test_two_flat_pattern_locations_that_print_alike_are_one_line():
         return [r['v'] for r in ordinate_rows(st, 1.0)[0]]
     assert places(25.50001) == [0.0, 25.4, 50.8]
     assert places(25.5016) == [0.0, 25.4, 25.5016, 50.8]        # 1.004 in the model: two places that print apart
+
+
+def test_a_countersink_or_counterbore_is_no_mismatch_but_a_pocket_is():
+    """A hole stepped on one face is how the part is meant: the blank keeps the small hole and the callout sizes the step (handbuilt-cad
+    DRAWING-RULES 81, ADR-387). Metal taken off one face anywhere else is still named."""
+    s, hole = B.strip([160, 90, 60]), B.drill(20, 20, 2.0)
+    plain = _size(unfold(B.cut(s, hole), B.K))
+    ring = lambda r, z, h: B.sink(20, 20, r, r + 1e-4, z, h)
+    for step in (ring(4.0, B.T - .5, 5), ring(4.0, -5, 5.5), B.sink(20, 20, 2.0, 4.0, B.T - 1, 1)):
+        got = unfold(B.cut(s, hole, step), B.K)
+        assert got['warnings'] == [] and _size(got) == pytest.approx(plain, abs=.01)
+        assert sorted(round(e['r'], 2) for lp in got['loops'] if not lp['outer'] for e in lp['edges'] if e.get('r')) == [2.0]      # the small hole is cut
+    pocket = [B.cut(s, ring(4.0, B.T - .5, 5)), B.cut(s, hole, B.sink(23, 20, 4.0, 4.0001, B.T - .5, 5)),
+              B.cut(s, B.cut(ring(5.0, B.T - .5, 5), ring(3.0, B.T - 1, 9)))]
+    for shape in pocket:
+        said, = unfold(shape, B.K)['warnings']
+        assert 'cut back more than the other' in said

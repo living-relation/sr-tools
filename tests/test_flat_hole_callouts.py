@@ -14,7 +14,7 @@ from sheet2d.tapped import KEY  # noqa: E402
 from test_unfold import _drawing, _facts, _flat_sheet  # noqa: E402
 from vieweng.unfold import unfold  # noqa: E402
 
-SUNK, FAR = '⌀3.4 THRU\n⌵ ⌀6 X 90°', '⌀3.4 THRU\n⌵ ⌀6 X 90° FAR SIDE'
+SUNK, FAR = '⌀3.4 THRU\n⌵ ⌀6 X 90°', '⌀3.4 THRU\n⌵ ⌀6 X 90°, FAR SIDE'
 
 
 def angle(*tools):
