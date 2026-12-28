@@ -16,7 +16,7 @@ Updated: 2026-12-27 -- Claude Code: handbuilt-cad's drawing rules are copied (AD
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Second look at H4, L4 and C1 in work Fusion (docs/TEST-VERSION-CHECKS.md), then one pull request to main, then Daniel's own test (docs/DANIEL-TEST-STEPS.md).
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 300c691c or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

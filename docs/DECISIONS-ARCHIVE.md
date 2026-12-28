@@ -3505,7 +3505,9 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
     Kept changes older than the saved drawing are dropped.
   - An editor with its page open is never ended. When an update has waited three days, Fusion says so at start, once a day:
     save, close the editor windows and Fusion, wait a minute, start again.
-  - Without a waiting update nothing changes: unsaved work is kept in memory for 12 hours as before.
+  - Without a waiting update nothing changes: unsaved work is kept in memory for 12 hours as before. Changed on 2026-12-27: every closed drawing with changes not saved ends after ten minutes and
+    keeps them in that file, since eight of them held 5 GB on the work PC. They come back at the next click on SR Drawing, also on a drawing never saved, and sparkCAD's newer drawing does not
+    take their place. Only changes that can't be kept in a file (view only, no file yet) stay in memory for 12 hours.
 - Reaching a PC that is stuck now: the fix arrives like any update, the next time Fusion and the editor are all closed (or
   `pull.cmd`). An editor of the old version that still runs keeps blocking until it ends by itself (12 hours after its page
   closed) or its window is closed after saving.
