@@ -44,6 +44,8 @@ def tidy(placements, records):
     by_id = {r['id']: r for r in records}
     stands_for = {outer: r['id'] for r in records for outer in r.get('around') or []}
     known = {}
+    if records and records[0].get('is_root') and records[0].get('board'):       # the design is one circuit board (ADR-386)
+        placements = [{'id': records[0]['id'], 'children': []}]
 
     def materials(nodes):
         found = {}
@@ -59,7 +61,7 @@ def tidy(placements, records):
         if rec is None:
             raise ValueError('a placed part is missing from what was read of the design')
         if cid not in known:
-            known[cid] = dict(cells(rec), id=cid, name=rec.get('name') or '', pieces=rec.get('pieces') or 1,
+            known[cid] = dict(cells(rec), id=cid, board=bool(rec.get('board')), name=rec.get('name') or '', pieces=rec.get('pieces') or 1,
                               own=bool(rec.get('solids')))
         got = known[cid]
         whole = cid != node['id'] or rec.get('holds')
@@ -83,7 +85,8 @@ def _key(node, joined):
 
 def _row(node, item, level, **more):
     row = {k: node[k] for k in ('id', 'name') + FIELDS}
-    row.update(ids=[], qty=0, item=item, level=level, top=level == 0, has_children=bool(node['children']), **more)
+    row.update(ids=[], qty=0, item=item, level=level, top=level == 0, has_children=bool(node['children']),
+               board=node.get('board', False), **more)
     row['_orig'] = {k: row[k] for k in FIELDS}
     return row
 
@@ -135,7 +138,7 @@ def missing(rows):
         if not (row.get('part_number') or row.get('mfr_pn')):
             out.append((row, 'part number'))
         out += [(row, word) for key, word in (('description', 'description'), ('material', 'material')) if not row.get(key)
-                and not (key == 'material' and row.get('has_children'))]
+                and not (key == 'material' and (row.get('has_children') or row.get('board')))]
     return out
 
 
@@ -168,5 +171,5 @@ def checks(records, twins=()):
 
 def may_be_twins(records):
     """The parts worth comparing: made of solids, not hardware, not a bought part. Two with one number are one row already."""
-    return [r for r in records if r.get('solids') and not r.get('is_root') and not r.get('has_children') and not r.get('holds')
+    return [r for r in records if r.get('solids') and not r.get('board') and not r.get('is_root') and not r.get('has_children') and not r.get('holds')
             and not part_numbers.is_shop_hardware(r)]

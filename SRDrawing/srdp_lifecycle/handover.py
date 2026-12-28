@@ -73,7 +73,7 @@ def children_from_sidecar(sidecar, overrides=None):
         o = overrides.get(comp.get('id')) or {}
         rec = {'name': comp.get('name'), 'part_number': comp.get('part_number'), 'is_root': False,
                'description': comp.get('description') or '',
-               'has_children': bool(comp.get('is_assembly')),
+               'has_children': bool(comp.get('is_assembly')) and not o.get('board'), 'board': bool(o.get('board')),
                'kind_override': o.get('kind') or '', 'fastener_pn': o.get('fastener_pn') or '',
                'finish': o.get('finish') or '', 'material': comp.get('material') or ''}
         rec = with_name_fields([rec])[0]

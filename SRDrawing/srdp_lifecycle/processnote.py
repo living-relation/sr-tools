@@ -83,6 +83,8 @@ WELD_CHOICES = (('WELDED SHEET METAL', 'Welded sheet metal: cut, bent and welded
 def suggest(record, flat=None):
     """{'text', 'why'} for one component record, or None. flat: the plate's thickness in mm, or None."""
     record = record or {}
+    if record.get('board'):
+        return {'text': PROCESS_PREFIX + 'PCB', 'why': 'it is a circuit board'}      # ADR-386
     found, why = _words(record)
     printed = _print_material(record)
     if found:
@@ -103,7 +105,7 @@ def chosen(record):
     """The process note's text when the part's description names the process, else ''. The engineer wrote it there, so it
     prints as said (ADR-301); a clue from the file name, the material or the shape is only a suggestion."""
     record = record or {}
-    if not _words({'description': record.get('description')})[0]:
+    if not record.get('board') and not _words({'description': record.get('description')})[0]:
         return ''
     return suggest(record)['text']
 

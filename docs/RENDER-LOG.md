@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-28 · ADR-386 · a circuit board's own drawing is a part's
+- No picture kept: the views are the same as before; the parts list and balloons are gone. Tried in the cloud with a made-up board of 45 parts: four views, overall sizes, no Dimensions sheet (it would size every resistor).
+
 ## 2026-12-27 · ADR-385 · the build direction arrow goes with its view and keeps its words off the part
 - No picture: only the arrow's place changes. A view dragged in the editor takes it along, and an upright arrow keeps 24 mm of width, not 13. Seen in work Fusion.
 

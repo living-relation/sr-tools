@@ -397,6 +397,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
 - ADR-384: The words of a callout never stand on the part.
 - ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height.
+- ADR-386: A circuit board is one item: one part number, one file, one row.
 
 ### Replaced or finished: kept as history
 
