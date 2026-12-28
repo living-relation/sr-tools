@@ -11,15 +11,16 @@ One SR Tools package (ADR-138): SR Export, SR BOM and SR Fastener ship in this c
 ## The method
 Fusion loads `SRDrawing` straight from this repo's clone through ONE Fusion link. No junction, no copy.
 - Needs Git, the clone (never a zip or a copy), and the admin's `vault.json` in `%APPDATA%\SRDrawing` (ADR-187).
-- Clone: `<Projects>\active\sr-tools`. The folder Fusion loads: `<Projects>\active\sr-tools\SRDrawing` (the one with
-  `SRDrawing.manifest`), never the repo root.
+- Clone, on a new PC: `%USERPROFILE%\Projects\sr-tools`. The folder Fusion loads: `%USERPROFILE%\Projects\sr-tools\SRDrawing`
+  (the one with `SRDrawing.manifest`), never the repo root. A PC whose Fusion already loads a clone from another folder
+  keeps that one: never make a second clone or link for it.
 - Engineer's PC: `SR-Tools-Setup.cmd` (ADR-225) does all of it (Git, clone to `%USERPROFILE%\Projects\sr-tools`,
   `vault.json`, the Fusion link with Fusion closed, SR Drawing's Python); `check` only looks. The lines below are what
   it does and the by-hand fallback.
 - Person: Fusion > Shift+S > **+** > **Script or add-in from device** > pick the `SRDrawing` folder > select
   **SR Drawing** > tick **Run on Startup** > **Run**.
 - Agent (no GUI): add one entry to `JSLoadedScriptsinfo` (below) with path
-  `<Projects>/active/sr-tools/SRDrawing/SRDrawing.py`, `runOnStartup` true, `location` 3, `isRemoved` false.
+  `<the clone>/SRDrawing/SRDrawing.py` (the full path, `%USERPROFILE%` written out), `runOnStartup` true, `location` 3, `isRemoved` false.
 - Never also put a junction (`mklink /J`) or a copy of `SRDrawing` in `API\AddIns`. Fusion follows the junction to
   the clone and lists the add-in a second time, so it loads twice (seen on two PCs, 2026-11-30).
 - SR Export, SR BOM and SR Fastener come from this clone's `SRExport`, `SRBom` and `SRFastener` folders: SR Drawing
@@ -39,11 +40,11 @@ Fusion loads `SRDrawing` straight from this repo's clone through ONE Fusion link
 - Expected: exactly one entry for `SRDrawing`, pointing at the clone. Anything else: note what is there in your report, then fix it.
 
 ## 2. Rules for any change
-- Take the machine's `fusion-desktop` lock (workstation `app-lock.ps1` acquire / checkin / release).
+- Take the machine's `fusion-desktop` lock (`handbuilt-cad/tools/app-lock/app-lock.ps1` acquire / checkin / release, ADR-133).
 - Edit `JSLoadedScriptsinfo` only with Fusion closed. Close Fusion only if no documents are open; if any are
   open, stop and report.
 - Never open, close or save user documents; never call the add-in's `stop()` / `run()`.
-- No backup copies (Daniel, D-2026-12-08-no-backups): put the entries you change or remove in your report instead.
+- No backup copies (Daniel, workstation decision D-2026-12-08-no-backups): put the entries you change or remove in your report instead.
 - Write the JSON as UTF-8 without BOM (`[IO.File]::WriteAllText`).
 - Remove a junction with `[IO.Directory]::Delete(path, $false)` or `rmdir` without `/s`. Never
   `Remove-Item -Recurse` on a junction: it deletes the clone's files.
