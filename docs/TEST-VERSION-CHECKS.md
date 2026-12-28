@@ -29,19 +29,18 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 
 ## Batch 5 (in the integration branch since 2026-12-27)
+Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c.
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
   a view keeps its typed scale through Rebuild; an assembly longer than 50 m gets a drawing at 1:500 or smaller; balloons stand clear after a new scale.
 - P1 to P5 (ADR-370): the parts list can be dragged anywhere, a dashed box shows where it lands, it lines up within about 4 mm of the title block
   and the borders (Alt: stays where let go), grows upward after a Rebuild, and a cut-off piece keeps its height.
 - T1 (ADR-355): a plate with a bold text cut in, of its own color: the callout gives words, font, size and depth, a line runs under it with its places,
   Checks names the color. Turn the text 30 degrees, Rebuild: the line turns with it.
-- T2 (ADR-360): a U-bracket: both wings `THRU ALL`, one wing `THRU NEAR SIDE ONLY`; a counterbore from below is called out from below with no `FAR SIDE`;
+- T2 (ADR-360): a U-bracket: both wings `THRU ALL`, one wing `THRU NEAR SIDE ONLY`;
   two blind holes that face each other each have their own callout.
 - T3 (ADR-360): a tapped through hole whose bore ends a hair short of the face: Checks says so, the callout gives the depth.
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
-- T17 (ADR-385): a 3D printed part with an upright `Build direction`: drag its view, the arrow goes along, and the words beside it stay off the part (the blocks, the two columns and the arrow's way passed on ff1d1b88).
-- T18 (ADR-386): click SR Drawing on a circuit board alone: one PRT number, no split question, all of it drawn, no parts list. In an assembly that holds the board inside its file: the split makes one file of it, with everything on it, in the same place.
-- T19 (ADR-387): a part with a hole inside a covered wall: the section sheet has its size and two places, and they can be dragged. A plate with counterbores from below only: called out in the top view, ending in `, FAR SIDE`.
+- T20 (found in T18): on a circuit board's own drawing the tiniest parts show all four sides in the flat views.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.

@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools
 Branch: living-relation/project-thread-cy61da
-Last_Verified_SHA: d9bfb810
+Last_Verified_SHA: 8662bc0c
 Updated: 2026-12-28 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal
@@ -15,6 +15,7 @@ Updated: 2026-12-28 -- Claude Code (thread "Copy HB's new view and hole rules")
 - Then 3D print tolerance blocks per print method, XY and Z, with the engineer's build direction (385).
 - Then a circuit board as one item: one number, one file, one row (386, Daniel's answer of 2026-12-28).
 - Then handbuilt-cad's rules of 2026-12-28: counts per view, hidden holes with their place, FAR SIDE from the face shown (387).
+- Then the fault found in T18: a very small part lost its left and lower sides in every view.
 
 ## Not built
 - Waits for handbuilt-cad: explode lines hidden behind a part (sent there); "not shown" (363).

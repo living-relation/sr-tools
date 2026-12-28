@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-28 · ADR-114 · very small parts are drawn with all their sides
+- No picture kept. A part under 2 % of the model is drawn as its outline; its left and lower sides were taken for lines inside it (a point just outside was rounded into the part) and left out.
+- Result: a made-up board with 40 parts of 1.6 x 0.8 mm shows each one whole from above and in 3D. Seen first in work Fusion (T18). Small screws and pins gain the same missing sides.
+
 ## 2026-12-28 · Checks names a section and a detail as the sheet does
 - No picture: only the words in Checks change (`section A-A`, not `sec_a`), nothing on a sheet. Seen in work Fusion.
 

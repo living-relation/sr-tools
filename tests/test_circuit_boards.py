@@ -3,6 +3,7 @@ component. Only the drawing changes, and every solid keeps its number."""
 import os
 import sys
 
+import numpy as np
 import pytest
 
 pytest.importorskip('OCP')
@@ -10,6 +11,7 @@ pytest.importorskip('vtk')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import circuit_boards as cb  # noqa: E402
+from sheet2d.project import _basis  # noqa: E402
 from vieweng import boards, xq  # noqa: E402
 from vieweng.explode_copy import solids_of  # noqa: E402
 
@@ -113,6 +115,33 @@ def test_the_boards_own_drawing_shows_every_part(tmp_path):
     write_tree(flat, cb.parts())
     write_tree(inside, [(PCB, cb.parts())])         # the design's own component round all of it
     assert xq.drawn_hash(flat) == xq._hash(flat) and xq.drawn_hash(inside) == xq._hash(inside)
+
+
+@pytest.mark.parametrize('view', ['top', 'trimetric'])
+def test_every_small_part_is_drawn_with_all_its_sides(tmp_path, view):
+    """A part of 1.6 x 0.8 mm is drawn as its outline: the two sides on its left and below were taken for lines inside it and left out."""
+    from thread_parts import write_tree
+    step = str(tmp_path / 'board.step')
+    write_tree(step, cb.parts())
+    drawn = xq._render(step, [view], 1)[0]
+    drawn = drawn.get('views', drawn)[view]
+    runs = [np.array(ln['pts'], float) for ln in drawn['lines'] if ln['kind'] == 'poly' and ln['style'] == 'vis']
+    a, b = np.concatenate([r[:-1] for r in runs]), np.concatenate([r[1:] for r in runs])
+    _toward, right, up = _basis(view)
+    missing = []
+    for i in range(40):
+        x, y = -38 + 4 * (i % 20), -14 - 4 * (i // 20)
+        box = np.array([(x + dx, y + dy, z) for dx in (-.8, .8) for dy in (-.4, .4) for z in (1.6, 2.1)])
+        flat = np.c_[box @ right, box @ up]
+        for p, q in ((flat[j], flat[k]) for j in range(8) for k in range(j) if (abs(box[j] - box[k]) > 1e-6).sum() == 1):
+            side = (q - p)[0] * (flat - p)[:, 1] - (q - p)[1] * (flat - p)[:, 0]
+            if np.hypot(*(q - p)) < 1e-6 or side.min() < -1e-6 < 1e-6 < side.max():
+                continue            # seen end on, or inside the outline
+            mid, d = (p + q) / 2, b - a
+            t = np.clip(((mid - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0, 1)
+            if np.hypot(*(a + d * t[:, None] - mid).T).min() > .02:
+                missing.append((i, tuple(mid.round(2))))
+    assert not missing
 
 
 def test_the_parts_list_and_the_engineer_say_it_too(tmp_path):
