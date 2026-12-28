@@ -442,25 +442,41 @@ def component_records(design, known=None):
 
 
 def _whole_units(root, records, part_id):
-    """The records with each bought part made of several components as one part (srdp_lifecycle.imported.units): the pieces
-    are left out, and 'holds' on the whole keeps their names, which the STEP and the views know them by."""
-    from srdp_lifecycle.imported import units
-    if not any(r['is_linked'] and r['has_children'] for r in records):
+    """The records with each bought part made of several components as one part (srdp_lifecycle.imported.units), and each
+    circuit board (imported.boards): the pieces are left out, and 'holds' on the whole keeps their names, which the STEP and the views know them by."""
+    from sheet2d.meshparts import says_board
+    from srdp_lifecycle.imported import boards, units
+    called = file_name(_safe(lambda: root.parentDesign))
+    board = any(says_board(r['name'], r['description'], r['part_number']) for r in records) or says_board(called)
+    if not board and not any(r['is_linked'] and r['has_children'] for r in records):
         return records
-    chains, names = [], {}
+    chains, names, comps = [], {}, {root.id: root}
     occs = root.allOccurrences
     for i in range(occs.count):
         at, chain = occs.item(i), []
         while at is not None:
             cid = part_id(at.component)
-            names[cid] = at.component.name
+            comps[cid], names[cid] = at.component, at.component.name
             chain.insert(0, cid)
             at = _safe(lambda: at.assemblyContext)
         chains.append(chain)
-    whole = units(records, chains)
+    found = boards(records, chains, {cid: _sizes(comp) for cid, comp in comps.items()}, called) if board else {}
+    whole = dict(units(records, chains), **found)
     inside = {cid for ids in whole.values() for cid in ids}
-    return [dict(r, holds=sorted({names[c] for c in whole[r['id']]})) if r['id'] in whole else r
+    return [dict(r, holds=sorted({names[c] for c in whole[r['id']]}), **(BOARD if r['id'] in found else {})) if r['id'] in whole else r
             for r in records if r['id'] not in inside]
+
+
+# A circuit board is one item, never an assembly, and no one material is the board's (ADR-386).
+BOARD = {'board': True, 'has_children': False, 'material': '', 'material_soft': False, 'material_count': 0, 'material_confirmed': True}
+
+
+def _sizes(comp):
+    """[[x, y, z]]: the size of each solid of a component in its own directions, mm."""
+    def size(body):
+        box = body.boundingBox
+        return [10.0 * (getattr(box.maxPoint, k) - getattr(box.minPoint, k)) for k in 'xyz']
+    return [s for s in (_safe(lambda b=b: size(b)) for b in _solids(comp)) if s]
 
 
 def file_name(design):

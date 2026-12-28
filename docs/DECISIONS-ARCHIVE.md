@@ -6190,3 +6190,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 58c, the same. There a sheet with no room for the arrow is not made; here Checks says so.
 - Tests: `tests/test_build_direction.py`, `tests/test_process_blocks.py`.
 - Reopen if: handbuilt-cad changes a value; it changes there first.
+
+## ADR-386: A circuit board is one item: one part number, one file, one row (2026-12-28, Daniel on a card; adds to ADR-213, ADR-226, ADR-291, ADR-317, ADR-383)
+- Context: in the look at ADR-383 a board clicked on its own was given 29 part numbers and asked to become 29 files, because every part has a number and a file of its own (ADR-213,
+  ADR-226). Daniel, asked how a board counts: "a) Yes, one item": one part number and one file; chips and connectors stay inside it, not numbered or split.
+- Decision:
+  - A component is a circuit board when its name, number, Description or file name says so (PCB, PCBA, PWB, circuit or wiring board) and the largest solid in it is a flat board, 5 mm thick at most.
+    "PCB BRACKET" and "COVER, PCB" are not boards, and a box round a board is not one either: the box is larger.
+  - It is one part everywhere: one PRT number, one Fusion file, one row of the parts list and of SR BOM, one line in what goes to the vault. What is on it is never numbered, listed or split.
+    A board that lives inside an assembly file is split off as one file, with everything on it.
+  - A file that holds nothing but one board is that board (an imported STEP).
+  - Nobody is asked for a board's material, because its solids have many; the cell stays blank and can be typed on the drawing. Its process is PCB.
+  - Its own drawing shows everything on it with the overall sizes in parentheses, as before, now without a parts list and balloons.
+  - It stays an assembly when it holds a part of ours linked in from its own file, or SR Fastener hardware: nothing Spark makes or buys on its own may disappear from the parts list.
+- Limits: read from what the texts say, so a board that nobody calls one keeps its pieces. Stand-in tests only; the split of a whole board is not tried in work Fusion yet (T18).
+- HB: not a drawing rule; handbuilt-cad's rule 16f (how a board looks on an assembly) is ADR-383 and does not change.
+- Tests: `tests/test_board_one_item.py`.
+- Reopen if: Daniel wants a part on a board counted, or a real board is not seen as one.

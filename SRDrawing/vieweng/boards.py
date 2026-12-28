@@ -19,8 +19,9 @@ import re
 
 import numpy as np
 
+from sheet2d.meshparts import BOARD_WORDS as WORDS
+
 RULE = '1'          # of these rules: a drawing's saved solids are made again when it changes
-WORDS = re.compile(r'(?<![A-Z0-9])(?:PCB|PCBA|PWB|PWA|(?:PRINTED )?(?:CIRCUIT|WIRING)[ -]BOARD)S?(?![A-Z0-9])', re.I)
 CONNECTOR = re.compile(r'CONN|HEADER|SOCKET|RECEPTACLE|TERMINAL|USB|RJ-?\d\d|JST|MOLEX|PHOENIX|D-?SUB|(?<![A-Z0-9])[JPX]\d+(?![A-Z0-9])', re.I)
 THICK = 5.0         # mm: no circuit board is thicker
 LAYER = 0.15        # mm: copper, solder mask and print that are bodies of their own: part of the board, not parts on it

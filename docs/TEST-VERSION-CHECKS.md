@@ -40,6 +40,7 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - T3 (ADR-360): a tapped through hole whose bore ends a hair short of the face: Checks says so, the callout gives the depth.
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
 - T17 (ADR-385): a 3D printed part with an upright `Build direction`: drag its view, the arrow goes along, and the words beside it stay off the part (the blocks, the two columns and the arrow's way passed on ff1d1b88).
+- T18 (ADR-386): click SR Drawing on a circuit board alone: one PRT number, no split question, all of it drawn, no parts list. In an assembly that holds the board inside its file: the split makes one file of it, with everything on it, in the same place.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.

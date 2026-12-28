@@ -46,6 +46,10 @@ def component_rows(occurrences, records=(), by_file=True):
     and in 'inside' the parts in it (ADR-317). by_file=False: every part of it a row instead, as drawings from before list them.
     """
     from srdp_lifecycle.bom_list import one_row
+    root = (list(records or []) or [{}])[0]
+    if root.get('is_root') and root.get('board'):       # the design is one circuit board (ADR-386)
+        name = root.get('fusion_name') or root.get('name') or ''
+        return [{'component_name': name, 'description': name, 'part_number': '', 'qty': 1, 'comp': root.get('id')}]
     counts = {}
     order = []
     units, whole = {}, set()
@@ -225,7 +229,9 @@ def build_drawing(out_dir, wait=None):
     step = view_step(out_dir)
     rows = model_bom_rows(out_dir, occurrences)
     from srdp_lifecycle.flow import load_work
-    part = is_part_drawing(rows, (load_work(out_dir) or {}).get('records'))
+    records = (load_work(out_dir) or {}).get('records')
+    part = is_part_drawing(rows, records)
+    board = bool(records and records[0].get('board'))       # drawn with all that is on it, with overall sizes only (ADR-386)
     doc, list_height = None, None
     if step and not part:
         _tell_boards(step, rows)
@@ -315,8 +321,9 @@ def build_drawing(out_dir, wait=None):
         if part:
             if occurrences.get('sheet_metal'):      # its flat pattern sheet gives the holes, so it is there first (ADR-304)
                 doc = place_sheet_metal(doc, occurrences['sheet_metal'], step)
-            doc = place_part_dimensions(doc, step)
-        doc = place_overall_dims(doc, part)
+            if not board:
+                doc = place_part_dimensions(doc, step)
+        doc = place_overall_dims(doc, part and not board)
     if rows and not part:
         tips = balloon_tips(doc, step) if step else {}
         if tips:

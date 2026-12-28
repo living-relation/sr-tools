@@ -2,7 +2,7 @@
 
 A component record is a dict: id, name, part_number, description, material, material_soft, material_count,
 material_confirmed (ADR-368), is_root, has_children,
-kind_override ('' | PRT | SUB | ASY | CBL | WIR).
+kind_override ('' | PRT | SUB | ASY | CBL | WIR), board (a circuit board, one item with all that is on it, ADR-386).
 Made or bought is never a choice by hand: the part number alone decides (ADR-232).
 """
 import re
@@ -129,7 +129,7 @@ SPACER_RE = re.compile(r'(?<![^\W_])spacers?(?![^\W_])', re.I)
 
 def named_hardware(rec):
     """`is_hardware_name` for a component. One that holds parts is an assembly, whatever its name says (ADR-292)."""
-    return not rec.get('has_children') and is_hardware_name(rec.get('name'))
+    return not (rec.get('has_children') or rec.get('board')) and is_hardware_name(rec.get('name'))
 
 
 def is_hardware_name(name):
@@ -262,7 +262,7 @@ def is_shop_hardware(rec):
     """True for screws, nuts, washers, O-rings and clamps: SR Fastener's own, or named like one. They exist only inside
     the assembly that uses them, so they are BOM rows and never a sparkCAD item (ADR-201, Daniel 2026-12-22)."""
     name = rec.get('name') or ''
-    if rec.get('has_children') and not rec.get('fastener_pn'):
+    if (rec.get('has_children') or rec.get('board')) and not rec.get('fastener_pn'):
         return False
     return bool(rec.get('fastener_pn') or is_hardware_name(name) or hardware.read_name(name))
 
