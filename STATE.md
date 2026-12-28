@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 5aaa20cc
-Updated: 2026-12-28 -- Claude Code: a circuit board is one item (386); handbuilt-cad's drawing rules are copied (ADR-351 to 379, 384, 385: slots, callouts off the part, 3D print blocks); boards (383); the editor's last tools (ADR-380 to ADR-382); the full run passed, all 14 steps. Question IDs: the coordinator hands them out
+Last_Verified_SHA: 6f8442d5
+Updated: 2026-12-28 -- Claude Code: a circuit board is one item (386); handbuilt-cad's drawing rules are copied (ADR-351 to 379, 384, 385: slots, callouts off the part, 3D print blocks); boards (383); the editor's last tools (ADR-380 to ADR-382); Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
