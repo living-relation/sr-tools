@@ -164,12 +164,12 @@ def _open_answer(answer, number):
 
 def _reason(raw):
     """The vault's own words from an error answer: PostgREST and the auth service answer JSON, the file service
-    {"error": ...}; anything else is passed on as text."""
+    {"error": ...}; anything else is passed on as text, but a web page (a server that is off answers with one) says nothing."""
     text = (raw or b'').decode('utf-8', 'replace').strip()
     try:
         value = json.loads(text)
     except ValueError:
-        return text
+        return '' if text.startswith('<') else text
     if isinstance(value, str):
         return value
     if isinstance(value, dict):

@@ -471,11 +471,11 @@ def handover_record(work, finished=True):
     if bom and os.path.isfile(bom):
         with open(bom, encoding='utf-8') as f:
             sidecar = json.load(f)
-        overrides = {r['id']: {'kind': r.get('kind_override') or '',
+        overrides = {r['id']: {'kind': r.get('kind_override') or '', 'board': bool(r.get('board')),
                                'pieces': r.get('pieces') or 1, 'fastener_pn': r.get('fastener_pn') or '',
                                'finish': r.get('finish') or ''}
                      for r in records}
-        kids = ho.children_from_sidecar(sidecar, overrides)
+        kids = [] if records[0].get('board') else ho.children_from_sidecar(sidecar, overrides)      # one item (ADR-386)
         size = ho.model_size(sidecar.get('totals'))
     return ho.build(records[0], step, files={'bom_json': bom} if bom else {}, children=kids, size=size,
                     render_mode=work.get('render_mode') or '', purchased=part_numbers.counted_as_bought(records),

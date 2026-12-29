@@ -710,7 +710,7 @@ def callout(h):
     depth = abs(entry - (t0 if entry_hi else t1))
     found, unread = steps(h)
     extra = [('\u2334 \u2300%s \u21a7 %s' if s['kind'] == 'cbore' else '\u2335 \u2300%s X %s\u00b0') % (_fmt(s['dia'], 2), _fmt(s['value'], 1))
-             + ('' if s['hi'] == entry_hi else ' FAR SIDE') for s in sorted(found, key=lambda s: s['hi'] != entry_hi)]
+             + ('' if s['hi'] == entry_hi else ', FAR SIDE') for s in sorted(found, key=lambda s: s['hi'] != entry_hi)]
     d = h['d']
     center = tuple(h['base'][i] + entry * d[i] for i in range(3))
     return {'dia': round(2 * r0, 5), 'depth': 'THRU' if h['through'] else round(depth, 5), 'steps': found, 'unread': unread,

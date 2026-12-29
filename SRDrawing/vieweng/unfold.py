@@ -558,8 +558,8 @@ def unfold(solid, k, holes=()):
     _whole_part(solid, sides, faces, t, skins)
     pts = np.array([q for one in whole for e in _shapes(one, 'Edge') for q in _points(_Edge(e))])
     lo = pts.min(0)                                      # places are named from the blank's bottom-left corner
-    warn = _compare(sides, laid, whole, t, lo)
-    blank = _fuse(whole) if warn else whole[0]           # where the skins differ the blank keeps the most metal
+    warn, differ = _compare(sides, laid, whole, t, lo)
+    blank = _fuse(whole) if differ else whole[0]           # where the skins differ the blank keeps the most metal
     got = _shapes(blank, 'Face')
     if len(got) != 1:
         raise UnfoldError('the unfolded faces do not join into one blank')
@@ -605,22 +605,43 @@ def _whole_part(solid, sides, faces, t, skins):
 
 
 def _compare(sides, laid, whole, t, lo):
-    """Warnings where the two skins differ on a flat face; UnfoldError where they differ in a bend or on both faces' edges."""
+    """(warnings where the two skins differ on a flat face, whether they differ at all); UnfoldError where they differ in a bend or on both faces'
+    edges."""
     (_, sa), (_, sb) = sides
     for p, i in sa:
         if any(np.linalg.norm(p - q) < t for q, j in sb if j != i):      # one face cut through at a slant is seen below
             raise UnfoldError('edges are rounded or chamfered on both faces (first at %s on the flat): the blank size cannot be read '
                               'from the faces; take the edge breaks off the model' % _at(p - lo))
     zones = [laid[s][i] for s in (0, 1) for i, pl in sides[s][0].items() if isinstance(pl, _Bend)]
-    warn = []
+    warn, differ = [], False
     for d in _wide(_over(whole[0], whole[1], 'Cut')) + _wide(_over(whole[1], whole[0], 'Cut')):
-        at = _at(_middle(d) - lo)
+        at, differ = _at(_middle(d) - lo), True
         if any(_wide(_over(d, z, 'Common')) for z in zones):
             raise UnfoldError('a cut through the bend at %s on the flat is not square to the sheet: its two faces give different '
                               'outlines' % at)
-        warn.append('one face is cut back more than the other (a countersink, counterbore, pocket or slanted edge) at %s on the '
+        if _is_step(d, whole):
+            continue
+        warn.append('one face is cut back more than the other (a pocket or slanted edge) at %s on the '
                     'flat; the blank keeps the full metal there' % at)
-    return warn
+    return warn, differ
+
+
+def _is_step(d, whole):
+    """True when the difference between the two skins is the ring of a counterbore or countersink: round, with a hole through both skins in its
+    middle. The blank keeps the small hole and the callout sizes the step (handbuilt-cad `unfold._step`, DRAWING-RULES 81, ADR-387)."""
+    rings = [np.array([_Edge(e).at(q)[:2] for e in _shapes(w, 'Edge') for q in (0, .25, .5, .75)]) for w in _shapes(d, 'Wire')]
+    if len(rings) != 2:
+        return False
+    inner = min(rings, key=lambda r: float(np.ptp(r, axis=0).sum()))
+    c = (inner.min(axis=0) + inner.max(axis=0)) / 2
+    if any(np.ptp(np.linalg.norm(r - c, axis=1)) > .06 for r in rings):
+        return False
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.gp import gp_Pnt
+    z = float(_Edge(_shapes(d, 'Edge')[0]).at(0)[2])
+    spot = BRepBuilderAPI_MakeVertex(gp_Pnt(float(c[0]), float(c[1]), z)).Vertex()
+    return all(BRepExtrema_DistShapeShape(spot, w).Value() > .05 for w in whole)
 
 
 def _bends(got, faces, blank):

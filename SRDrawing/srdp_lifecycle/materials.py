@@ -35,7 +35,9 @@ def confirmed(rec):
 
 
 def needs(rec):
-    """True for a part that carries a material of its own: a made part (ADR-201). Hardware and assemblies do not."""
+    """True for a part that carries a material of its own: a made part (ADR-201). Hardware, assemblies and circuit boards (ADR-386) do not."""
+    if rec.get('board'):
+        return False
     c = part_numbers.classify(rec)
     return c['source'] == 'made' and c['kind'] in NEEDED_BY
 

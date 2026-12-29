@@ -4,6 +4,8 @@ or "COMPOUND"). That is one part, so it takes one number, one name and one BOM r
 """
 import re
 
+from sheet2d.meshparts import says_board
+
 from . import part_numbers
 
 COPY_RE = re.compile(r'\s*\(\d+\)$')        # Fusion's " (1)" on a second component with the same name
@@ -75,6 +77,48 @@ def units(records, chains):
         c = part_numbers.classify(part_numbers.with_name_fields([rec])[0])
         return c['source'] == 'bought' and not c['blank']
     return {cid: list(inside) for cid, inside in below.items() if whole(cid)}
+
+
+THICK, LAYER = 5.0, 0.15        # mm: no circuit board is thicker; copper, mask and print are thinner (vieweng.boards)
+
+
+def boards(records, chains, sizes, file_name=''):
+    """{id of a circuit board: [the ids of the components on it]}. A board is one item with one number and one file, whatever
+    is on it (Daniel 2026-12-28, ADR-386). A component is one when its texts say so (meshparts.says_board) and the largest
+    solid in it is a flat board: a box round a board is larger than the board. chains: as for `units`; sizes: {component id: the
+    box of each of its solids, mm}; file_name: the design's own.
+    One that holds a finished board and something else is an assembly. So is one that holds a part of ours linked in from its own
+    file, or SR Fastener hardware: those stay on the parts list. The design is the board when a board is all it holds."""
+    if not records:
+        return {}
+    by_id, root = {r['id']: r for r in records}, records[0]['id']
+    below = {cid: {} for cid in by_id}
+    for chain in chains:
+        below[root].update(dict.fromkeys(chain))
+        for i, cid in enumerate(chain):
+            below.setdefault(cid, {}).update(dict.fromkeys(chain[i + 1:]))
+
+    def ours(cid):
+        rec = by_id.get(cid) or {}
+        return bool(rec.get('fastener_pn') or rec.get('is_linked') and part_numbers.is_vault_number(rec.get('part_number')))
+
+    def board(cid):
+        rec = by_id.get(cid)
+        solids = [sorted(s) for c in [cid] + list(below[cid]) for s in sizes.get(c) or []]
+        if not rec or len(solids) < 2 or any(map(ours, below[cid])) \
+                or not says_board(rec.get('name'), rec.get('description'), rec.get('part_number'), file_name if cid == root else ''):
+            return False
+        return LAYER < max(solids, key=lambda s: s[1] * s[2])[0] <= THICK
+
+    def only_holds(cid, inner):
+        """Nothing with a solid is in it but that one board, placed once."""
+        rest = [cid] + [c for c in below[cid] if c != inner and c not in below[inner]]
+        return not any(sizes.get(c) for c in rest) and sum(chain[-1] == inner for chain in chains) == 1
+    said = [cid for cid in below if board(cid)]
+    found = {cid for cid in said if all(only_holds(cid, b) for b in said if b in below[cid] and not any(b in below[o] for o in said if o in below[cid]))}
+    if any(only_holds(root, b) and not by_id[b].get('is_linked') for b in found if b != root):
+        found.add(root)
+    return {cid: list(below[cid]) for cid in found if not any(cid in below[o] for o in found)}
 
 
 def best_name(names):

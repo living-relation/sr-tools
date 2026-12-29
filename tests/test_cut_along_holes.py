@@ -1,4 +1,4 @@
-"""A hole that no view can show is called out in a section along it (handbuilt-cad DRAWING-RULES 21c, 21d; ADR-309)."""
+"""A hole that no view can show is called out in a section along it, with its place (handbuilt-cad DRAWING-RULES 21c, 21d; ADR-309, ADR-387)."""
 import math
 import os
 
@@ -16,6 +16,7 @@ from sheet2d import anchors as A  # noqa: E402
 from sheet2d.annotate import hole_callout_lines  # noqa: E402
 from sheet2d.commands import execute  # noqa: E402
 from sheet2d.model import DrawingDocument  # noqa: E402
+from sheet2d.smartdim import text_of  # noqa: E402
 from sheet2d.viewsheet import build_step_sheet, clear_view_geometry  # noqa: E402
 
 pytestmark = pytest.mark.skipif(os.name != 'nt' and not os.environ.get('DISPLAY'), reason='needs a display')
@@ -58,19 +59,56 @@ def checks(doc):
     return [w for w in partdims.warnings(DrawingDocument.from_dict(doc)) if 'hole' in w.lower()]
 
 
+def places(doc):
+    """{letter: ([places in the section], the place of the cut)} as printed."""
+    d, out = DrawingDocument.from_dict(doc), {}
+    for sheet in d.sheets:
+        el = next((e for e in sheet['elements'] if cutview.is_cut(e)), None)
+        if el:
+            said = [(e['view'], text_of(d, sheet, e)) for e in sheet['elements'] if e.get('type') == 'dim']
+            out[el['letter']] = [t for v, t in said if v == el['id']], [t for v, t in said if v == el['parent']]
+    return out
+
+
 right = lambda z=15, dia=4, deep=7, y=20: drill((70, y, z), (1, 0, 0), dia, deep)
 
 
 def test_a_hole_inside_a_box_gets_one_callout_in_a_section(tmp_path):
-    doc = draw(box(tmp_path, 'a', right(), right(y=40)))
+    doc = draw(box(tmp_path, 'a', right(), right(z=25)))
     assert [s['id'] for s in doc['sheets']] == ['s1', 'dims', 'cut']
     (letter, text, (x, z)), = cuts(doc)
-    assert (letter, text) == ('A', '2X ⌀4 ↧ 7') and 70 < x < 77 and z == 17
-    line, = checks(doc)                     # its size is given, its place is asked for
-    assert 'SECTION A-A' in line and 'place' in line
+    assert (letter, text) == ('A', '2X ⌀4 ↧ 7') and 70 < x < 77 and z == 27
+    assert places(doc) == {'A': (['15', '25'], ['20'])} and checks(doc) == []
     d = DrawingDocument.from_dict(doc)
     from sheet2d.draftcheck import problems
     assert not [w for w, s, _e in problems(d, lambda _s, e: e['id']) if s and s.get('id') == 'cut']
+
+
+def test_a_section_counts_only_the_holes_it_cuts_through(tmp_path):
+    """Dan 2026-12-26: "everything that it's calling out has to be visible in that view normal to the screen". Three equal holes: two lie in one
+    cutting plane, the third gets a section of its own."""
+    step = box(tmp_path, 'three', right(z=12), right(z=22), right(z=22, y=35))
+    doc = draw(step)
+    assert sorted(t for _l, t, _p in cuts(doc)) == ['2X ⌀4 ↧ 7', '⌀4 ↧ 7'] and sorted(places(doc).values()) == [(['12', '22'], ['20']), (['22'], ['35'])]
+    doc = execute(doc, 'update_views', {'step': step})['document']
+    assert len(cuts(doc)) == 2
+    gone = next(e['id'] for s in doc['sheets'] for e in s['elements'] if e.get('kind') == 'section')
+    doc = execute(execute(doc, 'delete_view', {'id': gone})['document'], 'update_views', {'step': step})['document']
+    assert len(cuts(doc)) == 1              # the one the engineer deleted stays deleted, the other one stays
+    level = box(tmp_path, 'level', right(z=12), right(z=22), right(z=30))
+    doc = execute(draw(step), 'update_views', {'step': level})['document']
+    assert [t for _l, t, _p in cuts(doc)] == ['3X ⌀4 ↧ 7'] and list(places(doc).values()) == [(['12', '22', '30'], ['20'])]
+
+
+def test_a_place_the_engineer_deleted_stays_deleted(tmp_path):
+    step = box(tmp_path, 'a', right())
+    doc = draw(step)
+    sheet = next(s for s in doc['sheets'] if s['id'] == 'cut')
+    dim = next(e for e in sheet['elements'] if e['type'] == 'dim' and e['view'] == 'sec_a')
+    doc = execute(doc, 'delete_dimension', {'id': dim['id']})['document']
+    doc = execute(doc, 'update_views', {'step': step})['document']
+    line, = checks(doc)
+    assert places(doc) == {'A': ([], ['20'])} and 'SECTION A-A' in line and 'place' in line
 
 
 def test_each_direction_has_its_section(tmp_path):
@@ -96,8 +134,8 @@ def test_the_section_follows_the_model(tmp_path):
     doc = execute(doc, 'update_views', {'step': moved})['document']
     assert cuts(doc) == [('A', '⌀4 ↧ 7', cuts(doc)[0][2])] and cuts(doc)[0][2][1] == 24
     el = next(e for s in doc['sheets'] for e in s['elements'] if e['id'] == 'sec_a')
-    assert el['along']['at'][1] == 35
-    bigger = box(tmp_path, 'c', right(y=35, z=22, dia=6, deep=5), right(y=20, z=22, dia=6, deep=5))
+    assert el['along']['at'][1] == 35 and places(doc) == {'A': (['22'], ['35'])}
+    bigger = box(tmp_path, 'c', right(y=35, z=22, dia=6, deep=5), right(y=35, z=10, dia=6, deep=5))
     doc = execute(doc, 'update_views', {'step': bigger})['document']
     assert [(a, t) for a, t, _p in cuts(doc)] == [('A', '2X ⌀6 ↧ 5')] and cuts(doc)[0][2][1] == 25
     gone = box(tmp_path, 'd')

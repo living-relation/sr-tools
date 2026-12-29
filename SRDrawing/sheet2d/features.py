@@ -117,7 +117,7 @@ def hole_note(rec, units='mm', count=1, own=None, props=None, parts=None):
                                    deep('depth', 'Depth', rec.get('depth'), rec.get('through')))).rstrip())
 
     def end(far, both):
-        return ' BOTH SIDES' if both else ' FAR SIDE' if far else ''
+        return ' BOTH SIDES' if both else ', FAR SIDE' if far else ''        # the comma as SOLIDWORKS has it (ADR-387)
 
     def cbore(part, dia, value, far, both=False):
         name = 'Counterbore' + (' (far side)' if far else '')

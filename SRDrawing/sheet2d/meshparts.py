@@ -28,6 +28,19 @@ def _load_rule(path=NAMES_FILE):
 RULE, HARDWARE_RE, NOT_HARDWARE_RE = _load_rule()
 
 
+# A circuit board by its name, number or description (ADR-383, ADR-386), and what is only made for one: "PCB BRACKET", "COVER, PCB".
+BOARD_WORDS = re.compile(r'(?<![A-Z0-9])(?:PCB|PCBA|PWB|PWA|(?:PRINTED )?(?:CIRCUIT|WIRING)[ -]BOARD)S?(?![A-Z0-9])', re.I)
+_FOR_ONE = r'(?:BRACKET|MOUNT|HOLDER|ENCLOSURE|BOX|CASE|COVER|LID|HOUSING|TRAY|RACK|PLATE|FRAME|JIG|FIXTURE|STANDOFF|SPACER|CARRIER|CLAMP)S?'
+FOR_A_BOARD = re.compile(BOARD_WORDS.pattern + r'[ _-]+(?:MOUNT(?:ING)?[ _-]+)?' + _FOR_ONE + r'(?![A-Z])'
+                         r'|^(?:[A-Z]+-\d+[ _;-]+)?' + _FOR_ONE + r'\s*(?:,|FOR(?![A-Z]))', re.I)
+
+
+def says_board(*texts):
+    """True when one of a component's texts calls it a circuit board, and none calls it something made for a board."""
+    texts = [str(t or '') for t in texts]
+    return any(BOARD_WORDS.search(t) for t in texts) and not any(FOR_A_BOARD.search(t) for t in texts)
+
+
 def is_hardware(name):
     """True for fasteners and similar hardware by component name. `_` counts as a space ("Power_Nut_Keps_M5")."""
     name = name or ''

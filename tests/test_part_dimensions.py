@@ -558,3 +558,10 @@ def test_a_size_prints_the_decimals_typed_in_fusion():
     assert num(25.4, mm, where=at) == '25.40'                                 # typed 1.000 in: the same row of the metric block
     assert [primary_decimals(40.0, mm, n, where=at) for n in (0, 2, 3, 5)] == [2, 2, 3, 5]     # the engineer adds to the fewest, and never takes away (ADR-326)
     assert primary_decimals(2.15, mm, 1, 'dia') == 3
+
+
+def test_checks_name_a_section_and_a_detail_as_the_sheet_does():
+    """Checks said "the sec_a view" (work Fusion, 2026-12-28)."""
+    assert P._view_name({'id': 'sec_a', 'kind': 'section', 'letter': 'A'}) == 'section A-A'
+    assert P._view_name({'id': 'det_b', 'kind': 'detail', 'letter': 'B', 'label': 'Detail B'}) == 'detail B'
+    assert P._view_name({'id': 'v_front', 'kind': 'standard', 'label': 'FRONT'}) == 'front'

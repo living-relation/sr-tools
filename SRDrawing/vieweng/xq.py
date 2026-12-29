@@ -2539,8 +2539,8 @@ def _outline_edges(flat, counts, tri2, analytic=None, right=None, up=None, mask=
     probe = 0.75 * cell
 
     def inside(point):
-        ix = int((point[0] - origin[0]) / cell)
-        iy = int((point[1] - origin[1]) / cell)
+        ix = math.floor((point[0] - origin[0]) / cell)  # int() would take a point just left of or below the part as in it
+        iy = math.floor((point[1] - origin[1]) / cell)
         return 0 <= ix < n and 0 <= iy < n and grid[iy, ix] == 1
 
     def both_sides(mid, normal):
