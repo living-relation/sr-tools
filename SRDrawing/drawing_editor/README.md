@@ -160,6 +160,8 @@ Help text goes in a tooltip, not a paragraph.
   suggestion from the model to accept (command `set_process`). **Pick steps…** ticks more than one, each kept on its own (ADR-314). Save to vault shows the cut file that
   goes along, or that the part is made from the STEP: the steps decide alone (ADR-335). A type list shows only when sparkCAD offers more than one
   type for the item (`set_part_type`); the last list read is kept in `sparkcad-part-types.json` for offline use.
+- Tolerance block (ADR-388): the list on the Sheet tab shows a sample of every block, by process and material, as it would print on this
+  drawing; **Use this block** prints it, **Cancel** leaves the drawing as it is. `From the process note` is the start. Command `set_tolerance_block`.
 - View quality: the quality every new view starts at; each view's own Quality overrides it (ADR-077).
 - Tolerance (ADR-146): select a dimension; its Tolerance box sets General, Basic, Bilateral, Limit, Symmetric,
   Reference or an ISO 286 fit (class like H7/g6, with or without typed deviations). Command `set_dimension_tol`. Every size

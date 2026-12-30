@@ -194,7 +194,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-205: A big assembly gets as many exploded views as it takes for a balloon on every item. Changed in part by ADR-332.
 - ADR-206: A dimension goes where its feature can clearly be seen. Changed in part by ADR-302.
 - ADR-207: A design keeps the part numbers it was given, saved or not.
-- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378.
+- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388.
 - ADR-209: A parent view drives its children; each sheet has its own scale; the title block has a DATE box. Changed in part by
   ADR-289, ADR-306, ADR-332, ADR-357.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
@@ -400,6 +400,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
   process is dimensioned alike.
+- ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first.
 
 ### Replaced or finished: kept as history
 

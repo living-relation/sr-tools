@@ -7,6 +7,7 @@ Property: `build_direction`, '+X' to '-Z'. Element on sheet 1: {'id', 'type': 'b
 lower left corner of its room, dx, dy the same from the lower left corner of its view, which it follows.
 Plain Python: no Fusion and no OCP."""
 from . import processes as P
+from .tolblock import words as tol_words
 
 AXES = ('+X', '-X', '+Y', '-Y', '+Z', '-Z')
 LONG, WIDE, UPRIGHT = 34.0, 13.0, 24.0         # its room along the arrow and across it, lying and upright (the words beside it), sheet mm
@@ -18,12 +19,12 @@ ROOM = 'No room on sheet 1 for the build direction arrow beside a view that sees
 
 def columns(props):
     """True when the block has the two columns: a print, its direction given, and no block of the engineer's own."""
-    return bool(props.get('build_direction') and P.print_keys(props.get('process')) and not props.get('tol') and not props.get('tol_tiers'))
+    return bool(props.get('build_direction') and P.print_keys(tol_words(props)) and not props.get('tol') and not props.get('tol_tiers'))
 
 
 def _asked(doc):
     from .model import props_with_process
-    return bool(P.print_keys(props_with_process(doc).get('process')))
+    return bool(P.print_keys(tol_words(props_with_process(doc))))
 
 
 def _shown(doc):

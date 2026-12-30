@@ -153,6 +153,7 @@ COMMAND_DOCS = {
     'export_pdf': 'Write the PDF. Returns the path, page count, and warnings.',
     'save': 'Save the drawing JSON.',
     'load': 'Replace this drawing with a JSON file.',
+    'set_tolerance_block': 'The tolerance block of the drawing, only ever the engineer\'s pick (ADR-388): block, a key of sheet2d/tolblock.py CHOICES such as "waterjet"; empty follows the process note. Rows set with set_tolerance_tiers go.',
     'set_build_direction': 'The model axis a 3D print is built along (axis +X to -Z, empty takes it back), only ever the engineer\'s word (ADR-385): the tolerance block then has an XY and a Z column and sheet 1 an arrow marked Z.',
     'move_build_mark': 'Drag the build direction arrow to x, y (its lower left corner); it stays with its view.',
     'set_slots': 'How the drawing sizes its slots, one way for all of them, the engineer\'s own pick (ADR-359): slot_style radius (default), center_to_center, overall or separate; slot_marks all, ends or center for the last three.',
@@ -312,6 +313,11 @@ def _cmd_reorder(doc, args):
     by_id = {s['id']: s for s in doc.sheets}
     doc.sheets = [by_id[i] for i in order]
     return {'order': [s['id'] for s in doc.sheets]}
+
+
+def _cmd_set_tolerance_block(doc, args):
+    from . import tolblock
+    return tolblock.put(doc, args.get('block'))
 
 
 def _cmd_set_build_direction(doc, args):
@@ -2344,6 +2350,7 @@ COMMANDS = {
     'export_pdf': _cmd_export,
     'save': _cmd_save,
     'load': _cmd_load,
+    'set_tolerance_block': _cmd_set_tolerance_block,
     'set_build_direction': _cmd_set_build_direction,
     'move_build_mark': _cmd_move_build_mark,
     'set_slots': _cmd_set_slots,
@@ -2453,6 +2460,7 @@ check = _bind('check')
 export_pdf = _bind('export_pdf')
 save = _bind('save')
 load = _bind('load')
+set_tolerance_block = _bind('set_tolerance_block')
 set_build_direction = _bind('set_build_direction')
 move_build_mark = _bind('move_build_mark')
 set_slots = _bind('set_slots')

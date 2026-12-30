@@ -250,6 +250,10 @@
   body.proc-first #sheet { visibility: hidden; }
   #sm-dialog label { display: block; margin: 6px 0; }
   .step-other input { width: 70%; }
+  #tol-pick { width: 100%; }
+  #tol-sample { margin-top: 6px; padding: 7px 9px; background: #fff; border: 1px solid #1c1c1c; font-family: "DejaVu Sans", sans-serif; font-size: 11px; }
+  #tol-sample.trial { border: 2px dashed var(--blue); padding: 6px 8px; }
+  #tol-text { margin: 3px 0 0; font: inherit; line-height: 1.55; overflow-x: auto; }
   #sheet-metal label { display: block; margin: 4px 0; }
   #sheet-metal select { max-width: 100%; }
   #sm-why { width: 100%; box-sizing: border-box; }
@@ -745,6 +749,13 @@
         <input data-process type="text" autocomplete="off" placeholder="PROCESS: how it is made">
         <div class="actions"><button data-steps type="button" title="Tick every step the part is made in">Pick steps…</button><button data-suggest type="button"></button></div>
         <p class="muted" data-why></p>
+      </details>
+      <details class="sec" id="s-tol" open>
+        <summary title="The general tolerances printed beside the title block. One size that needs more gets its own tolerance">Tolerance block</summary>
+        <select id="tol-pick" aria-label="Tolerance block"></select>
+        <div id="tol-sample" role="group" aria-label="Sample of the block" aria-live="polite"><b>UNLESS OTHERWISE SPECIFIED:</b><pre id="tol-text"></pre></div>
+        <div class="actions"><button id="tol-use" type="button" class="primary">Use this block</button><button id="tol-back" type="button">Cancel</button></div>
+        <p class="muted" id="tol-why"></p>
       </details>
       <details class="sec" id="s-notes" open>
         <summary title="Numbered notes printed on this sheet">Notes</summary>
