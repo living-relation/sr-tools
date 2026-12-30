@@ -631,6 +631,7 @@ function showTab(name, auto) {
   Array.prototype.forEach.call(document.querySelectorAll('[data-pane]'), function (p) {
     p.hidden = p.getAttribute('data-pane') !== name;
   });
+  if (name === 'sheet' && scene) tolSample();       // its text is fitted once it can be seen
 }
 
 function tabBack() {
@@ -1545,6 +1546,49 @@ function buildRow() {
   }).join('');
 }
 
+// The drawing's tolerance block (ADR-388): the list shows a sample of each one, as it would print here, and Use this block prints it.
+var tolTry = null;          // the block looked at and not used yet; null: the one in force
+var tolFile = '';
+
+function tolRows() {
+  if (tolFile !== scene.file.path) { tolFile = scene.file.path; tolTry = null; }
+  var t = scene.tolerance, at = tolTry === null ? t.now : tolTry, group = '', html = '';
+  if (!t.choices.some(function (c) { return c[0] === at; })) { at = t.now; tolTry = null; }
+  t.choices.forEach(function (c) {
+    if (c[1] !== group) html += (group ? '</optgroup>' : '') + (c[1] ? '<optgroup label="' + esc(c[1]) + '">' : '');
+    group = c[1];
+    html += '<option value="' + esc(c[0]) + '"' + (c[0] === at ? ' selected' : '') + '>' + (c[0] === t.now ? '\u2713 ' : '') + esc(c[2]) + '</option>';
+  });
+  $('tol-pick').innerHTML = html + (group ? '</optgroup>' : '');
+  $('tol-pick').disabled = !!t.locked;
+  tolSample();
+}
+
+function tolSample() {
+  var t = scene.tolerance, at = $('tol-pick').value, trial = at !== t.now;
+  $('tol-text').textContent = t.choices.filter(function (c) { return c[0] === at; })[0][3];
+  $('tol-sample').hidden = !!t.locked;
+  for (var px = 11; px >= 7; px -= 0.5) {        // a long row prints smaller, as on the sheet
+    $('tol-text').style.fontSize = px + 'px';
+    if ($('tol-text').scrollWidth <= $('tol-text').clientWidth) break;
+  }
+  $('tol-sample').classList.toggle('trial', trial);
+  $('tol-use').hidden = $('tol-back').hidden = !trial;
+  $('tol-why').textContent = t.locked || (trial ? 'Sample. The drawing still has its own block.' :
+    t.now && t.now !== 'own' ? 'Picked for this drawing. A change of the process note does not change it.' : '');
+}
+
+$('tol-pick').addEventListener('change', function (e) {
+  tolTry = e.target.value === scene.tolerance.now ? null : e.target.value;
+  tolSample();
+});
+$('tol-use').addEventListener('click', function () {
+  var block = $('tol-pick').value;
+  tolTry = null;
+  run('set_tolerance_block', {block: block});
+});
+$('tol-back').addEventListener('click', function () { tolTry = null; tolRows(); $('tol-pick').focus(); });
+
 function buildOverlay(svg) {
   var b = scene.build && scene.build.box;
   if (!b) return;
@@ -1563,6 +1607,7 @@ function buildOverlay(svg) {
 function scales() {
   slotRows();
   buildRow();
+  tolRows();
   var host = $('scales');
   host.innerHTML = '';
   $('sheet-size').innerHTML = (scene.sheet_sizes || []).map(function (s) {

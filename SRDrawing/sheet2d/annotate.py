@@ -80,6 +80,7 @@ def _made(props):
     has no rows: no unit read, a harness, or a sheet metal part drawn as modeled. A sheet metal part names its cut and,
     when bent, the press brake; a weldment's note names its kind (handbuilt-cad DRAWING-RULES 58, 77, 92)."""
     from .sheetmetal import block_facts
+    from .tolblock import picked
     from .weldment import data_of
     if not props.get('units'):
         return None
@@ -88,11 +89,16 @@ def _made(props):
     if not note and (part_type in PRINTED_PART_TYPES or part_type.startswith('print_')):
         note = {'print_mjf': 'MJF', 'print_fff': 'FDM'}.get(part_type, '3D PRINTED')     # a drawing made before the process note (ADR-166) keeps its printed part type
     sheet = block_facts(props)
+    pick = picked(props)                # the engineer's pick for this drawing (ADR-388)
     if sheet is not None:
         if sheet.get('override'):
             return None
+        if pick:
+            return pick + (sheet['angle'],)         # the bends stay as long as they are
         words = [sheet['cut'] or ''] + (['press_brake'] if sheet['bends'] else []) + [note]
         return ', '.join(w for w in words if w), props.get('material'), sheet['t_mm'], sheet['angle']
+    if pick:
+        return None if P.kind(pick[0]) == 'harness' else pick + (None,)
     if data_of(props) is not None:
         return note, props.get('material'), None, None
     if P.kind(note) == 'harness':
@@ -107,7 +113,8 @@ def block_tiers(props, axis='z'):
     if props.get('tol_tiers'):
         return normalize_tiers(props['tol_tiers'])
     from .model import process_open
-    made = None if process_open(props) else _made(props)
+    from .tolblock import picked
+    made = None if process_open(props) and not picked(props) else _made(props)
     if made is None:
         return []
     if units_key(props.get('units')) == 'in':
@@ -150,6 +157,7 @@ def block_text(props):
     the ASME line. A harness has its own length rows; engraved marks add a row; a 3D print whose build
     direction is given has two columns (ADR-385); a sheet metal part drawn as modeled
     says no tolerance applies; with no unit read the line UNITS NOT SET and the angles only, never a guess.
+    The engineer's pick for the drawing takes the place of the process note (ADR-388, `tolblock`).
     Tiers set on the drawing print as its rows in either unit."""
     from .sheetmetal import block_facts
     sheet = block_facts(props)
@@ -162,9 +170,10 @@ def block_text(props):
     lines = ['DIMENSIONS ARE IN %s' % ('INCHES' if inch else 'MILLIMETERS')]
     tiers = block_tiers(props)
     from .model import process_open
-    if not tiers and process_open(props):       # nobody chose a tolerance yet, and the sheet says so (ADR-301)
+    from .tolblock import picked, words
+    if not tiers and process_open(props) and not picked(props):       # nobody chose a tolerance yet, and the sheet says so (ADR-301)
         return '\n'.join(lines + ['TOLERANCES: NOT SET', '  PROCESS NOT PICKED', ASME_LINE])
-    harness = not tiers and P.kind(props.get('process')) == 'harness'
+    harness = not tiers and P.kind(words(props)) == 'harness'
     if harness:
         lines += P.harness_rows(inch)
     else:

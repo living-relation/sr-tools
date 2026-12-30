@@ -6226,3 +6226,19 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 54, with 21b, 21d, 50e and 81, at f0bafe5b2f70. Its rules 49 and 58 changed only in checks we do not have.
 - Tests: `tests/test_counts_in_their_view.py`, `tests/test_cut_along_holes.py`, `tests/test_facing_holes.py`, `tests/test_hole_steps.py`, `tests/test_unfold.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first (2026-12-30, Daniel in words; adds to ADR-218, ADR-378, ADR-385; changes ADR-208)
+- Context, the owner's words: "Allow the engineer to select a tolerance block for the drawing in the sr drawing editor file preferences. display a sample tolerance block when choosing."
+- Decision:
+  - The Sheet tab has a Tolerance block list, grouped by how a part is made and of what. The Sheet tab is where the drawing's own settings are; no new button on the toolbar, no new window.
+  - Picking a line shows a sample below the list with the text that block would print on this drawing, in its unit. The drawing changes only with Use this block; Cancel goes back. One undo step.
+  - The list holds the blocks of `processes.py`, handbuilt-cad's table, and no other values. Nobody types a number there. A block added to the table must get a line in the list: a test fails until it has one.
+  - `From the process note` stays the start, and nothing picks another one by itself. A pick stays when the process note changes; the tab says so.
+  - An assembly can take a pick too. Without one it keeps the general block (ADR-208).
+  - A pick does not say how the part is made: that question, the kind of a weldment and their stop at Save to vault stay (ADR-301, ADR-378). Only the block is no longer empty.
+  - What the model says stays: the unit, 2 degrees for a bend longer than 24 in, the row for engraved marks. A sheet metal part drawn as modeled has no tolerances and takes no pick.
+  - A pick takes the place of rows or words a drawing carried of its own. After release another block is another tolerance, so it needs a new full letter, as before (ADR-319).
+- Rejected: changing the drawing as soon as a line is picked (looking at a block would change the drawing); boxes to type rows in (the values are locked, ADR-218).
+- HB: rule 58, the values and the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
+- Tests: `tests/test_tolerance_pick.py`.
+- Reopen if: handbuilt-cad adds or changes a block; it changes there first.
