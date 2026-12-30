@@ -140,7 +140,7 @@ FINISHES = [
 
     ('blast', LOOK, 'Bead blast', ['BEAD BLAST TO A UNIFORM NON-DIRECTIONAL FINISH', '{media}'], [_f('media', 'Beads or roughness', example='100 MICROINCH RA')]),
     ('brushed', LOOK, 'Brushed stainless', ['NO. 4 FINISH PER ASTM A480', 'GRAIN {grain}'],
-     [_f('grain', 'Grain runs', ('PARALLEL TO THE LONG EDGE', 'AS SHOWN'), example='AS SHOWN')]),
+     [_f('grain', 'Grain runs', ('PARALLEL TO THE LONG EDGE', 'PARALLEL TO THE SHORT EDGE'), example='PARALLEL TO THE LONG EDGE')]),
     ('dry_film', LOOK, 'Dry film lubricant', ['HEAT-CURED SOLID FILM LUBRICANT PER MIL-PRF-46010', _COLOR], [_f('color', 'Color', example='BLACK')]),
     ('other', LOOK, 'Other finish', ['{words}'], [_f('words', 'Finish', must=True, example='WHAT IS DONE, AND PER WHICH STANDARD')]),
 ]
