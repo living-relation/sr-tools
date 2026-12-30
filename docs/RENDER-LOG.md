@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2026-12-30 · ADR-389 · the finish note picker
+- Folder: `2026-12-30-finish-note/`: `ready.png` (military powder coat picked, its own color typed, not on the sheet yet), `used.png` (after Put on drawing), `alodine.png` (replaced by clear Alodine).
+- Result: the note reads on the sheet as in the panel, wraps inside its block. FH-201, the editor page in the cloud; work Fusion later (T22).
+
 ## 2026-12-30 · ADR-388 · the engineer picks the tolerance block, with a sample
 - Folder: `2026-12-30-tolerance-pick/`: `sample.png` (waterjet looked at, the sheet still on its own block), `used.png` (after Use this block), `harness.png` (long rows fit the sample).
 - Result: the sample reads as the sheet does after Use this block. FH-201, the editor page in the cloud; work Fusion later (T21).

@@ -251,3 +251,4 @@ so, and the add-in has one button only:
 ## Tolerances and values
 
 - The tolerance block's values come from cited tables, one set for each way a part is made (`SRDrawing/sheet2d/processes.py`, ADR-218, ADR-378). A 3D print has one set per print method; with the engineer's `Build direction` (Sheet tab) the block has an XY and a Z column and sheet 1 an arrow marked Z, without it the height values only (ADR-385). A weldment has no values until its process note says welded sheet metal or large weldment. The engineer can pick another block of the table for the drawing on the Sheet tab and sees a sample first; without a pick the block follows the process note (ADR-388).
+- The finish is a numbered note, `FINISH: ...`, that the engineer picks on the Sheet tab from finishes worded after the military and industry standards (`SRDrawing/sheet2d/finishnote.py`), fills in and can type over; nothing picks one by itself (ADR-389).

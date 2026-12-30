@@ -32,8 +32,9 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
 - Tolerance block: rows by how the part is made, locked; no standard named, none by feature (ADR-218, ADR-378); a 3D print: XY, Z (ADR-385); engineer may pick (ADR-388).
 - Dimensions never depend on the process (ADR-387).
-- Nothing is drawn over a table, the title block, the tolerance block, the rev log or the border (ADR-289, ADR-336).
-- Notes are numbered and upper case, and belong to one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
+- Nothing is drawn over a table, the title or tolerance block, the rev log or the border (ADR-289, ADR-336).
+- Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
+- Finish: one note `FINISH: ...`, engineer's pick; a standard without its revision, no brand, no title box (ADR-389).
 - No torque, threadlocker or edge-break note, and no assembly instruction (`tests/test_standing_rules.py`; DRAWING-RULES 19).
 
 ## Revs
@@ -41,16 +42,16 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A clerical rev (C.01) is layout and spelling only: no row, no triangles. All else takes a letter; sparkCAD says which (ADR-153, ADR-318, ADR-319).
 - After Rev A: a triangle near each changed view, one by a changed parts list, off views, lines, text; old ones stay; a missing one stops the save (ADR-148, ADR-361).
 - New rev is refused while nothing that takes a letter changed; a started one can be removed until approved (ADR-191).
-- Each annotation has its own shape: balloon a circle, rev a triangle, note flag a pentagon (ADR-154).
+- One shape each: balloon circle, rev triangle, note flag pentagon (ADR-154).
 
 ## Views and lines
 - Our engine only: exact lines from the STEP; a mesh is only the depth picture, never drawn (ADR-083, ADR-096). Never Fusion's drawing engine (ADR-072).
 - A scan or a mesh gets no part drawing: the message says to model it first; beside other parts it keeps its outline (ADR-362).
 - Five modes per view, as in SOLIDWORKS: hidden lines removed (default), hidden lines visible, wireframe, shaded with edges, shaded (ADR-074, ADR-164).
 - Hidden lines never turn on by themselves. A hidden feature gets a section, never hidden lines (ADR-074, ADR-117).
-- Tangent edges are always drawn, thin and dashed, in every mode but shaded; there is no setting (ADR-164).
-- Two qualities: draft (Quick Look) for previews, high (Exact Lines) for released files (ADR-052, ADR-077).
-- Third angle by default; first angle is a choice per drawing, and the title block says so (ADR-069).
+- Tangent edges are always drawn, thin and dashed, in every mode but shaded; no setting (ADR-164).
+- Two qualities: draft (Quick Look) for previews, high (Exact Lines) for release (ADR-052, ADR-077).
+- Third angle by default; first angle by choice, said in the title block (ADR-069).
 - The sheet scale is the largest standard scale that fits with room for sizes (ADR-035). Every option a view offers stays editable on it (ADR-084).
 - Default views get no label. A detail is `DETAIL B  SCALE 3:1`, a section `SECTION A-A` with its scale when it differs (ADR-026).
 - Details and sections are linked to their parent and draw blank when out of date, never old lines (ADR-114). Sections are cut from the model, each part hatched its own way; small parts stay whole (ADR-117, ADR-140).
@@ -58,9 +59,9 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - No stray lines: one line per edge, ends that meet, loops that close, no line moved more than 4 px (ADR-119, ADR-122, ADR-125).
 - Round edges print round, within 0.005 mm of the true curve (ADR-095). Centre marks: a small cross on every hole and arcs of 150 deg or more (ADR-167).
 - Small parts draw as an outline by size, never by name (ADR-114). Threads draw as the ISO 6410 symbol, never their teeth; none on an assembly until turned on (ADR-114, ADR-235, ADR-379).
-- A circuit board on an assembly is a plain board with its main parts, never every component (ADR-383).
+- A circuit board on an assembly is plain, with its main parts only (ADR-383).
 - A speed-up never changes a line: prove it on the four test models (ADR-124, ADR-175).
-- A change that makes views come out with other sizes or lines raises `VIEW_RULES` in the same PR, so older drawings ask for Rebuild (ADR-264, ADR-298).
+- A change to the sizes or lines of views raises `VIEW_RULES` in the same PR, so older drawings ask for Rebuild (ADR-264, ADR-298).
 - A saved drawing keeps its words and its look when SR Tools is updated; what is placed at draw time needs a mark in the file (ADR-330).
 
 ## Sizes
@@ -69,7 +70,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A size prints as modeled, with the decimals typed in Fusion and no zero added; an engineer can add zeros, never take a digit away (ADR-295, ADR-326, ADR-331).
 - SR Drawing adds no tolerance of its own; one prints beside a size only where the engineer typed it (ADR-027, ADR-146).
 - Dimension style: value level in the broken line, 1 mm gaps, extension lines 1 mm off the edge and 1 mm past the arrow (ADR-218).
-- An overall size takes the side where it crosses the fewest lines and nothing covers it (ADR-218, ADR-323).
+- An overall size takes the side with the fewest lines crossed and nothing over it (ADR-218, ADR-323).
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
 - A location line stops at the first feature it places, and its number counts all at that place (`2X HOLE 60`, ADR-377).
 - Every location line runs to its feature and stops at other words (ADR-324). Callout words never stand on the part (ADR-384).

@@ -50,6 +50,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'accept_limit',   # a shape limit accepted by name, never by an agent (ADR-255)
                 'set_process',   # the process note, how the part is made (ADR-166)
                 'set_tolerance_block',   # the drawing's tolerance block, the engineer's pick (ADR-388)
+                'set_finish',   # the finish note, the engineer's pick (ADR-389)
                 'set_build_direction', 'move_build_mark',   # how a 3D print is built (ADR-385)
                 'set_slots',   # how the drawing sizes its slots (ADR-359)
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
@@ -69,7 +70,7 @@ SAID = {'sheet_metal': ('key', 'value', 'notes', 'note', 'text'),
         'weldment': ('on', 'weld_table', 'cut_list_down', 'notes', 'note', 'text', 'process', 'quality'),
         'part_dimensions': ('id', 'axis', 'at', 'name', 'hidden', 'added')}
 # Commands that read the drawing and change nothing: no undo step.
-READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks')
+READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks', 'finish_words')
 # What still works while a Rebuild draws every view again (ADR-176): looking, not changing.
 LOOKS = READ_ONLY + ('bom_offer', 'set_sheet', 'select_view', 'select_bom_row', 'new_rev_info', 'part_at',
                      'open_vault_window', 'vault_items', 'model_opening')

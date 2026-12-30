@@ -173,6 +173,12 @@ def _process(doc):
                    [[a.get('check'), a.get('where')] for a in metal.get('accepted') or []]])
 
 
+def _finish(doc):
+    """The finish note's words (ADR-389): another finish takes a full letter, and nobody has to be asked what the words mean."""
+    from .finishnote import text_of
+    return _words(text_of(doc)[0])
+
+
 def _near(a, b):
     """The same, but for the last digits of a number Fusion worked out again."""
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
@@ -257,6 +263,7 @@ def _words(text):
 
 def _texts(doc):
     """Counter of everything written in words on the drawing: notes, words round a size, names of ordinates."""
+    from .finishnote import text_of as finish_text
     from .formats import template_for
     from .model import process_text
     from .richtext import plain_text
@@ -277,7 +284,8 @@ def _texts(doc):
     out += [b.get('text') for size in {s.get('size') or 'B' for s in doc.sheets} for more in (False, True)
             for b in template_for(doc, size, more).get('boxes') or [] if b.get('field') == 'static']
     out = Counter(t for t in map(_words, out) if t)
-    out.pop(_words(process_text(doc)[0]), None)         # `_process` has it
+    for text in (process_text(doc)[0], finish_text(doc)[0]):         # `_process` and `_finish` have them
+        out.pop(_words(text), None)
     return out
 
 
@@ -302,7 +310,7 @@ def _pairs(then, now):
 def compare(then, now, same_model=True):
     """{'reasons': [what certainly changed], 'words': [{'was', 'now'}] whose meaning only the engineer knows}. `then`: the
     released drawing (modelrule.settle done)."""
-    out = [name for name, of in (('process', _process), ('weld', _welds)) if of(then) != of(now)]
+    out = [name for name, of in (('process', _process), ('finish', _finish), ('weld', _welds)) if of(then) != of(now)]
     out += [name for name, changed in (('thread', lambda a, b: _thread_changed(a, b, same_model)), ('flat', _flat_changed)) if changed(then, now)]
     if same_model:      # on another model every place moved, and that is a new letter already
         out += ['thread'] * (_called_threads(then) != _called_threads(now)) + ['note'] * _pointer_moved(then, now)

@@ -196,6 +196,8 @@ unless it is a harness or a circuit board. With no unit read the block has no le
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first.
 `set_tolerance_block` with a `block` of `sheet2d/tolblock.py` `CHOICES` prints another block of that table on this drawing; empty follows the process note again (ADR-388).
 
+`set_finish` with a `key` of `sheet2d/finishnote.py` `FINISHES` and its `values`, or with `text` of your own, puts the finish note on the drawing (`FINISH: ...`); empty text takes it off. `finish_words` gives the words and what is still missing, and changes nothing (ADR-389).
+
 A dimension that needs a tighter tolerance gets its own (ADR-146). `set_tolerance_tiers` with `tiers: [{'decimals': 1, 'value': 0.3}, ...]` and `angle` sets rows by decimals instead (an override; `clear` goes back to the rows above). The values are shop values for general manufacturing, not taken from a standard. A `tol` text set with `set_title` replaces the generated box text (`check` warns when both are set, and when it names other units than the drawing's; Save to vault refuses the second). Inch values print without a leading zero (`.500`).
 
 The sheet size has its own box in the title block and shows the size letter only (`B`). `title_block` returns `size` (`B`) and `size_label` (`B (11x17)`).

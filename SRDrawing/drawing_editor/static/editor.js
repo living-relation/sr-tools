@@ -1589,6 +1589,118 @@ $('tol-use').addEventListener('click', function () {
 });
 $('tol-back').addEventListener('click', function () { tolTry = null; tolRows(); $('tol-pick').focus(); });
 
+// The finish note (ADR-389): pick a finish, fill in its details, read the words, put them on the drawing. finTry holds the pick
+// while the sheet still has its old note: {key, values, text, missing, own}; own: names of the details typed freely.
+var finTry = null, finFile = '', finShown = '', finAsk = 0;
+
+function finRows() {
+  if (finFile !== scene.file.path) { finFile = scene.file.path; finTry = null; }
+  var f = scene.finish, group = '', html = '', key = finTry ? finTry.key : f.key;
+  if (!f.key) html = '<option value="">' + (f.text ? 'As on the drawing' : 'Not given') + '</option>';
+  f.choices.forEach(function (c) {
+    if (c.group !== group) html += (group ? '</optgroup>' : '') + '<optgroup label="' + esc(c.group) + '">';
+    group = c.group;
+    html += '<option value="' + esc(c.key) + '"' + (c.key === key ? ' selected' : '') + '>' + (c.key === f.key ? '\u2713 ' : '') + esc(c.label) + '</option>';
+  });
+  $('fin-pick').innerHTML = html + '</optgroup>';
+  $('fin-pick').disabled = f.own;
+  finFields();
+  finWords();
+}
+
+function finFields() {
+  var f = scene.finish, key = finTry ? finTry.key : f.key, values = finTry ? finTry.values : f.values, own = finTry ? finTry.own : {};
+  var row = f.choices.filter(function (c) { return c.key === key; })[0], shows = JSON.stringify([finFile, key, finTry ? 0 : values]);
+  if (shows === finShown) return;               // go on typing in it
+  finShown = shows;
+  $('fin-fields').innerHTML = !row ? '' : row.fields.map(function (d) {
+    var v = values[d.name] || '', known = d.choices.some(function (c) { return c[0] === v; }), typed = !!own[d.name] || (v && !known);
+    var name = '<span' + (d.must ? ' class="need" title="The note needs this"' : '') + '>' + esc(d.label) + '</span>';
+    var box = '<input type="text" autocomplete="off" data-fin="' + d.name + '" aria-label="' + esc(d.label) + '" placeholder="' + esc(d.example) + '" value="' + esc(typed || !d.choices.length ? v : '') + '"' +
+      (d.choices.length && !typed ? ' hidden' : '') + '>';
+    if (!d.choices.length) return '<label>' + name + box + '</label>';
+    return '<label>' + name + '<select data-fin-list="' + d.name + '" aria-label="' + esc(d.label) + '"><option value="">' + (d.must ? 'Choose\u2026' : 'Not given') + '</option>' +
+      d.choices.map(function (c) {
+        return '<option value="' + esc(c[0]) + '"' + (!typed && c[0] === v ? ' selected' : '') + '>' + esc(c[0]) + (c[1] ? ' \u00b7 ' + esc(c[1]) : '') + '</option>';
+      }).join('') + '<option value="\u0001"' + (typed ? ' selected' : '') + '>Type your own\u2026</option></select>' + box + '</label>';
+  }).join('');
+}
+
+function finWords() {
+  var f = scene.finish, t = finTry, box = $('fin-text');
+  if (document.activeElement !== box || !t) box.value = t ? t.text : f.text;
+  box.hidden = !t && !f.text;
+  box.readOnly = f.own;
+  box.classList.toggle('trial', !!t);
+  $('fin-use').hidden = $('fin-back').hidden = !t;
+  $('fin-use').disabled = !!t && (t.waiting || t.missing.length > 0 || !t.text.trim());
+  $('fin-use').textContent = f.text ? 'Replace on drawing' : 'Put on drawing';
+  $('fin-off').hidden = !!t || !f.text || f.own;
+  $('fin-why').textContent = f.own ? 'This is a text note on the sheet. Change it there.' : !t ? '' : t.missing.length ? 'Still needed: ' + t.missing.join(', ') : 'Not on the drawing yet.';
+}
+
+function finStart() {           // the first change starts from what is on the drawing
+  if (!finTry) finTry = {key: scene.finish.key, values: Object.assign({}, scene.finish.values), text: scene.finish.text, missing: [], own: {}};
+  return finTry;
+}
+
+function finCompose() {
+  var t = finTry, mine = ++finAsk;
+  t.waiting = true;
+  finWords();
+  post('finish_words', {key: t.key, values: t.values}).then(function (body) {
+    if (mine !== finAsk || finTry !== t) return;
+    t.waiting = false;
+    t.text = body.result.text;
+    t.missing = body.result.missing;
+    finWords();
+  }).catch(function (err) { if (finTry === t) { t.waiting = false; finWords(); } showError(err); });
+}
+
+$('fin-pick').addEventListener('change', function (e) {
+  finTry = null;
+  finAsk++;
+  if (!e.target.value || e.target.value === scene.finish.key) { finRows(); return; }
+  finTry = {key: e.target.value, values: {}, text: '', missing: [], own: {}};
+  finFields();
+  finCompose();
+});
+$('fin-fields').addEventListener('change', function (e) {
+  var name = e.target.getAttribute('data-fin-list');
+  if (!name) return;
+  var t = finStart(), typed = e.target.value === '\u0001', box = $('fin-fields').querySelector('[data-fin="' + name + '"]');
+  box.hidden = !typed;
+  box.value = '';
+  t.own[name] = typed;
+  t.values[name] = typed ? '' : e.target.value;
+  finShown = JSON.stringify([finFile, t.key, 0]);
+  if (typed) box.focus();
+  finCompose();
+});
+$('fin-fields').addEventListener('input', function (e) {
+  var name = e.target.getAttribute('data-fin');
+  if (!name) return;
+  var t = finStart();
+  t.values[name] = e.target.value;
+  finShown = JSON.stringify([finFile, t.key, 0]);
+  finCompose();
+});
+$('fin-text').addEventListener('input', function (e) {
+  var t = finStart();
+  finAsk++;                     // the engineer's words win over an answer still on its way
+  t.waiting = false;
+  t.text = e.target.value;
+  t.missing = t.missing.filter(function (m) { return t.text.toUpperCase().indexOf('[' + m.toUpperCase() + ']') >= 0; });
+  finShown = JSON.stringify([finFile, t.key, 0]);
+  finWords();
+});
+$('fin-use').addEventListener('click', function () {
+  var t = finTry;
+  run('set_finish', {text: t.text, key: t.key, values: t.values}, function () { finTry = null; finShown = ''; finRows(); });
+});
+$('fin-back').addEventListener('click', function () { finTry = null; finAsk++; finShown = ''; finRows(); $('fin-pick').focus(); });
+$('fin-off').addEventListener('click', function () { run('set_finish', {text: ''}); });
+
 function buildOverlay(svg) {
   var b = scene.build && scene.build.box;
   if (!b) return;
@@ -1608,6 +1720,7 @@ function scales() {
   slotRows();
   buildRow();
   tolRows();
+  finRows();
   var host = $('scales');
   host.innerHTML = '';
   $('sheet-size').innerHTML = (scene.sheet_sizes || []).map(function (s) {
