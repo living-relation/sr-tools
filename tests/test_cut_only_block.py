@@ -56,7 +56,7 @@ def test_a_second_step_never_tightens_a_thick_cut(plate, note):
     """ADR-314: the looser value on each row. The thick plate's cut keeps its rows when milling is added."""
     got = A.block_text(props_with_process(_drawing('mm', 'PROCESS: ' + note)))
     assert got == A.block_text(props_with_process(_drawing('mm', 'PROCESS: LASER CUT')))
-    assert [ln.split()[-1] for ln in got.split('\n')[2:5]] == ['±2', '±0.5', '±0.25']
+    assert [ln.split()[-1] for ln in got.split('\n')[2:5]] == ['±1', '±0.5', '±0.25']
 
 
 def test_no_thickness_known_keeps_the_thin_value(plate):

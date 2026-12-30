@@ -6259,3 +6259,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 43 has the form `FINISH: ...` and no wording for any finish; the list is reported to handbuilt-cad to take over.
 - Tests: `tests/test_finish_note.py`.
 - Reopen if: a standard is replaced, or handbuilt-cad words a finish in another way.
+
+## ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block (2026-12-30, Daniel in words and on a card; follows handbuilt-cad 54ef32648d67, rules 58, 77; changes ADR-208, ADR-218, ADR-378, ADR-385)
+- Context: Daniel asked to compare our ranges with Hubs' pages and picked "a) Tighten bends and prints" on card C9. Same day: "Circuit boards get same tolerance as normal assemblies because our drawings will be of assembled boards, not bare pcbs." Earlier, in handbuilt-cad: "Make them match other shop standards".
+- Decision (inches `.X / .XX / .XXX`, then mm `X / X.X / X.XX`):
+  - Milled, turned, routed, laser cut under 1/4 in, punched up to .13 in, assemblies, no process named, and now circuit boards: `.1 / .01 / .005`, `0.5 / 0.25 / 0.13`. The board's own row is gone.
+  - Bent on a press brake: `.1 / .02 / .010`, `1 / 0.5 / 0.25`, Hubs' number for one bend to an edge.
+  - Sawn has a row of its own: `.1 / .03 / .015`, `1 / 0.8 / 0.38`. Sawn and then bent takes it too, the looser of the two.
+  - Laser cut 1/4 in and thicker, waterjet, machined plastic or wood, and punched over .13 in: a whole mm is `1`, the rest as before.
+  - Nylon by MJF, SLS or with no method named: width and length `.1 / .02 / .012`, `0.5 / 0.4 / 0.3`; height `.1 / .02 / .017`, `1 / 0.6 / 0.42`. The material or the note says nylon, polyamide or PA with a number.
+  - `.X` never prints under `.1`: half a millimetre is `.02`, which one decimal cannot say.
+  - Each new row has a line in the engineer's list (ADR-388). Thin laser cuts keep `.005`, as Daniel picked, though Hubs promises `.008`.
+  - The K factor line in Checks reads the block in force (ADR-371), so it shows sooner: from three bends in a row in 1/8 in sheet, where it was four. It still never stops a save.
+- Not in yet: the rest of C9 for 3D prints (MJF, SLS, SLA `.1 / .02 / .012`, FDM `.1 / .03 / .020`, "or 0.3% of size if larger", FDM 0.5%). It follows when handbuilt-cad has merged it; until then the other print rows stay as in ADR-385.
+- Rejected: tolerances by part size, as Hubs lists them (Daniel, 2026-12-26: by decimal places, whatever the part size).
+- HB: rule 58, the same. HB: rule 77, the same.
+- Tests: `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`.
+- Reopen if: handbuilt-cad changes a value; it changes there first.

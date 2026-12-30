@@ -35,12 +35,12 @@ def line(doc):
     return next((w for w in document_warnings(DrawingDocument.from_dict(doc)) if 'K factor off by' in w), None)
 
 
-def test_one_bend_stays_quiet_and_four_speak_up():
-    """1/8 in sheet, 90 degree bends, .XX at +-.03: one bend takes a K off by .15, four are used up at .04."""
-    assert line(strip(1, .125)) is None and line(strip(3, .125)) is None
-    said = line(strip(4, .125))
-    assert said.startswith('sheet metal: 4 bends lie between two edges of the part. A K factor off by .04 moves those edges apart by more '
-                           'than the \u00b1.03 of the tolerance block.')
+def test_two_bends_stay_quiet_and_three_speak_up():
+    """1/8 in sheet, 90 degree bends, .XX at +-.02 (ADR-390): one bend takes a K off by .10, three are used up at .04."""
+    assert line(strip(1, .125)) is None and line(strip(2, .125)) is None
+    said = line(strip(3, .125))
+    assert said.startswith('sheet metal: 3 bends lie between two edges of the part. A K factor off by .04 moves those edges apart by more '
+                           'than the \u00b1.02 of the tolerance block.')
     assert 'Sheet Metal tab, Modify, Sheet Metal Rules Library' in said             # where the engineer changes K
     assert line(strip(2, .25)) and line(strip(1, .5)).startswith('sheet metal: 1 bend lies ')
     assert line(S.drawing()) is None                                                # the 16 GA sample: two bends between its edges
@@ -62,13 +62,13 @@ def test_the_tolerance_is_read_from_the_block_in_force():
     assert line(wide) is None
     tight = execute(strip(2, .125), 'set_tolerance_tiers', {'tiers': [{'decimals': 2, 'value': .01}]})['document']
     assert '2 bends lie' in line(tight) and 'off by .03 ' in line(tight) and '\u00b1.01 of' in line(tight)
-    assert '\u00b10.8 of' in line(strip(4, .125, units='mm'))                         # a millimetre drawing reads its own row
+    assert '\u00b10.5 of' in line(strip(4, .125, units='mm'))                         # a millimetre drawing reads its own row
 
 
 def test_the_limit_is_our_pick_in_one_place(monkeypatch):
     assert G.K_SPREAD == 0.05
     monkeypatch.setattr(G, 'K_SPREAD', 0.03)
-    assert line(strip(4, .125)) is None and line(strip(6, .125))
+    assert line(strip(3, .125)) is None and line(strip(6, .125))
 
 
 def test_a_flatter_bend_counts_for_less():
@@ -115,4 +115,4 @@ def test_from_a_bent_model_to_the_checks_tab(tmp_path):
         return [t for t in Session(doc).part_checks() if 'K factor' in t]
     assert checks([40, 90, 40], 'one.step') == []
     said, = checks([40, 90, 40, -90, 40, -90, 40, 90, 40], 'four.step')
-    assert said.startswith('Sheet metal; 4 bends lie between two edges of the part. A K factor off by .05 moves those edges apart by more than the \u00b10.8 of')
+    assert said.startswith('Sheet metal; 4 bends lie between two edges of the part. A K factor off by .03 moves those edges apart by more than the \u00b10.5 of')
