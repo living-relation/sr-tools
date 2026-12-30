@@ -194,7 +194,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-205: A big assembly gets as many exploded views as it takes for a balloon on every item. Changed in part by ADR-332.
 - ADR-206: A dimension goes where its feature can clearly be seen. Changed in part by ADR-302.
 - ADR-207: A design keeps the part numbers it was given, saved or not.
-- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388.
+- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388, ADR-390.
 - ADR-209: A parent view drives its children; each sheet has its own scale; the title block has a DATE box. Changed in part by
   ADR-289, ADR-306, ADR-332, ADR-357.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
@@ -206,7 +206,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-216: sparkCAD's description drives the Fusion file. Changed in part by ADR-260.
 - ADR-217: A part's old number goes to sparkCAD when it takes its vault number.
 - ADR-218: handbuilt-cad's new drawing style: value in a broken dimension line, the projection box under the tolerances, one
-  simple tolerance block, no balloons on the assembled view. Changed in part by ADR-227, ADR-378.
+  simple tolerance block, no balloons on the assembled view. Changed in part by ADR-227, ADR-378, ADR-390.
 - ADR-219: Fusion stops only the save over a vault model that is not checked out. Changed in part by ADR-337, ADR-374.
 - ADR-220: The sparkCAD strip starts a change or checks out, by sparkCAD's own rules.
 - ADR-221: More of handbuilt-cad's template: inches to 2 places, the parts list on top of the title block, overall sizes as
@@ -389,19 +389,21 @@ The decisions below this list are in full because no test holds them yet, or bec
   one failed or a test ran nowhere.
 - ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.
 - ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is. Changed in part
-  by ADR-385.
+  by ADR-385, ADR-390.
 - ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view.
 - ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse.
 - ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor.
 - ADR-382: A view can be cropped, broken and cut open in the drawing editor, and its sizes stay the true ones.
 - ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
 - ADR-384: The words of a callout never stand on the part.
-- ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height.
+- ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height. Changed in part by
+  ADR-390.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
   process is dimensioned alike.
 - ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
+- ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block.
 
 ### Replaced or finished: kept as history
 

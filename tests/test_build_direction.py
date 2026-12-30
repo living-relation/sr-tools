@@ -49,6 +49,7 @@ def test_each_print_method_has_its_two_sets(method):
 def test_a_named_method_wins_over_the_plain_word_and_other_steps_loosen_both():
     assert P.print_keys('PROCESS: MJF, PA12') == ['mjf'] and P.print_keys('3D PRINTED') == ['printed'] and P.print_keys('CNC MILLED') == []
     assert P.dec_rows('MJF, PA12, WELDED SHEET METAL', axis='xy') == pytest.approx((.1, .06, .030))
+    assert P.mm_rows('MJF, PA12', axis='xy') == (.5, .4, .3) and P.mm_rows('SLS', 'NYLON') == (1.0, .6, .42)       # nylon has its own (ADR-390)
     assert P.dec_rows('MJF, CNC MILLED', axis='xy') == pytest.approx((.1, .03, .020))
 
 

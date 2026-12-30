@@ -1,6 +1,6 @@
 {
-  "template_id": "f0bafe5b2f70",
-  "matched": "2026-12-28",
+  "template_id": "54ef32648d67",
+  "matched": "2026-12-30",
   "copy": "SRDrawing",
   "kept_differences": [
     "Rule 16f (ADR-383): a board whose name does not say so is told by its part number or Description, not by a mark in a list; parts are named, never given by a point; a board inside a sub-assembly that is one row is made plain too",

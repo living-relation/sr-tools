@@ -88,18 +88,20 @@ def is_soft(material):
 
 
 # One simple block for every process (handbuilt-cad DRAWING-RULES 58, `dwg.TOL_STD` and `dwg.TOL_CLASS`; ADR-222, ADR-378): the
-# numbers people normally use by decimal places, whatever the part's size, looser only where a process cannot hold them.
+# numbers other shops publish by decimal places, whatever the part's size, looser only where a process cannot hold them (ADR-390).
 # They come from shops' and makers' own pages, named in handbuilt-cad. A 3D print has one block per print method, with rows for
 # width and length (XY) and for height (Z) (rule 58c, ADR-385). The mm block prints these values; the inch block prints them converted.
 TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
-    'CAD': (2.0, 0.3, 0.13),            # .1  .01  .005
-    'PCB': (2.0, 0.3, 0.2),             # .1  .01  .008
-    'CUT .010': (2.0, 0.5, 0.25),       # .1  .02  .010
-    'PUNCH .015': (2.0, 0.5, 0.38),     # .1  .02  .015
-    'BENT': (2.0, 0.8, 0.5),            # .1  .03  .020
+    'CAD': (0.5, 0.25, 0.13),           # .1  .01  .005
+    'CUT .010': (1.0, 0.5, 0.25),       # .1  .02  .010
+    'PUNCH .015': (1.0, 0.5, 0.38),     # .1  .02  .015
+    'BENT': (1.0, 0.5, 0.25),           # .1  .02  .010
+    'SAWN': (1.0, 0.8, 0.38),           # .1  .03  .015
     'ROUGH': (2.0, 1.5, 0.76),          # .1  .06  .030
     'LARGE WELDMENT': (5.0, 3.2, 1.6),  # .2  .13  .063
-    'PRINT XY': (2.0, 0.8, 0.5),        # .1  .03  .020     MJF, SLS, SLA: width and length
+    'NYLON XY': (0.5, 0.4, 0.3),        # .1  .02  .012     nylon by MJF, SLS or no method named: width and length
+    'NYLON Z': (1.0, 0.6, 0.42),        # .1  .02  .017     the same: height
+    'PRINT XY': (2.0, 0.8, 0.5),        # .1  .03  .020     MJF and SLS not in nylon, SLA: width and length
     'FDM XY': (2.0, 0.8, 0.64),         # .1  .03  .025     FDM and a print that names no method: width and length
     'SLA Z': (2.0, 0.8, 0.64),          # .1  .03  .025     height
     'MJF Z': (2.0, 1.0, 0.76),          # .1  .04  .030     height
@@ -110,12 +112,15 @@ TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
 TOL_CLASS = {
     'generic': 'CAD',                   # assemblies and anything that names no process
     'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
-    'pcb': 'PCB', 'waterjet': 'CUT .010', 'press_brake': 'BENT',
-    'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'ROUGH', 'large_weldment': 'LARGE WELDMENT',
+    'pcb': 'CAD',                       # our board drawings show assembled boards, not bare ones (ADR-390)
+    'waterjet': 'CUT .010', 'press_brake': 'BENT',
+    'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'SAWN', 'large_weldment': 'LARGE WELDMENT',
     'mjf': 'PRINT XY', 'sls': 'PRINT XY', 'sla': 'PRINT XY', 'fdm': 'FDM XY', 'printed': 'FDM XY',      # width and length
 }
 PRINT_Z = {'mjf': 'MJF Z', 'sls': 'LAYER Z', 'sla': 'SLA Z', 'fdm': 'LAYER Z', 'printed': 'LAYER Z'}     # height
 SOFT_CLASS = 'CUT .010'                 # machined plastic and wood
+NYLON_KEYS = ('mjf', 'sls', 'printed')  # prints that take the nylon rows when the material or the note says nylon
+_NYLON = re.compile(r'(?<![A-Za-z0-9])(?:NYLON|POLYAMIDE|PA[\s-]?\d{1,2})(?![0-9])', re.I)
 # A thick cut holds less: (limit in inches, the limit itself counts as thick, its rows). Other cuts keep theirs at any thickness.
 THICK_CUT = {'laser': (0.25, True, 'CUT .010'), 'co2_laser': (0.25, True, 'CUT .010'), 'punch': (0.13, False, 'PUNCH .015')}
 WELD_KINDS = ('welded_sheet', 'large_weldment')
@@ -153,7 +158,13 @@ def tol_classes(note=None, material=None, t_mm=None, axis='z'):
     right for any size while nobody said how it is built) or its width and length ('xy')."""
     prints = print_keys(note)
     named = [k for k in keys(note) if k in TOL_CLASS and (k not in PRINT_Z or k in prints)]
-    cls = {PRINT_Z[k] if axis == 'z' and k in PRINT_Z else TOL_CLASS[k] for k in named} or {TOL_CLASS['generic']}
+    nylon = bool(_NYLON.search('%s %s' % (material or '', note or '')))
+
+    def row(k):
+        if nylon and k in NYLON_KEYS:
+            return 'NYLON Z' if axis == 'z' else 'NYLON XY'
+        return PRINT_Z[k] if axis == 'z' and k in PRINT_Z else TOL_CLASS[k]
+    cls = {row(k) for k in named} or {TOL_CLASS['generic']}
     if is_soft(material) and kind(note) in ('machined', 'generic', ''):
         cls.add(SOFT_CLASS)
     cls |= {_thick(k, t_mm) for k in named}
@@ -169,9 +180,10 @@ def mm_rows(note=None, material=None, t_mm=None, axis='z'):
 
 def dec_rows(note=None, material=None, t_mm=None, axis='z'):
     """The inch block's (.X, .XX, .XXX) values: the mm rows converted and rounded (half up) to 1, 2 and 3 decimals,
-    so both blocks allow the same amount per row."""
-    return tuple(math.floor(v / 25.4 * 10 ** d + 0.5 + 1e-9) / 10 ** d
-                 for v, d in zip(mm_rows(note, material, t_mm, axis), (1, 2, 3)))
+    so both blocks allow the same amount per row; .X is never under .1, because the next step down is 0."""
+    one, two, three = (math.floor(v / 25.4 * 10 ** d + 0.5 + 1e-9) / 10 ** d
+                       for v, d in zip(mm_rows(note, material, t_mm, axis), (1, 2, 3)))
+    return max(one, .1), two, three
 
 
 def harness_rows(inch):

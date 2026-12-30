@@ -294,6 +294,7 @@
   "386": {"tests": ["test_board_one_item.py"]},
   "387": {"tests": ["test_counts_in_their_view.py", "test_cut_along_holes.py", "test_facing_holes.py", "test_hole_steps.py", "test_unfold.py"]},
   "388": {"tests": ["test_tolerance_pick.py"]},
+  "390": {"tests": ["test_process_blocks.py", "test_build_direction.py", "test_tolerance_pick.py"]},
   "389": {"tests": ["test_finish_note.py"]},
   "365": {"tests": ["test_weldment.py"]},
   "367": {"tests": ["test_model_rule.py", "test_standing_rules.py"]},
