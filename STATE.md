@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 8662bc0c
-Updated: 2026-12-30 -- Claude Code: the engineer can pick the drawing's tolerance block on the Sheet tab, with a sample (388); handbuilt-cad's drawing rules are copied up to f0bafe5b2f70; Question IDs: the coordinator hands them out
+Last_Verified_SHA: ddd38d98
+Updated: 2026-12-30 -- Claude Code: the engineer can pick a finish note (389) and the tolerance block (388) on the Sheet tab; handbuilt-cad's drawing rules are copied up to f0bafe5b2f70; Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2026-12-30 -- Claude Code: the engineer can pick the drawing's toleranc
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-388 (the engineer picks the tolerance block), ADR-387 (counts per view, places of hidden holes)
+- Latest_ADR: ADR-389 (the finish note picker), ADR-388 (the engineer picks the tolerance block)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8
