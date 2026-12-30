@@ -254,6 +254,13 @@
   #tol-sample { margin-top: 6px; padding: 7px 9px; background: #fff; border: 1px solid #1c1c1c; font-family: "DejaVu Sans", sans-serif; font-size: 11px; }
   #tol-sample.trial { border: 2px dashed var(--blue); padding: 6px 8px; }
   #tol-text { margin: 3px 0 0; font: inherit; line-height: 1.55; overflow-x: auto; }
+  #fin-pick, #fin-text { width: 100%; box-sizing: border-box; }
+  #fin-text { font: inherit; font-size: 12px; margin: 6px 0 0; }
+  #fin-text.trial { border: 2px dashed var(--blue); }
+  #fin-fields label { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 4px 8px; align-items: center; margin: 5px 0; }
+  #fin-fields select, #fin-fields input { width: 100%; box-sizing: border-box; min-width: 0; }
+  #fin-fields select + input { grid-column: 2; }
+  #fin-fields .need::after { content: " *"; color: #b3261e; }
   #sheet-metal label { display: block; margin: 4px 0; }
   #sheet-metal select { max-width: 100%; }
   #sm-why { width: 100%; box-sizing: border-box; }
@@ -756,6 +763,14 @@
         <div id="tol-sample" role="group" aria-label="Sample of the block" aria-live="polite"><b>UNLESS OTHERWISE SPECIFIED:</b><pre id="tol-text"></pre></div>
         <div class="actions"><button id="tol-use" type="button" class="primary">Use this block</button><button id="tol-back" type="button">Cancel</button></div>
         <p class="muted" id="tol-why"></p>
+      </details>
+      <details class="sec" id="s-fin" open>
+        <summary title="How the part is coated, plated or treated. It prints as a numbered note, FINISH: ...">Finish note</summary>
+        <select id="fin-pick" aria-label="Finish"></select>
+        <div id="fin-fields"></div>
+        <textarea id="fin-text" rows="3" aria-label="Words of the finish note" title="Type over any word. Changing a detail above writes the words again"></textarea>
+        <p class="muted" id="fin-why" aria-live="polite"></p>
+        <div class="actions"><button id="fin-use" type="button" class="primary">Put on drawing</button><button id="fin-back" type="button">Cancel</button><button id="fin-off" type="button">Remove</button></div>
       </details>
       <details class="sec" id="s-notes" open>
         <summary title="Numbered notes printed on this sheet">Notes</summary>

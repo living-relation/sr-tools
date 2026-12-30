@@ -6242,3 +6242,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 58, the values and the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
 - Tests: `tests/test_tolerance_pick.py`.
 - Reopen if: handbuilt-cad adds or changes a block; it changes there first.
+
+## ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details (2026-12-30, Daniel in words; adds to ADR-180, ADR-319)
+- Context, the owner's words: "Build a finish note selector into the drawing editor that uses industry standard and military acceptable language for finishes like powder coating, wet paint, anodizing, clear alodine coating, electro plating, black oxide, or other protective or appearance finishes that can be generalized but allow us to manually fill in details as needed."
+- Decision:
+  - The Sheet tab has a Finish note list, in five groups: powder coat and paint, aluminum, steel and stainless, plating, appearance and other. No new button on the toolbar, no new window.
+  - A finish shows its details. Each one has a list with the plain meaning beside the standard's word (`TYPE II`, no hex chrome) and can be typed freely. What the standard says a drawing must give has a star; the note cannot go on the sheet with one of those open.
+  - The words show while the engineer picks, and any of them can be typed over. The drawing changes only with Put on drawing. One undo step.
+  - It prints as one numbered note, `FINISH: ...`, with the general notes. No box in the title block (N8b). Nothing picks a finish by itself (ADR-301).
+  - Powder coat and wet paint each have a plain wording, with no standard, and a military one. Everything else is named by its standard, because a type or class means nothing without it.
+  - A standard is named without its revision letter: the one in force counts. A replaced standard is named by its follower (MIL-A-8625, FED-STD-595, AMS-QQ-C-320). "Alodine" is a brand: it stands in the list, never in the note.
+  - The pick is kept with the note, so one detail can be changed later. Once the words are typed over, the words stand and not the pick.
+  - Another finish on a released drawing takes a full letter, and nobody is asked what the changed words mean.
+- What each wording rests on is in `SOURCES` in `SRDrawing/sheet2d/finishnote.py`: what was read, and where. A standard with no line there fails a test.
+- Rejected: a finish box in the title block (Daniel, N8b); a guess from the model's appearance (it can be only for the screen); one free text box (that is the Notes list, and it is still there).
+- HB: rule 43 has the form `FINISH: ...` and no wording for any finish; the list is reported to handbuilt-cad to take over.
+- Tests: `tests/test_finish_note.py`.
+- Reopen if: a standard is replaced, or handbuilt-cad words a finish in another way.

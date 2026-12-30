@@ -401,6 +401,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
   process is dimensioned alike.
 - ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first.
+- ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
 
 ### Replaced or finished: kept as history
 
