@@ -29,24 +29,18 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 
 ## Batch 5 (in the integration branch since 2026-12-27)
 Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396), T30 (ADR-397) and a
-save, open and save again of a plate: on 2027-01-02. K1 to K3 are gone with their lines (ADR-397).
-The same day: T31 (ADR-398), S1 to S4 (ADR-357), P1 to P5 (ADR-370), L3.
+save, open and save again of a plate: on 2027-01-02.
+The same day: T31 (ADR-398), S1 to S4 (ADR-357), P1 to P5 (ADR-370), L3, T1 (ADR-355), T2 and T3 (ADR-360), T8 (ADR-377), T14 (ADR-373), K1 and K2 (ADR-371, which stays: four bends give the one line in Checks, one bend none).
+- K3 (ADR-371): Save to vault goes through with that line in Checks.
 - S5 (ADR-357): an exploded view with seven or more parts from 1:2 straight to 1:12.5 and back: the balloons stand clear of each other, near the view both times.
-- T1 (ADR-355): a plate with a bold text cut in, of its own color: the callout gives words, font, size and depth, a line runs under it with its places,
-  Checks names the color. Turn the text 30 degrees, Rebuild: the line turns with it.
-- T2 (ADR-360): a U-bracket: both wings `THRU ALL`, one wing `THRU NEAR SIDE ONLY`;
-  two blind holes that face each other each have their own callout.
-- T3 (ADR-360): a tapped through hole whose bore ends a hair short of the face: Checks says so, the callout gives the depth.
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
-- T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
 - T28 (ADR-393): on the Sheet tab `Official blocks and templates…`: change one number of a block as an app owner, submit, approve: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.
-- T14 (ADR-373): a bent part with two different bend radii: each bend radius on the Dimensions sheet stands inside its bend, not across the metal.
 - G1 (ADR-381): on a part's drawing, place a Tolerance on an edge and one under a hole callout, a Datum on an edge, a Surface finish on an edge and with a leader; drag, double-click, Delete; Save, open again: all stand as placed.
 - G2 (ADR-382): on a long part, Break a view and drag a break line: the view in line breaks too and the sizes do not change. Crop a view with a circle, drag it, Delete, Undo. Rebuild, Save, open again: all stand as made.
 - G3 (ADR-382): on a part with an inside feature, draw a Broken-out section round it and click its depth in another view; type another depth, drag it, Undo. Same on an assembly. Rebuild after a model change: cut again.
