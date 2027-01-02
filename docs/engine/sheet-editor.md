@@ -201,7 +201,8 @@ A bend longer than 24 in makes the angles ±2°. A harness has length rows
 of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the loosest
 of the first row and the rows of its made parts (`sheet2d/asmtol.py`, ADR-395), unless it is a harness. With no unit read the block has no length rows and the drawing check says so. The
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first. It is the start of
-the official blocks; once the vault has its own, those count (`sheet2d/blocks.py`, `sheet2d/standards.py`, ADR-393).
+the official blocks; once the vault has its own, those count (`sheet2d/blocks.py`, `sheet2d/standards.py`, ADR-393). Until the cutoff before
+go-live handbuilt-cad owns the values: after a copy from it run `tools/standards/load_rev_a.py`, which makes the next rev of what changed.
 `set_tolerance_block` with a `block` of `sheet2d/tolblock.py` `CHOICES` prints another block of that table on this drawing; empty follows the process note again (ADR-388).
 `change_tolerance_block` changes its numbers for this drawing only: `rows`, one for each row in the order it prints, `xy` for a 3D print's width and length, `angle`; `harness` for a harness; `standard` goes back (ADR-392).
 

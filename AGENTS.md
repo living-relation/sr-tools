@@ -41,7 +41,7 @@ Project memory: <Projects>\_claude\Claude Projects\Working Memory\memory\sr-tool
   self-contained so Fusion can load it straight from the clone. `SRDrawing/bundle.py` switches on the bundled add-ins.
 - `SRExport/`, `SRBom/`, `SRFastener/`: the bundled SR add-ins (ADR-138), tests in `tests/addins/`, SR Fastener's
   catalog builder in `tools/srfastener/`, smoke scripts in `dev/sr*/`, old docs in `docs/addins/`, old state in
-  `archives/addins/`. Rules: `.claude/rules/addins-bundled.md`. `tests/`: pytest suite. `tools/check.py`: the repo check CI runs; `tools/rules/`: its checks on rules and decisions. `tools/standards/`: loads Rev A of the official blocks and templates.
+  `archives/addins/`. Rules: `.claude/rules/addins-bundled.md`. `tests/`: pytest suite. `tools/check.py`: the repo check CI runs; `tools/rules/`: its checks on rules and decisions. `tools/standards/`: loads the built-in blocks and templates into sparkCAD, again after each copy from handbuilt-cad (ADR-393).
   `dev/`: local helpers (sheet demo, timing). `docs/engine/`: install, usage, editor docs.
 - `SRDrawing/VERSION`, `engine_version.py`, `engine_cli.py`, `release/`, `tools/release/`: the pinned engine release the
   IAP server installs, its version check and its JSON command line (ADR-115, `docs/engine/RELEASE.md`).

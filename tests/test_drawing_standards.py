@@ -264,13 +264,18 @@ def test_a_server_without_it_says_so(editor, monkeypatch):
         editor.command('standards_list', {})
 
 
-def test_rev_a_is_loaded_once_and_changes_no_drawing(editor):
+@pytest.fixture
+def tool():
     import importlib.util
     import os
     path = os.path.join(os.path.dirname(__file__), '..', 'tools', 'standards', 'load_rev_a.py')
     spec = importlib.util.spec_from_file_location('load_rev_a', path)
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
+    return tool
+
+
+def test_rev_a_is_loaded_once_and_changes_no_drawing(editor, tool):
     vault, before = editor.vault_client, {note: prints(drawing(note)) for note in NOTES}
     editor.command('standards_step', {'step': 'start', 'kind': 'block', 'key': 'saw'})
     everything = len(B.built_in()) + 18
@@ -279,3 +284,19 @@ def test_rev_a_is_loaded_once_and_changes_no_drawing(editor):
     assert tool.load(vault, True, say=lambda _t: None) == 0                 # a second run finds nothing to do
     editor.command('standards_list', {})
     assert S.blocks()['plasma']['rev'] == 'A' and {note: prints(drawing(note)) for note in NOTES} == before
+
+
+def test_newer_built_in_values_follow_until_a_person_makes_a_rev(editor, tool, monkeypatch):
+    """Until the cutoff handbuilt-cad owns the values (Daniel 2027-01-02, ADR-393)."""
+    vault, said = editor.vault_client, []
+    tool.load(vault, True, say=lambda _t: None)
+    step(editor, 'start', 'saw')
+    step(editor, 'submit', 'saw', content=dict(B.built_in()['saw'], angle=2), note='Our saw')
+    step(editor, 'approve', 'saw')
+    newer = {k: dict(b, angle=3) if k in ('saw', 'plasma') else b for k, b in B.built_in().items() if k != 'punch_thin'}
+    monkeypatch.setattr(B, 'built_in', lambda: newer)
+    assert tool.load(vault, True, say=said.append) == 2
+    assert said == ['left alone, a person made its newest rev: block saw', 'loaded block plasma, after Rev A', 'loaded block punch_thin, after Rev A']
+    now = {r['key']: r for r in vault.drawing_standards()['items']}
+    assert (now['plasma']['rev'], now['plasma']['content']['angle'], now['punch_thin']['content']['retired'], now['saw']['content']['angle']) == ('B', 3, True, 2)
+    assert tool.load(vault, True, say=lambda _t: None) == 0
