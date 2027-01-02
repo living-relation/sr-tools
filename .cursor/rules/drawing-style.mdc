@@ -30,8 +30,8 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A scale the engineer typed or picked prints as given; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
 - Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
-- Tolerance block: rows by how the part is made; no standard named (ADR-378, ADR-390); a 3D print: XY, Z (ADR-385); a press brake tool: `GROUND SURFACES` (ADR-391); engineers pick or change it (ADR-392).
-- The process never changes dimensions (ADR-387).
+- Tolerance block: rows by how the part is made; no standard named (ADR-378, ADR-390); a 3D print: XY, Z (ADR-385); a press brake tool: `GROUND SURFACES` (ADR-391); the engineer may change it (ADR-392).
+- Process never changes dimensions (ADR-387).
 - Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
 - Finish: one note `FINISH: ...`, engineer's pick; a standard without its revision, no brand, no title box (ADR-389).

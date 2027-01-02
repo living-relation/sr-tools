@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: f4d9abbf
+Last_Verified_SHA: ea4baecd
 Updated: 2027-01-02 -- Claude Code: the engineer can change the block's numbers for one drawing (392); the vault will own tolerance values and sheet templates, H7 answered (393); Question IDs: the coordinator hands them out
 
 ## Current Goal
