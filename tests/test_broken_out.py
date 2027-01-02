@@ -62,6 +62,16 @@ def test_the_hole_behind_shows_hatched_and_the_rest_stays_as_it_was(plate):
     edge = [line for line in geom['lines'] if line.get('breakout')]
     assert edge and all(line['style'] == 'thin' for line in edge)
     assert not [line for line in was['lines'] if line.get('breakout')] and geom['extent'] == pytest.approx(was['extent'], abs=0.01)
+    from sheet2d.viewsheet import draw_view_lines
+
+    class Pen(list):
+        txt = circle = line = tri = lambda self, *a, **k: None
+
+        def pl(self, pts, sty='thin', closed=False):
+            self.append((sty, pts))
+    pen = Pen()
+    draw_view_lines(pen, el, dict(geom, lines=edge, hatch=None, marks=None), s)
+    assert pen and {sty for sty, _pts in pen} == {'thin'}                 # a thin full line, not a tangent edge's dashes
     assert _outs(ses, front['id'])[0]['depth'] == pytest.approx(28.0, abs=0.01)
     assert (el['x'], el['w']) == pytest.approx((front['x'], front['w']))
     # the edge drawn by hand takes no size; the cut hole does
@@ -204,3 +214,31 @@ def test_the_page_has_the_broken_out_tool():
     for ident in ('out-tool', 'out-shape', 'out-depth', 'out-pick', 'out-remove'):
         assert 'id="%s"' % ident in page and "'%s'" % ident in js or ident in ('out-remove', 'out-tool')
     assert "run('broken_out'" in js and "run('remove_broken_out'" in js
+
+
+def test_a_cut_goes_round_the_screws_of_an_assembly(tmp_path):
+    """Seen in work Fusion 2027-01-02: an M6 x 20 screw in a 128 mm assembly was cut open and hatched (ASME Y14.3, ADR-382)."""
+    pytest.importorskip('OCP')
+    pytest.importorskip('vtk')
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    import thread_parts as tp
+    from sheet2d.project import basis_of
+    from vieweng import xq
+
+    def rod(r, z, h, x=20):
+        return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, 15, z), gp_Dir(0, 0, 1)), r, h).Shape()
+    plates = [BRepAlgoAPI_Cut(BRepPrimAPI_MakeBox(gp_Pnt(0, 0, z), 60, 30, 10).Shape(), rod(3.3, z - 1, 12)).Shape() for z in (0, 10)]
+    front_pin = BRepPrimAPI_MakeBox(gp_Pnt(28, 2, 20), 4, 4, 4).Shape()        # stands wholly in front of the cut
+    for name, cut_parts in (('SSH-M6-1 x 20 18-8 SS', 2), ('Shop-made pin', 3)):
+        step = str(tmp_path / ('%d.step' % cut_parts))
+        tp.write_step(step, [(plates[0], 'low'), (plates[1], 'high'), (rod(3.0, 0, 26), name), (front_pin, 'NHX-M5-0.8 18-8 SS')])
+        view, _t = xq.render_section(step, (0, 15, 0), (0, -1, 0), (0, 0, 1), small_pct=0, workers=1)
+        assert len(view['hatch']) == cut_parts
+        ring = [[10, -1], [35, -1], [35, 28], [10, 28]]
+        view, _t = xq.render_broken_out(step, basis_of('front'), [{'points': ring, 'depth': 13.0}], small_pct=0, workers=1)
+        assert len(view['hatch']) == cut_parts
+        assert not any(28 < p[0] < 32 and 21 < p[1] < 23 for line in view['lines'] for p in line.get('pts') or [])
+        drawn = [p for line in view['lines'] for p in line.get('pts') or [] if 20 < p[1] <= 26.01 and abs(p[0] - 20) < 3.1]
+        assert drawn                                          # the head side of the screw shows above the plates

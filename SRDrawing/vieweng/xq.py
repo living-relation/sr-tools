@@ -4602,7 +4602,7 @@ def _chain(projected, segs, tol):
 
 # Section views (ADR-117): the model cut by the section plane, seen square to it, with the cut faces hatched.
 DETAIL_TAG = 'detail-4'  # bump when a detail view's lines change for the same window (ADR-165)
-SECTION_TAG = 'sec4'
+SECTION_TAG = 'sec5'
 
 
 def section_basis(toward, up_hint):
@@ -4844,8 +4844,8 @@ def _cut_faces(shape, origin, toward, right, up, defl):
 def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=None, style='visible',
                    quality=None, workers=None, mode='exact', profile=None, sweep=None, window=None):
     """A section view (ADR-117): (view, timing). The model is cut by the plane through `origin` square to
-    `toward`; the half toward the viewer is taken away. Parts under the small-part cutoff are not cut (like
-    fasteners on a drawing) and draw whole. Each cut face is a hatch region: view['hatch'] = [{'part': i, 'loops':
+    `toward`; the half toward the viewer is taken away. Parts under the small-part cutoff and the fasteners of an assembly
+    (`_not_cut`) are not cut and draw whole. Each cut face is a hatch region: view['hatch'] = [{'part': i, 'loops':
     [...]}]. Modeled threads draw as the thread symbol, their teeth filled to the outline first, unless
     real_threads shows the real cut teeth. The cut is always of the real solid; the symbol only changes how
     it is drawn.
@@ -4862,11 +4862,13 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     t0 = time.perf_counter()
     t, r, u = section_basis(toward, up_hint)
     sha = drawn_hash(step)
-    shape, _read_s, _from_step, _names = load_shape(step, sha)
+    shape, _read_s, _from_step, names = load_shape(step, sha)
     shape = _solids(shape)
     lo, hi = _bbox(shape)
     pct = small_part_pct(small_pct)
     cutoff = pct / 100.0 * float(np.max(hi - lo))
+    solids = _solid_list(shape) or [shape]
+    uncut = _not_cut(solids, names, cutoff)
     size = float(np.linalg.norm(hi - lo)) + 1.0
     o = np.asarray(origin, float)
     tv, rv, uv = (np.asarray(v, float) for v in (t, r, u))
@@ -4882,16 +4884,15 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     kept = []
     threads = []
     hatch = []
-    for index, solid in enumerate(_solid_list(shape) or [shape]):
+    for index, solid in enumerate(solids):
         slo, shi = _bbox(solid)
         depth = _corners(slo, shi) @ tv
         near = max(p @ tv for p in planes)   # one plane, or a stepped cut's leg nearest the viewer
         far = min(p @ tv for p in planes)
         if depth.min() >= near:
             continue  # wholly on the side taken away
-        small = _is_small(solid, cutoff)
         own = _find_threads(solid)
-        if small or depth.max() <= far:
+        if uncut[index] or depth.max() <= far:
             kept.append(solid)
             if not real_threads:
                 threads.extend(own)
@@ -4933,13 +4934,21 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     return view, timing
 
 
-BROKEN_OUT_TAG = 'bro1'
+BROKEN_OUT_TAG = 'bro2'
 
 
-def _broken_out(solids, threads_of, basis, breakouts, cutoff, defl):
+def _not_cut(solids, names, cutoff):
+    """[True for a solid that a cut goes round]: under the small-part cutoff, or a screw, nut, washer, rivet or dowel of an assembly."""
+    from srdp_lifecycle.hardware import whole_in_cuts
+    names = (list(names or []) + [''] * len(solids))[:len(solids)]
+    return [fastener or _is_small(solid, cutoff) for solid, fastener in zip(solids, whole_in_cuts(names))]
+
+
+def _broken_out(solids, threads_of, basis, breakouts, uncut, defl):
     """Broken-out sections (ADR-382): `solids` with everything in front of each depth, inside its drawn shape, taken away.
     breakouts: [{'points': the shape in the view's (u, v), 'at': where the cut stops along `toward`, or 'depth': how far
-    behind the point nearest the viewer}]. Small parts (fasteners) stay whole, as in a section view.
+    behind the point nearest the viewer}]. What is `uncut` (`_not_cut`) stays whole, as in a section view; one that stands wholly in
+    what is taken away goes with it.
     Returns (solids, hatch, threads left, [{'at', 'front', 'back', 'nothing': True when it met no material}], which solids are left)."""
     import numpy as np
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
@@ -4949,7 +4958,7 @@ def _broken_out(solids, threads_of, basis, breakouts, cutoff, defl):
     t, r, u = (np.asarray(v, float) for v in basis)
     spans = [_along(solid, t) for solid in solids]
     front, back = max(s[1] for s in spans), min(s[0] for s in spans)
-    solids, small = list(solids), [_is_small(solid, cutoff) for solid in solids]
+    solids = list(solids)
     threads = [list(threads_of(solid)) for solid in solids]
     hatch, told = [], []
     for spec in breakouts:
@@ -4966,7 +4975,7 @@ def _broken_out(solids, threads_of, basis, breakouts, cutoff, defl):
         cutter = BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(poly.Wire(), True).Face(), gp_Vec(*(float(c) for c in out))).Shape()
         flat = np.asarray(spec['points'], float)
         for i, solid in enumerate(solids):
-            if solid is None or small[i] or _along(solid, t)[1] <= at + 1e-6:
+            if solid is None or _along(solid, t)[1] <= at + 1e-6 or uncut[i] and _along(solid, t)[0] < at - 1e-6:
                 continue
             corners = _corners(*_bbox(solid))
             if any(c.max() < flat[:, k].min() or c.min() > flat[:, k].max() for k, c in enumerate((corners @ r, corners @ u))):
@@ -4978,6 +4987,8 @@ def _broken_out(solids, threads_of, basis, breakouts, cutoff, defl):
             if not cut.IsDone():
                 continue
             piece = cut.Shape()
+            if uncut[i] and not _empty(piece):
+                continue
             # The faces the cut made are where what was taken away ended; a floor the part has at that depth is no cut face.
             loops = _cut_faces(taken.Shape(), at * t, t, r, u, defl)
             if loops and threads[i]:
@@ -5060,7 +5071,8 @@ def render_broken_out(step, basis, breakouts, small_pct=None, style='visible', q
     t, r, u = (tuple(float(c) for c in v) for v in basis)
     scale = float(window['scale']) if window else _rough_scale(lo, hi, ('section',), {'section': (t, r, u)})
     defl = PAPER_DEFL / max(scale, 1e-6)
-    solids, hatch, threads, told, kept = _broken_out(_solid_list(shape) or [shape], _find_threads, (t, r, u), breakouts, cutoff, defl)
+    solids = _solid_list(shape) or [shape]
+    solids, hatch, threads, told, kept = _broken_out(solids, _find_threads, (t, r, u), breakouts, _not_cut(solids, names, cutoff), defl)
     names = [names[i] if i < len(names) else '' for i in kept]
     if window:
         solids = _in_window(solids, r, u, window) or solids

@@ -335,7 +335,7 @@ def draw_view_lines(sh, el, geom, scale, caption=None, min_mm=MIN_LINE_MM, small
     for line in lines:
         if line['style'] == 'bend':
             continue        # a flat pattern's bend line is drawn with its overrun and tag (sheet2d.flatsheet)
-        sty = 'thin' if line.get('hatch') else 'tan' if line.get('tangent') else STYLE.get(line['style'], 'thin')
+        sty = 'thin' if line.get('hatch') or line.get('breakout') else 'tan' if line.get('tangent') else STYLE.get(line['style'], 'thin')
         if line['kind'] == 'circle':
             c = line['c']
             r = line['r'] * s

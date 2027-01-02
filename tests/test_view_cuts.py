@@ -388,3 +388,23 @@ def test_a_rebuild_keeps_the_break_and_the_crop_and_shows_the_changed_model(tmp_
     assert (now['x'], now['y'], now['w']) == pytest.approx((was['x'], was['y'], was['w']), abs=0.01)
     whole = V.whole_of(view_geometry(el['geom']))
     assert any(abs(line['c'][0] - 60.0) < 0.01 for line in whole['lines'] if line.get('c'))
+
+
+def test_a_broken_view_nobody_moved_stays_where_it_is_over_many_rebuilds(tmp_path):
+    """Seen in work Fusion 2027-01-02: a break over the middle of the part, longer on one side, pushed its views along at every Rebuild of a changed model."""
+    import test_rebuild as tr
+    ses, fusion = tr._open(tmp_path)
+    top = next(e for e in ses.doc['sheets'][0]['elements'] if e.get('label') == 'TOP')
+    made = ses.command('break_view', {'id': top['id'], 'axis': 'u', 'from': top['x'] + top['w'] * 0.15, 'to': top['x'] + top['w'] * 0.6})
+    assert len(made['views']) > 1
+
+    def places():
+        return {e['id']: (e['x'], e['y'], e['w'], e['h']) for s in ses.doc['sheets'] for e in s['elements'] if e.get('geom')}
+    was = places()
+    for n, x in enumerate((60, 45, 60), 2):
+        tr._change(fusion, 's%d' % n, hole_x=x)
+        assert 'problem' not in ses.command('rebuild')
+        now = places()
+        assert now.keys() == was.keys()
+        for vid in was:
+            assert now[vid] == pytest.approx(was[vid], abs=0.01), vid

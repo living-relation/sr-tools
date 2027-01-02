@@ -32,6 +32,21 @@ SMART = re.compile(r'^(?:[A-Z]{3}-%s(?: x %s)? %s|[A-Z]{3}-(?:M%s|\d+(?:/\d+)?) 
 FASTENER = re.compile(r'\b(?:screws?|bolts?|nuts?|washers?|locknuts?)\b', re.I)
 
 
+_CUT_TOO = re.compile(r'(?<![A-Z])(?:O[- ]?RINGS?|HOSE ?CLAMPS?|HCLAMPS?|SPACERS?|STANDOFFS?|INSERTS?)(?![A-Z])|HEAT[- ]?SET', re.I)
+
+
+def whole_in_cuts(names):
+    """[True for a screw, nut, washer, rivet or dowel] by the parts' names: a cut through an assembly goes round them (ASME Y14.3,
+    ADR-382). O-rings, hose clamps, spacers, standoffs and inserts are cut. Nothing stays whole when every part is one: then it is what the drawing shows."""
+    from .part_numbers import is_hardware_name
+
+    def one(name):
+        name = re.sub(r'\s*\(\d+\)$|:\d+$', '', (name or '').strip())
+        return bool(SMART.match(name) or (read_name(name) or is_hardware_name(name)) and not _CUT_TOO.search(name.replace('_', ' ')))
+    got = [one(name) for name in names]
+    return [False] * len(got) if all(got) else got
+
+
 def typed_fastener(number, desc, maker_number):
     """True for a screw, nut or washer whose number SR Fastener did not write and that names no maker's number."""
     kind = (desc or '').split(',')[0]
