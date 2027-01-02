@@ -357,7 +357,7 @@ def _aim(doc, step, features, el, ids, key, workers=None):
 
 def _call_out(doc, sheet, el, features, calls, have=()):
     """The callouts of diameters in profile, above a level axis or beside an upright one, clear of each other."""
-    from . import anchors as A
+    from . import anchors as A, leads
     from .annotate import hole_callout_lines
     from .font import text_width_mm
     from .model import alloc_id
@@ -370,7 +370,8 @@ def _call_out(doc, sheet, el, features, calls, have=()):
     for c in sorted(calls, key=lambda c: spot(c)[0 if level else 1]):
         tip, rec = spot(c), features['holes'][c[0]]
         if level:
-            x, y = max(tip[0] + 8.0, last), y1 + 12.0
+            y = y1 + 12.0           # far enough to the side that its leader leaves the profile at an angle
+            x = max(tip[0] + leads.LEVEL + max(4.0, (y - tip[1]) / math.tan(math.radians(leads.GOOD[1]))), last)
             last = x + text_width_mm(hole_callout_lines({'feature': _seen(rec)[1], 'count': len(c), 'dia': rec['dia']}, doc.properties)[0], 3.0) + 12.0
         else:
             x, y = x1 + 12.0, max(tip[1] + 8.0, last)

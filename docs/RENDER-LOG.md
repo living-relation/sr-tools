@@ -8,6 +8,9 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 - Folder: `2027-01-02-model-drives/`: `flat-before.png` and `flat-after.png` (no K), `text-on-flat.png`, `weld-table.png`, `exploded-before-after.png` (25 made-up blocks: leaders ran over 19 parts, now 12). Made-up parts.
 - Result: read at print scale. Found there and fixed: a hole callout's level line lay on the blank's top edge. In the flat pictures the sheet is printed alone, so the revision table lies over the bend table: only there. Cloud; work Fusion later (T30).
 
+## 2027-01-02 · ADR-394 · the leader of a neck's diameter in a section
+- No picture: its text stands further to the side, so the line leaves the neck at 65 degrees or flatter (it was 81 and Checks named it). Measured on made-up turned parts; seen in work Fusion before the fix.
+
 ## 2027-01-02 · ADR-396 · the flat pattern from one corner, blind holes and pockets, the other face
 - Folder: `2027-01-02-flat-pattern/`: `before-` and `after-tray.png`, `shown-face.png` (a pocket and a blind hole with their depth), `other-face-beside.png`, `other-face-own-sheet.png`. Made-up parts.
 - Result: read at print scale; no value on another, no callout on the part. In the tray pictures the flat sheet is printed alone, so the revision table lies over the bend table: only there. Cloud; work Fusion later (T29).
