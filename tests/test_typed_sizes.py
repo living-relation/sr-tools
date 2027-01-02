@@ -227,5 +227,5 @@ def test_a_width_no_bend_changes_reads_the_same_on_the_flat_pattern_as_on_its_vi
     geom = view_place(d, *views_of(d)['v_right'])['geom']
     assert overall_text(geom, 'h', geom['extent'][:2], shown_units(d.properties), None) == want
     flat = [i[3] for i in render_sheets(d)[-1].items if i[0] == 'tx']
-    assert want in flat and any(t.startswith('BLANK %s X ' % want) for t in flat)
+    assert want in flat
     assert not any(t in flat for t in {'3.543', '3.54', '90.00', '90'} - {want})

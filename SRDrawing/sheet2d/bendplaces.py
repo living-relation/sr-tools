@@ -99,7 +99,8 @@ class _Bend:
 def _bends(st):
     if '_bend_places' not in st:
         from .sheetmetal import loop_points
-        loops = [st['blank']['poly']] + [loop_points(lp) for lp in st['blank']['cutouts']]
+        cut = st.get('through') or st['blank']          # a pocket parts no metal
+        loops = [cut['poly']] + [loop_points(lp) for lp in cut['cutouts']]
         st['_bend_places'] = [_Bend(st, b, loops) for b in st['bends']]
     return st['_bend_places']
 
@@ -160,6 +161,7 @@ def dimension_units(doc, el, units):
     if not st or not st['bend_places'] or not st['blank'] or not any(
             e.get('id') == view and e.get('kind') == 'flat' for sheet in doc.sheets for e in sheet.get('elements') or []):
         return units
-    ends = [(float(a['u']), float(a['v'])) for a in (p, q)]
+    turned = st['blank']['w'] if view == 'v_flat_other' else None         # the blank turned over (ADR-396)
+    ends = [(float(a['u']) if turned is None else turned - float(a['u']), float(a['v'])) for a in (p, q)]
     ways = {'h': (0,), 'v': (1,)}.get(el.get('orient'), (0, 1))
     return worked(units) if st['bends'] and any(abs(_moved(st, ends[0], k) - _moved(st, ends[1], k)) > MOVES for k in ways) else units

@@ -21,7 +21,7 @@ STY = {
     'dim': (0.18, None),
     'border': (0.70, None),
     'tb': (0.35, None),
-    'phantom': (0.25, (8, 1.5, 1.5, 1.5, 1.5, 1.5)),
+    'bend': (0.25, (4, 2)),     # a flat pattern's bend line (ADR-396)
     'expl': (0.30, (0.4, 1.4)),
     'cut': (0.60, (10, 2, 2, 2)),
     'detail': (0.50, (7, 1.8)),

@@ -2,7 +2,7 @@
 
 Port of handbuilt-cad `drawing/unfold.py` (read-only source, ADR-009; DRAWING-RULES 86a). Plain OCP and numpy.
 
-    unfold(solid, k)  ->  {'loops', 'bends', 't', 'radii', 'warnings'}     lengths in model mm, the blank's own plane
+    unfold(solid, k)  ->  {'loops', 'bends', 't', 'radii', 'warnings', 'pockets'}     lengths in model mm, the blank's own plane
 
 `loops` and `bends` are what Fusion's flat pattern gives (`fusion_read._flat_facts`), each bend with its own inside radius 'r'.
 
@@ -85,7 +85,8 @@ class _Face:
             pl = self.s.Plane()
             n = _xyz(pl.Axis().Direction())
             self.n = n * self.sign * (1.0 if pl.Position().Direct() else -1.0)
-            self.o = self.inside()
+            self.spots = self.inside()
+            self.o = self.spots[0]
         elif self.kind == 'cylinder':
             c = self.s.Cylinder()
             self.c, self.d, self.r = _xyz(c.Axis().Location()), _xyz(c.Axis().Direction()), c.Radius()
@@ -129,7 +130,8 @@ class _Face:
         return d.IsDone() and d.Value() <= tol
 
     def inside(self):
-        """A point well inside a flat face, never in one of its holes: the middle of the longest stretch of metal on a few lines."""
+        """Points well inside a flat face, never in one of its holes: the middle of the longest stretch of metal on each of a few lines,
+        the one on the longest of all first."""
         x = np.cross(self.n, [1, 0, 0] if abs(self.n[0]) < .9 else [0, 1, 0])
         x /= np.linalg.norm(x)
         y = np.cross(self.n, x)
@@ -141,14 +143,15 @@ class _Face:
             pts = [((e.at(i / n) - o) @ x, (e.at(i / n) - o) @ y) for i in range(n + 1)]
             segs += list(zip(pts, pts[1:]))
         lo, hi = min(p[1] for s in segs for p in s), max(p[1] for s in segs for p in s)
-        best = (-1.0, None)
+        best, more = (-1.0, None), []
         for q in (.5, .31, .69, .13, .87, .04, .96):
             v = lo + (hi - lo) * q
             cuts = sorted(a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) for a, b in segs if (a[1] > v) != (b[1] > v))
             for u0, u1 in zip(cuts[::2], cuts[1::2]):
+                more += [(u1 - u0, o + x * (u0 + (u1 - u0) * a) + y * v) for a in (.5, .2, .8)]
                 if u1 - u0 > 1.05 * best[0]:
-                    best = (u1 - u0, o + x * (u0 + u1) / 2 + y * v)
-        return best[1] if best[1] is not None else o
+                    best = (u1 - u0, more[-3][1])
+        return [best[1]] + [p for w, p in more if w > .2 * best[0] and p is not best[1]] if best[1] is not None else [o]
 
     def coaxial(self, g):
         w = g.c - self.c
@@ -204,7 +207,8 @@ class _Bend:
 
 
 def _thickness(faces, solid):
-    """Sets .t of every flat face (the metal behind a point in it) and returns the sheet's: the one most of the area has."""
+    """Sets .t of every flat face (the metal behind most of a few points in it: a pocket in the other skin may lie behind one) and returns
+    the sheet's: the one most of the area has."""
     from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
     from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
     ray = IntCurvesFace_ShapeIntersector()
@@ -213,9 +217,13 @@ def _thickness(faces, solid):
     for g in faces:
         if g.kind != 'plane':
             continue
-        ray.PerformNearest(gp_Lin(gp_Pnt(*map(float, g.o)), gp_Dir(*map(float, -g.n))), 1e-4, 1e6)
-        if ray.IsDone() and ray.NbPnt():
-            g.t = ray.WParameter(1)
+        got = []
+        for p in g.spots:
+            ray.PerformNearest(gp_Lin(gp_Pnt(*map(float, p)), gp_Dir(*map(float, -g.n))), 1e-4, 1e6)
+            if ray.IsDone() and ray.NbPnt():
+                got.append(ray.WParameter(1))
+        if got:
+            g.t = max(got, key=lambda v: sum(abs(v - w) < TOL for w in got))      # the first point's where they tie
             area.append((g.t, g.area))
     if not area:
         raise UnfoldError('the model has no flat faces')
@@ -555,10 +563,14 @@ def unfold(solid, k, holes=()):
         extra = sum(_area(f) for f in s.values()) - _area(one)
         if extra > .02 * WIDE * _perimeter(one) + 1e-4 * _area(one):
             raise UnfoldError('the blank would overlap itself')
-    _whole_part(solid, sides, faces, t, skins)
+    pockets = _pockets(sides, whole, faces, t)
+    _whole_part(solid, sides, faces, t, skins, sum(_area(q['face']) * (t / 2 - q['depth']) for q in pockets))
     pts = np.array([q for one in whole for e in _shapes(one, 'Edge') for q in _points(_Edge(e))])
     lo = pts.min(0)                                      # places are named from the blank's bottom-left corner
-    warn, differ = _compare(sides, laid, whole, t, lo)
+    warn, differ, odd = _compare(sides, laid, whole, t, lo, [q['face'] for q in pockets])
+    on = [pl(h + float((faces[i].o - h) @ d) * d)[0] - lo for h, d in ((np.array(h['center'], float), np.array(h['dir'], float)) for h in holes if not h.get('through'))
+          for got, _ in sides for i, pl in got.items() if isinstance(pl, _Flat) and abs(abs(float(faces[i].n @ d)) - 1) < 1e-6]
+    odd = [p for p in odd if not any(np.linalg.norm(np.array(p) - q) < .1 for q in on)]      # a blind hole with a drill point keeps its callout on the formed views
     blank = _fuse(whole) if differ else whole[0]           # where the skins differ the blank keeps the most metal
     got = _shapes(blank, 'Face')
     if len(got) != 1:
@@ -570,6 +582,8 @@ def unfold(solid, k, holes=()):
         radii[round(b['r'], 3)] = radii.get(round(b['r'], 3), 0) + 1
     return {'loops': _loops(got[0], lo), 'bends': bends, 't': round(t, 5), 'top': bool(n[2] > SMOOTH),
             'radii': sorted(radii, key=lambda r: (-radii[r], r)), 'warnings': warn, 'holes': _hole_places(sides[0][0], faces, lo, holes),
+            'pockets': [{'near': q['skin'] == 0, 'depth': round(q['depth'], 5), 'loop': _loops(q['face'], lo)[0]['edges'],
+                         'hole': _blind_hole(faces[q['floor']], holes)} for q in pockets], 'odd': odd,
             'sizes': _bent_sizes(faces, near, t), 'angled': angled_flats(faces, near, t, skins, _bend_faces(faces, t), _Edge)}
 
 
@@ -580,16 +594,84 @@ def _points(e, n=24):
 def _under(faces, base, t):
     """The face on the other side of the sheet from the base."""
     b = faces[base]
-    p = b.o - t * b.n
-    for i, g in enumerate(faces):
-        if g.kind == 'plane' and np.dot(g.n, b.n) < -SMOOTH and abs(np.dot(g.o - p, b.n)) < TOL and g.has(p, TOL):
-            return i
+    for p in (q - t * b.n for q in b.spots):             # a pocket in the other skin may lie under one point
+        for i, g in enumerate(faces):
+            if g.kind == 'plane' and np.dot(g.n, b.n) < -SMOOTH and abs(np.dot(g.o - p, b.n)) < TOL and g.has(p, TOL):
+                return i
     raise UnfoldError('the main face has no matching face under it')
 
 
-def _whole_part(solid, sides, faces, t, skins):
-    """The metal the walk covers must be the whole part: a sharp corner, an emboss or a welded-on piece is left out of it."""
-    est = 0.0
+def _pockets(sides, whole, faces, t):
+    """[{'skin': 0 | 1, 'depth', 'face': its floor laid on the blank, 'floor': the number of that face}] of every pocket and blind hole: an
+    opening in one skin of a flat face, with square walls down to one flat floor inside the sheet (handbuilt-cad `unfold._pockets`,
+    DRAWING-RULES 81b). One round an island, or with a hole at its edge, is left to `_compare`, which lists it."""
+    skin, out = set(sides[0][0]) | set(sides[1][0]), []
+    for s in (0, 1):
+        for d in _wide(_over(whole[1 - s], whole[s], 'Cut')):
+            if len(_shapes(d, 'Wire')) != 1 or _gap(d, whole[1 - s]) < .05:
+                continue
+            got = None
+            for i, pl in sides[s][0].items():
+                f = faces[i]
+                for j, g in enumerate(faces) if isinstance(pl, _Flat) and got is None else ():
+                    if j in skin or g.kind != 'plane' or len(g.wires) != 1 or np.dot(g.n, f.n) < SMOOTH:
+                        continue
+                    depth = float(np.dot(f.o - g.o, f.n))
+                    if not TOL < depth < t - TOL or abs(g.area - _area(d)) > .02 * _perimeter(d):
+                        continue
+                    floor = _lay(g, pl)
+                    if sum(map(_area, _shapes(_over(floor, d, 'Common'), 'Face'))) > _area(d) - .02 * _perimeter(d):
+                        got = {'skin': s, 'depth': depth, 'face': floor, 'floor': j}
+                        break
+            if got:
+                out.append(got)
+    return out
+
+
+def _gap(a, b):
+    """How near the edges of one flat region come to those of another."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.TopoDS import TopoDS_Compound
+    both = []
+    for shape in (a, b):
+        row, make = TopoDS_Compound(), BRep_Builder()
+        make.MakeCompound(row)
+        for e in _shapes(shape, 'Edge'):
+            make.Add(row, e)
+        both.append(row)
+    return BRepExtrema_DistShapeShape(*both).Value()
+
+
+def _blind_hole(floor, holes):
+    """Which of the model's blind holes (its place in the list) has this face as its floor, or None."""
+    c = _circle_3d(floor)
+    for i, h in enumerate(holes) if c else ():
+        d, p = np.array(h['dir'], float), np.array(h['center'], float)
+        off = c[0] - p
+        if not h.get('through') and abs(abs(float(floor.n @ d)) - 1) < 1e-6 and np.linalg.norm(off - float(off @ d) * d) < TOL and abs(c[1] - h['dia'] / 2) < TOL:
+            return i
+    return None
+
+
+def _circle_3d(face):
+    """(middle, radius) of a flat face with one round edge, else None."""
+    if len(face.wires) != 1:
+        return None
+    pts = np.array([_Edge(e).at(q / 8) for e in face.edges for q in range(8)])
+    if any(_Edge(e).line for e in face.edges):
+        return None
+    x = np.cross(face.n, [1, 0, 0] if abs(face.n[0]) < .9 else [0, 1, 0])
+    x /= np.linalg.norm(x)
+    y = np.cross(face.n, x)
+    c = _circle(np.c_[(pts - pts[0]) @ x, (pts - pts[0]) @ y])
+    return None if c is None else (pts[0] + c[0] * x + c[1] * y, c[2])
+
+
+def _whole_part(solid, sides, faces, t, skins, pockets=0.0):
+    """The metal the walk covers must be the whole part: a sharp corner, an emboss or a welded-on piece is left out of it. pockets: what the
+    metal under the pockets' floors adds to half a sheet over their openings."""
+    est = pockets
     for got, _ in sides:
         for i in got:
             g = faces[i]
@@ -604,26 +686,27 @@ def _whole_part(solid, sides, faces, t, skins):
                       'feature, or uneven thickness' % (100 * abs(est - volume) / volume, where))
 
 
-def _compare(sides, laid, whole, t, lo):
-    """(warnings where the two skins differ on a flat face, whether they differ at all); UnfoldError where they differ in a bend or on both faces'
-    edges."""
+def _compare(sides, laid, whole, t, lo, pockets=()):
+    """(warnings where the two skins differ on a flat face, whether they differ at all, where each warning is); UnfoldError where they differ
+    in a bend or on both faces' edges. pockets: the openings the blank carries as pockets, which are no mismatch."""
     (_, sa), (_, sb) = sides
     for p, i in sa:
         if any(np.linalg.norm(p - q) < t for q, j in sb if j != i):      # one face cut through at a slant is seen below
             raise UnfoldError('edges are rounded or chamfered on both faces (first at %s on the flat): the blank size cannot be read '
                               'from the faces; take the edge breaks off the model' % _at(p - lo))
     zones = [laid[s][i] for s in (0, 1) for i, pl in sides[s][0].items() if isinstance(pl, _Bend)]
-    warn, differ = [], False
+    warn, differ, odd = [], False, []
     for d in _wide(_over(whole[0], whole[1], 'Cut')) + _wide(_over(whole[1], whole[0], 'Cut')):
         at, differ = _at(_middle(d) - lo), True
         if any(_wide(_over(d, z, 'Common')) for z in zones):
             raise UnfoldError('a cut through the bend at %s on the flat is not square to the sheet: its two faces give different '
                               'outlines' % at)
-        if _is_step(d, whole):
+        if _is_step(d, whole) or any(sum(map(_area, _shapes(_over(d, p, 'Common'), 'Face'))) > _area(d) - WIDE * _perimeter(d) for p in pockets):
             continue
+        odd.append([round(float(x), 5) for x in _middle(d) - lo])
         warn.append('one face is cut back more than the other (a pocket or slanted edge) at %s on the '
                     'flat; the blank keeps the full metal there' % at)
-    return warn, differ
+    return warn, differ, odd
 
 
 def _is_step(d, whole):
@@ -716,7 +799,8 @@ def _loops(face, lo):
 
 
 def unfold_step(step, k):
-    """{'flat': {'loops', 'bends'}, 'radii', 'warnings', 'holes': `_hole_places`, 'bores', 'sizes': `_bent_sizes`, 'angled': `angled_flats`} of a part's STEP file, or
+    """{'flat': {'loops', 'bends'}, 'radii', 'warnings', 'pockets': [{'near': in the face the blank shows, 'depth', 'loop': its edges, 'hole': its
+    number in 'holes' or None}], 'odd': the spots of the warnings, 'holes': `_hole_places`, 'bores', 'sizes': `_bent_sizes`, 'angled': `angled_flats`} of a part's STEP file, or
     {'error': why it cannot be unfolded, 'holes', 'bores'}, whose holes have no place."""
     from .features3d import model_features
     from .xq import _hash, load_shape
@@ -729,5 +813,5 @@ def unfold_step(step, k):
         return dict(lost, error=str(e))
     except Exception as e:  # noqa: BLE001 - a broken face in the model: the drawing says so and asks for Fusion's flat pattern
         return dict(lost, error='its faces could not be read (%s)' % type(e).__name__)
-    return dict({k: got[k] for k in ('radii', 'warnings', 'top', 'holes', 'sizes', 'angled')}, bores=found['bores'],
+    return dict({k: got[k] for k in ('radii', 'warnings', 'top', 'holes', 'sizes', 'angled', 'pockets', 'odd')}, bores=found['bores'],
                 flat={'loops': got['loops'], 'bends': got['bends']})

@@ -1,5 +1,5 @@
 {
-  "template_id": "5462eef36b23",
+  "template_id": "06f84019a8b7",
   "matched": "2027-01-02",
   "copy": "SRDrawing",
   "kept_differences": [
@@ -30,6 +30,7 @@
     "Rule 50c (ADR-326): zeros are added in the editor, one size at a time; fewer decimals than the model's are refused there, so no drawing is stopped. The lengths in a weldment's cut list take none yet",
     "Rule 21d (ADR-387): the section along a hidden hole gives its place with ordinary dimensions, not ordinates; for a hole in an angled face Checks asks the engineer for the place",
     "Rule 21c (ADR-305): after a model change an auxiliary view stays where it stands on the sheet",
+    "Rule 81b (ADR-396): a pocket with no flat floor is a line in Checks; handbuilt-cad holds the drawing. The engineer moves the view of the other face on its sheet, not to another sheet, and nothing marks a blind hole made after bending",
     "Rule 81 (ADR-304): a hole nobody can find for sure on Fusion's own flat pattern keeps its callout on the formed views, and the flat callout says SEE SHEET 1",
     "Rules 43 and 57 (ADR-289): anything but 2 to 4 letters in DRAWN BY or APPROVED BY is refused when typed, also initials with a date after them, which handbuilt-cad trims with a warning",
     "Rule 13a (ADR-289): an overlap stops Save to vault, not the drawing; opening, editing and a draft print stay allowed",

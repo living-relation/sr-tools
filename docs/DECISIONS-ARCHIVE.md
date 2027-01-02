@@ -6336,3 +6336,17 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 58, with 58c, 58e and 77, at 5462eef36b23.
 - Tests: `tests/test_assembly_tolerance.py`, `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`, `tests/test_small_radius.py`.
 - Reopen if: handbuilt-cad changes one of these rules, or the parts list gets a process for each part.
+
+## ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from (2027-01-02, handbuilt-cad PR 305, template 06f84019a8b7; changes ADR-271, ADR-273, ADR-274, ADR-304, ADR-308, ADR-324)
+- Context: Daniel's words in handbuilt-cad: "Bend lines must be dashed", "All position dims should be on the same side of the view where possible.", "Use additional jog in the jogged dim lines", "Remove the text notes"; on the other face: "In the appropriate projected view on whichever sheet can show it, or whatever the engineer decides to do." Copied without asking (ADR-284).
+- Decision:
+  - Bend lines are thin dashed. Every place, a bend line's too, stands below or left, beside 0,0. Only a line that would run through more openings there goes above or right. A bend's tag stands at the other end of its line.
+  - Values closer than 1.6 text heights are jogged 2.5 apart, centered on their places; each line has two bends.
+  - The title is `FLAT PATTERN` alone. The words for the blank's size, for the side shown and at a 0,0 off the metal are gone; the two 0 places show that corner.
+  - A blind hole or pocket with square walls and one flat floor is on the blank, in the face it is cut from, and never on the formed views. In the face shown it is placed like any hole or cutout, with its depth (`⌀8 ↧ 0.8`, `4X R2 ↧ 0.8`, or `↧ 0.8` alone with sharp corners).
+  - One in the other face is in a view `FLAT PATTERN, OTHER FACE`, the blank turned over left to right. It sizes only what is cut from that face, from the same 0,0, which is bottom right there. It stands right of the flat pattern, the tables under it, when both fit at that scale; else on a sheet of its own after it, and each sheet names the other. The engineer can drag it, and it stays.
+  - One with no flat floor, round an island or at an edge is not sized there: Checks lists it. A round one with a drill point keeps its callout on the formed views.
+- Found by our own unfolding of the bent model and laid on Fusion's flat pattern, because that one's outline carries only what goes through. Where the two do not match, the hole stays on the formed views and Checks says what has no size.
+- HB: rule 81b, with 62a, 80, 81 and 82, at 06f84019a8b7.
+- Tests: `tests/test_flat_pockets.py`, `tests/test_ordinate_lines.py`, `tests/test_unfold.py`, `tests/test_bend_places.py`.
+- Reopen if: handbuilt-cad changes one of these rules, or Fusion's flat pattern can be read with its pockets.

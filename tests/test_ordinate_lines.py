@@ -5,7 +5,7 @@ import math
 import pytest
 
 from sheet2d import ordlines as L
-from sheet2d.canvas import DIM_GAP, Sheet
+from sheet2d.canvas import DIM_GAP, STY, Sheet
 
 
 def _line(*pts):
@@ -104,7 +104,7 @@ def test_a_rectangle_gets_an_ordinate_to_each_side_and_one_radius(tmp_path):
 
 
 def test_a_tolerance_stays_with_its_size_when_the_number_changes_sides(tmp_path):
-    doc, st = flat(tmp_path, B.drill(185, 60, 2.5))
+    doc, st = flat(tmp_path, B.drill(185, 60, 2.5), B.drill(100, 62, 5))      # another hole is in the way of its line to the left
     item = next(e for e in doc['sheets'][-1]['elements'] if e.get('part') == 'marks')
     item['own'] = [{'k': 'left', 'p': [60.0], 'tol': {'kind': 'pm', 'value': .2}}]
     assert next(r for r in FS.ordinate_rows(st, 1.0)[1] if abs(r['v'] - 60) < .1)['far']
@@ -117,7 +117,46 @@ def test_a_notch_is_sized_once(tmp_path):
     texts = [it[3] for it in render_sheets(D(doc))[-1].items if it[0] == 'tx']
     assert [texts.count(t) for t in ('100', '120', '80')] == [2, 1, 1] and not any(t in ('20', 'R') for t in texts)     # 100.0 is the blank's height too
     row = next(r for r in FS.ordinate_rows(st, 1.0)[0] if abs(r['v'] - 100) < .1)
-    assert row['far'] and row['q'] >= 80                         # to the notch, not to the edge under it
+    assert not row['far'] and row['q'] == pytest.approx(80)      # from below, like every place, to the notch
+
+
+def test_every_place_reads_below_or_left_however_far_its_line_runs(tmp_path):
+    """Daniel, 2027-01-01, in handbuilt-cad: "All position dims should be on the same side of the view where possible". """
+    doc, st = flat(tmp_path, B.drill(185, 60, 2.5), B.drill(20, 30, 2.5), B.drill(150, 95, 2.5))
+    rows = FS.ordinate_rows(st, 1.0)
+    assert not any(r['far'] for row in rows for r in row)
+    assert next(r for r in rows[1] if abs(r['v'] - 60) < .1)['q'] == pytest.approx(185) and next(r for r in rows[0] if abs(r['v'] - 150) < .1)['q'] == pytest.approx(95)
+
+
+@pytest.mark.parametrize('units', ['mm', 'in'])
+def test_a_bend_line_is_dashed_its_place_below_or_left_and_its_tag_at_the_other_end(units):
+    """Daniel, 2027-01-01: "Bend lines must be dashed"; handbuilt-cad DRAWING-RULES 82."""
+    import sheet_metal_sample as S
+    d = D(S.drawing(units))
+    sh, st = render_sheets(d)[-1], SM.state(d.properties)
+    view = next(e for e in d.sheets[-1]['elements'] if e.get('id') == FS.VIEW)
+    x0, y0 = view['x'], view['y']
+    assert len([it for it in sh.items if it[0] == 'pl' and it[2] == 'bend']) == 3 and STY['bend'][1]
+    tags = {it[3]: it for it in reversed(sh.items) if it[0] == 'tx' and it[3] in ('B1', 'B2', 'B3')}
+    for b in st['bends']:
+        tag = tags[b['id']]
+        k = 1 if b['upright'] else 0
+        assert tag[1 + k] > (x0, y0)[k] + max(b['p0'][k], b['p1'][k]) * view['w'] / st['blank']['w']
+    assert not any(r['far'] for rows in FS.ordinate_rows(st, 1.0) for r in rows if r['name'])
+    title = next(it for it in sh.items if it[0] == 'tx' and it[3] == 'FLAT PATTERN')
+    assert title[2] > max(t[2] for t in tags.values()) and 'THIN DASHED' in str(SM.flat_notes(d.properties, d))
+    assert not any(w in str(it[3]) for it in sh.items if it[0] == 'tx' for w in ('BLANK', 'SIDE AS', 'SIDE TO', 'OFF PART'))
+
+
+def test_close_places_are_jogged_well_apart():
+    """Daniel, 2027-01-01: "Use additional jog in the jogged dim lines". A group is centred on where its values belong, the 0 never goes below
+    its place, and each jogged line has a straight end at its value."""
+    a = FS.JOG_APART
+    assert FS.jogged([20, 50, 51.5, 54]) == pytest.approx([20, 155.5 / 3 - a, 155.5 / 3, 155.5 / 3 + a]) and a >= 2.5 * FS.ORD_H
+    assert FS.jogged([0, 1, 2, 30]) == pytest.approx([0, a, 2 * a, 30]) and FS.jogged([0, 4, 8]) == [0, 4, 8]
+    for by in (.5, 3, 6):
+        leave, level = FS._jog(by)
+        assert level > 0 and leave - level >= by and leave < FS.ORD_OFF - FS.OVERRUN + 1
 
 
 def test_a_later_sheets_scale_box_is_its_own(tmp_path):

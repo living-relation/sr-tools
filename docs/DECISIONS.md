@@ -270,10 +270,10 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-270: A flat pattern deleted in Fusion counts as none; a sheet metal read that fails is a line in Checks and stops Save to
   vault. Changed in part by ADR-271, ADR-272, ADR-315.
 - ADR-271: The flat pattern sheet says which side it shows, and a click works while Fusion shows the flat pattern. Changed in part
-  by ADR-273.
+  by ADR-273, ADR-396.
 - ADR-273: The flat pattern sheet: 0,0 stays at the bottom-left corner of the blank, every bend location carries its bend name,
-  note 1 names the sheets with the formed sizes. Changed in part by ADR-274, ADR-281, ADR-282, ADR-295.
-- ADR-274: A flat pattern side nobody can tell is never printed as known. Changed in part by ADR-315.
+  note 1 names the sheets with the formed sizes. Changed in part by ADR-274, ADR-281, ADR-282, ADR-295, ADR-396.
+- ADR-274: A flat pattern side nobody can tell is never printed as known. Changed in part by ADR-315, ADR-396.
 - ADR-275: Rev A starts only when nothing stops the save; the old form for typing press-in sizes is gone.
 - ADR-276: The editor has its own window, with no browser.
 - ADR-277: A corner the line tracing cut off by a pixel is drawn sharp.
@@ -307,12 +307,12 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-303: Open from vault opens the drawing, the Fusion model, or both; view only unless it is checked out first. Changed in part
   by ADR-334, ADR-338.
 - ADR-304: A bent part's holes are on the flat pattern sheet only, and every bent size is on the formed views. Changed in part by
-  ADR-320, ADR-327, ADR-387.
+  ADR-320, ADR-327, ADR-387, ADR-396.
 - ADR-305: A hole in an angled face is sized in a view square to that face.
 - ADR-306: DATE in the title block is the approval date, and nothing goes out blank.
 - ADR-307: A maker's number typed on the drawing goes in the hand-over record too.
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
-  no word says what a cut-out is for. Changed in part by ADR-324, ADR-359.
+  no word says what a cut-out is for. Changed in part by ADR-324, ADR-359, ADR-396.
 - ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show. Changed in part by
   ADR-360, ADR-387, ADR-391, ADR-394.
 - ADR-310: One of our numbers on two parts stops Save to vault.
@@ -335,7 +335,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-322: An SR tool never writes to a record that another file uses. Changed in part by ADR-337.
 - ADR-323: Two extension lines may cross; an overall size over another dimension line is listed.
 - ADR-324: Every location line runs to its feature; a rectangle cut-out is its four sides and one radius. Changed in part by
-  ADR-377, ADR-391.
+  ADR-377, ADR-391, ADR-396.
 - ADR-325: A part number this vault never gave out counts as none; every vault needs step 0312 before the add-in is used with it.
   Changed in part by ADR-337.
 - ADR-326: The engineer can add zeros to any one size, and only zeros. Changed in part by ADR-331.
@@ -413,6 +413,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-392: The engineer changes the numbers of the tolerance block for one drawing.
 - ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
 - ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it.
+- ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from.
 
 ### Replaced or finished: kept as history
 
