@@ -2,8 +2,8 @@
 by how the part is made; the flat pattern and the Dimensions sheets read alike.
 
     radius            the default: the end radius and a place for each of the two radius centers; nothing is kept in the drawing for it
-    center_to_center  SLOT 10 X 26 CENTER TO CENTER THRU
-    overall           SLOT 10 X 36 OVERALL THRU
+    center_to_center  10 X 26 CENTER TO CENTER THRU
+    overall           10 X 36 OVERALL THRU
     separate          the width and the distance between the radius centers as two dimensions on the slot; one that leans keeps the callout
 
 The last three place a slot by its middle. Their center marks: `all` (both radius centers and the middle), `ends` or `center`."""
@@ -94,7 +94,7 @@ def callout(el, ends, r, deep, units, props, along=None, count=''):
     whole = style(props) == 'overall'
     p, part = size_of(ends, r, deep), 'overall' if whole else 'centers'
     own = ownsize.find(el, 'slot', p)
-    lines = ['%sSLOT %s X %s %s %s' % (count, ownsize.sized(own, 'size', 2 * r, units, props), ownsize.sized(
+    lines = ['%s%s X %s %s %s' % (count, ownsize.sized(own, 'size', 2 * r, units, props), ownsize.sized(
         own, part, p[1] + 2 * r * whole, along or units, props), 'OVERALL' if whole else 'CENTER TO CENTER', _end(own, deep, units, props))]
     if p[2]:
         lines.append('%s\u00b0 TO HORIZONTAL' % degrees_text(p[2]))

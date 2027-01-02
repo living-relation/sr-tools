@@ -297,7 +297,7 @@ def naming_words(text, words=NAMING_WORDS):
 
 def _own_words(doc, sheet, el):
     """The text the engineer typed on an item of a part drawing: a note, a dimension's or hole callout's own text, a
-    view's label, the names given to distances on the Dimensions sheet."""
+    view's label."""
     kind = el.get('type')
     if kind == 'text_note':
         from sheet2d.richtext import plain_text
@@ -309,7 +309,7 @@ def _own_words(doc, sheet, el):
         return el.get('label') or ''
     from sheet2d.annotate import TEXT_FIELDS
     typed = [str(o.get(k) or '') for o in el.get('own') or [] for k in TEXT_FIELDS]        # on a size the drawing writes (ADR-295)
-    return ' '.join([str(e.get('name') or '') for e in el.get('edits') or []] + typed)
+    return ' '.join(typed)
 
 
 def naming_checks(doc):
@@ -327,7 +327,8 @@ def naming_checks(doc):
         for el in sheet.get('elements') or []:
             words = naming_words(_own_words(doc, sheet, el), listed)
             if words:
-                out.append((sheet, el, '%s says %s%s' % (_name(doc, sheet, el) or 'A label', ', '.join(words), tail)))
+                alone = ': leave it out, a dimension is its size alone' if el.get('type') not in ('text_note', 'view') else tail      # ADR-391
+                out.append((sheet, el, '%s says %s%s' % (_name(doc, sheet, el) or 'A label', ', '.join(words), alone)))
     return out
 
 

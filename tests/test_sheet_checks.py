@@ -91,7 +91,7 @@ def test_a_part_drawing_lists_text_that_names_what_goes_in_a_feature():
     texts = [c['text'] for c in ses.scene()['sheet_checks']]
     assert any(t.startswith('Note "CHECK BY FITTING') and 'says BY FITTING, MATING PART:' in t for t in texts)
     hit = [c for c in ses.scene()['sheet_checks'] if 'CABLE' in c['text']]
-    assert len(hit) == 1 and hit[0]['id'] == 'd1' and hit[0]['text'].endswith('not by what goes in it')
+    assert len(hit) == 2 and {c['id'] for c in hit} == {'d1'} and all(c['text'].endswith('a dimension is its size alone') for c in hit)
     ses.doc['bom'] = [{'key': 'k1', 'item': 1, 'qty': 1, 'pn': 'P-1', 'desc': 'CABLE CLAMP'}]      # an assembly may name them
     assert not [c for c in ses.scene()['sheet_checks'] if 'says' in c['text']]
 
@@ -112,11 +112,11 @@ def test_the_naming_list_takes_a_projects_own_words(monkeypatch):
     assert not [c for c in ses.scene()['sheet_checks'] if 'says' in c['text']]
 
 
-def test_the_names_given_to_distances_are_read_too():
+def test_the_words_typed_beside_a_distance_are_read_too():
     from sheet2d.model import DrawingDocument
     from drawing_editor.sheetchecks import naming_checks
     doc = DrawingDocument.from_dict({'sheets': [{'id': 'dims', 'elements': [
-        {'id': 'pd_front', 'type': 'part_dims', 'view': 'v', 'edits': [{'axis': 'u', 'at': 5.0, 'name': 'WIRE SLOT'}]}]}]})
+        {'id': 'pd_front', 'type': 'part_dims', 'view': 'v', 'own': [{'k': 'u', 'p': [5.0], 'after': 'WIRE SLOT'}]}]}]})
     assert [t for _s, _e, t in naming_checks(doc) if 'says WIRE:' in t]
 
 

@@ -208,8 +208,7 @@ COMMAND_DOCS['broken_out'] = (
 COMMAND_DOCS['remove_broken_out'] = 'Take a broken-out section off a view. id; out (without it: every one).'
 COMMAND_DOCS['part_dimensions'] = (
     'Dimensions sheet of a part drawing (ADR-160). step: make or refresh it from the model (ordinates, hole callouts, '
-    'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), name (null restores '
-    'ours), hidden.')
+    'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), hidden.')
 
 
 def execute(document, command, args=None):

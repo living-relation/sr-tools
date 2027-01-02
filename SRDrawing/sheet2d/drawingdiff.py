@@ -56,7 +56,7 @@ def _printed_own(doc, sheet, el):
     from .modelrule import own_of
     if not own_of(el):
         return []
-    shown = [ownsize.find(h['el'], h['k'], h['p']) for h in ownsize.drawn(doc, sheet, el)]
+    shown = [ownsize.find(h['el'], h['k'], h['p']) for h in ownsize.drawn_of(doc, sheet, el)]
     return [own for own in el['own'] if any(own is s for s in shown)]
 
 
@@ -91,7 +91,7 @@ def _tolerances(doc, same_model):
             for own in _printed_own(doc, sheet, el):
                 if any(own.get(k) for k in ('tol', 'tols', 'places')) or own.get('decimals') is not None:
                     add(_saved([el.get('id'), own['k'], [round(float(v), 1) for v in own['p']]]), own, lambda: [
-                        h['text'] for h in ownsize.drawn(doc, sheet, el) if ownsize.find(el, h['k'], h['p']) is own])
+                        h['text'] for h in ownsize.drawn_of(doc, sheet, el) if ownsize.find(el, h['k'], h['p']) is own])
     return out
 
 
@@ -262,7 +262,7 @@ def _words(text):
 
 
 def _texts(doc):
-    """Counter of everything written in words on the drawing: notes, words round a size, names of ordinates."""
+    """Counter of everything written in words on the drawing: notes, words round a size."""
     from .finishnote import text_of as finish_text
     from .formats import template_for
     from .model import process_text
@@ -280,7 +280,6 @@ def _texts(doc):
             for target in [el] + _printed_own(doc, sheet, el):
                 if el.get('type') in ('dim', 'hole', 'flat_item', 'part_dims', 'part_tables'):
                     out += [target.get(k) for k in ('before', 'after', 'below')]
-            out += [e.get('name') for e in el.get('edits') or [] if not e.get('hidden')]
     out += [b.get('text') for size in {s.get('size') or 'B' for s in doc.sheets} for more in (False, True)
             for b in template_for(doc, size, more).get('boxes') or [] if b.get('field') == 'static']
     out = Counter(t for t in map(_words, out) if t)

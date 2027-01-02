@@ -7,7 +7,7 @@ read(edges) -> {
     'ends'      a slot's two radius centres: they place it, and its end radius is its size (rule 53, ADR-359)
     'at'        [(x | None, y | None)] the points ordinates place it by; None: that place is not needed
     'anchors'   ([(x, y, centre)], [(y, x, centre)]) where the lines of those ordinates meet it, across and up (rule 62a); centre: on a centre mark
-    'radii'     [(radius, a point on the arc)]
+    'radii'     [(radius, a point on the arc, its centre)]
     'centers'   [(centre, radius)] of the arcs that are no rounded corner
     'sharp'     a rounded corner between angled sides is placed as if sharp
     'meet'      [(point, point)] thin lines that carry its two sides on to that corner
@@ -124,7 +124,7 @@ def read(edges):
     if len(sides) == 4 and len(arcs) == len(lines) == 2 and sides[0].kind != sides[1].kind and abs(arcs[0].r - arcs[1].r) < TOL and \
             all(abs(abs(s.sweep) - math.pi) < 1e-3 for s in arcs) and arcs[0].sweep * arcs[1].sweep > 0:
         ends, r = [tuple(s.c) for s in arcs], arcs[0].r
-        return dict(out, kind='slot', w=2 * r, h=math.dist(*ends) + 2 * r, ends=ends, at=ends, radii=[(r, s.on(.5)) for s in arcs],
+        return dict(out, kind='slot', w=2 * r, h=math.dist(*ends) + 2 * r, ends=ends, at=ends, radii=[(r, s.on(.5), s.c) for s in arcs],
                     centers=[(c, r) for c in ends], anchors=tuple([(c[k], c[1 - k], True) for c in ends] for k in (0, 1)))
     smooth = lambda a, b: _dot(a.way(1), b.way(0)) > 1 - 1e-5
     corners, fillets = [], []
@@ -149,7 +149,7 @@ def read(edges):
                 p[free] = None              # the arc and that side's own place say where it ends
         corners.append(tuple(p))
     out['at'] = corners + [s.c for s in rounds]
-    out['radii'] = [(s.r, s.on(.5)) for s in fillets + rounds]
+    out['radii'] = [(s.r, s.on(.5), s.c) for s in fillets + rounds]
     out['centers'] = [(s.c, s.r) for s in rounds]
     if out['odd']:                          # at least how far it reaches
         out['at'] += [tuple(f(p[k] for p in out['poly']) for k in (0, 1)) for f in (min, max)]

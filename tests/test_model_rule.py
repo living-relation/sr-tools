@@ -121,9 +121,8 @@ def test_no_command_takes_facts_about_the_model(tmp_path, monkeypatch):
     s.command('sheet_metal', {'facts': {'thickness': 9.9}, 'step': s.step})
     assert 'sheet_metal' not in s.doc['properties'] and s.doc['sheets'][0]['elements'] == before
     dims = next(e for sh in s.doc['sheets'] for e in sh['elements'] if e['type'] == 'part_dims')
-    with pytest.raises(ValueError, match='comes from the model only'):
-        s.command('part_dimensions', {'id': dims['id'], 'axis': 'u', 'at': 100.0, 'name': 'END 120.0'})
-    s.command('part_dimensions', {'id': dims['id'], 'axis': 'u', 'at': 100.0, 'name': 'HOLE 2'})
+    s.command('part_dimensions', {'id': dims['id'], 'axis': 'u', 'at': 100.0, 'name': '120.0'})         # a dimension has no name (ADR-391)
+    assert not next(e for sh in s.doc['sheets'] for e in sh['elements'] if e['type'] == 'part_dims').get('edits')
 
 
 # ---- the drawing file

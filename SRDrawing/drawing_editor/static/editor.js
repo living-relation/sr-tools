@@ -2936,7 +2936,7 @@ function dimOverlay(svg) {
     r.setAttribute('height', Math.max(0.5, o.box[3] - o.box[1]));
     r.setAttribute('data-ord', i);
     var t = document.createElementNS(NS, 'title');
-    t.textContent = o.name + ' ' + o.text + ': click for its name, tolerance and text';
+    t.textContent = o.name + ' ' + o.text + ': click for its tolerance and text, or to hide it';
     r.appendChild(t);
     g.appendChild(r);
   });
@@ -2948,39 +2948,22 @@ function sizeOpen(id) {
   showTab('props', true);
 }
 
-// One named dimension of the Dimensions sheet (ADR-160): its name typed in place, ours back, or hidden. The distance
-// itself always comes from the model.
+// One distance of the Dimensions sheet (ADR-160): its tolerance and text, or hidden. The distance itself always comes from the
+// model, and what it measures is said in the hint only (ADR-391).
 function ordMenu(o, x, y) {
   var menu = $('bom-menu');
   menu.innerHTML = '<div class="ctx-head">Dimension ' + esc(o.text) + '</div>' +
-    '<label class="ctx-field">Name <input id="ord-name" type="text" maxlength="24" value="' + esc(o.name) + '"></label>' +
-    '<button type="button" data-act="ok">Rename</button>' +
-    '<button type="button" data-act="auto"' + (o.name === o.auto ? ' disabled' : '') + '>Back to ' + esc(o.auto || 'no name') + '</button>' +
     '<button type="button" data-act="tol">Tolerance and text…</button>' +
     '<button type="button" data-act="hide">Hide this dimension</button>';
   menu.hidden = false;
   menu.style.left = Math.min(x, window.innerWidth - 230) + 'px';
   menu.style.top = Math.min(y, window.innerHeight - 170) + 'px';
-  function done(change) {
-    menu.hidden = true;
-    var args = {id: o.id, axis: o.axis, at: o.at};
-    Object.keys(change).forEach(function (k) { args[k] = change[k]; });
-    run('part_dimensions', args);
-  }
-  var input = $('ord-name');
-  input.focus();
-  input.select();
-  input.onkeydown = function (ev) {
-    ev.stopPropagation();
-    if (ev.key === 'Enter') done({name: input.value});
-    if (ev.key === 'Escape') menu.hidden = true;
-  };
   menu.onclick = function (ev) {
     var act = ev.target.getAttribute('data-act');
     if (!act) { ev.stopPropagation(); return; }
-    if (ev.target.disabled) return;
-    if (act === 'tol') { menu.hidden = true; sizeOpen(o.size); return; }
-    done(act === 'ok' ? {name: input.value} : act === 'auto' ? {name: null} : {hidden: true});
+    menu.hidden = true;
+    if (act === 'tol') { sizeOpen(o.size); return; }
+    run('part_dimensions', {id: o.id, axis: o.axis, at: o.at, hidden: true});
   };
 }
 

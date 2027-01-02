@@ -82,7 +82,7 @@ def test_the_sheet_prints_the_models_number_only_where_no_bend_is_between(tmp_pa
     assert '12.375' in text and '20.25' in text and '40.125' in text
     long = max(st['blank']['w'], st['blank']['h'])
     assert '%.1f X 40.125' % long in text and '%.2f' % long not in text
-    assert all('%.1f B1' % b['p0'][0] in text for b in st['bends'])
+    assert all('%.1f' % b['p0'][0] in text for b in st['bends'])
 
 
 def test_a_dimension_placed_across_a_bend(tmp_path):

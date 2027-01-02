@@ -32,8 +32,8 @@ def places(doc):
 # the slot of the made-up plate: 6 wide, 12 between its radius centers (80 and 92), through
 @pytest.mark.parametrize('style, says, never', [
     ('radius', ['2X R3'], ['SLOT 6']),
-    ('center_to_center', ['SLOT 6 X 12 CENTER TO CENTER THRU'], ['R3', 'OVERALL']),
-    ('overall', ['SLOT 6 X 18 OVERALL THRU'], ['R3', 'CENTER TO CENTER']),
+    ('center_to_center', ['6 X 12 CENTER TO CENTER THRU'], ['R3', 'OVERALL']),
+    ('overall', ['6 X 18 OVERALL THRU'], ['R3', 'CENTER TO CENTER']),
     ('separate', ['6 THRU', '12'], ['SLOT 6', 'R3'])])
 def test_each_way_on_a_part_with_no_flat_pattern(style, says, never):
     doc = picked(_drawing('style-' + style), style)
@@ -82,7 +82,7 @@ def test_a_slot_that_leans_keeps_its_callout_with_its_angle():
     props = {'slot_style': 'separate'}
     assert not slotstyle.in_pair(ends, props) and slotstyle.in_pair(((0, 0), (0, 9)), props)
     text, _key = slotstyle.callout({}, ends, 4.0, 0.0, 'mm', props)
-    assert text.split('\n') == ['SLOT 8.0 X 20.0 CENTER TO CENTER THRU', '30° TO HORIZONTAL']
+    assert text.split('\n') == ['8.0 X 20.0 CENTER TO CENTER THRU', '30° TO HORIZONTAL']
 
 
 def test_a_typed_overall_length_that_says_so_is_fine():
@@ -110,8 +110,8 @@ from test_unfold import _flat_sheet  # noqa: E402
 
 def test_each_way_on_a_flat_pattern(tmp_path):
     doc, _s = drawn(tmp_path, part(*slot_at(22, 16, 6, 20)))
-    for style, says, never in (('center_to_center', ['SLOT 6 X 14', 'CENTER TO CENTER', 'LOCATED BY THEIR CENTERS'], ['R3']),
-                               ('overall', ['SLOT 6 X 20 OVERALL THRU'], ['R3', 'CENTER TO CENTER']), ('separate', ['6 THRU', '14'], ['SLOT 6', 'R3'])):
+    for style, says, never in (('center_to_center', ['6 X 14', 'CENTER TO CENTER', 'LOCATED BY THEIR CENTERS'], ['R3']),
+                               ('overall', ['6 X 20 OVERALL THRU'], ['R3', 'CENTER TO CENTER']), ('separate', ['6 THRU', '14'], ['SLOT 6', 'R3'])):
         got = picked(doc, style)
         text = ' '.join(_flat_sheet(got).split())
         assert all(s in text for s in says) and not any(n in text for n in never), (style, text)
@@ -121,7 +121,7 @@ def test_each_way_on_a_flat_pattern(tmp_path):
         assert not [ln for ln, _s, _e in draftcheck._slots(D(got))]
 
 
-@pytest.mark.parametrize('style, says', [('center_to_center', 'SLOT 6 X 14 CENTER TO CENTER ↧ 7'), ('separate', '6 ↧ 7')])
+@pytest.mark.parametrize('style, says', [('center_to_center', '6 X 14 CENTER TO CENTER ↧ 7'), ('separate', '6 ↧ 7')])
 def test_a_slot_with_a_floor_gives_its_depth_in_every_way(tmp_path, style, says):
     doc = placed_plate(tmp_path, slotted(*pocket(25, 15, 6, 20, 5)))
     out = D(picked(doc.to_dict(), style))

@@ -154,7 +154,7 @@ def test_a_plates_line_stops_at_the_first_hole(tmp_path):
     lines, place = _lines_of(doc)
     assert lines[('u', 15.0)][0] == pytest.approx((15, 15)) and lines[('v', 55.0)][0] == pytest.approx((15, 55))
     words = [it[3] for canvas in render_sheets(D(doc)) for it in canvas.items if it[0] == 'tx']
-    assert {'2X HOLE 15', '2X HOLE 105', '2X HOLE 55'} <= set(words) and not any(w in ('HOLE 15', 'HOLE 55') for w in words)
+    assert {'2X 15', '2X 105', '2X 55'} <= set(words) and not any(w in ('15', '55') for w in words)
     assert lines[('u', 0.0)][0] == pytest.approx((0, -DIM_GAP / place['s'])) and lines[('v', 70.0)][0] == pytest.approx((-DIM_GAP / place['s'], 70))
     doc['properties'].pop('lines_to_features')                                  # last issued before ADR-324
     lines, place = _lines_of(doc)
@@ -168,7 +168,7 @@ def test_a_slot_is_one_feature_and_the_flat_pattern_counts_too(tmp_path):
     doc, _r = build_step_sheet(_step(tmp_path, part), 'PLATE', key='slot-count', mode='exact', small_pct=0, units='mm')
     doc = generate_sheet.place_part_dimensions(doc, str(tmp_path / 'part.step'))
     words = [it[3] for canvas in render_sheets(D(doc)) for it in canvas.items if it[0] == 'tx']
-    assert '2X HOLE/SLOT 45' in words and not any(w.startswith('3X') for w in words)
+    assert '2X 45' in words and not any(w.startswith('3X') for w in words)
     top = next(p for sh in D(doc).sheets if sh['id'] == 'dims' for e, _v, p, _w in partdims._sheet_parts(D(doc), sh) if e['id'] == 'pd_top')
     marks = [m[0] for m in center_marks(top['geom']['lines'], top['s'])]
     assert all(any(math.dist(m, c) < .05 for m in marks) for c in ((47, 45), (73, 45), (15, 45)))       # both ends of the slot have their cross

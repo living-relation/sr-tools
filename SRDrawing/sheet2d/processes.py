@@ -7,6 +7,8 @@ import re
 # key: (kind, whole-word pattern). Order matters where words overlap: the first pattern that fits at a spot wins ("printed
 # circuit" is a PCB, "laser engraved" a mark, "CNC router" not a mill).
 PROCESSES = {
+    # the tool itself, a punch or die for a press brake, never a part bent on one: before 'punch' and 'press_brake', whose words it holds (ADR-391)
+    'brake_die': ('die', r'(?:PRESS[\s_-]?)?BRAKE[\s_-]?(?:DIES?|PUNCH(?:ES)?|TOOL(?:S|ING)?)'),
     'pcb': ('pcb', r'PCBA?|PRINTED[\s-]?CIRCUIT(?:[\s-]?BOARDS?)?|FR[\s-]?4'),
     'harness': ('harness', r'(?:WIRE|CABLE)[\s_-]?HARNESS(?:ES)?|HARNESS(?:ES)?|CABLE[\s-]?ASSEMBL(?:Y|IES)'),
     'laser_engrave': ('mark', r'LASER[\s_-]?(?:ENGRAV(?:E|ED|ING)|MARK(?:ED|ING)?)|ENGRAV(?:E|ED|ING)'),
@@ -73,7 +75,12 @@ def kind(note):
     kinds = {PROCESSES[k][0] for k in keys(note)}
     if 'cut' in kinds and ('machined' in kinds or _TUBE.search(str(note))):
         kinds = kinds - {'cut'} | {'machined'}
-    return next((k for k in STRONGEST if k in kinds), 'generic' if kinds else '')
+    return next((k for k in STRONGEST if k in kinds), 'machined' if 'die' in kinds else 'generic' if kinds else '')      # a die alone is milled and ground
+
+
+def is_brake_die(note):
+    """True for a press brake punch or die itself (handbuilt-cad DRAWING-RULES 58d), not for a bent or welded part whose note names its die."""
+    return 'brake_die' in keys(note) and kind(note) in ('machined', 'cut')
 
 
 def is_plate_cut(note):
@@ -113,6 +120,7 @@ TOL_CLASS = {
     'generic': 'CAD',                   # assemblies and anything that names no process
     'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
     'pcb': 'CAD',                       # our board drawings show assembled boards, not bare ones (ADR-390)
+    'brake_die': 'CAD',                 # machined metal; its ground surfaces have a line of their own (GROUND)
     'waterjet': 'CUT .010', 'press_brake': 'BENT',
     'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'SAWN', 'large_weldment': 'LARGE WELDMENT',
     'mjf': 'PRINT XY', 'sls': 'PRINT XY', 'sla': 'PRINT XY', 'fdm': 'FDM XY', 'printed': 'FDM XY',      # width and length
@@ -129,6 +137,10 @@ ANGLE_TOL_LONG = 2.0                    # sheet metal bends longer than 24 in
 HARNESS_LEN = (((12, 300), (1.0, 25)), ((60, 1500), (2.0, 50)), ((120, 3000), (4.0, 100)), ((300, 7500), (6.0, 150)),
                (None, (5, 5)))
 ENGRAVED = ('.020', '0.5')
+GROUND = ('.0008', '0.02')              # the ground surfaces of a press brake punch or die (ADR-391)
+# What only the engineer knows of such a tool: the drawing says what its notes leave out and never fills it in.
+_DIE_SAYS = (('its hardness', r'\bHRC\b|\bRC\b|HARDNESS|HARDEN'), ('which surfaces are ground', r'\bGR(?:IND|OUND)\b'),
+             ('its largest load', r'\bMAX(?:IMUM)?\.? LOAD|\bLOAD (?:LIMIT|RATING)|\bTONS?\b|\bKN\b'))
 
 
 def weld_kind_open(note, weldment=False):
@@ -194,6 +206,15 @@ def harness_rows(inch):
              for (up, tol), lo in zip(HARNESS_LEN, [None] + [u for u, _ in HARNESS_LEN[:-1]])]
     return ['HARNESS TOLERANCES:', '  LENGTH (NEVER SHORT): ' + '  '.join(bands[:2]), '    ' + '  '.join(bands[2:]),
             '  POSITIONS: \u00b1 HALF THE LENGTH TOLERANCE']
+
+
+def ground_row(inch):
+    return 'GROUND SURFACES \u00b1%s' % GROUND[0 if inch else 1]
+
+
+def die_unsaid(note, said):
+    """What the words on the drawing of a press brake punch or die leave out (rule 58d); [] for any other part."""
+    return [what for what, words in _DIE_SAYS if not re.search(words, str(said or '').upper())] if is_brake_die(note) else []
 
 
 def engraved_row(inch):
