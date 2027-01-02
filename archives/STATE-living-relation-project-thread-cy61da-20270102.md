@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools
 Branch: living-relation/project-thread-cy61da
-Last_Verified_SHA: b27d24b8
+Last_Verified_SHA: 6e95b9b5
 Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal
@@ -27,7 +27,7 @@ Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Copy the next change of handbuilt-cad's drawing template when it merges; look points T32 to T34 in work Fusion goes through the go-live thread.
+- [NEXT] Copy the next change of handbuilt-cad's drawing template when it merges; look points T34 and T35 in work Fusion goes through the go-live thread.
 
 ## Pointers
 - Branch_States: none

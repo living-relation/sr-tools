@@ -5,11 +5,14 @@ Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
 ## 2027-01-02 · ADR-401 · the flat pattern the model holds
-- No picture: the sheet looks the same; only which blank it draws changed, and a test holds its size. Work Fusion later (T34).
+- No picture: the sheet looks the same; only which blank it draws changed, and a test holds its size. Work Fusion later (T35).
 
 ## 2027-01-02 · ADR-400 · tags of a hole table
 - Folder: `2027-01-02-hole-table-tags/`: `flat-pattern-tags-before.png`, `flat-pattern-tags-after.png` (18 holes 4 mm apart at 1:1). Also read: a Dimensions sheet with two rows of holes in front of four square openings. Made-up parts.
-- Result: read at print scale; every tag beside its hole or led to it, none over another. Cloud; work Fusion later (T33).
+- Result: read at print scale; every tag beside its hole or led to it, none over another. Cloud; work Fusion later (T34).
+
+## 2027-01-02 · ADR-221, ADR-249, ADR-384 · a length that was lost after a Rebuild, a wrong line in Checks
+- No picture from here: seen in work Fusion (a plate with a face at 20, 35 and 15 degrees), fixed and measured on made-up parts. Work Fusion again next (T33).
 
 ## 2027-01-02 · ADR-399 · the whole part in an auxiliary view, an assembly's block, two letters in a triangle
 - Folder: `2027-01-02-whole-part-view/`: `strut-before.png`, `strut-after.png`, `block-after.png` (lined up with its parent), `assembly-block-and-AB.png`. Made-up parts.

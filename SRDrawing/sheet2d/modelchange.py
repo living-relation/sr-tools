@@ -15,6 +15,7 @@ import math
 from . import anchors as A
 from . import viewcuts
 
+KEPT = ('tol', 'prefix', 'suffix', 'tx', 'ty', 'decimals', 'alt_units', 'alt_decimals', 'own', 'before', 'after', 'below')     # the engineer's, on an overall size
 
 def _frames(doc):
     out = {}
@@ -43,6 +44,7 @@ def update_views(doc, step, workers=None, features=None):
     from .partpick import balloon_tip, put_back, rejoin
     from .viewsheet import mark_view_stale, project_display, register_view_geometry, view_geometry
     take_new_words(doc)
+    given = _given(doc)
     cut = viewcuts.opened(doc)          # every view whole while it is drawn and its sizes find their places again (ADR-382)
     pct = small_part_pct(doc.properties.get('small_part_pct'))
     frames = _frames(doc)
@@ -136,6 +138,7 @@ def update_views(doc, step, workers=None, features=None):
         from vieweng.holes import round_faces_of, step_faces_of
         from .letters import boxes
         partdims.build(doc, _read(doc, step, features), round_faces_of(step), steps=step_faces_of(step, letters=boxes(doc.properties)), step=step)
+        _overall_sizes(doc, given)
     from . import weldment
     if weldment.data_of(doc.properties) is not None:      # ADR-161: new lengths and cut angles
         from vieweng.cutlist import cuts_of
@@ -146,6 +149,24 @@ def update_views(doc, step, workers=None, features=None):
     A.reanchor(doc)
     report['step_sha256'] = step_fingerprint(step)
     return report
+
+
+def _given(doc):
+    """The overall sizes a line of the Dimensions sheets gives now."""
+    from . import partdims
+    return partdims.overall_given(doc) if partdims.dims_sheets(doc) else set()
+
+
+def _overall_sizes(doc, before):
+    """Each overall size once after the model changed (ADR-221): one that a line of the Dimensions sheet gave, and no longer does, goes on the
+    first sheet; one that such a line gives now leaves it, unless the engineer worked on it. before: `_given` of the old model."""
+    now, first = _given(doc), doc.sheets[0]
+    first['elements'] = [e for e in first['elements'] if e.get('id') not in now - before or any(e.get(k) not in (None, '', False) for k in KEPT)]
+    gone = before - now - {e.get('id') for e in first['elements']}
+    if gone:
+        from generate_sheet import place_overall_dims
+        new = place_overall_dims(doc.to_dict(), True, only=gone)
+        first['elements'] += [e for e in new['sheets'][0]['elements'] if e.get('id') in gone]
 
 
 def _read(doc, step, features=None):
