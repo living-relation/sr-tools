@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'SRDrawing'))
 
-from sheet2d import canvas, flatsheet, richtext, weldment  # noqa: E402
+from sheet2d import canvas, richtext, weldment  # noqa: E402
 
 TIP = (60.0, 40.0)
 
@@ -40,17 +40,13 @@ def _note(kind):
     return draw
 
 
-def _problem(sh):
-    flatsheet._problem_box(sh, (90.0, 70.0), 1, TIP)
-
-
 def _weld(sh):
     weldment.draw_symbol(sh, {'x': 90.0, 'y': 70.0, 'ax': TIP[0], 'ay': TIP[1], 'kind': 'fillet', 'size': 3.0},
                          {'units': 'mm', 'weldment': {'on': True, 'material': 'steel'}})
 
 
-@pytest.mark.parametrize('draw', [_balloon, _flag, _hole, _chamfer, _radius, _note('edge'), _note('point'), _problem, _weld],
-                         ids=['balloon', 'flag', 'hole', 'chamfer', 'diameter', 'note on an edge', 'note on a face', 'problem',
+@pytest.mark.parametrize('draw', [_balloon, _flag, _hole, _chamfer, _radius, _note('edge'), _note('point'), _weld],
+                         ids=['balloon', 'flag', 'hole', 'chamfer', 'diameter', 'note on an edge', 'note on a face',
                               'weld'])
 def test_a_leader_ends_in_the_one_arrowhead_on_its_tip(draw):
     sh = canvas.Sheet()

@@ -180,8 +180,6 @@ def field_text(field, info, sheet_no=1, n_sheets=1, static=''):
     if field == 'size_letter':
         return str(info.get('size') or '').split(' ')[0]
     if field == 'sheet1':
-        if info.get('no_tolerances'):
-            return 'NO TOLERANCES (AS MODELED)'     # ADR-158, rule 99
         # Notes are named only when sheet 1 holds them and this sheet has no notes block of its own (ADR-098).
         return 'TOLERANCES + NOTES: SEE SHEET 1' if info.get('notes_on_sheet1') else 'TOLERANCES: SEE SHEET 1'
     if field == 'project':
@@ -629,16 +627,13 @@ def draw_template(sheet, template, info, sheet_no, n_sheets):
             label = ''          # the picture fills the box
         if field == 'angle' and label in ('3RD ANGLE', '1ST ANGLE'):
             label = projection_text(info)
-        if field in ('tol', 'sheet1') and info.get('no_tolerances'):
-            label = ''
         sheet.txt(x + 1, y + h - LABEL_TOP_GAP, label, h=LABEL_H, ha='left', va='top')
         if field == 'angle':
             _angle_mark(sheet, x, y, w, h, (info or {}).get('projection'))
             continue
         if field == 'tol':
             from .canvas import tol_height, tol_lines
-            if not info.get('no_tolerances'):       # drawn as modeled: the block says no tolerance applies
-                sheet.txt(x + 2, y + h - 4.5, 'UNLESS OTHERWISE SPECIFIED:', h=2.2, ha='left', va='top', bold=True)
+            sheet.txt(x + 2, y + h - 4.5, 'UNLESS OTHERWISE SPECIFIED:', h=2.2, ha='left', va='top', bold=True)
             sheet.txt(x + 2, y + min(h - 8, 43.0 * h / 52.0), '\n'.join(tol_lines(info.get('tol'))),
                       h=tol_height(info.get('tol')), ha='left', va='top')
             continue

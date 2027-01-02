@@ -47,8 +47,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'smart_dimension', 'move_annotation', 'set_dimension_units', 'delete_dimension',
                 'delete_hole_callout', 'place_center_mark', 'delete_center_mark',
                 'place_bolt_circle', 'delete_bolt_circle',   # ADR-145
-                'sheet_metal',   # one answer: material, gauge, cut or mode (ADR-158)
-                'accept_limit',   # a shape limit accepted by name, never by an agent (ADR-255)
+                'sheet_metal',   # one answer: sheet or bar, cut or grain (ADR-158)
                 'set_process',   # the process note, how the part is made (ADR-166)
                 'set_tolerance_block',   # the drawing's tolerance block, the engineer's pick (ADR-388)
                 'change_tolerance_block',   # its numbers for this drawing only, the engineer's (ADR-392)
@@ -1924,7 +1923,6 @@ class Session(object):
         from sheet2d.sheetmetal import release_problems
         metal = release_problems(d.properties)
         if metal:
-            # ADR-158 (rule 99): a sheet metal draft or as-modeled drawing is not a release drawing.
             raise ValueError('Not saved to the vault: %s.' % '; '.join(metal))
         if self.model_unknown():
             raise ValueError('Not saved to the vault: this drawing does not say which model its views were drawn from. Click '

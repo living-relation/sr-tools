@@ -10,7 +10,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 `tools/rules/rules_check.py` checks: one line per rule, 200 characters at most, held by a test or in the last section.
 
 ## The model drives the drawing
-- The drawing shows what is in the model. Never assume a size, a tolerance, a hole's use or a process: the engineer types it, or it isn't drawn (ADR-301, `tests/test_model_rule.py`).
+- The drawing shows what is in the model. Never assume a size, a tolerance, a hole's use or a process: the engineer types it, or it isn't drawn (ADR-301; `tests/test_model_rule.py`).
 - Nothing that comes from the model can be typed over on the drawing; a new way found goes on `docs/engine/one-rev-test-list.md` with its test (ADR-319).
 - A part has a part number and a description; "name" is only for a file name (ADR-296, `tests/test_standing_rules.py`).
 - A process is only suggested and prints nothing until the engineer picks it or the description says it; every step of it is saved on its own (ADR-166, ADR-301, ADR-314).
@@ -75,7 +75,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - A diameter: on its full circle, or in a section along it (ADR-394).
 - Location lines stop at other words (ADR-324). Callout words never stand on the part (ADR-384).
 - Checks lists drafting mistakes (ADR-263, ADR-267).
-- Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).
+- Letters cut in a part get no sizes (ADR-341); a text is one note: words, font, size, depth; the line under it is placed (ADR-355).
 
 ## Holes, sheet metal, welds
 - There are no slanted holes. A hole in an angled face is sized in a view square to that face, `VIEW A` (ADR-305, ADR-328, ADR-340).
@@ -87,9 +87,9 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Callouts in ISO syntax; never invent a depth. A thread comes from Fusion's feature, never the bore's size; no tap drill prints (ADR-288, ADR-295).
 - A bent part's holes, pockets and cutouts are sized on the FLAT PATTERN, in the face they are cut from (ADR-396); formed views: what bending makes (ADR-304, ADR-320).
 - A bend radius prints in the note; where bends differ, in the bend table and from inside each bend (ADR-327, ADR-329, ADR-373).
-- Sheet metal and weld lines say only what the model or the engineer says; what nobody gave prints NOT READ or ASSUMED (ADR-313).
+- Sheet metal and weld lines say only what the model or the engineer says, else NOT READ (ADR-313); no shape is judged, no K prints (ADR-397).
 - Flat bar: thickness x width and metal, then `FLAT BAR`; no gauge (ADR-239).
-- Weldment: a cut list read from the model, bottom to top, which the engineer can turn around on one drawing; ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279, ADR-365).
+- Weldment: a cut list read from the model, bottom to top, can be turned around on one drawing; ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279, ADR-365).
 
 ## BOM and balloons
 - The BOM always reads bottom to top, on every sheet: header at the bottom, item 1 just above it (ADR-353).
@@ -100,8 +100,8 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - One place decides what a BOM row is; a sub-assembly that is its own file is one row and one balloon (ADR-317).
 - Balloon number = BOM item of the part its leader is on; one automatic balloon per item, only on parts that show (ADR-089, ADR-121, ADR-227).
 - Every leader ends in the one filled arrowhead, on a line of its own part, stays attached to it, and crosses no other leader (ADR-100, ADR-121, ADR-239).
-- Every leader leaves its feature at an angle and ends in a level line at the side of its text, balloon or flag; points from `sheet2d/leads.py` (ADR-354).
-- A leader on a balloon, a text or another leader is told in Checks, never stops a save (ADR-358).
+- Every leader leaves its feature at an angle and ends level at the side of its text, balloon or flag; points from `sheet2d/leads.py` (ADR-354).
+- Leaders keep off other leaders, balloons, texts, holes and parts where a place is free; else Checks tells it, never a stop (ADR-358, ADR-397).
 - An exploded view has no caption and no turned parts; its balloons go along with their parts (ADR-147, ADR-222, ADR-343).
 - A STEP's type names (COMPOUND, SOLID) never name a row; each column is at least as wide as its bold header (ADR-121, ADR-155).
 - File names are `<part number> <description>`, no rev, version, copy word or date; SR Drawing proposes, the engineer approves (ADR-090, ADR-169).
@@ -110,7 +110,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 ## No test can hold these: look yourself
 - Look practice up online: standards, then shop practice, then CAD help; link it in the PR; name a standard only if you read it (ADR-302).
 - A new drawing item offers the options SOLIDWORKS offers for it; cite its help page (ADR-084).
-- Test every drawing change on a part, the FH-200 fuel hanger and the AOI enclosure, look at every picture at print scale, and log it in `docs/RENDER-LOG.md` (ADR-080).
+- Test each drawing change on a part, the FH-200 fuel hanger and the AOI enclosure, read every picture at print scale, and log it in `docs/RENDER-LOG.md` (ADR-080).
 - A detail view only when it carries a size, a callout or a fit; a sheet only when it carries content.
 - More than 2 minutes from the STEP to the views of any model is a fail; AOI: Exact cached 60 s or less (ADR-051).
 - Every BOM row, a sub-assembly too, is one item, one balloon and one piece in an exploded view; a view that takes a row apart stops Save to vault (ADR-034, ADR-348).

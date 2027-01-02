@@ -13,7 +13,7 @@ sparkCAD's own side (what the vault refuses, whoever sends it) is in the IAP rep
 | 1.3 | A size, thread or depth in the words round a size | Refused: change it in Fusion | `test_model_rule.py::test_words_round_a_size_hold_no_size` |
 | 1.4 | A size in the name of an ordinate; made-up model facts sent to a command | Refused, or left out | `test_model_rule.py::test_no_command_takes_facts_about_the_model` |
 | 1.5 | Fewer decimals than the model's size needs | Refused, with the model's size in the message; in an older file the model's own size prints | `test_model_rule.py::test_no_size_is_printed_with_fewer_decimals_than_the_model_needs` |
-| 1.6 | Another sheet metal material, or another number in a note SR Drawing wrote | Refused: material comes from Fusion | `test_sheet_metal.py::test_an_unknown_material_is_set_in_fusion_and_an_odd_thickness_is_asked`, `test_sheet_metal.py::test_a_reworded_note_gives_no_other_number_than_the_model` |
+| 1.6 | Another sheet metal material, or another number in a note SR Drawing wrote | Refused: material comes from Fusion | `test_sheet_metal.py::test_an_unknown_material_is_set_in_fusion`, `test_sheet_metal.py::test_a_reworded_note_gives_no_other_number_than_the_model` |
 | 1.7 | Another weld process or weld quality | Typed by the engineer; after release the next letter | `test_drawing_diff.py::test_a_typed_weld_process_or_quality_is_a_letter` |
 | 1.8 | Type another title | The model's comes back with Rebuild | `test_rebuild.py::test_a_typed_title_goes_and_a_note_stays` |
 | 1.9 | Change the drawing file outside SR Drawing | Checks says so until Rebuild, which writes everything from the model again | `test_model_rule.py::test_a_file_changed_outside_sr_drawing_is_made_right_by_rebuild` |

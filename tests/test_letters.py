@@ -134,21 +134,21 @@ def test_a_text_underneath_brings_the_view_from_below(tmp_path):
 
 
 @needs_screen
-def test_the_line_under_a_text_prints_and_its_color_is_asked_for(tmp_path):
-    """ADR-355: Daniel 2026-12-26, "It needs to have a line underneath it that marks its position"; a color is the engineer's to name."""
+def test_the_line_under_a_text_prints_and_its_color_is_never_asked_for(tmp_path):
+    """ADR-355: Daniel 2026-12-26, "It needs to have a line underneath it that marks its position"; 2027-01-01, "No color required"."""
     from sheet2d.anchors import to_sheet
     from sheet2d.render import render_sheets
     from sheet2d.viewsheet import build_step_sheet
     step = plate(tmp_path)
     doc, _report = build_step_sheet(step, 'PLATE')
-    doc['properties'].update(letters=TEXT, texts=[dict(SAYS, finish='Paint - White')])
+    doc['properties'].update(letters=TEXT, texts=[dict(SAYS)])
     said = execute(doc, 'part_dimensions', {'step': step})['document']
     d = DrawingDocument.from_dict(said)
     (el, place), = [(el, p) for el, _v, p, what in partdims._all_parts(d) if what['texts']]
     a, b = to_sheet(place, 30, 30), to_sheet(place, 52, 30)
     lines = [i for s in render_sheets(d) for i in s.items if i[0] == 'pl' and i[2] == 'dim' and len(i[1]) == 2]
     assert any(abs(i[1][0][0] - a[0]) < 1e-3 and abs(i[1][0][1] - a[1]) < 1e-3 and abs(i[1][1][0] - b[0] - 1) < 1e-3 and abs(i[1][1][1] - a[1]) < 1e-3 for i in lines)
-    assert any('Paint - White' in w for w in _notes(said)[1])
+    assert not _notes(said)[1]
     said_el = next(e for s in said['sheets'] for e in s['elements'] if e.get('id') == el['id'])
     said_el['own'] = [{'k': 'text', 'p': [41.0, 36.0], 'below': 'PAINT FILL: WHITE, RAL 9003'}]
     notes, unsaid = _notes(said)

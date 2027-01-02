@@ -67,7 +67,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
   number follows (ADR-180). In a section only what the cut shows can be picked (ADR-188).
   In an exploded view the whole balloon goes along with its part when the parts stand elsewhere after a Rebuild (ADR-343).
 - No line of an automatic balloon runs over another balloon or its line: one that finds no clean place takes one where a single automatic neighbor is in the way, and that one moves on, at a Rebuild too.
-  A balloon the engineer placed never does. Checks lists what is left (ADR-292, ADR-345).
+  A balloon the engineer placed never does. Checks lists what is left (ADR-292, ADR-345). In an exploded view the lines keep off the other parts where a place is free (ADR-397).
 - Arranging (ADR-177): views snap and line up, several can be picked at once, and a view moves to another sheet with what is
   tied to it.
 - Numbered notes belong to a sheet, and a flag's note is on the flag's sheet (ADR-098, ADR-180).
@@ -130,7 +130,7 @@ and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the
 
 - The engineer ticks Welded assembly. The BOM table becomes a cut list (stock, length, two cut angles) read from the
   model, the tolerance box holds the weldment values (ADR-218), and the weld notes and weld symbol key are added.
-- Weld process and weld quality are typed on the Sheet tab; empty ones print nowhere (ADR-313). A butt weld's groove angle and root gap print on its symbol, not in the weld table (ADR-364).
+- Weld process and weld quality are typed on the Sheet tab; empty ones print nowhere (ADR-313). A butt weld's groove angle and root gap print on its symbol, not in the weld table (ADR-364). The weld table stands on the cut list (ADR-397).
 - Weld symbols (ISO 2553 system B) are placed with a tool like Note: arrow on the joint, then the symbol, then its fields.
 
 ### Sheet metal parts (ADR-158)
@@ -142,17 +142,15 @@ and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the
   every size bending makes: how far each flange reaches and where it stands. An angled flange gets what fixes its length and place, none twice (ADR-320). A slot is its end radius (`2X R3`, with a floor `2X R3 ↧ 6`) and a place
   and a cross for each radius center, on every part; the engineer can pick another way for a drawing (Sheet tab, `Slots`; ADR-359). Callout words stand beside the part, never on it (ADR-384); a
   rectangle its four sides and one radius; another shape its corners, arc centres and radii (ADR-308, ADR-324). Every location line runs to its feature (ADR-324). A bent part that cannot be laid flat keeps its hole callouts on the formed views (ADR-304).
-- The editor asks what the model leaves open: material, thickness, cut process, and bar or sheet when it can be either (ADR-239).
-  A standard size is taken only when its printed tolerance holds the model's thickness; Checks lists every sheet metal check (ADR-269).
-- A model that fails the checks (reliefs, hole distances, flange, stock size) is flagged: fix it, print a marked
-  draft, or draw it as modeled with no tolerances. A hole, flange or relief limit can also be accepted as designed, one
-  at a time, with initials and a reason (ADR-255). Only a part with no open problem goes to the vault.
+- The editor asks what the model leaves open: stock, cut process, and bar or sheet when it can be either (ADR-239); the material comes from Fusion.
+  A gauge or standard size is taken only when its printed tolerance holds the model's thickness (ADR-269).
+- The drawing shows the model and judges nothing about it: no limit on reliefs, hole distances, flanges or stock, and no marked draft (ADR-397).
   A part drawing says nothing about what goes into a hole: size as modeled, THRU or depth, and what the engineer types (ADR-315).
-- No flat pattern in Fusion: the blank is worked out from the bent model, or the drawing says why it cannot be. With one, the two are compared (ADR-268).
+- No flat pattern in Fusion: the blank is worked out from the bent model, or the drawing says why it cannot be. With one, the two are compared; one that is not this model's is not drawn (ADR-268, ADR-397).
   The sheet prints sizes as other drawings do, the bend allowance and deduction one place finer (ADR-273, ADR-295).
   A bend's inside radius prints once, in the note; bends with different radii each have a callout on the formed views, from the open side of the bend (ADR-373, ADR-391), and the outside radius never prints (ADR-327).
   Then the bend table gives each bend's own inside radius and allowance, read from the bent model. Hole leaders on the flat pattern keep off bend lines and words (ADR-329).
-  MATERIAL prints the model's own words; a radius nobody read prints NOT READ and a K the model did not give is marked assumed (ADR-313).
+  MATERIAL prints the model's own words; a radius nobody read prints NOT READ (ADR-313). The K factor prints nowhere (ADR-397).
   K lives only in Fusion's sheet metal rule. Checks says when the bends between two edges could use up the tolerance block if K is a little off, and where to change it; it never stops a save (ADR-371).
   Every size prints with the decimals typed in Fusion, else the model's exact number with no zero added, else 1 place in mm and 2 in inches (ADR-295, ADR-331). A place on a flat pattern that depends
   on a bend always prints those normal places. The engineer can add zeros to any one size for a tighter row of the tolerance block; the number stays the model's (ADR-326).

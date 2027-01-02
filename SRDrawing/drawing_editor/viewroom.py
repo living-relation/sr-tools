@@ -43,9 +43,10 @@ def crossed(doc, vid):
 
 def share(ses, doc, only=None):
     """The drawing with each of the program's balloons whose leader still crosses something on another view that shows its part and has a
-    clean place for it. only: ids of the balloons that may go; None for all."""
+    clean place for it; then the leaders of the exploded views off other parts (`offparts`). only: ids of the balloons that may go; None for all."""
     from .first_explode import ASSEMBLED, FLAT
     from .grown import _balloons, _own, _tips
+    from .offparts import keep_off
     if ses.step is None:
         return doc
     views = [el['id'] for s in doc['sheets'] for el in links.views(s)
@@ -73,6 +74,8 @@ def share(ses, doc, only=None):
                 stuck.add(b['id'])
             else:
                 doc = new
+    for vid in views:
+        doc = keep_off(ses, doc, vid, only)
     return doc
 
 

@@ -220,14 +220,15 @@ def parts_shown(step, doc, el, geom):
     return tell_apart(step, doc, _tips(ids, extent, names, MIN_PX, [rows[key] for key in keys]))
 
 
-def leader_tips(doc, el, geom, parts, only=None, outer=False):
+def leader_tips(doc, el, geom, parts, only=None, outer=False, keep=None):
     """{part name: {'x', 'y', 'solid'}}: a leader tip on each part that shows in view `el`, in sheet millimetres (ADR-085,
     ADR-121). The tip sits on a drawn line of that part's own outline where it has one (handbuilt-cad DRAWING-RULES 24),
     spread at least 4 mm from the other tips where the part allows (`autodraft.choose_anchors`); a part with no such line
     keeps a point well inside its colour. A part placed more than once takes the copy that shows most. only: just these
     names. outer: the point of each part nearest the view's frame instead, so in an exploded view a leader comes in from
     outside and does not cross the part next to it (never from below, where the caption is); the parts and copies with an
-    outline clear of every other part come first."""
+    outline clear of every other part come first.
+    keep: a dict that gets {part name: (solid, its points on drawn lines)}, all of them."""
     from .annotate import scale_value
     from .autodraft import BAL_MIN_PTS, PointGrid, choose_anchors, line_points, on_line_candidates, view_transform
     from .model import find_element, resolved_view, sheet_scale
@@ -253,6 +254,8 @@ def leader_tips(doc, el, geom, parts, only=None, outer=False):
             on_line = on_line_candidates([to_sheet(u, v) for u, v in part.get('edge') or [] if not geom.get('cut') or inside(geom['cut'], u, v)], grid)
             if len(on_line) >= BAL_MIN_PTS:
                 cands[name] = on_line
+    if keep is not None:
+        keep.update({name: (tips[name]['solid'], pts) for name, pts in cands.items()})
     if outer:
         x0, y0 = float(shown['x']), float(shown['y'])
         x1, y1 = x0 + float(shown['w']), y0 + float(shown['h'])
@@ -326,7 +329,7 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
     balloon (`taken`: their (x, y, radius)), nothing inside a detail's circle and no `blocked` rectangle (title block,
     BOM, rev table, captions), inside `bounds` (x0, y0, x1, y1); its leader crosses no blocked rectangle, balloon or
     leader. Straight out is turned, up to half a circle, when that gives a clearly shorter leader or the way is blocked;
-    beside the tip, out of the middle, when nothing is free within 60 mm. Its leader has room to bend (`leads`)."""
+    beside the tip, out of the middle, when nothing is free as far as the sheet goes. Its leader has room to bend (`leads`)."""
     from vieweng.owners import on_a_part
     from .callouts import bends, faces, runs_into, tangled as clash
     geom = _geom(el)
@@ -366,29 +369,34 @@ def bubble_spot(step, doc, el, x, y, radius=5.2, taken=(), blocked=(), bounds=No
 
     # The shortest leader wins, and each degree turned away from straight out counts as 0.2 mm more.
     best = None
-    for turn in [0] + [sign * a for a in range(10, 180, 10) for sign in (1, -1)] + [180]:
-        a = math.radians(turn)
-        ex, ey = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
-        for k in range(8, reach):
-            if best and k + abs(turn) * 0.2 >= best[0]:
-                break
-            bx, by = x + ex * k, y + ey * k
-            if covers_part(bx, by) or on_detail_mark(marks, bx, by, radius):
-                continue
-            if any((bx - tx) ** 2 + (by - ty) ** 2 < (radius + tr + 1.0) ** 2 for tx, ty, tr in taken):
-                continue
-            gap = radius + 1.5
-            if any(x0 - gap < bx < x1 + gap and y0 - gap < by < y1 + gap for x0, y0, x1, y1 in blocked):
-                continue
-            if not bends((bx, by, x, y), radius) or any(runs_into((bx, by, x, y), box) for box in blocked):    # nor its leader over a caption or a table
-                continue
-            if bounds and not (bounds[0] + radius < bx < bounds[2] - radius
-                               and bounds[1] + radius < by < bounds[3] - radius):
-                continue
-            if tangled(bx, by):
-                continue
-            best = (k + abs(turn) * 0.2, float(bx), float(by))
+    from .model import size_of
+    paper = size_of(doc, sheet.get('size') or 'B')
+    for near, far in ((8, reach), (reach, int(math.hypot(float(paper['width']), float(paper['height']))))):       # farther only when nothing is near
+        if best:
             break
+        for turn in [0] + [sign * a for a in range(10, 180, 10) for sign in (1, -1)] + [180]:
+            a = math.radians(turn)
+            ex, ey = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+            for k in range(near, far):
+                if best and k + abs(turn) * 0.2 >= best[0]:
+                    break
+                bx, by = x + ex * k, y + ey * k
+                if covers_part(bx, by) or on_detail_mark(marks, bx, by, radius):
+                    continue
+                if any((bx - tx) ** 2 + (by - ty) ** 2 < (radius + tr + 1.0) ** 2 for tx, ty, tr in taken):
+                    continue
+                gap = radius + 1.5
+                if any(x0 - gap < bx < x1 + gap and y0 - gap < by < y1 + gap for x0, y0, x1, y1 in blocked):
+                    continue
+                if not bends((bx, by, x, y), radius) or any(runs_into((bx, by, x, y), box) for box in blocked):    # nor its leader over a caption or a table
+                    continue
+                if bounds and not (bounds[0] + radius < bx < bounds[2] - radius
+                                   and bounds[1] + radius < by < bounds[3] - radius):
+                    continue
+                if tangled(bx, by):
+                    continue
+                best = (k + abs(turn) * 0.2, float(bx), float(by))
+                break
     return best[1:] if best else (x + math.copysign(18.0, dx), y + math.copysign(12.0, dy))
 
 

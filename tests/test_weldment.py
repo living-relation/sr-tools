@@ -373,3 +373,43 @@ def test_a_cut_list_reads_bottom_to_top_and_the_engineer_can_turn_it_around():
     assert up(execute(down, 'weldment', {'cut_list_down': False})['document']) == [True]
     with pytest.raises(ValueError):
         execute(_assembly(), 'weldment', {'cut_list_down': True})
+
+
+def _by_list(tall=117):
+    doc = execute(None, 'add_sheet', {'id': 's1', 'name': 'Sheet 1'})['document']
+    doc = execute(doc, 'set_drawing_units', {'units': 'in', 'source': 'fusion'})['document']
+    for vid, x, y, w, h in (('v_front', 16, 120, 160, 64), ('v_trimetric', 290, 235 - tall, 110, tall)):
+        doc = execute(doc, 'place_view', {'sheet': 's1', 'id': vid, 'x': x, 'y': y, 'w': w, 'h': h})['document']
+    rows = [{'component_name': n, 'part_number': 'WM-30%d' % i, 'description': n, 'material': 'Steel, A500', 'qty': 1} for i, n in enumerate(('UPRIGHT', 'GUSSET'), 1)]
+    doc = execute(doc, 'bom_from_components', {'sheet': 's1', 'components': rows, 'replace': True, 'anchor': 'above_title', 'continue_sheets': True})['document']
+    return execute(execute(doc, 'weldment', {'on': True, 'cuts': CUTS})['document'], 'weldment', {'weld_table': True})['document']
+
+
+def _tables(doc):
+    from sheet2d.layoutcheck import element_box
+    d = DrawingDocument.from_dict(doc)
+    el, = [e for e in d.sheets[0]['elements'] if e['type'] == 'weld_table']
+    return [round(v, 2) for v in element_box(d, el)], [round(v, 2) for v in W._bom_boxes(d, d.sheets[0])[0]], el
+
+
+def test_the_weld_table_stands_on_the_cut_list_and_grows_with_it():
+    """handbuilt-cad DRAWING-RULES 93a, ADR-397."""
+    doc = _by_list(tall=70)
+    table, cuts, _el = _tables(doc)
+    assert table[2] == cuts[2] and table[1] == pytest.approx(cuts[3] + 3)
+    for size in (.125, .25):
+        doc = execute(doc, 'place_weld', dict(SYMBOL, size=size, x=40.0 + 200 * size, y=200.0))['document']
+    more, cuts, el = _tables(doc)
+    assert more[1] == table[1] and more[3] == pytest.approx(table[3] + W.WELD_ROW_H)         # it grew upward, off the cut list
+    el = dict(el, x=el['x'] - 50)
+    for s in doc['sheets']:
+        s['elements'] = [el if e['type'] == 'weld_table' else e for e in s['elements']]
+    doc = execute(doc, 'place_weld', dict(SYMBOL, size=.375, x=60.0, y=210.0))['document']
+    assert _tables(doc)[2]['x'] == el['x'] and 'by_list' not in _tables(doc)[2]                # the engineer's place stays
+
+
+def test_it_stands_left_of_the_cut_list_where_the_column_is_full():
+    table, cuts, _el = _tables(_by_list(tall=140))
+    assert table[2] == pytest.approx(cuts[0] - 3) and table[1] == cuts[1]
+    doc = _by_list(tall=140)
+    assert sorted(t for _s, t in _types(doc)) == ['notes', 'weld_key']       # both made room

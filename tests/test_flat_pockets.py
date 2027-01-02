@@ -91,7 +91,7 @@ def test_one_in_the_shown_face_is_sized_there_with_its_depth_and_nowhere_else(tm
     assert st['other'] is None and len(st['blank']['holes']) == 5 and len(st['through']['holes']) == 4
     assert POCKET in _here(got, 'flat') and '4X ⌀5 THRU' in _here(got, 'flat') and '⌀8 THRU' not in _here(got, 'flat') and 'flat_other' not in got
     assert callouts(doc) == [] and not any('↧' in _here(got, s) for s in got if s != 'flat')
-    assert SM.differences(st) == [] and not lines(doc, 'no size') and not lines(doc, 'no callout')
+    assert st['not_used'] == [] and not lines(doc, 'no size') and not lines(doc, 'no callout')
 
 
 def test_fusions_flat_pattern_from_the_other_side_turns_the_faces(tmp_path):

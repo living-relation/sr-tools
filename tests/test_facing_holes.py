@@ -106,16 +106,11 @@ def test_a_plate_between_two_drilled_plates_parts_them(tmp_path):
     assert [h['through'] for h in got['holes']] == [True, True]
 
 
-def test_a_floor_thin_as_a_slip_is_a_floor_and_is_told(tmp_path):
-    """Dan 2026-12-26: "Through means literally all the way through". Metal under 0.01 mm is most likely a slip in the model, so Checks says it."""
+def test_a_floor_thin_as_a_slip_is_a_floor_and_nothing_judges_it(tmp_path):
+    """Dan 2026-12-26: "Through means literally all the way through"; 2027-01-01: "No warnings" (ADR-397): the drawing shows the model."""
     got = model_features(block(tmp_path, drill(8, H - 0.0002)))
     assert not got['holes'][0]['through']
-    (_axis, what, why, _n), = got['unread']
-    assert what == 'floor in the ⌀8 hole' and why.startswith('0.0002 mm of metal closes it, so it prints its depth, not THRU')
-    doc = DrawingDocument.from_dict(execute(None, 'add_sheet', {'id': 's1'})['document'])
-    doc.properties['hole_unread'] = got['unread']
-    assert partdims.unread_steps(doc) == ['%s: %s' % (what, why)]
-    assert not model_features(block(tmp_path, drill(8, H - 0.02), 'plain'))['unread']
+    assert not got['unread'] and 'THRU' not in str(seen(got, 'top') + seen(got, 'bottom'))
 
 
 @pytest.mark.parametrize('height,deep', [(20.0, 12.0), (12.3, 12.0)])

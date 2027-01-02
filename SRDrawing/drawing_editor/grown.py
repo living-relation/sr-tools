@@ -9,6 +9,7 @@ from sheet2d.model import DrawingDocument
 from sheet2d.viewsheet import VIEW_NAMES, view_geometry, view_stale
 
 from . import explode_panel, first_explode, links
+from .offparts import keep_off
 
 NEW = 'balloon_new'         # on a BOM row a refresh added to a drawing with balloons, until it has its own (bomlink)
 BY_HAND = 'by_hand'         # on a view, or a balloon, the engineer moved
@@ -250,6 +251,7 @@ def balloons_round(ses, doc, vid, far):
         doc = execute(doc, 'auto_balloons', {'sheet': sheet['id'], 'view': vid, 'tips': rows, 'layout': 'square',
                                              'skip_untargeted': True})['document']
         first_explode.tie(doc, vid, rows)
+        doc = keep_off(ses, doc, vid)
     return _give_back(doc, own)
 
 
@@ -281,7 +283,7 @@ def fit_again(ses, doc, vid):
     near = middle if any(v.get(BY_HAND) for v in links.views(sheet)) else None
     geom = view_geometry(el['geom'])
     doc = first_explode.finish(doc, vid, first_explode.parts_of(ses.step, doc, vid, geom), near)
-    return balloons_round(ses, _give_back(doc, own), vid, far) if far else doc
+    return balloons_round(ses, _give_back(doc, own), vid, far) if far else keep_off(ses, doc, vid)
 
 
 def _waits(step, drawing, el):
