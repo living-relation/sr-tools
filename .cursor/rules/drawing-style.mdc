@@ -8,8 +8,8 @@ alwaysApply: false
 # Drawing rules (one line each)
 
 A line is the rule; its number is the decision with the details and the test. **Before you change what a line covers, read that
-decision** (`docs/DECISIONS-ARCHIVE.md`, search `## ADR-<number>:`). Where they differ the decision wins, the newest first. The template and
-its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two differ on purpose: `docs/engine/hb-drawing-template.json`.
+decision** (`docs/DECISIONS-ARCHIVE.md`, search `## ADR-<number>:`). Where they differ the newest decision wins. The template and
+its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: `docs/engine/hb-drawing-template.json`.
 `tools/rules/rules_check.py` checks: one line per rule, 200 characters at most, held by a test or in the last section.
 
 ## The model drives the drawing
@@ -30,7 +30,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A scale the engineer typed or picked prints as given; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
 - Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
-- Tolerance block: rows by how the part is made; no standard named (ADR-378, ADR-390); a 3D print: XY, Z (ADR-385); a press brake tool: `GROUND SURFACES` (ADR-391); the engineer may change it (ADR-392).
+- Tolerance block: rows by how it is made; no standard named (ADR-378, ADR-390); a print: XY, Z (ADR-385); a brake tool: `GROUND SURFACES` (ADR-391); engineers change one drawing's (ADR-392), owners all (ADR-393).
 - Process never changes dimensions (ADR-387).
 - Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).

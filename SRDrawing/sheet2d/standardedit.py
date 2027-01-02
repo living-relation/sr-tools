@@ -20,7 +20,7 @@ NEEDED = {False: ('logo', 'title', 'pn', 'rev', 'material', 'scale', 'units', 's
           True: ('logo', 'pn', 'rev', 'scale', 'units', 'size_letter', 'sheet', 'sheet1')}
 # As long as they come: a template must hold these.
 SAMPLE = {'title': 'BRACKET, MOTOR MOUNT, LEFT HAND', 'pn': 'PRT-000000', 'rev': 'A', 'material': '5052-H32 ALUMINUM', 'scale': '1:2', 'units': 'in',
-          'drawn': 'ABC', 'approved': 'XYZ', 'approved_date': '2026-12-31', 'source': 'PRT-000000 BRACKET, MOTOR MOUNT.f3d'}
+          'drawn': 'ABC', 'approved': 'XYZ', 'approved_date': '2026-12-31', 'source': 'PRT-000000 BRACKET, MOTOR MOUNT'}
 
 
 def start(kind, key):

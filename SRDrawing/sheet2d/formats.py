@@ -8,7 +8,6 @@ on the format. The drawing uses the template saved for its sheet size.
 Company and project text still come from the design. An unknown name stays blank.
 """
 import copy
-import json
 import os
 import re
 
@@ -285,33 +284,6 @@ def _logo_aspect(data, kind):
     if w and h and float(h.group(1)) > 0:
         return float(w.group(1)) / float(h.group(1))
     return None
-
-
-def clear_logo(template):
-    out = copy.deepcopy(template)
-    out['logo'] = None
-    return out
-
-
-def move_logo(template, x, y):
-    if not template.get('logo'):
-        raise ValueError('this format has no logo')
-    out = copy.deepcopy(template)
-    out['logo']['x'] = float(x)
-    out['logo']['y'] = float(y)
-    return out
-
-
-def save_template(template, path):
-    with open(path, 'w', encoding='utf-8', newline='\n') as handle:
-        json.dump(template, handle, indent=1)
-        handle.write('\n')
-    return path
-
-
-def load_template(path):
-    with open(path, encoding='utf-8') as handle:
-        return clean_template(json.load(handle))
 
 
 def clean_template(data):

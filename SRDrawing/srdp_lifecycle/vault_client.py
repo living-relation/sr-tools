@@ -942,7 +942,7 @@ def engine_check(client):
     return engine_version.check(tag)
 
 
-STANDARD_STEPS = ('start', 'save', 'submit', 'approve', 'send_back', 'drop', 'retire', 'roll_back')
+STANDARD_STEPS = ('start', 'save', 'submit', 'approve', 'send_back', 'drop')
 
 
 def keep_sheet_files(client):

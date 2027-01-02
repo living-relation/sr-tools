@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools
 Branch: living-relation/project-thread-r0muas (into feat/claude/drawing-pack)
-Last_Verified_SHA: f4d9abbf
+Last_Verified_SHA: 4dab73d7
 Updated: 2027-01-02 -- Claude Code
 
 ## Current Goal
@@ -13,7 +13,7 @@ Updated: 2027-01-02 -- Claude Code
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Each drawing keeps its own copy of its template and block; then the editor reads them from the vault with the built-in ones as the start.
+- [NEXT] sparkCAD's side: the controlled files, the app owner mark, approval; then load Rev A from the corrected rows and try the whole path on the test server (T26).
 
 ## Pointers
 - Branch_States: none
