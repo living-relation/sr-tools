@@ -168,14 +168,6 @@ def auto(note, material=None, t_mm=None, props=None):
     return list({b['key']: b for b in found if b}.values())
 
 
-def of_parts(parts, props=None, guess=True):
-    """The blocks of an assembly's made parts: it never asks for more than a part in it holds (handbuilt-cad DRAWING-RULES 58e, ADR-395).
-    parts: [(process words or None, material)]. A cut counts as thick, because a parts list gives no thickness. guess: a part nobody
-    said how it is made counts as bent sheet metal; without it such a part sets nothing (the engineer picked the block)."""
-    found = [b for note, material in parts or () if note or guess for b in auto(note or P.ASM_UNKNOWN, material, 1000.0, props)]
-    return list({b['key']: b for b in found if not b['harness']}.values())
-
-
 def percent_lines(blocks):
     """[the line under a 3D print's rows, for a size so large that a percent of it is more], the loosest of these blocks (ADR-395)."""
     most = max([b.get('percent') or 0 for b in blocks], default=0)

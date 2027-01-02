@@ -5980,7 +5980,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Rejected: a K table of our own (a second home for one value, and the shop file would not follow it); a stop (Daniel's word is "accidentally", and no words of his ask for one); the worst published case, .11, as the limit (it
   would show on nearly every U shape in 1/8 in).
 - HB: not a drawing rule (a line in Checks; handbuilt-cad's project passed the question on and sends the block's new values itself).
-- Tests: `tests/test_bend_k_note.py` (also against the same part unfolded with another K).
+- No test: ADR-399 took the line out of Checks, with its test.
 - Reopen if: Daniel gives his own limit, asks for a stop, or the shop measures its own K values.
 
 ## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)
@@ -6394,3 +6394,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 54c, with 21c, 50b, 50d, 58e and 64 at d2956cdf2cb8. Kept differences are in `docs/engine/hb-drawing-template.json`.
 - Tests: `tests/test_round_grooves.py`, `tests/test_angled_texts.py`, `tests/test_part_dimensions.py`, `tests/test_assembly_tolerance.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-399: An auxiliary view shows the whole part, an assembly gets no tolerances, and no check looks at what the model owns (2027-01-02, Daniel in words in handbuilt-cad's project; copies its template 0510e583f428; changes ADR-208, ADR-305, ADR-388, ADR-390, ADR-392, ADR-395, ADR-397, ADR-263; replaces ADR-371)
+- Context, Daniel's words, 2027-01-02:
+  - "Any aux projected view still has to show all visible edges"; the face alone "would only appear as you have it IF it were a section view at the surface of the flap"; "the label is too close to another view and is confusing".
+  - "Assembly and sub-assemblies all get the same "refer to component drawings" note in their tolerance block. Assemblies and sub-assemblies can't get tolerances because of stack up. Cables and diagrams do get their own tolerance blocks even though they are "assemblies"".
+  - "Drawing checks should never check things that are owned by the model, such as screw directions".
+  - On a revision of two letters in its triangle (handbuilt-cad's question N3): "B", the letters shrink.
+- Decision:
+  - **Auxiliary view.** `VIEW A` draws every visible edge of the whole part, with no circle round anything. The middle of its face still lines up with the face in the parent view. Callouts and hole places stand off the whole part; the places go left and below, or to the other side where their lines run over less of the part. 6 mm stay free round the view and 12 mm round its name, which stands right under it in the middle of the part. With no room the view moves, then takes a smaller scale, then a sheet of its own.
+  - **Tolerance block of an assembly.** The unit, `TOLERANCES:`, `REFER TO COMPONENT DRAWINGS` and the ASME line, the same on every assembly, sub-assembly and assembled circuit board. No rows, no angle, no percent. The Sheet tab shows that one block there, with nothing to pick or change; a pick or numbers a drawing had before do not count. A harness keeps its length block, a weldment is one part and keeps its rows.
+  - **Revision triangle.** Two letters get the triangle of the first one and shrink until they fit inside it.
+  - **Checks.** Three lines go: a fastener that is not stainless, parts nobody said how they are made, and bends that use up the tolerance if the K factor is a little off. The last was ADR-371, built on Daniel's wish of 2026-12-26 to tie bends to the tolerance block; K is owned by the model (Fusion's sheet metal rule), so his newer rule takes it out. That the rule covers K is our reading. That fasteners come from SR Fastener is still checked (ADR-347).
+  - **Notes on how parts go together** only when a person asks: SR Drawing writes none itself, so nothing changed.
+- Rejected: keeping the face alone with the rest drawn thin (a projected view shows what it sees); a smaller clear room round the name when the sheet is full (it then reads as another view's name).
+- HB: rule 21c, with 16b, 25b, 33, 40d, 58e, 104 and 111a at 0510e583f428. Kept differences are in `docs/engine/hb-drawing-template.json`.
+- Tests: `tests/test_angled_faces.py`, `tests/test_assembly_tolerance.py`, `tests/test_rev_marks.py`, `tests/test_drafting_practice.py`, `tests/test_process_blocks.py`, `tests/test_drawing_standards.py`.
+- Reopen if: Daniel says so in words.

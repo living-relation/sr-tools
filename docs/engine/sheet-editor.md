@@ -198,8 +198,8 @@ one is written beside the dimension that needs it (own tolerance on a dimension,
 names no standard. The handbuilt-cad template id this copy matches is in `hb-drawing-template.json` in this folder.
 
 A bend longer than 24 in makes the angles ±2°. A harness has length rows
-of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the loosest
-of the first row and the rows of its made parts (`sheet2d/asmtol.py`, ADR-395), unless it is a harness. With no unit read the block has no length rows and the drawing check says so. The
+of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly and an
+assembled circuit board get no rows: `REFER TO COMPONENT DRAWINGS` (ADR-399); a harness keeps its own. With no unit read the block has no length rows and the drawing check says so. The
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first. It fills
 the built-in blocks; one that was saved on the sparkCAD server counts instead (`sheet2d/blocks.py`, `sheet2d/standards.py`, ADR-393).
 Until the cutoff before go-live handbuilt-cad owns the values.

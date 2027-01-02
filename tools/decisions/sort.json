@@ -301,11 +301,11 @@
   "396": {"tests": ["test_flat_pockets.py", "test_ordinate_lines.py", "test_unfold.py", "test_bend_places.py"]},
   "397": {"tests": ["test_sheet_metal.py", "test_unfold.py", "test_flat_texts.py", "test_leader_off_holes.py", "test_leader_off_parts.py", "test_weldment.py", "test_faceted_and_threads.py", "test_letters.py"]},
   "398": {"tests": ["test_round_grooves.py", "test_angled_texts.py", "test_part_dimensions.py", "test_assembly_tolerance.py"]},
+  "399": {"tests": ["test_angled_faces.py", "test_assembly_tolerance.py", "test_rev_marks.py", "test_drafting_practice.py", "test_process_blocks.py", "test_drawing_standards.py"]},
   "365": {"tests": ["test_weldment.py"]},
   "367": {"tests": ["test_model_rule.py", "test_standing_rules.py"]},
   "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"},
   "370": {"tests": ["test_parts_list_place.py"]},
-  "371": {"tests": ["test_bend_k_note.py"], "rule": "Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop"},
   "376": {"tests": ["test_split_tests.py"], "rule": "GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when one failed or a test ran nowhere"},
   "377": {"tests": ["test_ordinate_lines.py"]},
   "378": {"tests": ["test_process_blocks.py", "test_cut_only_block.py", "test_weldment.py"]}
@@ -339,7 +339,8 @@
   "255": [397],
   "272": [315],
   "274": [397],
-  "346": [353]
+  "346": [353],
+  "371": [399]
  },
  "finished": {
   "16": true,

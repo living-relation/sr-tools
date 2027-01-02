@@ -91,7 +91,7 @@ def template(key, environ=None):
 
 def pin(doc):
     """After every change: the drawing holds the shared template of each sheet size it has and the shared blocks in force on it."""
-    from .annotate import with_parts, in_force
+    from .annotate import in_force
     from .formats import format_key
     from .model import props_with_process
     for index, sheet in enumerate(doc.sheets):
@@ -99,7 +99,7 @@ def pin(doc):
         if key not in doc.formats and template(key):
             doc.formats[key] = dict(template(key))
     props = props_with_process(doc)
-    shared = {b['key']: b for b in in_force(props, True) + with_parts(props) if b.get('version')}
+    shared = {b['key']: b for b in in_force(props, True) if b.get('version')}
     if shared:
         doc.properties['tol_blocks'] = shared
     else:

@@ -114,7 +114,7 @@ def test_engraved_marks_add_one_row():
     assert 'ENGRAVED' not in A.block_text({'units': 'in', 'process': 'WIRE HARNESS, LASER MARKED'})
 
 
-def test_an_assembly_takes_its_parts_block():
+def test_an_assembly_refers_to_its_parts_drawings():
     def block(note, bom):
         doc = execute(None, 'add_sheet', {'id': 's1'})['document']
         doc = execute(doc, 'set_title', {'field': 'units', 'value': 'in'})['document']
@@ -122,6 +122,6 @@ def test_an_assembly_takes_its_parts_block():
         return A.block_text(props_with_process(DrawingDocument.from_dict(doc)))
     one = {'item': 1, 'pn': 'A', 'qty': 1}
     rows = [one, dict(one, item=2, pn='B')]
-    assert '\u00b1.012' in block('MJF, PA12', [one]) and '\u00b1.010' in block('MJF, PA12', [dict(one, qty=2)])
-    assert '\u00b1.012' in block('MJF, PA12', []) and '\u00b1.010' in block('MJF, PA12', rows)
+    assert '\u00b1.012' in block('MJF, PA12', [one]) and '\u00b1.012' in block('MJF, PA12', [])
+    assert all('REFER TO COMPONENT DRAWINGS' in block('MJF, PA12', bom) for bom in ([dict(one, qty=2)], rows))        # ADR-399
     assert 'HARNESS TOLERANCES' in block('WIRE HARNESS', rows)

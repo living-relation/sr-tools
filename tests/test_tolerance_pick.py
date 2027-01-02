@@ -67,12 +67,6 @@ def test_a_size_takes_its_tolerance_from_the_pick():
     assert A.block_value(props, 3) == .063 and A.block_value(dict(props, tol_block=None), 3) == .005
 
 
-def test_an_assembly_can_have_another_block_too():
-    doc = drawing()
-    doc['bom'] = [{'item': 1, 'pn': 'A', 'desc': 'A', 'qty': 2}, {'item': 2, 'pn': 'B', 'desc': 'B', 'qty': 1}]
-    assert '\u00b1.010' in prints(doc) and '\u00b1.063' in prints(pick(doc, 'large_weldment'))
-
-
 def test_a_pick_takes_the_place_of_rows_typed_before():
     doc = execute(drawing('CNC MILLED'), 'set_tolerance_tiers', {'tiers': [{'decimals': 2, 'value': .5}], 'angle': 3})['document']
     now = T.summary(DrawingDocument.from_dict(doc))

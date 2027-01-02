@@ -42,7 +42,9 @@ from .revs import (
 )
 
 TEXT_H = 3.0          # letter height in the triangle, sheet mm
-SIDE_MIN = 6.5        # the triangle's side, sheet mm (wider for AA, AB ...)
+SIDE_MIN = 6.5        # the triangle's side, sheet mm (wider for a wide letter)
+BASE_GAP = 0.45       # from the triangle's base up to two letters, sheet mm
+SIDE_GAP = 0.3        # from its sides to them
 SMALL = 0.7           # a marker that fits nowhere at full size is this much of it (ADR-361)
 CLEAR = 0.8           # free space kept round a marker, sheet mm
 BESIDE_MAX = 20.0     # a parts list's marker stands no further than this beside it, else just above or below it
@@ -56,8 +58,20 @@ MISSING_TEXT = 'Rev %s has no rev marker on the drawing: put one near each view 
 
 # ---------------------------------------------------------------- the triangle
 def side_of(letter, small=False):
+    """Two letters get the triangle of the first one."""
     from .font import text_width_mm
-    return max(SIDE_MIN, text_width_mm(str(letter), TEXT_H, True) * 1.9 + 2.2) * (SMALL if small else 1.0)
+    return max(SIDE_MIN, text_width_mm(str(letter)[:1], TEXT_H, True) * 1.9 + 2.2) * (SMALL if small else 1.0)
+
+
+def text_at(letter, small=False):
+    """(how far the letters' middle stands over the triangle's, their height), sheet mm. Two letters are as large as fits inside, just above the
+    base: the triangle keeps its size (Daniel, 2027-01-02, handbuilt-cad's question N3: "B"; its DRAWING-RULES 33, ADR-399)."""
+    from .font import text_width_mm
+    k, slope, side = SMALL if small else 1.0, 2 / math.sqrt(3), side_of(letter)         # the triangle loses `slope` of its width for each mm up
+    if len(str(letter)) < 2:
+        return -0.2, TEXT_H * k
+    h = min(TEXT_H, (side - BASE_GAP * slope - 2 * SIDE_GAP) / (text_width_mm(str(letter), 1.0, True) + slope)) * k
+    return BASE_GAP * k + h / 2 - side * k / (2 * math.sqrt(3)), h
 
 
 def triangle(x, y, letter, small=False):
@@ -75,7 +89,8 @@ def box_of(x, y, letter, small=False):
 
 def draw_rev_mark(canvas, x, y, letter, small=False):
     canvas.pl(triangle(x, y, letter, small), 'tb', closed=True)
-    canvas.txt(x, y - 0.2, str(letter), h=TEXT_H * (SMALL if small else 1.0), bold=True)
+    up, h = text_at(letter, small)
+    canvas.txt(x, y + up, str(letter), h=h, bold=True)
 
 
 # ---------------------------------------------------------------- where a marker sits

@@ -1,78 +1,73 @@
-"""An assembly's tolerance block is never tighter than a part in it (handbuilt-cad DRAWING-RULES 58e, ADR-395)."""
+"""Assemblies and sub-assemblies get no tolerances: their block says REFER TO COMPONENT DRAWINGS (handbuilt-cad DRAWING-RULES 58e, ADR-399).
+
+Daniel, 2027-01-02: "Assembly and sub-assemblies all get the same "refer to component drawings" note in their tolerance block. Assemblies and
+sub-assemblies can't get tolerances because of stack up. Cables and diagrams do get their own tolerance blocks"."""
 import pytest
 
 from sheet2d import annotate as A
-from sheet2d import blocks as B
-from sheet2d import draftcheck
-from sheet2d import processes as P
+from sheet2d import tolblock as T
 from sheet2d.commands import execute
-from sheet2d.model import DrawingDocument, props_with_process
-
-
-def assembly(*rows, units='mm', **props):
-    doc = execute(execute(None, 'add_sheet', {'id': 's1'})['document'], 'set_title', {'field': 'units', 'value': units})['document']
-    doc['bom'] = [dict({'key': 'k%d' % i, 'item': i, 'qty': 1, 'pn': 'P-%d' % i, 'desc': 'PLATE', 'mat': ''}, **row) for i, row in enumerate(rows, 1)]
-    doc['properties'].update(props)
-    return DrawingDocument.from_dict(doc)
-
-
-def values(doc):
-    return [t['value'] for t in A.block_tiers(props_with_process(doc))]
-
-
-def block(doc):
-    return A.block_text(props_with_process(doc))
-
-
-def unsaid(doc):
-    return [line for line, _s, _e in draftcheck.problems(doc, lambda *_a: 'x') if 'does not say how' in line]
-
+from sheet2d.model import DrawingDocument, props_with_process, resolved_title
 
 SCREW = {'pn': 'SHC-M5x0.8 x 20 18-8 SS', 'desc': 'Screw, M5x0.8 x 20, 18-8 SS'}
+MILLED, PRINTED = {'mat': 'CNC MILLED 6061'}, {'mat': 'PA12, MJF'}
 
 
-@pytest.mark.parametrize('note', sorted(P.TOL_CLASS))
-@pytest.mark.parametrize('material', [None, 'PA12', '6061-T6'])
-def test_no_part_is_looser_than_its_assembly(note, material):
-    for t_mm in (None, 50.0):
-        assert all(a >= p for a, p in zip(B.rows(B.of_parts([('CNC MILLED', None), (note, material)]), False), P.mm_rows(note, material, t_mm)))
+def assembly(*rows, units='mm', note='', **props):
+    doc = execute(execute(None, 'add_sheet', {'id': 's1'})['document'], 'set_title', {'field': 'units', 'value': units})['document']
+    if note:
+        doc = execute(doc, 'set_process', {'text': note, 'confirm': True})['document']
+    doc['bom'] = [dict({'key': 'k%d' % i, 'item': i, 'qty': 1, 'pn': 'P-%d' % i, 'desc': 'PLATE', 'mat': ''}, **row) for i, row in enumerate(rows, 1)]
+    doc['properties'].update(props)
+    return doc
 
 
-def test_a_part_nobody_said_how_counts_as_bent_and_is_listed():
-    doc = assembly({'mat': '6061-T6'}, {'mat': 'A36'}, SCREW)
-    assert values(doc) == list(P.TOL_STD['BENT'])
-    assert unsaid(doc) == ['the parts list does not say how items 1, 2 are made, so the tolerance block takes the numbers of bent sheet metal: pick the block of '
-                           'the loosest part on the Sheet tab']
-    assert 'ANGLES \u00b11\u00b0' in block(doc) and 'OF SIZE' not in block(doc)
-    assert values(assembly({'mat': 'ASSEMBLY', 'sub': 1}, {'mat': 'CNC MILLED 6061'})) == list(P.TOL_STD['BENT'])       # the word says nothing about its parts (ADR-398)
-    assert values(assembly({'mat': 'KNOTS STEEL', 'sub': 1}, {'mat': 'OTS'}, {'mat': 'CNC MILLED 6061'})) == list(P.TOL_STD['BENT'])
+def prints(doc):
+    d = DrawingDocument.from_dict(doc)
+    return resolved_title(d, d.sheets[0], 1, len(d.sheets))['tol']
 
 
-def test_fasteners_bought_parts_and_a_harness_set_nothing():
-    doc = assembly({'mat': 'CNC MILLED 6061'}, dict(SCREW, qty=8), {'mfr': 'ABC-1'}, {'mat': 'PURCHASED'}, {'desc': 'WIRE HARNESS, MAIN'}, {'desc': 'PCBA, CONTROL'})
-    assert values(doc) == list(P.TOL_STD['CAD']) and unsaid(doc) == []
+def refers(unit='MILLIMETERS'):
+    return 'DIMENSIONS ARE IN %s\nTOLERANCES:\n  REFER TO COMPONENT DRAWINGS\nINTERPRET PER ASME Y14.5-2018' % unit
 
 
-def test_words_in_the_material_say_how_a_part_is_made():
-    doc = assembly({'mat': 'CNC MILLED 6061'}, {'mat': 'PA12, MJF'})
-    assert values(doc) == [.5, .4, .3] and 'OR \u00b10.3% OF SIZE IF LARGER' in block(doc) and unsaid(doc) == []
-    assert values(assembly({'mat': 'FR4'}, {'mat': 'CNC MILLED 6061'})) == list(P.TOL_STD['BENT'])      # what it is of, not how it is made
+@pytest.mark.parametrize('doc', [
+    assembly(MILLED, dict(SCREW, qty=8)), assembly(MILLED, PRINTED), assembly({'sub': 1}), assembly(dict(MILLED, qty=2)), assembly(MILLED, PRINTED, note='CNC MILLED'),
+    assembly(MILLED, {'desc': 'PCBA, CONTROL'}, note='PCB'), assembly(note='PCB'),
+    assembly(MILLED, PRINTED, tol_block='mill_metal'), assembly(MILLED, PRINTED, tol='TYPED BY HAND'),
+    assembly(MILLED, PRINTED, tol_tiers=[{'decimals': 1, 'value': .1}], tol_angle=3, tol_own_units='in')],
+    ids=['screws', 'mixed', 'one sub-assembly', 'two of a part', 'a note', 'board in it', 'a board', 'a pick before', 'words before', 'numbers before'])
+def test_every_assembly_prints_the_same_block(doc):
+    assert prints(doc) == refers()
+    props = props_with_process(DrawingDocument.from_dict(doc))
+    assert A.block_tiers(props) == [] and A.block_value(props, 1) is None
 
 
-def test_the_engineers_pick_answers_it_and_is_never_tighter_than_a_part_that_is_known():
-    rows = ({'mat': '6061-T6'}, {'mat': 'FDM, PETG'})
-    assert values(assembly(*rows, tol_block='large_weldment')) == list(P.TOL_STD['LARGE WELDMENT'])
-    picked = assembly(*rows, tol_block='mill_metal')
-    assert values(picked) == list(P.TOL_STD['LAYER Z']) and unsaid(picked) == []
-    assert values(assembly({'mat': '6061-T6'}, {'mat': 'A36'}, tol_block='mill_metal')) == list(P.TOL_STD['CAD'])
+def test_the_unit_stays_the_models():
+    assert prints(assembly(MILLED, PRINTED, units='in')) == refers('INCHES')
+    assert prints(assembly(MILLED, PRINTED, units='')) .startswith('UNITS NOT SET: SEE MODEL\nTOLERANCES:\n  REFER TO')
 
 
-def test_a_part_and_a_drawing_with_its_own_rows_are_left_alone():
-    one = assembly({'mat': '6061-T6'})
-    assert values(one) == list(P.TOL_STD['CAD']) and unsaid(one) == []
-    own = assembly({'mat': '6061-T6'}, {'mat': 'A36'}, tol_tiers=[{'decimals': 1, 'value': .1}])
-    assert values(own) == [.1] and unsaid(own) == []
+def test_a_harness_a_part_and_a_weldment_keep_their_own_block():
+    wires = prints(assembly({'desc': 'CONNECTOR'}, {'desc': 'WIRE', 'qty': 4}, note='WIRE HARNESS'))
+    assert 'REFER TO' not in wires and wires == prints(assembly(note='WIRE HARNESS'))
+    assert '\u00b10.13' in prints(assembly(MILLED, note='CNC MILLED')) and 'REFER TO' not in prints(assembly(MILLED, note='CNC MILLED'))
+    welded = assembly(MILLED, MILLED, note='LARGE WELDMENT')
+    assert 'REFER TO' in prints(welded) and 'REFER TO' not in prints(dict(welded, properties=dict(welded['properties'], weldment={'rows': []})))
 
 
-def test_inches_are_the_same_rows_converted():
-    assert values(assembly({'mat': '6061-T6'}, {'mat': 'A36'}, units='in')) == pytest.approx([.1, .02, .010])
+def test_the_sheet_tab_has_nothing_to_pick_or_change_there():
+    from drawing_editor.session import Session
+    doc = assembly(MILLED, PRINTED)
+    shown = Session(doc).scene()['tolerance']
+    assert [c[:3] for c in shown['choices']] == [['', '', 'Refer to component drawings']] and shown['choices'][0][3] == refers() and shown['numbers'] is None
+    for name, args in (('set_tolerance_block', {'block': 'mill_metal'}), ('change_tolerance_block', {'rows': [1, 1, 1], 'angle': 1}), ('set_tolerance_tiers', {'angle': 2})):
+        with pytest.raises(ValueError, match='an assembly gets no tolerances'):
+            execute(doc, name, args)
+    assert len(T.summary(DrawingDocument.from_dict(assembly(note='WIRE HARNESS')))['choices']) > 5
+
+
+def test_nothing_asks_how_its_parts_are_made():
+    from drawing_editor.session import Session
+    ses = Session(assembly({'mat': '6061-T6'}, {'mat': 'A36'}))
+    assert not [t for t in ses.part_checks() + [c['text'] for c in ses.scene()['sheet_checks']] if 'made' in t or 'olerance' in t]

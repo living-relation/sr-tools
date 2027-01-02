@@ -322,17 +322,19 @@ def is_assembly(doc):
 
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
-    (ADR-166, ADR-168). An assembly mixes part types, so its block comes from its parts (`made_parts`, ADR-395) whatever its note says, unless it is a
-    harness or a circuit board (ADR-208). A weldment keeps its note: it says which kind of weldment it is (ADR-378)."""
+    (ADR-166, ADR-168). An assembly gets no tolerances, because its parts' own stack up: no block, pick or number of its own counts there, and
+    `no_tolerances` is set. An assembled circuit board is one too; a harness keeps its length block (handbuilt-cad DRAWING-RULES 58e, ADR-399). A
+    weldment is one part and keeps its note: it says which kind of weldment it is (ADR-378)."""
     from .weldment import data_of
     text = process_text(doc)[0]
     if data_of(doc.properties) is not None:
         return dict(doc.properties, process=text)
-    if is_assembly(doc):
-        if process_kind(text) in ('harness', 'pcb'):
-            return dict(doc.properties, process=text)
-        from .asmtol import parts
-        return dict(doc.properties, process='ASSEMBLY', made_parts=[p[1:] for p in parts(doc)])
+    kind, mixed = process_kind(text), is_assembly(doc)
+    if kind == 'pcb' or mixed and kind != 'harness':
+        from .tolblock import NONE
+        return dict(doc.properties, process='ASSEMBLY' if kind != 'pcb' else text, no_tolerances=True, **NONE)
+    if mixed:
+        return dict(doc.properties, process=text)
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
 
 
@@ -430,9 +432,10 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
     spec = size_of(doc, sheet.get('size') or 'B')
     info['size_label'] = spec.get('label') or sheet.get('size') or 'B'
     info['size'] = sheet.get('size') or 'B'
-    if not info.get('tol'):
+    props = props_with_process(doc)
+    if props.get('no_tolerances') or not info.get('tol'):
         from .annotate import block_text
-        info['tol'] = keep(doc, 'tolerances', block_text(props_with_process(doc)))
+        info['tol'] = keep(doc, 'tolerances', block_text(props))
     info['draft'] = doc.draft
     info['projection'] = projection_of(doc)
     info['revlog'] = table_rows(doc.revlog, REVLOG_MAX_ROWS) if sheet_no == 1 else None
@@ -732,11 +735,12 @@ def document_warnings(doc):
         warnings.append('BOM rows do not fit: %s' % ', '.join(str(k) for k in layout['overflow']))
     _bom_warnings(doc, warnings)
     from .annotate import block_text
-    n_tol = len(tol_lines(doc.properties.get('tol') or block_text(props_with_process(doc))))
+    props = props_with_process(doc)
+    n_tol = len(tol_lines(props.get('tol') or block_text(props)))
     if n_tol > tol_max_lines():
         warnings.append('tolerance text needs %d lines; the block fits %d' % (n_tol, tol_max_lines()))
     from .annotate import tol_units_mismatch
-    if tol_units_mismatch(doc.properties):   # ADR-150: never print a tolerance in other units than the sheet's
+    if tol_units_mismatch(props):   # ADR-150: never print a tolerance in other units than the sheet's
         warnings.append(tol_mismatch_text(doc.properties))
     keys = {r.get('key') for r in doc.bom}
     note_keys = {n.get('key') for n in doc.notes}

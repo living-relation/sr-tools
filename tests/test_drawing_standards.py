@@ -120,14 +120,15 @@ def test_a_block_sr_tools_never_heard_of():
     assert '\u00b1.0005' in prints(execute(drawing('CNC MILLED'), 'set_tolerance_block', {'block': 'wire_edm'})['document'])
 
 
-def test_a_parts_block_is_kept_with_the_assembly_and_its_percent_is_the_shared_ones():
+def test_a_shared_blocks_percent_prints_and_an_assembly_takes_no_block():
     assert S.keep([block('mjf', version='A', percent=0.8, mm=[3, 2, 1])])
-    doc = execute(None, 'add_sheet', {'size': 'B'})['document']
-    doc['bom'] = [{'key': 'k%d' % i, 'item': i, 'qty': 1, 'pn': 'P-%d' % i, 'desc': 'PLATE', 'mat': mat} for i, mat in enumerate(('CNC MILLED', 'MJF'), 1)]
-    doc = execute(doc, 'set_title', {'field': 'units', 'value': 'mm'})['document']
+    doc = drawing('MJF', 'mm')
     assert doc['properties']['tol_blocks']['mjf']['version'] == 'A'
     assert '\u00b11' in prints(doc) and 'OR \u00b10.8% OF SIZE IF LARGER' in prints(doc)
     assert S.keep([block('mjf', version='B')]) and '0.8%' in prints(doc)          # until a Rebuild
+    doc = dict(doc, bom=[{'key': 'k%d' % i, 'item': i, 'qty': 1, 'pn': 'P-%d' % i, 'desc': 'PLATE', 'mat': mat} for i, mat in enumerate(('CNC MILLED', 'MJF'), 1)])
+    doc = execute(doc, 'set_title', {'field': 'units', 'value': 'mm'})['document']
+    assert 'tol_blocks' not in doc['properties'] and 'REFER TO COMPONENT DRAWINGS' in prints(doc)          # ADR-399
 
 
 def test_a_block_taken_out_leaves_the_list_and_old_drawings_keep_it():
