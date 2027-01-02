@@ -106,3 +106,26 @@ def test_a_smaller_sheet_leaves_an_exploded_views_typed_scale():
     assert links.shown_scales(links.fit_lone_views(doc)[0])['e'] == '3:1'
     del next(x for x in doc['sheets'][1]['elements'] if x['id'] == 'e')['own_scale']
     assert links.shown_scales(links.fit_lone_views(doc)[0])['e'] != '3:1'
+
+
+def test_balloons_of_an_exploded_view_stand_round_it_at_every_scale(tmp_path, monkeypatch):
+    """Seen in work Fusion 2027-01-02: 1:2 to 1:12.5 in one step piled the balloons up, and back at 1:2 they stood far out."""
+    import math
+
+    import test_grown as grown
+    from sheet2d.model import DrawingDocument
+    from sheet2d.partpick import balloon_tip
+    plates = [('Q%d' % i, (0, 0, 12 * i, 90 - 8 * i, 60 - 5 * i, 12 * i + 10)) for i in range(7)]
+    monkeypatch.setattr(grown, 'OLD', tuple(n for n, _box_ in plates))
+    monkeypatch.setattr(grown, 'NUMBERS', {n: 'PRT-%04d' % i for i, (n, _box_) in enumerate(plates)})
+    monkeypatch.setattr(grown, 'LIFTS', {n: 40 * i for i, (n, _box_) in enumerate(plates)})
+    ses, _lock = _drawing({'was': grown._model(tmp_path / 'stack.step', *plates)}, tmp_path, monkeypatch, exploded=True)
+    sheet, vid = next((s['id'], el['id']) for s in ses.doc['sheets'] for el in s['elements'] if el.get('kind') == 'exploded')
+
+    def longest():
+        doc = DrawingDocument.from_dict(ses.doc)
+        return max(math.dist((b['x'], b['y']), balloon_tip(doc, b)) for s in ses.doc['sheets'] for b in s['elements']
+                   if b['type'] == 'balloon' and b['view'] == vid)
+    for scale, far in (('1:2', 80), ('1:12.5', 45), ('1:2', 80)):           # mm: they stood 122 mm out
+        ses.command('set_sheet_scale', {'sheet': sheet, 'scale': scale})
+        assert _wrong(ses) == [] and longest() < far

@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-382, ADR-361 · broken views stay put, screws whole in a section, one triangle beside the parts list
+- No picture from here: seen wrong in work Fusion (a broken view 38 mm aside after a Rebuild, M6 x 20 screws cut and hatched, the broken-out shape's edge dashed), fixed and measured on made-up parts. Work Fusion again next (G2, G3, T13).
+
 ## 2027-01-02 · ADR-398 · text in an angled face, round-bottom grooves
 - Folder: `2027-01-02-grooves/`: `text-angled-face.png`, `grooves.png` (three sizes, one in the bottom face), `grooves-side-by-side.png`. Made-up parts.
 - Result: read at print scale. Found there and fixed: the circle of an enlarged view of a groove in the bottom face lay over the section's name, and its letter on the hatch. Cloud; work Fusion later (T31).
