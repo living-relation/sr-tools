@@ -108,7 +108,7 @@ def give(doc, facts, geoms):
 
     def wide(name, q):
         u0, u1, v0, v1 = geoms[name]['extent']
-        return [abs(b - a - 2 * q['r']) < 0.01 for a, b in ((u0, u1), (v0, v1))]
+        return [bool(abs(b - a - 2 * q['r']) < 0.01) for a, b in ((u0, u1), (v0, v1))]
     for name, other in BEHIND.items():
         for view, rows in zip((name, other), plan(doc, name, other)):
             if view not in facts:

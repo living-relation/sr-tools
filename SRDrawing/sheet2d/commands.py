@@ -242,7 +242,7 @@ def execute(document, command, args=None):
     from .weldment import follow_table
     follow_table(doc)         # the weld table stays on the cut list (ADR-397)
     from .standards import pin
-    pin(doc)                  # the drawing holds the vault's template and tolerance block it is made with (ADR-393)
+    pin(doc)                  # the drawing holds the shared template and tolerance block it is made with (ADR-393)
     return {'document': doc.to_dict(), 'result': result}
 
 
@@ -1748,6 +1748,8 @@ def _cmd_delete_hole(doc, args):
 
 
 def _cmd_set_tiers(doc, args):
+    from .tolblock import _takes_one
+    _takes_one(doc)
     if args.get('clear'):
         doc.properties['tol_tiers'] = None
         doc.properties['tol_angle'] = None

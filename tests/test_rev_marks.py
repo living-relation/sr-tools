@@ -151,6 +151,23 @@ def test_a_marker_that_fits_nowhere_at_full_size_is_smaller(monkeypatch):
     assert el['small'] and revmarks.side_of('D', True) == pytest.approx(0.7 * revmarks.side_of('D'))
 
 
+@pytest.mark.parametrize('small', [False, True])
+@pytest.mark.parametrize('letters', ['AA', 'AB', 'MM', 'WW', 'YY'])
+def test_two_letters_shrink_to_fit_inside_the_triangle(letters, small):
+    """The triangle keeps the size it has for one letter (Daniel, 2027-01-02: "B"; handbuilt-cad DRAWING-RULES 33, ADR-399)."""
+    from sheet2d.canvas import Sheet
+    from sheet2d.font import text_width_mm
+    one, two = Sheet(), Sheet()
+    revmarks.draw_rev_mark(one, 50, 50, letters[0], small)
+    revmarks.draw_rev_mark(two, 50, 50, letters, small)
+    assert two.items[0][1] == one.items[0][1]
+    top, right, left = two.items[0][1]
+    _tx, x, y, text, h = two.items[1][:5]
+    half = text_width_mm(text, h, True) / 2
+    width_there = lambda at: (right[0] - left[0]) * (top[1] - at) / (top[1] - left[1])
+    assert text == letters and h < one.items[1][4] and y - h / 2 > left[1] + 0.3 and 2 * half < width_there(y + h / 2)
+
+
 def test_a_marker_stands_further_off_a_dimension_line():
     doc, _ = _run(build_sample(), 'new_rev', by='DG')
     doc, got = _run(doc, 'place_rev_mark', sheet='s1', x=160, y=200)

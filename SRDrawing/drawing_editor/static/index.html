@@ -252,7 +252,6 @@
   #std-list button { width: 100%; justify-content: space-between; text-align: left; border-color: transparent; background: transparent; white-space: normal; }
   #std-list button.on { background: var(--pick); border-color: var(--blue); }
   #std-list button small { color: var(--soft); flex: none; }
-  #std-list button small.open { color: #8a5a00; font-weight: 600; }
   #std-pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin: 8px 0; }
   #std-pics figure { margin: 0; }
   #std-pics figcaption { font-size: 12px; color: var(--soft); }
@@ -810,7 +809,7 @@
           <div class="actions"><button type="submit" class="primary">Use these values</button><button id="tol-own-back" type="button">Cancel</button></div>
         </form>
         <p class="muted" id="tol-why"></p>
-        <div class="actions"><button id="std-open" type="button" title="The controlled tolerance blocks and sheet templates in the vault. App owners change them here">Official blocks and templates…</button></div>
+        <div class="actions"><button id="std-open" type="button" title="The tolerance blocks and sheet templates every drawing is made from. Engineers and admins change them here">Shared blocks and templates…</button></div>
       </details>
       <details class="sec" id="s-fin" open>
         <summary title="How the part is coated, plated or treated. It prints as a numbered note, FINISH: ...">Finish note</summary>
@@ -1062,7 +1061,7 @@
 </dialog>
 <dialog id="std-dialog">
   <header>
-    <h2>Official tolerance blocks and sheet templates</h2>
+    <h2>Shared tolerance blocks and sheet templates</h2>
     <button id="std-close" type="button">Close</button>
   </header>
   <div id="std-body">
@@ -1073,7 +1072,6 @@
       <label id="std-whole-row" hidden><input id="std-whole" type="checkbox"> Whole sheet</label>
       <ul id="std-problems" aria-live="polite"></ul>
       <div id="std-changes" hidden><h3>What changes</h3><table><thead><tr><th></th><th>In use</th><th>Now</th></tr></thead><tbody></tbody></table></div>
-      <div id="std-history" hidden><h3>History</h3><table><tbody></tbody></table></div>
     </section>
     <form id="std-form" autocomplete="off"></form>
   </div>

@@ -31,7 +31,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
 - Tolerance block: rows by process, no standard named (ADR-378, ADR-390); print: XY, Z (ADR-385); assembly:
-  loosest part (ADR-395); brake tool: `GROUND SURFACES` (ADR-391); engineers edit one drawing's (ADR-392), owners all (ADR-393).
+  `REFER TO COMPONENT DRAWINGS` (ADR-399); brake tool: `GROUND SURFACES` (ADR-391); engineers edit one drawing's (ADR-392) or all (ADR-393).
 - Process changes no dimension (ADR-387).
 - Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
@@ -81,7 +81,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Letters cut in a part get no sizes (ADR-341); a text is one note, its line placed (ADR-355).
 
 ## Holes, sheet metal, welds
-- There are no slanted holes. A hole in an angled face is sized in a view square to that face, `VIEW A` (ADR-305, ADR-328, ADR-340).
+- There are no slanted holes. A hole in an angled face is sized in a view square to that face, `VIEW A`, whole part shown (ADR-305, ADR-399).
 - One leader per hole, in a view that looks into its open end; no such view: a section with its place, else a line in Checks (ADR-309, ADR-387).
 - A count covers only what its view shows, corners too (ADR-360, ADR-387).
 - `BOTH SIDES` and `, FAR SIDE` are for the steps of one through hole (ADR-387); a countersink prints its diameter and angle, whatever the angle (ADR-360).
@@ -108,7 +108,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - An exploded view has no caption and no turned parts; its balloons go along with their parts (ADR-147, ADR-222, ADR-343).
 - A STEP's type names (COMPOUND, SOLID) never name a row; each column is at least as wide as its bold header (ADR-121, ADR-155).
 - File names are `<part number> <description>`, no rev, version, copy word or date; SR Drawing proposes, the engineer approves (ADR-090, ADR-169).
-- Stainless is the default for screws, nuts and washers; Checks lists another finish (ADR-263).
+- No check looks at what the model owns: a fastener's finish, K (ADR-399).
 
 ## No test can hold these: look yourself
 - Look practice up online: standards, then shop practice, then CAD help; link it in the PR; name a standard only if you read it (ADR-302).

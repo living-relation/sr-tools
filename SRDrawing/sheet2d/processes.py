@@ -115,7 +115,7 @@ TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
 # The rows each process takes. A tighter tolerance goes beside its own dimension, never in the block. Welded with no kind
 # has none: the engineer says which (`weld_kind_open`).
 TOL_CLASS = {
-    'generic': 'CAD',                   # anything that names no process; an assembly takes its parts' loosest rows (`blocks.of_parts`)
+    'generic': 'CAD',                   # anything that names no process
     'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
     'pcb': 'CAD',                       # our board drawings show assembled boards, not bare ones (ADR-390)
     'brake_die': 'CAD',                 # machined metal; its ground surfaces have a line of their own (GROUND)
@@ -127,7 +127,6 @@ PRINT_Z = {'mjf': 'MJF', 'sls': 'LAYER Z', 'sla': 'SLA Z', 'fdm': 'LAYER Z', 'pr
 SOFT_CLASS = 'CUT .010'                 # machined plastic and wood
 NYLON_KEYS = ('sls', 'printed')         # prints that take NYLON Z and PRINT XY when the material or the note says nylon
 PRINT_PERCENT = {'MJF': 0.3, 'PRINT XY': 0.3, 'FDM XY': 0.5}     # a print holds this percent of its size when that is more than the row
-ASM_UNKNOWN = 'PRESS BRAKE'             # a made part of an assembly nobody said how: never the tightest row
 _NYLON = re.compile(r'(?<![A-Za-z0-9])(?:NYLON|POLYAMIDE|PA[\s-]?\d{1,2})(?![0-9])', re.I)
 # A thick cut holds less: (limit in inches, the limit itself counts as thick, its rows). Other cuts keep theirs at any thickness.
 THICK_CUT = {'laser': (0.25, True, 'CUT .010'), 'co2_laser': (0.25, True, 'CUT .010'), 'punch': (0.13, False, 'PUNCH .015')}

@@ -84,6 +84,8 @@ def in_force(props, added=False):
     from .sheetmetal import block_facts
     from .tolblock import picked
     from .weldment import data_of
+    if props.get('no_tolerances'):
+        return []
     pick, sheet = picked(props), block_facts(props)
     if process_open(props) and not pick:
         return []
@@ -103,12 +105,6 @@ def in_force(props, added=False):
     return B.auto(note, props.get('material'), t_mm, props) + more
 
 
-def with_parts(props):
-    """The blocks whose loosest row each row of the block is: the ones in force, and on an assembly those of its parts (ADR-395)."""
-    from .tolblock import picked
-    return in_force(props) + B.of_parts(props.get('made_parts'), props, guess=not picked(props))
-
-
 def block_tiers(props, axis='z'):
     """The rows in force for a drawing: its own, else those of its blocks (ADR-218, ADR-393): inches .X, .XX and .XXX; millimetres X, X.X
     and X.XX. [] when the unit is not read yet and for a harness. axis: a 3D print's height ('z') or its width and length ('xy') (ADR-385)."""
@@ -118,7 +114,7 @@ def block_tiers(props, axis='z'):
         return []
     inch = units_key(props['units']) == 'in'
     found = in_force(props)
-    have = None if B.harness_of(found) or not found else B.rows(with_parts(props), inch, axis == 'z')
+    have = None if B.harness_of(found) or not found else B.rows(found, inch, axis == 'z')
     return [{'decimals': d + inch, 'value': v} for d, v in enumerate(have or [])]
 
 
@@ -127,7 +123,7 @@ def _percent_row(props):
     leave the line there (ADR-392)."""
     if props.get('tol') or (props.get('tol_tiers') and not props.get('tol_own_units')) or not props.get('units'):
         return []
-    return B.percent_lines(with_parts(props)) if in_force(props) else []
+    return B.percent_lines(in_force(props))
 
 
 def block_angle(props):
@@ -137,7 +133,7 @@ def block_angle(props):
         return float(props['tol_angle'])
     if not props.get('units'):
         return B.DEFAULT_ANGLE
-    return B.angle(with_parts(props), bool((block_facts(props) or {}).get('angle')))
+    return B.angle(in_force(props), bool((block_facts(props) or {}).get('angle')))
 
 
 def block_value(props, decimals):
@@ -168,8 +164,13 @@ def block_text(props):
     DRAWING-RULES 58): the unit, TOLERANCES, a row per number of decimals with that process's values, the angles and
     the ASME line. A harness has its own length rows; engraved marks add a row; a 3D print whose build
     direction is given has two columns (ADR-385); with no unit read the line UNITS NOT SET and the angles only, never a guess.
-    The engineer's pick for the drawing takes the place of the process note (ADR-388, `tolblock`).
+    The engineer's pick for the drawing takes the place of the process note (ADR-388, `tolblock`). An assembly sends the reader to its parts'
+    drawings (ADR-399).
     Tiers set on the drawing print as its rows in either unit."""
+    if props.get('no_tolerances'):
+        units = units_key(props.get('units'))
+        return '\n'.join(['DIMENSIONS ARE IN %s' % ('INCHES' if units == 'in' else 'MILLIMETERS') if props.get('units') else 'UNITS NOT SET: SEE MODEL',
+                          'TOLERANCES:', '  REFER TO COMPONENT DRAWINGS', ASME_LINE])
     angle = '  ANGLES \u00b1%s\u00b0' % fmt_tol_value(block_angle(props), False)
     if not props.get('units'):
         return '\n'.join(['UNITS NOT SET: SEE MODEL', 'TOLERANCES:', angle, ASME_LINE])
@@ -198,7 +199,7 @@ def block_text(props):
 
 
 def sample_text(block, unit):
-    """What one block prints on a part of its own, for its owner (ADR-393). unit: 'in' or 'mm'."""
+    """What one block prints on a part of its own, for the sample (ADR-393). unit: 'in' or 'mm'."""
     props = {'units': unit, 'tol_block': block['key'], 'tol_blocks': {block['key']: block}}
     if block['adds']:
         props = {'units': unit, 'tol_block': B.GENERAL}

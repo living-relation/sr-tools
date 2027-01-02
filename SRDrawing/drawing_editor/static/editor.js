@@ -1578,7 +1578,7 @@ function tolSample() {
   $('tol-own').hidden = !open;
   $('tol-why').textContent = (trial ? 'Sample. The drawing still has its own block.' :
     t.now === 'own' ? 'These values are in this drawing only. The controlled block is not changed, and a change of the process note does not change them.' : t.now && t.now !== 'own' ? 'Picked for this drawing. A change of the process note does not change it.' : '') +
-    (trial || !t.newer.length ? '' : '\n' + t.newer.map(function (n) { return n[4] === 'retired' ? 'The ' + n[2] + ' is retired.' : 'The ' + n[2] + ' is Rev ' + n[3] + ' here and Rev ' + n[4] + ' in the vault.'; }).join(' ') + ' Rebuild takes the newest.');
+    (trial || !t.newer.length ? '' : '\n' + t.newer.map(function (n) { return 'The ' + n[0] + ' was ' + n[1] + ' since this drawing was made.'; }).join(' ') + ' Rebuild takes the newest.');
 }
 
 $('tol-pick').addEventListener('change', function (e) {

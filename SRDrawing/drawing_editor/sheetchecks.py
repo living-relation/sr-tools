@@ -195,19 +195,6 @@ def _typed_fasteners(doc, measured=()):
              'sheet': doc.sheets[0].get('id'), 'id': '', 'kind': ''}]
 
 
-def _not_stainless(doc):
-    """One line for the SR Fastener screws, nuts and washers in another finish than stainless (ADR-263)."""
-    from srdp_lifecycle.hardware import other_finish
-    found = [(row, other_finish(row.get('pn'), row.get('desc'), row.get('mfr'))) for row in doc.bom if row.get('shown', True)]
-    bad = ['%s (%s)' % (item_of(doc, row.get('key')), finish) for row, finish in found if finish]
-    if not bad:
-        return []
-    first = next(row for row, finish in found if finish)
-    return [{'text': 'BOM item%s %s: not stainless. Stainless is the default for fasteners; keep another finish only when the job asks for it'
-                     % ('' if len(bad) == 1 else 's', _some(bad)),
-             'sheet': doc.sheets[0].get('id'), 'id': '', 'kind': '', 'bom_key': first.get('key')}]
-
-
 def drafting(doc, skip=(), slopes=None):
     """Drafting practice (`sheet2d.draftcheck`), one line each: sizes on a 3D view on every drawing, the rest on a part's. A check that
     breaks says so, so no line always means looked at and fine. slopes: the model's, once they are read."""
@@ -371,7 +358,7 @@ def sheet_checks(ses, printed=()):
     out += [{'text': line, 'sheet': sheet.get('id'), 'id': el['id'], 'kind': 'view', 'rebuild': fix and ses.step is not None}
             for sheet, el, line, fix in ses.explode.problems(ses.doc)]          # ADR-348
     must_go, measured = fastener_rows((ses.work or {}).get('records'))
-    out += no_number(doc, must_go) + _no_balloon(doc) + _typed_fasteners(doc, measured) + _not_stainless(doc)
+    out += no_number(doc, must_go) + _no_balloon(doc) + _typed_fasteners(doc, measured)
     from sheet2d.partdims import SHEET, face_checks
     from sheet2d.smallsteps import step_checks
     for text, sheet, view, size in face_checks(doc):    # one click adds the size where the sheet can hold it (ADR-248)

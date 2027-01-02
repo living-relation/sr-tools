@@ -1,12 +1,12 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools
 Branch: living-relation/project-thread-cy61da
-Last_Verified_SHA: 8323f7bc
+Last_Verified_SHA: 42877d98
 Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal
-- Objective: handbuilt-cad's drawing template d2956cdf2cb8 (its PRs 305 to 307, 321, 322, 326 and 327) is copied into SR Drawing (finish list line 2), before Daniel's own test.
-- Spec_Ref: docs/DECISIONS.md ADR-391, ADR-394 to ADR-398
+- Objective: handbuilt-cad's drawing template 0510e583f428 (its PRs 305 to 307, 321, 322, 326, 327, 329 and 330) is copied into SR Drawing (finish list line 2), before Daniel's own test.
+- Spec_Ref: docs/DECISIONS.md ADR-391, ADR-394 to ADR-399
 
 ## Built
 - Sizes without names, small radii on the larger view with a center mark, the tolerance line of a press brake punch or die (391).
@@ -15,6 +15,7 @@ Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 - The flat pattern from one corner, blind holes and pockets in the face they are cut from, a view of the other face (396).
 - Sheet metal judges nothing, no K, text on the flat pattern, the weld table on the cut list, leaders off holes and parts (397).
 - Text in an angled face, round-bottom grooves, what a typed note gives (398).
+- The whole part in an auxiliary view, no tolerances on an assembly, two-letter triangles, no check of what the model owns (399).
 
 ## Not built
 - Waits for handbuilt-cad: explode lines hidden behind a part; "not shown" (363).
@@ -24,9 +25,9 @@ Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 - Detail: none
 
 ## Next Single Step
-- [NEXT] Copy the next change of handbuilt-cad's drawing template when it merges; look point T31 in work Fusion goes through the go-live thread.
+- [NEXT] Copy the next change of handbuilt-cad's drawing template when it merges; look point T32 in work Fusion goes through the go-live thread.
 
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: ADR-398, ADR-397, ADR-396
+- Latest_ADR: ADR-399, ADR-398, ADR-397

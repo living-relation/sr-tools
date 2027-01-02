@@ -1,5 +1,6 @@
-"""Drafting practice on part drawings, stainless by default (handbuilt-cad template aeb2727eedfa; DRAWING-RULES 104, 109, ADR-263)."""
+"""Drafting practice on part drawings (handbuilt-cad template aeb2727eedfa; DRAWING-RULES 109, ADR-263)."""
 import math
+import re
 
 import pytest
 
@@ -238,22 +239,24 @@ def test_a_broken_check_says_so(monkeypatch):
     assert _lines(doc) == ['The drafting check did not run on this drawing (division by zero); report it']
 
 
-# ---- rule 104: stainless by default
-def test_a_fastener_in_another_finish_is_pointed_out():
+# ---- rule 111a: what the model owns is the engineer's (ADR-399)
+def test_no_check_judges_what_the_model_owns():
+    """Daniel, 2027-01-02: "Drawing checks should never check things that are owned by the model, such as screw directions". A fastener's
+    finish, the K factor and how an assembly's parts are made give no line."""
     from drawing_editor.session import Session
-    from srdp_lifecycle.hardware import other_finish
-    screw = 'Socket Head Screw, M5 x 0.8, Steel'
-    assert other_finish('SSH-M5-0.8 x 16 ALLOY-BO', screw, '') == 'ALLOY-BO'
-    assert other_finish('NHX-1/4-20 ZN', 'Hex Nut, 1/4-20, Zinc-Plated Steel', '') == 'ZN'
-    for pn, desc, mfr in (('SSH-M5-0.8 x 16 18-8 SS', screw, ''), ('SSH-M5-0.8 x 16 18-8 SS-BO', screw, ''), ('FHS-M5-12', 'Self-Clinching Stud', ''),
-                          ('SSH-M5-0.8 x 16 ALLOY-BO', screw, '91290A242'), ('PRT-0036', 'Bracket', '')):
-        assert other_finish(pn, desc, mfr) == ''
+    import sheet_metal_sample as S
     doc = execute(None, 'add_sheet', {'id': 's1'})['document']
-    rows = [{'component_name': 'a', 'part_number': 'SSH-M5-0.8 x 16 18-8 SS', 'description': screw, 'qty': 2},
-            {'component_name': 'b', 'part_number': 'NHX-M5-0.8 ZN', 'description': 'Hex Nut, M5 x 0.8, Zinc-Plated Steel', 'qty': 2}]
+    rows = [{'component_name': 'a', 'part_number': 'SSH-M5-0.8 x 16 ALLOY-BO', 'description': 'Socket Head Screw, M5 x 0.8, Alloy Steel', 'qty': 2},
+            {'component_name': 'b', 'part_number': 'NHX-M5-0.8 ZN', 'description': 'Hex Nut, M5 x 0.8, Zinc-Plated Steel', 'qty': 2},
+            {'component_name': 'c', 'part_number': 'P-3', 'description': 'PLATE', 'material': '6061-T6', 'qty': 1}]
     doc = execute(doc, 'load_bom_components', {'components': rows})['document']
-    line, = [c for c in Session(doc).scene()['sheet_checks'] if 'stainless' in c['text'].lower()]
-    assert line['text'].startswith('BOM item 2 (ZN): not stainless.') and line['bom_key']
+    inch, facts = 25.4, S.facts()           # six bends across 1/8 in sheet, one after the other
+    facts.update(thickness=inch / 8, radius=inch / 8, radii=[inch / 8], k=0.44)
+    facts['flat'] = {'loops': [{'outer': True, 'edges': S.lines([(0, 0), (14 * inch, 0), (14 * inch, 2 * inch), (0, 2 * inch)])}],
+                     'bends': [{'p0': [(i + 1) * 2 * inch, 0], 'p1': [(i + 1) * 2 * inch, 2 * inch], 'up': i % 2 == 0, 'angle': 90.0} for i in range(6)]}
+    bent = execute(S.drawing(units='in'), 'sheet_metal', {'facts': facts})['document']
+    said = ' | '.join([c['text'] for c in Session(doc).scene()['sheet_checks']] + Session(doc).part_checks() + Session(bent).part_checks())
+    assert not re.search('stainless|K factor|screw direction|how item', said, re.I)
 
 
 # ---- rule 19: no edge wording of ours, on assemblies and weldments either

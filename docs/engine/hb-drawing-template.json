@@ -1,5 +1,5 @@
 {
-  "template_id": "d2956cdf2cb8",
+  "template_id": "0510e583f428",
   "matched": "2027-01-02",
   "copy": "SRDrawing",
   "kept_differences": [
@@ -14,9 +14,8 @@
     "Rule 49 (ADR-387): no list of typed sizes that end where a view draws no line; a size in the editor is made by clicking lines or points the view draws",
     "Rules 58a and 92 (ADR-378): a weldment that does not say its kind opens with an empty tolerance block and cannot be saved to the vault; handbuilt-cad makes no drawing until it is said",
     "Rule 58 (handbuilt-cad bb735b89ceef): no search for typed tolerances; there it finds the ones an agent may have added, here only the engineer types one, so none is held or listed",
-    "Rule 58e (ADR-395): our parts list has no process, tolerance or long bend of each part, so a part's own block and its 2 degrees do not reach the assembly, and a part nobody said how it is made is a line in Checks; handbuilt-cad holds the release",
     "Rule 58c (ADR-385): no room for the build direction arrow is a line in Checks; handbuilt-cad stops the drawing",
-    "Rule 83a (ADR-371): no K factor table of a user; the K comes only from Fusion's sheet metal rule, because Fusion makes the DXF with that K",
+    "Rule 83a (ADR-399): no K factor table of a user; the K comes only from Fusion's sheet metal rule, because Fusion makes the DXF with that K",
     "Rule 108a (ADR-354): a leader with no bend is a line in Checks; handbuilt-cad holds the drawing for it",
     "Rule 111 (ADR-351): no NOT READY mark; Checks tells an open item, and a save stops only where one of our decisions says so",
     "Rule 42 (ADR-367, ADR-319): a material typed in the editor goes into the Fusion model first and prints from there; handbuilt-cad prints typed words on one drawing",
@@ -34,7 +33,7 @@
     "Rule 81 (ADR-304): a hole nobody can find for sure on Fusion's own flat pattern keeps its callout on the formed views, and the flat callout says SEE SHEET 1",
     "Rules 43 and 57 (ADR-289): anything but 2 to 4 letters in DRAWN BY or APPROVED BY is refused when typed, also initials with a date after them, which handbuilt-cad trims with a warning",
     "Rule 13a (ADR-289): an overlap stops Save to vault, not the drawing; opening, editing and a draft print stay allowed",
-    "Rule 109 (ADR-263, ADR-234): Checks has no switch to accept one drafting line or one other fastener finish as it is; the lines never stop a save",
+    "Rule 109 (ADR-263, ADR-234): Checks has no switch to accept one drafting line as it is; the lines never stop a save",
     "Rule 63 (ADR-263): a note about a floor is not tested, because a drawing file keeps the lines of a view and not the depth of its faces",
     "Not copied yet (BACKLOG.md): a per-project naming word list and sizes_ok list",
     "handbuilt-cad options that are off by default there are not copied: assembly size views on the parts-list sheet",
@@ -51,8 +50,9 @@
     "Rule 16g (ADR-397): a part that is only a Fusion mesh keeps its row in the parts list and is not in the views, because a STEP carries no mesh; handbuilt-cad draws it as well as it can",
     "Rule 64 (ADR-398): the line about the 3D model that every Dimensions sheet prints by itself clears no check; only a note the engineer typed does",
     "Rule 50b (ADR-398): hole tables hold round holes only, so there is no width in a table to count",
-    "Rule 58e (ADR-398): a sub-assembly's row carries no tolerance block of its own drawing, so it counts as a part nobody said how it is made",
     "Rule 24a (ADR-397): a leader with no free place stays over another part and is not listed in Checks, because there is nothing to put right",
+    "Rule 40d (ADR-399): the program writes no note on how parts go together; one the engineer types is always wanted, so there is no asked_for mark",
+    "Rule 58e (ADR-399): a wiring diagram is no kind of its own here; it gets its own block when its note says harness or cable",
     "Rules 40b and 40c (ADR-387): SR Drawing makes no build steps, and no drawing unless the engineer asks for one, so there is nothing to ask first"
   ]
 }
