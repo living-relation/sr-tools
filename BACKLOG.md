@@ -41,7 +41,7 @@ until the full workflow run of line 1, the required Fusion settings (line 3) and
    (2026-11-23; the rest of that line is built); moving and reshaping explode lines by hand (2026-12-08: built, ADR-380).
 6. [done 2026-12-27] One full run by us from Fusion to an approved part with everything in: all 14 steps pass. The step list for Daniel's own test is
    `docs/DANIEL-TEST-STEPS.md`.
-7. [on hold since 2026-12-28] Daniel's own test: the test server saves no files (STATE.md, Active Blocker). Only after it: a formal version number, and that version on every engineer PC.
+7. [open] Daniel's own test. Only after it: a formal version number, and that version on every engineer PC.
 
 Parked, not on the list: engine release v0.2.3 and its install on the live server (nothing on the server starts the engine yet; remake the server lock first
 when it is needed); the Fusion crash hunt (below); edits to the RTR V2 files (Daniel 2026-12-26, out of scope); this repo private in the company organization
