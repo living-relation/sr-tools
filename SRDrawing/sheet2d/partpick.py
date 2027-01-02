@@ -199,7 +199,8 @@ def picture(step, doc, el, geom):
         return _PICTURES[key]
     if cut:
         cutoff = cut['pct'] / 100.0 * float((verts.reshape(-1, 3).max(0) - verts.reshape(-1, 3).min(0)).max())
-        cut = dict(cut, whole=[i for i, size in enumerate(sizes) if size < cutoff])
+        from srdp_lifecycle.hardware import whole_in_cuts
+        cut = dict(cut, whole=[i for i, (size, one) in enumerate(zip(sizes, whole_in_cuts(names))) if one or size < cutoff])
     got = part_picture(verts, owner, len(names), moves, shown, toward, right, up, PICTURE_PX, cut=cut, window=window)
     if got is None:
         raise ValueError('%s: no part to read' % el.get('id'))

@@ -704,27 +704,37 @@ def line_up(doc, only=None):
 
 def opened(doc):
     """Take every crop and break off for a while (Rebuild draws the whole views again). Returns what `closed` puts back."""
+    from . import anchors as A
     kept = {}
     for sheet in doc.sheets:
         for el in sheet.get('elements') or []:
             if el.get('type') == 'view' and (el.get('crop') or el.get('breaks')):
-                from . import anchors as A
                 place = A.view_place(doc, sheet, el)
                 if place is None:
                     continue
-                kept[el['id']] = {k: copy.deepcopy(el[k]) for k in ('crop', 'breaks') if el.get(k)}
+                fields = {k: copy.deepcopy(el[k]) for k in ('crop', 'breaks') if el.get(k)}
                 _reshape(doc, sheet, el, place, lambda: [el.pop(k, None) for k in ('crop', 'breaks')])
+                now = A.view_place(doc, sheet, el)
+                kept[el['id']] = fields, ((place['cx'] - now['cx']) / now['s'], (place['cy'] - now['cy']) / now['s'])
     return kept
 
 
 def closed(doc, kept):
+    """Every crop and break of `opened` back on. Each view's middle stands where it stood from the whole view's, so a view nobody moved
+    stays where it is, rebuild after rebuild."""
     from . import anchors as A
     from .model import find_element
-    for vid, fields in kept.items():
+    for vid, (fields, (du, dv)) in kept.items():
         sheet, el = find_element(doc, vid)
-        place = A.view_place(doc, sheet, el) if el else None
-        if place is not None:
-            _reshape(doc, sheet, el, place, lambda: el.update(fields))
+        whole_one = A.view_place(doc, sheet, el) if el else None
+        if whole_one is None:
+            continue
+        el.update(fields)
+        settle(doc)
+        now = A.view_place(doc, sheet, el)
+        el['x'] = round(float(el['x']) + whole_one['cx'] + du * whole_one['s'] - now['cx'], 4)
+        el['y'] = round(float(el['y']) + whole_one['cy'] + dv * whole_one['s'] - now['cy'], 4)
+    line_up(doc)
 
 
 def outline(place, c):

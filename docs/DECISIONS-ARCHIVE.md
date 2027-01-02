@@ -999,6 +999,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
     does it at once when the model is open), never old lines (ADR-114).
   - Normal views stay hidden-lines-removed by default; a feature hidden inside a part is shown with a section, never
     with hidden lines mixed into one view (Daniel, 2026-12-09).
+  - Changed 2027-01-02 (ADR-382): the fasteners of an assembly stay whole by their name too, whatever their size.
 - Not done here: an editor tool to draw the cut line (a new editor action needs Daniel's OK, ADR-072; today
   `place_view kind=section parent cut` and the drawing chat place it); stepped (offset) cuts use the first and last
   points only; renders of sections on FH-200 and AOI. (The tool and stepped cuts: ADR-140.)
@@ -6056,6 +6057,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Decision:
   - A click on a view, or on one of its balloons, marks the view: the triangle stands off its upper right corner, outside every view, and follows the view. A click on a parts-list row puts it beside
     the list, level with that row (left first, then right, at most 20 mm away), or just above or below the list where neither side has room. The notes have one too. A click on the bare sheet marks that spot, as before.
+    A click on the list's heading counts as one on the nearest row (2027-01-02: it put a second triangle beside the list).
   - A second click there for the same letter adds none; the editor says that one stands there already.
   - 1.5 mm stays free to a dimension, extension or leader line. Where the full size fits nowhere, the triangle is 0.7 of it. No leader and no bracket.
   - The engineer can drag it anywhere. Triangles of older letters, and those an older drawing put on a balloon, stay as they are.
@@ -6145,6 +6147,9 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - Not offered: detail, exploded and flat pattern views; a break on a 3D view, over another break or over a place where a size starts; a crop on the view that carries the sizes of the whole part (a size would be missing without a word).
     A broken-out section goes on a standard or 3D view, not on a detail, section, exploded, flat pattern or single-face view, nor on the one that carries the sizes of the whole part.
   - The program crops, breaks and cuts open nothing by itself.
+  - Since 2027-01-02, after the look in work Fusion: "fasteners stay whole" holds by name, not only by size. A screw, nut, washer, rivet or dowel of an assembly is not cut in a broken-out section or a full section (ADR-117), whatever its
+    size (ASME Y14.3; SOLIDWORKS leaves fasteners out of a section too). O-rings, hose clamps, spacers, standoffs and inserts are cut. A fastener that stands wholly in what is taken away goes with it. A drawing of fasteners alone cuts them.
+    A broken or cropped view that nobody moved stays where it is at every Rebuild. The shape's edge is a full thin line; it was printed with a tangent edge's dashes.
 - Checked against later rules: every view says its scale only where it differs (357) stays; sizes always come from the model (319) stays.
 - HB: not a drawing rule; handbuilt-cad has no such views, and none prints unless an engineer makes it.
 - Tests: `tests/test_view_cuts.py`, `tests/test_broken_out.py`.
