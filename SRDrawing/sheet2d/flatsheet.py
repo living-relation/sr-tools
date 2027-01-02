@@ -17,7 +17,7 @@ import math
 
 from . import gauges as G
 from . import sheetmetal as SM
-from .canvas import CMARK_FRAC, DIM_GAP
+from .canvas import CMARK_FRAC
 from .features import DIA, num
 from .font import text_width_mm
 from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle
@@ -30,9 +30,11 @@ REGION = (40.0, 95.0, 240.0, 216.0)     # the blank at its largest: room for ord
 TABLE_X, TABLE_TOP = 303.0, 262.0
 NOTES_XY, NOTES_W = (14.0, 60.0), 128.0
 TEXT = 2.3
-ORD_H, ORD_STEP, ORD_OFF = 2.3, 3.5, 12.0
+ORD_H, ORD_OFF = 2.3, 12.0
+JOG_NEAR, JOG_APART = 1.6 * ORD_H, 2.5 * ORD_H       # values closer than the first are jogged, and then stand the second apart: all on two sides, they bunch (rule 62a)
 MAX_CALLED_OUT = 12
 OVERRUN = 4.0           # sheet mm a bend line runs past the blank
+TAG_OFF = OVERRUN + 3.0 # and how far its tag stands from the blank
 ROW_H = 4.6
 BEND_COLS = (12, 19, 13, 17, 9, 22, 23)
 HOLE_COLS = (13, 21, 21)
@@ -136,7 +138,16 @@ TITLE_TOP = 270.0       # nothing of this sheet's own prints above it
 def _title_room(st, s):
     """How far the title's top is above the blank at scale s: over the numbers above it."""
     above = [text_width_mm(ordlines.counted(r['n'], num(r['v'], r['units'])), ORD_H) for r in ordinate_rows(st, s)[0] if r['far']]
-    return (ORD_OFF + max(above) + 2.0 if above else 6.0) + 3.0 + 5.0 + 3.8
+    return max(ORD_OFF + max(above) + 2.0 if above else 6.0, _tag_room(st)) + 3.0 + 3.8
+
+
+def _tag_room(st):
+    """How far the bend tags stand above the blank, at the top ends of the upright bend lines."""
+    return TAG_OFF + 2.0 if any(_runs_up(b) for b in st['bends']) else 0.0
+
+
+def _runs_up(b):
+    return abs(b['p1'][1] - b['p0'][1]) >= abs(b['p1'][0] - b['p0'][0])
 
 
 # ---------------------------------------------------------------- ordinates
@@ -151,6 +162,34 @@ def spread(positions, step):
             gm, gn = groups[-1]
             groups[-1] = [(gm * gn + (m - gn * step) * n) / (gn + n), gn + n]
     return [m + k * step for m, n in groups for k in range(n)]
+
+
+def jogged(positions):
+    """Where the values of the blank's places stand, for `positions` (ascending): in line with their own line, or, closer than JOG_NEAR to the
+    next, in a group JOG_APART apart that is centred on where its values belong. The lowest never goes below its place, the 0 at the
+    datum (handbuilt-cad `dwg.spread`, DRAWING-RULES 62a)."""
+    groups = [[p] for p in positions]
+
+    def stand(i):
+        g = groups[i]
+        if len(g) == 1:
+            return g
+        half = (len(g) - 1) / 2 * JOG_APART
+        mid = sum(g) / len(g)
+        mid = max(mid, g[0] + half) if i == 0 else mid
+        return [mid - half + n * JOG_APART for n in range(len(g))]
+    while True:
+        at = [stand(i) for i in range(len(groups))]
+        i = next((i for i in range(len(at) - 1) if at[i][-1] + JOG_NEAR > at[i + 1][0] + 1e-9), None)
+        if i is None:
+            return [p for g in at for p in g]
+        groups[i:i + 2] = [groups[i] + groups[i + 1]]
+
+
+def _jog(by):
+    """(how far before its value a line leaves its own place, where it is level again) for a value that stands `by` off: a slope no steeper
+    than 45 degrees up to 6 mm, and a short straight end."""
+    return (5.0, 1.5) if abs(by) < 1e-6 else (2.0 + min(max(abs(by), 3.0), 6.0), 2.0)
 
 
 def _distinct(values, tol=0.05):
@@ -241,13 +280,12 @@ def ordinate_rows(st, s, with_holes=True):
     """([across], [up]): the ordinates of the blank at scale s, each {'v': the place from 0,0; 'q': where on the other axis its line starts, None:
     at the view's edge; 'centre': on a centre mark; 'far': its number is above (across) or right (up), not below or left; 'name': of a bend line, never printed; 'units': as it prints;
     'n': how many features share the place: a hole, slot or cut-out is one, the outline is one}. A line stops at the first feature from its number,
-    and the number carries that count (rule 62b). A place goes below or left, by the 0,0
-    corner, unless its line is clearly shorter or crosses fewer openings on the other side; the 0 line and the overall size never do
-    (handbuilt-cad DRAWING-RULES 62a, its `sheetmetal.flat_ordinates`). The bend lines are always above and right."""
+    and the number carries that count (rule 62b). Every place goes below or left, by the 0,0
+    corner, the bend lines' too. Only one whose line would there run through another feature's opening, and through fewer on the other side, goes
+    above or right; the 0 line and the overall size never do (handbuilt-cad DRAWING-RULES 62a, its `sheetmetal.flat_ordinates`)."""
     blank, size, out = st['blank'], (st['blank']['w'], st['blank']['h']), []
     whole = st['cuts']                      # an older drawing keeps the look it was issued with until it is changed
     if whole:
-        edges = _line_edges(st)
         ring = lambda h: [(h['c'][0] + h['d'] / 2 * math.cos(math.pi * i / 18), h['c'][1] + h['d'] / 2 * math.sin(math.pi * i / 18)) for i in range(36)]
         openings = [(('cut', i), q['poly']) for i, q in enumerate(blank['cuts'])] + [(('hole', i), ring(h)) for i, h in enumerate(blank['holes'])]
     for k, spots in enumerate(_spots(st, with_holes)):
@@ -259,12 +297,10 @@ def ordinate_rows(st, s, with_holes=True):
             else:
                 rows.append([p[0], t, [p]])
 
-        def cost(v, own, q, far):
-            """How much a line at v from q to that side runs over: sheet mm of blank and beside other edges, more for each opening."""
+        def crossed(v, own, q, far):
+            """How many openings of other features a line at v from q to that side runs through."""
             lo, hi = sorted((q, size[1 - k] + 1 if far else -1.0))
-            hit = sum(5 if o in own else 15 for o, poly in openings if max(_covered(poly, k, v + d, lo, hi) for d in (-.3 / s, 0.0, .3 / s)) * s > .5)
-            by = sum(max(0.0, min(b, hi) - max(a, lo)) for a, b in edges.beside(k, v, 2.2 / s, 1.0 / s))
-            return (_covered(blank['poly'], k, v, lo, hi) + by) * s + hit
+            return sum(1 for o, poly in openings if o not in own and max(_covered(poly, k, v + d, lo, hi) for d in (-.3 / s, 0.0, .3 / s)) * s > .5)
         got = []
         for v, _t, at in rows:
             row = {'v': v, 'q': None, 'centre': False, 'far': False, 'name': '', 'n': 1, 'units': next(
@@ -273,13 +309,13 @@ def ordinate_rows(st, s, with_holes=True):
                 at = sorted((q, c, o) for _v, q, c, o in at)
                 end = v <= .05 or v >= size[k] - .05
                 near, own = at[0], {o for _q, _c, o in at}
-                row['far'] = not end and cost(v, own, at[-1][0], True) + 8 < cost(v, own, near[0], False)
+                row['far'] = not end and crossed(v, own, at[-1][0], True) < crossed(v, own, near[0], False)
                 row['q'], row['centre'], _o = at[-1] if row['far'] else near
                 row['n'] = 1 if end else len(own)
             got.append(row)
         for v, name in _bend_rows(st, k):
             ends = [p[1 - k] for b in st['bends'] for p in (b['p0'], b['p1']) if abs(p[k] - v) <= .06]
-            got.append({'v': v, 'q': max(ends) if whole else None, 'centre': False, 'far': True, 'name': name, 'n': 1,
+            got.append({'v': v, 'q': min(ends) if whole else None, 'centre': False, 'far': False, 'name': name, 'n': 1,
                         'units': worked(st['units']) if st['bend_places'] else st['units']})
         out.append(sorted(got, key=lambda r: r['v']))
     return tuple(out)
@@ -353,20 +389,21 @@ def _ordinate_row(sh, side, place, box, rows, st, own):
     at = edge + sg * ORD_OFF
     turn = lambda a, b: (a, b) if k == 0 else (b, a)
     on = lambda a, b: turn(box[k] + a * s, box[1 - k] + b * s)
-    end, longest = (at - sg * 5.0 - box[1 - k]) / s, 0.0
+    longest = 0.0
     edges = _line_edges(st) if st['cuts'] else ordlines.Edges((), 1.0)
     el, props = own
-    for r, pos in zip(rows, spread([box[k] + r['v'] * s for r in rows], ORD_STEP)):
-        v, q = r['v'], (edge - box[1 - k]) / s if r['q'] is None else r['q'] + (OVERRUN / s if r['name'] else 0.0)
-        key = side if r['name'] or not far else 'below' if k == 0 else 'left'          # a tolerance stays with its size when the size changes sides
+    for r, pos in zip(rows, jogged([box[k] + r['v'] * s for r in rows])):
+        v, q = r['v'], (edge - box[1 - k]) / s if r['q'] is None else r['q'] - (OVERRUN / s if r['name'] else 0.0)
+        leave, level = _jog(pos - box[k] - v * s)
+        key = side if not far else 'below' if k == 0 else 'left'          # a tolerance stays with its size when the size changes sides
         mine = ownsize.find(el, key, (v,))
         t = ordlines.counted(r['n'], ownsize.worded(mine, ownsize.sized(mine, 'size', v, r['units'], props)))
-        wide, half = text_width_mm(t, ORD_H), ORD_STEP / 2
+        wide, half = text_width_mm(t, ORD_H), JOG_NEAR / 2
         lo, hi = sorted((at + sg * 0.8, at + sg * (0.8 + wide)))
         if v > 0:
             ownsize.hit(sh, el, key, (v,), t, turn(pos - half, lo) + turn(pos + half, hi))
         longest = max(longest, wide)
-        ordlines.draw(sh, on, edges, k, v, q, end, s, r['centre'], [turn(pos, at - sg * 1.5), turn(pos, at)])
+        ordlines.draw(sh, on, edges, k, v, q, (at - sg * leave - box[1 - k]) / s, s, r['centre'], [turn(pos, at - sg * level), turn(pos, at)])
         sh.txt(*turn(pos, at + sg * 0.8), t, h=ORD_H, rot=90 - 90 * k, ha='left' if far else 'right')
     return ORD_OFF + longest + 2.0
 
@@ -696,8 +733,8 @@ def _line_boxes(st, place, bends=1):
         p, q = to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])
         L = max(math.hypot(q[0] - p[0], q[1] - p[1]), 1e-9)
         ex, ey = abs(q[0] - p[0]) / L * 4.0 + 0.2, abs(q[1] - p[1]) / L * 4.0 + 0.2      # with its overrun
-        more = (ORD_OFF - 4.0 if bends > 1 and not b['skew'] else 0.0) / 4.0        # and the line to its place, above or on the right
-        folds.append((min(p[0], q[0]) - ex, min(p[1], q[1]) - ey, max(p[0], q[0]) + ex + more * (ex - 0.2), max(p[1], q[1]) + ey + more * (ey - 0.2)))
+        more = (ORD_OFF - 4.0 if bends > 1 and not b['skew'] else 0.0) / 4.0        # and the line to its place, below or on the left
+        folds.append((min(p[0], q[0]) - ex - more * (ex - 0.2), min(p[1], q[1]) - ey - more * (ey - 0.2), max(p[0], q[0]) + ex, max(p[1], q[1]) + ey))
     for c in [h['c'] for h in st['blank']['holes']] + [c for c, _r in _marks_of(st)]:        # centre marks
         p = to_sheet(place, *c)
         out.append((p[0] - 2.5, p[1] - 2.5, p[0] + 2.5, p[1] + 2.5))
@@ -728,27 +765,25 @@ def _marks(sh, doc, sheet, st, place, el):
     for q in st['blank']['cuts'] if st['cuts'] else []:
         for a, b in q['meet']:              # a rounded corner's sharp point, which its sizes are to
             sh.line(to_sheet(place, *a), to_sheet(place, *b), 'dim')
-    off = SM.origin_off(st) if st['named'] else None
-    sh.txt(x0 - 1.5, y0 - (2.5 if off else 1.5), '0,0 (OFF PART)' if off else '0,0', h=2.2, ha='right', va='top')     # under the 0.00 beside it
-    if off:                                 # the two edges, carried to the corner where they would meet
-        for dx, dy, far in ((1, 0, off['x'] * s - DIM_GAP), (0, 1, off['y'] * s - DIM_GAP)):
-            if far > 0:
-                sh.line((x0, y0), (x0 + dx * far, y0 + dy * far), 'dim')
-    top = y1 + max(above, 6.0) + 3.0
-    head = 'BLANK %s X %s%s' % tuple([num(size, next(r['units'] for r in reversed(row) if not r['name'])) for size, row in zip((st['blank']['w'], st['blank']['h']), rows)] + [seen_from(st, doc)])
-    sh.txt((x0 + x1) / 2, top + 5.0, 'FLAT PATTERN', h=3.8, bold=True, va='bottom')
-    sh.txt((x0 + x1) / 2, top, head, h=2.6, va='bottom')
-    tags = []
+    if SM.origin_on(st):                    # off the metal nothing is written there: the two 0 places show it (rule 81)
+        sh.txt(x0 - 1.5, y0 - 1.5, '0,0', h=2.2, ha='right', va='top')     # under the 0.00 beside it
+    top = y1 + max(above, 6.0, _tag_room(st)) + 3.0
+    sh.txt((x0 + x1) / 2, top, 'FLAT PATTERN', h=3.8, bold=True, va='bottom')       # no words under it: the last places give the blank's size, UP and DOWN the side
+    tags, edges = [], _line_boxes(dict(st, bends=[]), place)
     for b in st['bends']:
         p, q = to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])
         L = max(math.hypot(q[0] - p[0], q[1] - p[1]), 1e-9)
         d = ((q[0] - p[0]) / L, (q[1] - p[1]) / L)
         sh.line((p[0] - d[0] * OVERRUN, p[1] - d[1] * OVERRUN), (q[0] + d[0] * OVERRUN, q[1] + d[1] * OVERRUN),
-                'thin' if u == 'mm' else 'phantom')
-        spots = [(q[0] - d[0] * far - d[1] * 3.4 * way, q[1] - d[1] * far + d[0] * 2.4 * way) for far in range(6, max(7, int(L / 2)), 2) for way in (1, -1)]
-        wide = text_width_mm(b['id'], 2.8, True) / 2 + 0.8
-        t = next((t for t in spots if not any(r[0] < t[0] + wide and t[0] - wide < r[2] and r[1] < t[1] + 2.2 and t[1] - 2.2 < r[3] for r in lines)), spots[0])
-        sh.txt(t[0], t[1], b['id'], h=2.8, bold=True)       # beside the line's far end, off the ordinates' lines
+                'bend')
+        wide, up = text_width_mm(b['id'], 2.8, True) / 2 + 0.8, _runs_up(b)
+        if d[1 if up else 0] < 0:
+            q, d = p, (-d[0], -d[1])
+        off = TAG_OFF if up else OVERRUN + 1.0 + wide
+        spots = [(q[0] + d[0] * (off + on) + (by if up else 0), q[1] + d[1] * (off + on) + (0 if up else by)) for on, by in sorted(
+            ((on, by) for on in (0, 2, 4, 6, 8) for by in (0, 2, -2, 4, -4, 6, -6)), key=lambda w: w[0] + abs(w[1]))]
+        t = next((t for t in spots if not any(r[0] < t[0] + wide and t[0] - wide < r[2] and r[1] < t[1] + 2.2 and t[1] - 2.2 < r[3] for r in lines + tags + edges)), spots[0])
+        sh.txt(t[0], t[1], b['id'], h=2.8, bold=True)       # past the line's top or right end: its place reads at the other end, below or left (rule 82)
         tags.append((t[0] - 3, t[1] - 2.5, t[0] + 3, t[1] + 2.5))
     flags = []
     for i, p in enumerate(_flagged(st), 1):
@@ -769,16 +804,16 @@ def _marks(sh, doc, sheet, st, place, el):
     if key not in _PLACED:
         around = None
         _PLACED.clear()
-        occupied = [(x0, y0 - below, x1, y0), (x0 - left, y0, x0, y1), (x0, y1, x1, top + 10.0),
+        occupied = [(x0, y0 - below, x1, y0), (x0 - left, y0, x0, y1), (x0, y1, x1, top + 5.0),
                     (x1, y0, x1 + right, y1)] + tags + _line_boxes(st, place)
         if st['cuts']:              # only the words round the blank are in the way, so a leader may go out between them
-            heads = [text_width_mm(t, h, bold) / 2 + 1.0 for t, h, bold in (('FLAT PATTERN', 3.8, True), (head, 2.6, False))]
-            words += [((x0 + x1) / 2 - half, top + y, (x0 + x1) / 2 + half, top + y + 5.0) for half, y in zip(heads, (5.0, -0.5))]
+            half = max(text_width_mm('FLAT PATTERN', 3.8, True), x1 - x0) / 2 + 1.0         # and the strip beside it: no callout stands at the title's level
+            words.append(((x0 + x1) / 2 - half, top - 0.5, (x0 + x1) / 2 + half, top + 5.0))
             occupied = tags + words * CROSSED + _line_boxes(st, place, CROSSED)
             around = _Around(st, place, tags + words, lines, [(x0, y0 - below, x1, y0), (x0 - left, y0, x0, y1), (x0, y1, x1, y1 + above), (x1, y0, x1 + right, y1)], box)
         elif st['bend_ends']:       # the title's own strips: a leader through it costs more than one box (rule 13a, ADR-267)
             half = text_width_mm('FLAT PATTERN', 3.8, True) / 2 + 1.0
-            occupied += [((x0 + x1) / 2 - half, top + 5.0 + i, (x0 + x1) / 2 + half, top + 6.0 + i) for i in range(5)]
+            occupied += [((x0 + x1) / 2 - half, top + i, (x0 + x1) / 2 + half, top + 1.0 + i) for i in range(5)]
         pairs = _slot_pairs(st, place, tags + words, _line_boxes(st, place) + lines, el, doc.properties)
         if around:
             around.solid += slotstyle.boxes(pairs)
@@ -1066,15 +1101,6 @@ def _column(sh, st, doc=None, el=None):
                       [SM.accepted_text(p, st['units']) for p in st['accepted']], 114.0, boxes=True,
                       start=len(st['problems']) + 1)
     return y
-
-
-def seen_from(st, doc):
-    """Which side of the formed part the sheet shows, against its top view and the sheet that is on (rule 80, ADR-271, 273); ''
-    when nobody can tell."""
-    if not st['named'] and not st['bends']:
-        return ''
-    face, on = st['face'], SM.top_sheet(doc) if st['named'] else None
-    return '' if face is None else '  (%s TOP VIEW%s)' % ('SAME SIDE AS' if face > 0 else 'OPPOSITE SIDE TO', ', SHEET %d' % on if on else '')
 
 
 def column_bottom(st):

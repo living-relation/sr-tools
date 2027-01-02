@@ -381,7 +381,8 @@ def draw_rows(sh, view, el, mid, s, units, props=None, pick=False):
     """Draw the hole places of a view with its middle at `mid` on the sheet at scale s, each line to the first hole it places, its
     number with their count (`ordlines`). Returns [(axis, item, text shape)]."""
     from . import ordlines, ownsize
-    from .flatsheet import ORD_H, ORD_OFF, ORD_STEP, spread
+    from .flatsheet import ORD_H, ORD_OFF, spread
+    from .partdims import ORD_STEP
     from .font import text_width_mm
     from .partdims import SAME, _row_text
     e = _axes(view['aux']['turn'])

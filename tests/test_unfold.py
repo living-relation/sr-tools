@@ -90,7 +90,7 @@ def test_a_slanted_bend_line_is_placed_by_both_ends_but_not_on_an_older_drawing(
         return {it[3] for it in render_sheets(doc)[1].items if it[0] == 'tx'}
     assert ends <= printed()
     del doc.properties[SM.KEY]['bend_names']          # last issued before ADR-273
-    assert before <= printed() and '0,0' in printed()
+    assert before <= printed()
     del doc.properties[SM.KEY]['bend_ends']           # last issued before ADR-266
     assert not before <= printed()
 
@@ -128,7 +128,8 @@ def _over(flat):
             'bends': [dict(b, p0=p(b['p0']), p1=p(b['p1']), up=not b['up']) for b in flat['bends']]}
 
 
-def test_the_sheet_says_which_side_it_shows(tmp_path):
+def test_no_words_say_the_side_or_the_size_under_the_title(tmp_path):
+    """Daniel, 2027-01-01, on such a line in handbuilt-cad: "Remove the text notes". UP and DOWN on each bend say the face shown."""
     from sheet2d.render import render_sheets
     part = B.cut(B.strip([30, 90, 20]), B.drill(10, 20, 3, -1, 5))
     good = {k: unfold(part, B.K)[k] for k in ('loops', 'bends')}
@@ -136,9 +137,9 @@ def test_the_sheet_says_which_side_it_shows(tmp_path):
     def printed(flat):
         doc = DrawingDocument.from_dict(_drawing(tmp_path, part, flat))
         return ' '.join(' '.join(str(it[3]) for it in render_sheets(doc)[1].items if it[0] == 'tx').split())
-    for flat, says in ((None, 'SAME SIDE AS'), (good, 'SAME SIDE AS'), (_over(good), 'OPPOSITE SIDE TO')):
+    for flat, way in ((None, 'UP'), (good, 'UP'), (_over(good), 'DOWN')):
         text = printed(flat)
-        assert '(%s TOP VIEW)' % says in text and 'FORMED DIMENSIONS ON SHEET 1 GOVERN' in text
+        assert 'BLANK' not in text and 'TOP VIEW' not in text and 'B1 %s 90' % way in text and 'FORMED DIMENSIONS ON SHEET 1 GOVERN' in text
 
 
 def _flat_sheet(doc):
@@ -147,25 +148,26 @@ def _flat_sheet(doc):
     return ' '.join(' '.join(str(it[3]) for it in render_sheets(doc)[-1].items if it[0] == 'tx').split())
 
 
-def test_a_slanted_flange_says_where_zero_is_and_names_every_bend_location(tmp_path):
+def test_a_zero_off_the_metal_has_no_words_and_a_slanted_flange_every_bend_location(tmp_path):
     """handbuilt-cad DRAWING-RULES 50a, 81, 83 (template 2213469b104b, ADR-273); the same numbers as its own test."""
     doc = _drawing(tmp_path, B.tray())
     text = _flat_sheet(doc)
-    for want in ('0,0 (OFF PART)', 'TO ZERO ON METAL USE THE CORNER AT X 22.1, Y 0.', '20.0', '27.0', '113.0',
+    for want in ('20.0', '27.0', '113.0',
                  '143.0', '110.0', '80.0', 'B3 LINE RUNS (45\u00b0) FROM HORIZONTAL; ITS END LOCATIONS GOVERN.',
                  '3X \u23006 THRU', 'R2', '4.08', '2.92'):
         assert want in text, want
+    assert not any(w in text for w in ('0,0', 'OFF PART', 'OFF THE PART', 'ZERO ON METAL'))
     plain = _flat_sheet(_drawing(tmp_path, B.strip([30, 90, 60, 90, 30])))
-    assert '0,0' in plain and not any(w in plain for w in ('OFF PART', 'ZERO ON METAL', 'FROM HORIZONTAL'))
+    assert '0,0' in plain and 'FROM HORIZONTAL' not in plain
 
 
-def test_the_note_and_the_title_name_the_sheets(tmp_path):
+def test_the_note_names_the_sheets(tmp_path):
     doc = _drawing(tmp_path, B.tray())
     flat = doc['sheets'].pop()
     doc['sheets'] += [{'id': 'd', 'name': 'Dimensions', 'size': 'B', 'elements': [
         {'id': 't', 'type': 'view', 'name': 'top', 'x': 50, 'y': 100, 'w': 60, 'h': 40}, {'id': 'p', 'type': 'part_dims'}]}, flat]
     text = _flat_sheet(doc)
-    assert 'FORMED DIMENSIONS ON SHEET 2 GOVERN' in text and '(SAME SIDE AS TOP VIEW, SHEET 2)' in text
+    assert 'FORMED DIMENSIONS ON SHEET 2 GOVERN' in text
     doc['sheets'][0]['elements'].append({'id': 'h', 'type': 'hole', 'x': 60, 'y': 200, 'ax': 50, 'ay': 190, 'dia': 5})
     assert 'FORMED DIMENSIONS ON SHEETS 1 AND 2 GOVERN' in _flat_sheet(doc)
 
@@ -195,10 +197,10 @@ def test_a_side_nobody_can_tell_is_never_printed_as_known(tmp_path):
         assert all(w in text for w in dashes) and not any(w in text for w in known)
         assert any('which side the flat pattern shows is not known' in w for w in SM.warnings(doc['properties']))
     assert SM.release_problems(doc['properties']) == []                   # said, not guessed: the sheet sends the shop to ask
-    for side, title in (('same', 'SAME SIDE AS TOP VIEW, SHEET 1'), ('opposite', 'OPPOSITE SIDE TO TOP VIEW, SHEET 1')):
+    for side in ('same', 'opposite'):
         said = _say(doc, side)
         text = _flat_sheet(said)
-        assert title in text and 'B1 UP 90\u00b0' in text and 'NOT CONFIRMED' not in text
+        assert 'B1 UP 90\u00b0' in text and 'NOT CONFIRMED' not in text
         assert [w for w in SM.warnings(said['properties']) if 'says only STEEL' not in w] == []
 
 
@@ -218,7 +220,7 @@ def test_a_bend_with_no_direction_prints_none(tmp_path):
     from sheet2d.flatsheet import direction_lines
     doc = _say(_sharp(tmp_path, bends=False)[0], 'same')
     text = _flat_sheet(doc)
-    assert 'B1 - 90\u00b0' in text and 'DIRECTIONS NOT CONFIRMED. BEND AS SHOWN ON SHEET 1.' in text and 'SAME SIDE AS' in text
+    assert 'B1 - 90\u00b0' in text and 'DIRECTIONS NOT CONFIRMED. BEND AS SHOWN ON SHEET 1.' in text
     assert any('no direction for B1' in w for w in SM.warnings(doc['properties']))
     st = dict(SM.state(doc['properties']), bends=[{'id': 'B1', 'dir': 'UP'}, {'id': 'B2', 'dir': None}])
     assert direction_lines(st) == ['UP = TOWARD VIEWER.', '- = NOT CONFIRMED. BEND AS SHOWN ON SHEET 1.']

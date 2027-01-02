@@ -237,7 +237,7 @@ def test_flat_sheet_text(units):
     doc = drawing(units)
     texts, u = _texts(doc), shown_units(doc['properties'])
     u = worked(u)                                       # both sizes cross a bend: the normal decimals (ADR-326)
-    assert 'BLANK %s X %s  (SAME SIDE AS TOP VIEW)' % (num(XT, u), num(YT, u)) in texts
+    assert num(XT, u) in texts and num(YT, u) in texts             # the last place each way is the blank's size
     assert 'BEND TABLE' in texts and 'FLAT PATTERN' in texts
     assert [t for t in texts if t in ('B1', 'B2', 'B3')] == ['B1', 'B2', 'B3'] * 2          # tags and table
     assert any('4X' in t for t in texts) and 'GRAIN (ROLLING DIRECTION)' not in texts

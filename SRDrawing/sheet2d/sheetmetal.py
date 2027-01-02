@@ -573,21 +573,9 @@ def _sheets_text(nos):
     return 'SHEET ' + nos[0] if len(nos) == 1 else 'SHEETS %s AND %s' % (', '.join(nos[:-1]), nos[-1])
 
 
-def origin_off(st):
-    """None when the blank's bottom-left 0,0 is on the metal; else {'x': where the metal starts along the bottom edge, 'y': along
-    the left edge, 'corner': the nearest corner between two straight cuts to zero on, or None} (rule 81)."""
-    pts = st['blank']['poly']
-    if min(math.hypot(*p) for p in pts) <= .05:
-        return None
-    ends = {}
-    for e in st['blank']['outer']:
-        if e['kind'] == 'line':
-            for p in (e['a'], e['b']):
-                k = (round(p[0], 2), round(p[1], 2))
-                ends.setdefault(k, []).append(p)
-    corners = [tuple(ps[0]) for ps in ends.values() if len(ps) == 2]
-    return {'x': min(p[0] for p in pts if p[1] <= .02), 'y': min(p[1] for p in pts if p[0] <= .02),
-            'corner': min(corners, key=lambda p: (round(math.hypot(*p), 2), p)) if corners else None}
+def origin_on(st):
+    """True when the blank's bottom-left 0,0 is on the metal (rule 81)."""
+    return min(math.hypot(*p) for p in st['blank']['poly']) <= .05
 
 
 def _generated(st, where, doc=None):
@@ -604,14 +592,9 @@ def _generated(st, where, doc=None):
             ' SLOTS ARE LOCATED BY THEIR CENTERS.' if st['slots'] != 'radius' and any(q['kind'] == 'slot' for q in cuts) else '') + (
             ' ROUNDED CORNERS ARE LOCATED AS IF SHARP.' if any(q['sharp'] for q in cuts) else '')))
         if st['bends']:
-            out.append(('lines', 'BEND LINES ARE BEND CENTER LINES (%s).' % (
-                'THIN CONTINUOUS, ISO 128' if st['units'] == 'mm' else 'THIN PHANTOM')))
+            out.append(('lines', 'BEND LINES ARE BEND CENTER LINES (THIN DASHED).'))
         if side_unknown(st):
             out.append(('side', 'THE SIDE OF THE PART SHOWN HERE IS NOT CONFIRMED; THE FORMED VIEWS ON SHEET %d GOVERN.' % (top_sheet(doc) or 1)))
-        off = origin_off(st) if st['named'] and st['blank'] else None
-        if off:
-            out.append(('origin', '0,0 IS OFF THE PART, WHERE ITS LEFTMOST AND BOTTOM EDGES WOULD MEET.' + (
-                ' TO ZERO ON METAL USE THE CORNER AT X %s, Y %s.' % tuple(num(v, bendplaces.units_at(st, off['corner'], k)) for k, v in enumerate(off['corner'])) if off['corner'] else '')))
     elif st['bends']:
         out.append(('bends', bend_note(st) + ' FORMED DIMENSIONS ARE TO OUTSIDE (MOLD LINE) SURFACES AND GOVERN.'))
         out.append(('k', '%sFLAT PATTERN AND BEND TABLE ON THE FLAT PATTERN SHEET.%s' % (
