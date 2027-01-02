@@ -63,7 +63,7 @@ def _opened(served, kind, key):
         raise ValueError('That one is not there any more')
     return {'kind': kind, 'key': key, 'rev': (was or {}).get('rev') or '', 'next': (draft or {}).get('rev') or '', 'state': (draft or {}).get('state') or '',
             'by': (draft or {}).get('by') or '', 'mine': bool((draft or {}).get('mine')), 'note': (draft or {}).get('note') or '',
-            'sent_back': (draft or {}).get('sent_back') or '', 'may_approve': bool((draft or {}).get('may_approve')), 'owner': bool(served.get('owner')),
+            'sent_back': (draft or {}).get('sent_back') or '', 'may_approve': bool((draft or {}).get('may_approve')), 'version': (draft or {}).get('version'), 'owner': bool(served.get('owner')),
             'retired': bool((was or {}).get('retired')), 'looks': standardedit.look(kind, content, standardedit.start(kind, key)), 'typed': content}
 
 
@@ -143,6 +143,8 @@ def _step(ses, a, kind, key):
         extra = {'reason': ' '.join(str(a.get('reason') or '').split())}
         if not extra['reason']:
             raise ValueError('Say what has to change')
+    if step in ('approve', 'send_back') and a.get('version') is not None:       # the submission the approver looked at, no later one
+        extra['version'] = a['version']
     _asked(ses, lambda: client.change_standard(step, kind, key, **extra))
     served = _served(ses)
     gone = step == 'drop' and standardedit.start(kind, key) is None

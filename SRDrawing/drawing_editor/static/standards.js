@@ -149,7 +149,7 @@ $('std-actions').addEventListener('click', function (e) {
   if (!step) return;
   if (step === 'history') { stdHistory(); return; }
   if (step === 'submit') { stdAsk('Submit for approval', 'What changed, and why?', 'Submit', function (t) { stdStep('submit', {content: std.content, note: t}); }, std.now.note); return; }
-  if (step === 'send_back') { stdAsk('Send back', 'What has to change?', 'Send back', function (t) { stdStep('send_back', {reason: t}); }); return; }
+  if (step === 'send_back') { stdAsk('Send back', 'What has to change?', 'Send back', function (t) { stdStep('send_back', {reason: t, version: std.now.version}); }); return; }
   if (step === 'drop') { stdAsk('Discard this change?', '', 'Discard', function () { stdStep('drop', {}); }); return; }
   if (step === 'retire' || step === 'unretire') {
     var c = JSON.parse(JSON.stringify(std.content));
@@ -157,7 +157,7 @@ $('std-actions').addEventListener('click', function (e) {
     stdStep('start', {content: c});
     return;
   }
-  stdStep(step, step === 'save' ? {content: std.content} : {});
+  stdStep(step, step === 'save' ? {content: std.content} : step === 'approve' ? {version: std.now.version} : {});
 });
 
 var STD_SAID = {start: 'Checked out to you. The approved one stays in use.', 'new': 'A new block, checked out to you. Say what it is for, and its numbers.', save: 'Saved.',

@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 058ce924
+Last_Verified_SHA: c4fdbd9e
 Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templates in the drawing editor, kept in the vault (393), sparkCAD's side is being built; handbuilt-cad PRs 306 and 307 are copied (391, 394, 395); Question IDs: the coordinator hands them out
 
 ## Current Goal
