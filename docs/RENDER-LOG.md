@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-392 · outside diameters on their circle or in a section
+- Folder: `2027-01-02-outside-diameters/`: `before-` and `after-hub.png`, `before-` and `after-shaft.png`, `before-neck.png` (no diameter for the neck), `after-neck-section.png`, `groove-section.png`. Made-up parts.
+- Result: read at print scale; every callout points at its circle or profile edge and stands off the part. Cloud; work Fusion later (T25).
+
 ## 2027-01-02 · ADR-391 · sizes without names, small radii, the press brake tool block
 - Folder: `2027-01-02-no-feature-names/`: `before-block-2.png`, `after-block-2.png` (a made-up milled block: no word beside a size), `small-radius-sheet-1.png` (its 2.5 mm corners called out on sheet 1,
   drawn larger, with a center mark), `after-bent-2.png` (flat pattern: no bend name beside 92.0, a center mark at the R4), `press-brake-tool.png` (the line `GROUND SURFACES`).

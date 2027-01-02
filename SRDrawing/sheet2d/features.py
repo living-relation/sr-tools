@@ -113,7 +113,8 @@ def hole_note(rec, units='mm', count=1, own=None, props=None, parts=None):
             part, name = ('size', 'Hole') if abs(dia - rec['dia']) < SAME else ('wall', 'Hole in the other wall')
             lines.append('%s%s THRU %s SIDE ONLY' % ('' if i else lead, size(part, name, dia, DIA, kind='dia'), 'NEAR' if near else 'FAR'))
     else:
-        lines.append(('%s%s %s' % (lead, size('size', 'Hole', rec['dia'], DIA, kind='dia'),
+        lines.append(lead + size('size', 'Diameter', rec['dia'], DIA, kind='dia') if rec.get('land') else       # seen in a section along it (ADR-392)
+                     ('%s%s %s' % (lead, size('size', 'Hole', rec['dia'], DIA, kind='dia'),
                                    deep('depth', 'Depth', rec.get('depth'), rec.get('through')))).rstrip())
 
     def end(far, both):

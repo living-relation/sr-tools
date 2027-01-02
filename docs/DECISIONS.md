@@ -144,7 +144,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-273, ADR-281, ADR-282, ADR-295, ADR-304, ADR-308, ADR-313, ADR-319, ADR-324, ADR-331.
 - ADR-159: SR Tools updates itself when Fusion closes, the same on every PC. Changed in part by ADR-223.
 - ADR-160: Part drawings get a Dimensions sheet with named ordinates. Changed in part by ADR-221, ADR-285, ADR-295, ADR-304,
-  ADR-324, ADR-359, ADR-391.
+  ADR-324, ADR-359, ADR-391, ADR-392.
 - ADR-161: Weldment drawings follow the handbuilt-cad template. Changed in part by ADR-218, ADR-222, ADR-279, ADR-313, ADR-319.
 - ADR-162: Save to vault guesses the part type, browses for files, and shows its answer in the window. Changed in part by ADR-166.
 - ADR-163: The editor screen stays put, with icons instead of paragraphs.
@@ -314,7 +314,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
   no word says what a cut-out is for. Changed in part by ADR-324, ADR-359.
 - ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show. Changed in part by
-  ADR-360, ADR-387, ADR-391.
+  ADR-360, ADR-387, ADR-391, ADR-392.
 - ADR-310: One of our numbers on two parts stops Save to vault.
 - ADR-311: A shop file is made from the model in the same save; nothing sliced or nested goes to the vault. Changed in part by
   ADR-334, ADR-335.
@@ -402,12 +402,13 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-390.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
-  process is dimensioned alike. Changed in part by ADR-391.
+  process is dimensioned alike. Changed in part by ADR-391, ADR-392.
 - ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
 - ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block.
 - ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its
-  own tolerance line.
+  own tolerance line. Changed in part by ADR-392.
+- ADR-392: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
 
 ### Replaced or finished: kept as history
 

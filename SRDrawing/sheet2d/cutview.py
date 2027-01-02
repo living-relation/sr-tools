@@ -1,6 +1,7 @@
 """A section along a hole that no view can show, on a sheet of its own, with the hole's callout at its wall and the places of the holes it cuts
 through (handbuilt-cad DRAWING-RULES 21c, 21d; ADR-309, ADR-387). It is an ordinary section view: el['along'] on it keeps which hole it was cut for and
-which dimensions give the places, so all of it goes along when the model changes."""
+which dimensions give the places, so all of it goes along when the model changes. A diameter no end view shows, a neck or a groove inside a bore, is cut the
+same way (`posts.with_lands`, rule 49a, ADR-392): one section for all of them in one plane, each size called out on its profile."""
 import math
 
 from . import auxview
@@ -57,7 +58,8 @@ def hidden(doc, step, features, angled=()):
     from .partdims import BEHIND, VIEWS
     from .viewsheet import clear_view_geometry, project_display, register_view_geometry, view_geometry
     holes = features['holes']
-    left = {i for i, rec in enumerate(holes) if not is_told(doc, rec)}
+    lands = {i for i, rec in enumerate(holes) if rec.get('land')}
+    features, left = dict(features, holes=[rec for rec in holes if not rec.get('land')]), {i for i, rec in enumerate(holes) if i not in lands and not is_told(doc, rec)}
     done = set()
     for sheet in doc.sheets:
         for el in sheet.get('elements') or []:
@@ -69,7 +71,7 @@ def hidden(doc, step, features, angled=()):
     ours = {tuple(e['along']['key']) for s in doc.sheets for e in s.get('elements') or [] if is_cut(e)}
     left = {i for i in left if holes[i]['axis'] or i in angled or _key(holes[i]) in ours}
     if not any(holes[i]['axis'] for i in left):
-        return left
+        return left | lands
     front = next((e for e in doc.sheets[0].get('elements') or [] if e.get('id') == 'v_front'), {})
     for name in [n for n, _ident in VIEWS] + list(BEHIND.values()):
         toward = A.view_basis({'geom': {'name': name}})[0]
@@ -78,11 +80,13 @@ def hidden(doc, step, features, angled=()):
         geom = view_geometry(register_view_geometry(PROBE + name, project_display(step, name, dict(front, breakout=None), small_part_pct(doc.properties.get('small_part_pct')))))
         left -= _shown(features, {'geom': geom}, A.view_basis({'geom': geom}))
     clear_view_geometry(PROBE)
-    return left
+    return left | lands
 
 
 def _seen(rec):
     """(the direction the hole is read from, its record as a callout prints it, its key)."""
+    if rec.get('land'):
+        return tuple(rec['dir']), {k: rec[k] for k in ('land', 'dir', 'dia', 'center')}, ('profile',)
     toward = max(_open_ends(rec))
     found = holes_in_view({'holes': [rec]}, auxview._any_basis(toward))
     return toward, found[0]['rec'], found[0]['key']
@@ -107,6 +111,15 @@ def _groups(features, which):
         else:
             out.append((key, [i], choice, level))
     return [g[:2] for g in out]
+
+
+def _calls(features, ids):
+    """The holes of one section by callout: all of them are one, and diameters in profile one for each size."""
+    out = {}
+    for i in ids:
+        land = features['holes'][i].get('land')
+        out.setdefault(land and (land[0], round(land[1], 3)), []).append(i)
+    return list(out.values())
 
 
 def update(doc, step, features, angled=(), workers=None):
@@ -154,7 +167,7 @@ def unplaced(doc):
     """The letters of these sections that give a hole's size and not where it is: a hole in an angled face, or a place the engineer deleted."""
     dims = [e for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'dim']
     there, own = {e['id'] for e in dims}, {e.get('view') for e in dims if not is_place(e)}
-    given = lambda e: e['along'].get('places') and all(i in there for i in e['along']['places']) or e['id'] in own
+    given = lambda e: e['along']['key'][0].endswith('|profile') or e['along'].get('places') and all(i in there for i in e['along']['places']) or e['id'] in own
     return [e['letter'] for s in doc.sheets for e in s.get('elements') or [] if is_cut(e) and not given(e)]
 
 
@@ -196,7 +209,7 @@ def _spots(features, ids, basis):
     """(0 | 1, [(place, hole)] from the low edge up): where the holes of one cut stand across the section and in what order. (None, []) for a hole in an
     angled face: its place is the engineer's to give."""
     holes, choice = features['holes'], _choice(features['holes'][ids[0]]['dir'])
-    k = _across(basis, _cross(holes[ids[0]]['dir'], choice[1])) if choice and holes[ids[0]]['axis'] else None
+    k = _across(basis, _cross(holes[ids[0]]['dir'], choice[1])) if choice and holes[ids[0]]['axis'] and not holes[ids[0]].get('land') else None
     out = []
     for at, i in sorted((_dot(holes[i]['center'], basis[k + 1]), i) for i in ids) if k is not None else ():
         if not out or at - out[-1][0] > 0.02:
@@ -245,6 +258,10 @@ def _places(doc, el, features, ids):
         orient, side = 'hv'[j], ('left' if j else 'below')
         end = min(el['cut'], key=lambda p: p[1 - j])
         jobs.append((parent['id'], where, orient, edge_point(where['geom'], orient, 'min', side, where['s']), A.to_model(where, *end), end[1 - j] - PAST))
+    orient, edge, ends = _grooves(features, ids, here)
+    for n, p in enumerate(ends):        # both ends of a groove inside a bore, from the low end of the part
+        side = 'below' if orient == 'h' else 'right'
+        jobs.append((el['id'], here, orient, edge_point(here['geom'], orient, 'min', side, here['s']), p, edge + (-1 if orient == 'h' else 1) * (OFF + n * NEXT[orient])))
     names = el['along'].setdefault('places', [])
     for name in names[len(jobs):]:
         sheet['elements'] = [e for e in sheet['elements'] if not (is_place(e) and e['id'] == name)]
@@ -265,8 +282,31 @@ def _places(doc, el, features, ids):
             A._write(old, place, place)
 
 
+def _grooves(features, ids, here):
+    """('h' | 'v', sheet mm of the edge their sizes stand out from, [view points]): the ends along the axis of the grooves a section shows."""
+    from . import anchors as A
+    basis, out, ext = A.view_basis(here), [], here['geom']['extent']
+    rows = [features['holes'][i] for i in ids if (features['holes'][i].get('land') or [False])[0]]
+    if not rows:
+        return 'h', 0.0, []
+    k = _across(basis, rows[0]['dir'])
+    for rec in rows:
+        r = rec['dia'] / 2.0 * (-1 if k == 0 else 1)        # on the side where the sizes stand
+        for end in rec['ends']:
+            p = [_dot(end, basis[1]), _dot(end, basis[2])]
+            p[1 - k] += r
+            if not any(abs(p[k] - q[k]) < 0.02 for q in out):
+                out.append(tuple(p))
+    return 'hv'[k], A.to_sheet(here, ext[1], ext[2])[1 - k], sorted(out, key=lambda p: p[k])
+
+
 def _room(features, ids, cut, basis):
     """(mm the places take beside the section, below it, above it)."""
+    if features['holes'][ids[0]].get('land'):
+        orient, _edge, ends = _grooves(features, ids, {'geom': cut, 'cx': 0.0, 'cy': 0.0, 'uc': 0.0, 'vc': 0.0, 's': 1.0})
+        deep = OFF + (len(ends) - 1) * NEXT[orient] + 4.0 if ends else 0.0
+        level = _across(basis, features['holes'][ids[0]]['dir']) == 0
+        return (0.0 if level else deep), (deep if level else 0.0), (20.0 if level else 0.0)       # the callouts of a level axis stand above
     k, rows = _spots(features, ids, basis)
     deep = OFF + (len(rows) - 1) * NEXT['hv'[k or 0]] + 4.0 if rows else 0.0
     above = bool(rows) and _side(cut, basis, features, ids)[2]
@@ -294,21 +334,62 @@ def _aim(doc, step, features, el, ids, key, workers=None):
     if _section_due(doc, el):
         project_section(step, doc, el, workers)
         _refit(doc, [el['id']])
-    call = next((e for s in doc.sheets for e in s['elements'] if is_callout(e) and e.get('view') == el['id']), None)
+    have = [e for e in sheet['elements'] if is_callout(e) and e.get('view') == el['id']]
     here = A.view_place(doc, sheet, el)
-    if call is not None:
-        _callout(doc, el, call, features, _side(here['geom'], A.view_basis(here), features, ids)[1], len(ids))
+    told, calls = el['along'].get('told'), _calls(features, ids)
+    size = lambda c: round(features['holes'][c[0]]['dia'], 3)
+    pairs = sorted(((abs(float(e.get('dia') or 0.0) - size(c)), n, m) for n, e in enumerate(have) for m, c in enumerate(calls)), key=lambda p: p[0])
+    mine, taken = {}, set()
+    for _d, n, m in pairs:          # each callout keeps to the nearest size
+        if n not in mine and m not in taken:
+            mine[n] = m
+            taken.add(m)
+    for n, m in mine.items():
+        _callout(doc, el, have[n], features, _side(here['geom'], A.view_basis(here), features, calls[m])[1], len(calls[m]))
+    for e in [e for n, e in enumerate(have) if n not in mine]:
+        sheet['elements'].remove(e)
+    if told is not None:            # a new size gets its callout; one the engineer deleted stays deleted
+        fresh = [c for m, c in enumerate(calls) if m not in taken and size(c) not in told]
+        _call_out(doc, sheet, el, features, fresh, have)
+        el['along']['told'] = [size(c) for c in calls]
     _places(doc, el, features, ids)
 
 
+def _call_out(doc, sheet, el, features, calls, have=()):
+    """The callouts of diameters in profile, above a level axis or beside an upright one, clear of each other."""
+    from . import anchors as A
+    from .annotate import hole_callout_lines
+    from .font import text_width_mm
+    from .model import alloc_id
+    here = A.view_place(doc, sheet, el)
+    u0, u1, v0, v1 = here['geom']['extent']
+    (x0, y0), (x1, y1) = A.to_sheet(here, u0, v0), A.to_sheet(here, u1, v1)
+    spot = lambda c: A.to_sheet(here, *(lambda a: (a['u'], a['v']))(_tip(here, features['holes'][c[0]])))
+    level = bool(calls) and _across(A.view_basis(here), features['holes'][calls[0][0]]['dir']) == 0
+    last = max([float(e['x']) + 30.0 for e in have] if level else [float(e['y']) + 7.0 for e in have], default=-math.inf)
+    for c in sorted(calls, key=lambda c: spot(c)[0 if level else 1]):
+        tip, rec = spot(c), features['holes'][c[0]]
+        if level:
+            x, y = max(tip[0] + 8.0, last), y1 + 12.0
+            last = x + text_width_mm(hole_callout_lines({'feature': _seen(rec)[1], 'count': len(c), 'dia': rec['dia']}, doc.properties)[0], 3.0) + 12.0
+        else:
+            x, y = x1 + 12.0, max(tip[1] + 8.0, last)
+            last = y + 7.0
+        call = {'id': alloc_id(doc, 'hole'), 'type': 'hole', 'view': el['id'], 'ax': 0.0, 'ay': 0.0, 'x': round(x, 4), 'y': round(y, 4)}
+        sheet['elements'].append(call)
+        _callout(doc, el, call, features, c[0], len(c))
+
+
 def _tip(place, rec):
-    """An anchor on the hole's wall, halfway down its bore."""
+    """An anchor on the hole's wall, halfway down its bore; for a diameter in profile on its edge, halfway along it."""
     from . import anchors as A
     toward, right, up = A.view_basis(place)
     d, r = rec['dir'], rec['dia'] / 2.0
     side = _norm(_cross(d, toward))
     side = side if (_dot(side, up), _dot(side, right)) > (1e-6, 0) else tuple(-c for c in side)
-    deep = min(rec.get('depth') or 4 * r, 4 * r) * 0.6
+    if rec.get('land') and abs(_dot(side, up)) < 1e-6 and _dot(side, right) < 0:
+        side = tuple(-c for c in side)          # its callout stands on the right
+    deep = 0.0 if rec.get('land') else min(rec.get('depth') or 4 * r, 4 * r) * 0.6
     down = tuple(-c for c in _open_ends(rec)[0])
     p = [c + deep * a + r * b for c, a, b in zip(rec['center'], down, side)]
     u, v = _dot(p, right), _dot(p, up)
@@ -415,6 +496,12 @@ def _make(doc, step, features, ids, key, workers=None):
         lay(s, label)
         el['along']['at'] = [round(float(c), 5) for c in rec['center']]
         project_section(step, doc, el, workers)
+        if rec.get('land'):
+            calls = _calls(features, ids)
+            _call_out(doc, sheet, el, features, calls)
+            el['along']['told'] = [round(features['holes'][c[0]]['dia'], 3) for c in calls]
+            _places(doc, el, features, ids)
+            return True
         call = {'id': alloc_id(doc, 'hole'), 'type': 'hole', 'view': el['id'], 'ax': 0.0, 'ay': 0.0, 'x': 0.0, 'y': 0.0}
         here = A.view_place(doc, sheet, el)
         tip = A.to_sheet(here, *(lambda a: (a['u'], a['v']))(_tip(here, features['holes'][pick])))
