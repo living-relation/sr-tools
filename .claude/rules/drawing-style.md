@@ -28,7 +28,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
 - Tolerance block: rows by process, no standard named (ADR-378, ADR-390); print: XY, Z (ADR-385); assembly:
-  loosest part (ADR-395); brake tool: `GROUND SURFACES` (ADR-391); engineers edit one drawing's (ADR-392), owners all (ADR-393).
+  loosest part (ADR-395); brake tool: `GROUND SURFACES` (ADR-391); engineers edit one drawing's (ADR-392) or all (ADR-393).
 - Process changes no dimension (ADR-387).
 - Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).

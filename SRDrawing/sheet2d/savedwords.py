@@ -92,6 +92,6 @@ def differences(document, saved):
 
 
 def older(document):
-    """True when some words are those of another version, or the vault has a newer template or tolerance block (ADR-393): Rebuild takes the new ones."""
+    """True when some words are those of another version, or a shared template or tolerance block was changed since (ADR-393): Rebuild takes the new ones."""
     from .standards import newer
     return bool(newer(document)) or any(pair[2] for pair in (document.get('words') or {}).values())

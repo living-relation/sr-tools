@@ -1,4 +1,4 @@
-"""ADR-393: the official tolerance blocks and sheet templates are the vault's. This PC keeps a copy; a drawing keeps the ones it was made
+"""ADR-393: one shared copy of the tolerance blocks and sheet templates, saved by engineers and admins. This PC keeps a copy; a drawing keeps the ones it was made
 with until a Rebuild; a new block needs no SR Tools update."""
 import copy
 import itertools
@@ -24,13 +24,13 @@ def pc(tmp_path, monkeypatch):
     return tmp_path
 
 
-def block(key='plasma', rev='B', **change):
-    return {'kind': 'block', 'key': key, 'rev': rev, 'content': dict(copy.deepcopy(B.built_in().get(key) or dict(B.built_in()['general'], process=[])), key=key, **change)}
+def block(key='plasma', version='B', **change):
+    return {'kind': 'block', 'key': key, 'version': version, 'content': dict(copy.deepcopy(B.built_in().get(key) or dict(B.built_in()['general'], process=[])), key=key, **change)}
 
 
-def template(rev='B', key='B', **change):
+def template(version='B', key='B', **change):
     size, _, more = key.partition(':')
-    return {'kind': 'template', 'key': key, 'rev': rev, 'content': dict(default_template(size, bool(more)), **change)}
+    return {'kind': 'template', 'key': key, 'version': version, 'content': dict(default_template(size, bool(more)), **change)}
 
 
 def drawing(process, units='in', sheets=1):
@@ -64,27 +64,31 @@ def test_the_built_in_blocks_say_what_the_process_table_says():
         assert B.clean(json.loads(json.dumps(b))) == b and not [d for d in B.doubts(b, B.built_in().values()) if d[1]]
 
 
-def test_a_new_rev_prints_on_a_new_drawing_and_an_older_one_keeps_its_own_until_a_rebuild():
-    assert S.keep([block(rev='A')])
+def test_a_save_prints_on_a_new_drawing_and_an_older_one_keeps_its_own_until_a_rebuild():
+    assert S.keep([block(version='A')])
     old = drawing('PLASMA CUT')
-    assert '\u00b1.030' in prints(old) and old['properties']['tol_blocks']['plasma']['rev'] == 'A'
+    assert '\u00b1.030' in prints(old) and old['properties']['tol_blocks']['plasma']['version'] == 'A'
     wider = {'in': [.2, .09, .05], 'mm': [5, 2.3, 1.27]}
-    assert S.keep([block(rev='B', **wider)])
+    assert S.keep([block(version='B', **wider)])
     assert '\u00b1.050' in prints(drawing('PLASMA CUT')) and '\u00b1.030' in prints(old)
     edited = execute(old, 'set_title', {'field': 'title', 'value': 'PLATE'})['document']        # an edit is no Rebuild
-    assert '\u00b1.030' in prints(edited) and older(edited) and S.newer(edited)[0][3:] == ('A', 'B')
+    assert '\u00b1.030' in prints(edited) and older(edited) and S.newer(edited) == [('tolerance block Plasma cut, any thickness', 'changed')]
     doc = DrawingDocument.from_dict(edited)
     take_new_words(doc)
     new = doc.to_dict()
     assert '\u00b1.050' in prints(new) and not older(new)
-    assert S.taken(edited, new) == ['The tolerance block Plasma cut, any thickness is Rev B now.']
+    assert S.taken(edited, new) == ['The tolerance block Plasma cut, any thickness is the newest one now.']
+    S.keep([block(version='C', **wider)])                                      # saved again with nothing changed
+    assert not S.newer(new)
+    S.keep([])                                                             # back to the built-in one
+    assert S.newer(new) and S.taken(new, drawing('PLASMA CUT')) == ['The tolerance block Plasma cut, any thickness is the newest one now.']
 
 
 def test_the_file_keeps_the_template_and_block_on_a_pc_that_has_neither(pc, monkeypatch):
     tall = resize_box(default_template('B'), 'logo', 178.0, 20.0)
-    S.keep([block(rev='C', **{'in': [.2, .09, .05]}), template(rev='D', boxes=tall['boxes'])])
+    S.keep([block(version='C', **{'in': [.2, .09, .05]}), template(version='D', boxes=tall['boxes'])])
     doc = drawing('PLASMA CUT', sheets=2)
-    assert doc['formats']['B']['rev'] == 'D' and 'B:continuation' not in doc['formats']
+    assert doc['formats']['B']['version'] == 'D' and 'B:continuation' not in doc['formats']
     path = pc / 'x.srdrawing.json'
     path.write_text(json.dumps(file_dict(doc)), encoding='utf-8')
     monkeypatch.setenv('SR_DRAWING_FORMATS', str(pc / 'another'))
@@ -107,8 +111,8 @@ def test_the_sheet_follows_the_templates_own_sizes():
 
 
 def test_a_block_sr_tools_never_heard_of():
-    """A new way of making parts is a new file in the vault: in the list, and by the words it gives."""
-    S.keep([block('wire_edm', name='Wire EDM', words=['wire edm', 'edm'], group='Machined', **{'in': [.1, .005, .0005], 'mm': [.5, .13, .013]}, rev='A')])
+    """A new way of making parts is one new record: in the list, and by the words it gives."""
+    S.keep([block('wire_edm', name='Wire EDM', words=['wire edm', 'edm'], group='Machined', **{'in': [.1, .005, .0005], 'mm': [.5, .13, .013]}, version='A')])
     doc = drawing('WIRE EDM')
     assert '.XXX  \u00b1.0005' in prints(doc)
     assert [b['key'] for b in in_force({'process': 'WIRE EDM, CNC MILLED'})] == ['wire_edm', 'mill_metal']      # the loosest of both
@@ -116,29 +120,30 @@ def test_a_block_sr_tools_never_heard_of():
     assert '\u00b1.0005' in prints(execute(drawing('CNC MILLED'), 'set_tolerance_block', {'block': 'wire_edm'})['document'])
 
 
-def test_a_parts_block_is_kept_with_the_assembly_and_its_percent_is_the_owners():
-    assert S.keep([block('mjf', rev='A', percent=0.8, mm=[3, 2, 1])])
+def test_a_parts_block_is_kept_with_the_assembly_and_its_percent_is_the_shared_ones():
+    assert S.keep([block('mjf', version='A', percent=0.8, mm=[3, 2, 1])])
     doc = execute(None, 'add_sheet', {'size': 'B'})['document']
     doc['bom'] = [{'key': 'k%d' % i, 'item': i, 'qty': 1, 'pn': 'P-%d' % i, 'desc': 'PLATE', 'mat': mat} for i, mat in enumerate(('CNC MILLED', 'MJF'), 1)]
     doc = execute(doc, 'set_title', {'field': 'units', 'value': 'mm'})['document']
-    assert doc['properties']['tol_blocks']['mjf']['rev'] == 'A'
+    assert doc['properties']['tol_blocks']['mjf']['version'] == 'A'
     assert '\u00b11' in prints(doc) and 'OR \u00b10.8% OF SIZE IF LARGER' in prints(doc)
-    assert S.keep([block('mjf', rev='B')]) and '0.8%' in prints(doc)          # until a Rebuild
+    assert S.keep([block('mjf', version='B')]) and '0.8%' in prints(doc)          # until a Rebuild
 
 
-def test_a_retired_block_leaves_the_list_and_old_drawings_keep_it():
-    S.keep([block(rev='A')])
+def test_a_block_taken_out_leaves_the_list_and_old_drawings_keep_it():
+    S.keep([block(version='A')])
     old = drawing('PLASMA CUT')
-    S.keep([dict(block(rev='B'), retired=True)])
+    S.keep([block(version='B', retired=True)])
+    assert S.newer(old) == [('tolerance block Plasma cut, any thickness', 'removed')]
     assert '\u00b1.030' in prints(old)
     assert '\u00b1.005' in prints(drawing('PLASMA CUT'))        # the general one
     assert 'plasma' not in [c[0] for c in summary(DrawingDocument.from_dict(drawing('CNC MILLED')))['choices']]
 
 
 def test_a_damaged_copy_or_a_bad_item_changes_nothing(pc):
-    S.keep([block(rev='A', **{'in': [.2, .09, .05]})])
-    assert S.keep([dict(block(rev='B'), content={'name': ''}), {'kind': 'x'}, None])
-    assert S.blocks()['plasma']['rev'] == 'A'                   # the copy it had stays
+    S.keep([block(version='A', **{'in': [.2, .09, .05]})])
+    assert S.keep([dict(block(version='B'), content={'name': ''}), {'kind': 'x'}, None])
+    assert S.blocks()['plasma']['version'] == 'A'                   # the copy it had stays
     (pc / 'pc' / 'standards.json').write_text('not json')
     assert S.have_all() == {} and '\u00b1.030' in prints(drawing('PLASMA CUT'))
     assert not S.keep(None)
@@ -148,7 +153,7 @@ def test_a_damaged_copy_or_a_bad_item_changes_nothing(pc):
     ({'name': ' '}, 'Name'), ({'in': [.1, '', .01]}, 'Values in inches'), ({'mm': [1, 2]}, 'Values in millimeters'),
     ({'in': [.1, -1, .01]}, 'over 0'), ({'angle': 200}, '180'), ({'lines': {'in': ['A'], 'mm': []}}, 'millimeters'),
     ({'in_height': [.1, .1, .1]}, 'Height in millimeters')])
-def test_what_an_owner_types_is_checked_in_plain_words(change, words):
+def test_what_is_typed_is_checked_in_plain_words(change, words):
     with pytest.raises(ValueError, match=words):
         B.clean(dict(B.built_in()['plasma'], **change))
 
@@ -172,7 +177,7 @@ def test_a_template_never_brings_its_own_logo():
     assert 'GROUND SURFACES' in sample_text(B.built_in()['brake_die'], 'in') and 'ENGRAVED' in sample_text(B.built_in()['engraved'], 'mm')
 
 
-# ---- the owner's screen in the editor ----
+# ---- the screen in the editor ----
 @pytest.fixture
 def editor():
     from drawing_editor.session import Session
@@ -182,80 +187,81 @@ def editor():
     return ses
 
 
-def step(ses, what, key='plasma', kind='block', **a):
-    if what in ('approve', 'send_back'):        # the page sends the submission it shows
-        a.setdefault('version', ses.command('standards_open', {'kind': kind, 'key': key})['version'])
-    return ses.command('standards_step', dict(a, step=what, kind=kind, key=key))['open']
+def opened(ses, key='plasma', kind='block'):
+    return ses.command('standards_open', {'kind': kind, 'key': key})
 
 
-def test_an_owner_changes_a_block_and_a_drawing_takes_it_once_it_is_approved(editor):
-    before = copy.deepcopy(editor.doc)
-    got = step(editor, 'start')
-    assert got['state'] == 'editing' and got['mine'] and got['next'] == 'A'
-    typed = dict(got['typed'], **{'in': ['.1', '.09', '.05']})
+def step(ses, what, now, **a):
+    return ses.command('standards_step', dict(a, step=what, kind=now['kind'], key=now['key'], version=now.get('version')))['open']
+
+
+def test_a_save_is_in_use_at_once_and_never_touches_the_open_drawing(editor):
+    before, now = copy.deepcopy(editor.doc), opened(editor)
+    assert now['may_edit'] and now['version'] is None and not now['new']
+    typed = dict(now['typed'], **{'in': ['.1', '.09', '.05']})
     looks = editor.command('standards_look', {'kind': 'block', 'key': 'plasma', 'content': typed})
     assert ['.XXX in', '\u00b10.03', '\u00b10.05'] in looks['changes'] and '\u00b1.050' in looks['pictures'][0][1]
-    step(editor, 'save', content=typed)
-    assert '\u00b1.030' in prints(drawing('PLASMA CUT'))                    # not in use before the approval
-    with pytest.raises(ValueError, match='what changed and why'):
-        step(editor, 'submit', content=typed)
-    assert step(editor, 'submit', content=typed, note='The shop holds .050')['may_approve']
-    assert step(editor, 'approve')['rev'] == 'A'
-    assert '\u00b1.050' in prints(drawing('PLASMA CUT'))
-    assert editor.doc == before and not editor.undo_stack                   # the open drawing is never touched
-    rows = editor.command('standards_history', {'kind': 'block', 'key': 'plasma'})['rows']
-    assert [(r['rev'], r['by'], r['approved_by'], r['note']) for r in rows] == [('A', 'dan', 'dan', 'The shop holds .050')]
-    step(editor, 'start')
-    with pytest.raises(ValueError, match='Nothing is changed'):
-        step(editor, 'submit', content=typed, note='again')
+    saved = step(editor, 'save', now, content=typed)
+    assert (saved['by'], saved['version']) == ('dan', 'v1') and '\u00b1.050' in prints(drawing('PLASMA CUT'))
+    assert editor.doc == before and not editor.undo_stack
+    assert step(editor, 'save', saved, content=dict(typed, angle=2))['typed']['angle'] == 2         # and again, freely
+    back = step(editor, 'remove', opened(editor))
+    assert back['version'] is None and '\u00b1.030' in prints(drawing('PLASMA CUT'))
 
 
-def test_nobody_approves_a_submission_they_did_not_see(editor):
-    typed = step(editor, 'start')['typed']
-    seen = step(editor, 'submit', content=dict(typed, angle=2), note='one')['version']
-    step(editor, 'send_back', reason='Not 2')
-    step(editor, 'submit', content=dict(typed, angle=3), note='two')
-    with pytest.raises(ValueError, match='since you opened it'):
-        step(editor, 'approve', version=seen)
-    assert step(editor, 'approve')['rev'] == 'A'
-
-
-def test_who_may_do_what_is_sparkcads_word(editor):
-    step(editor, 'start')
+def test_nobody_saves_over_what_somebody_else_saved_since(editor):
+    mine = opened(editor)
     editor.vault_client.me = 'rob'
-    seen = editor.command('standards_open', {'kind': 'block', 'key': 'plasma'})
-    assert seen['state'] == 'editing' and not seen['mine'] and not seen['may_approve']
-    with pytest.raises(ValueError, match='dan is changing it'):
-        step(editor, 'start')
-    editor.vault_client.me = 'ann'              # an engineer, no owner
+    step(editor, 'save', opened(editor), content=dict(mine['typed'], angle=2))
+    editor.vault_client.me = 'dan'
+    for what in ('save', 'remove'):
+        with pytest.raises(ValueError, match='rob saved it since'):
+            step(editor, what, mine, content=dict(mine['typed'], angle=3))
+    assert opened(editor)['typed']['angle'] == 2
+
+
+def test_the_servers_own_words_reach_the_screen():
+    from srdp_lifecycle.vault_client import _refused
+    assert str(_refused(500, 'Rob saved it since', 'look_again')) == 'sparkCAD said no: Rob saved it since'
+
+
+def test_who_may_save_is_sparkcads_word(editor):
+    editor.vault_client.me = 'ann'              # reads only
     listed = editor.command('standards_list', {})
-    assert not listed['owner'] and len(listed['rows']) == len(B.built_in()) + 18
-    with pytest.raises(ValueError, match='app owner'):
-        step(editor, 'start', 'saw')
+    assert not listed['may_edit'] and len(listed['rows']) == len(B.built_in()) + 18
+    now = opened(editor)
+    with pytest.raises(ValueError, match='engineers and admins'):
+        step(editor, 'save', now, content=now['typed'])
 
 
-def test_a_new_block_and_a_retired_one(editor):
-    got = step(editor, 'new', 'mill_metal', name='Wire EDM')
-    assert got['key'] == 'wire_edm' and got['typed']['process'] == [] and got['typed']['in'] == B.built_in()['mill_metal']['in']
-    step(editor, 'submit', 'wire_edm', content=dict(got['typed'], words=['WIRE EDM']), note='New machine')
-    step(editor, 'approve', 'wire_edm')
+def test_a_new_block_and_one_taken_out(editor):
+    new = step(editor, 'new', {'kind': 'block', 'key': 'mill_metal'}, name='Wire EDM')
+    assert new['new'] and new['key'] == 'wire_edm' and new['typed']['process'] == [] and new['typed']['in'] == B.built_in()['mill_metal']['in']
+    assert not editor.vault_client.files                    # nobody else has it before the save
+    saved = step(editor, 'save', new, content=dict(new['typed'], words=['WIRE EDM']))
     assert [b['key'] for b in in_force({'process': 'WIRE EDM'})] == ['wire_edm']
-    assert step(editor, 'new', 'mill_metal', name='Wire EDM')['key'] == 'wire_edm_2'
-    assert editor.command('standards_step', {'step': 'drop', 'kind': 'block', 'key': 'wire_edm_2'})['open'] is None
-    gone = dict(step(editor, 'start', 'wire_edm')['typed'], retired=True)
-    step(editor, 'submit', 'wire_edm', content=gone, note='Machine sold')
-    assert step(editor, 'approve', 'wire_edm')['retired'] and [b['key'] for b in in_force({'process': 'WIRE EDM'})] == ['general']
+    assert step(editor, 'new', {'kind': 'block', 'key': 'mill_metal'}, name='Wire EDM')['key'] == 'wire_edm_2'
+    assert step(editor, 'remove', saved) is None and [b['key'] for b in in_force({'process': 'WIRE EDM'})] == ['general']
+    now = opened(editor)                                    # a built-in one is hidden, so it can come back
+    gone = step(editor, 'save', now, content=dict(now['typed'], retired=True))
+    assert gone['retired'] and 'plasma' not in B.table()
+    step(editor, 'save', gone, content=dict(gone['typed'], retired=False))
+    assert 'plasma' in B.table()
+    now = opened(editor, 'general')
+    with pytest.raises(ValueError, match='cannot be taken out'):
+        step(editor, 'save', now, content=dict(now['typed'], retired=True))
 
 
-def test_a_template_with_a_box_missing_or_over_another_is_not_submitted(editor):
-    typed = step(editor, 'start', 'B', 'template')['typed']
+def test_a_template_with_a_box_missing_or_over_another_is_not_saved(editor):
+    now = opened(editor, 'B', 'template')
+    typed = now['typed']
     for boxes, words in (([b for b in typed['boxes'] if b['id'] != 'rev'], 'Rev box is missing'),
                          ([dict(b, x=b['x'] - 30) if b['id'] == 'rev' else b for b in typed['boxes']], 'lies over'),
                          ([dict(b, x=b['x'] + 30) if b['id'] == 'material' else b for b in typed['boxes']], 'over the border')):
         with pytest.raises(ValueError, match=words):
-            step(editor, 'submit', 'B', 'template', content=dict(typed, boxes=boxes), note='x')
-    step(editor, 'submit', 'B', 'template', content=typed, note='Rev A, as it is')       # a built-in one may become Rev A unchanged
-    assert step(editor, 'approve', 'B', 'template')['rev'] == 'A' and drawing('SAWN')['formats']['B']['rev'] == 'A'
+            step(editor, 'save', now, content=dict(typed, boxes=boxes))
+    step(editor, 'save', now, content=typed)
+    assert drawing('SAWN')['formats']['B']['version'] == 'v1'
 
 
 def test_a_server_without_it_says_so(editor, monkeypatch):
@@ -264,39 +270,10 @@ def test_a_server_without_it_says_so(editor, monkeypatch):
         editor.command('standards_list', {})
 
 
-@pytest.fixture
-def tool():
-    import importlib.util
-    import os
-    path = os.path.join(os.path.dirname(__file__), '..', 'tools', 'standards', 'load_rev_a.py')
-    spec = importlib.util.spec_from_file_location('load_rev_a', path)
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
-    return tool
-
-
-def test_rev_a_is_loaded_once_and_changes_no_drawing(editor, tool):
-    vault, before = editor.vault_client, {note: prints(drawing(note)) for note in NOTES}
-    editor.command('standards_step', {'step': 'start', 'kind': 'block', 'key': 'saw'})
-    everything = len(B.built_in()) + 18
-    assert tool.load(vault, say=lambda _t: None) == everything - 1 and not vault.drawing_standards()['items']
-    assert tool.load(vault, True, say=lambda _t: None) == everything - 1
-    assert tool.load(vault, True, say=lambda _t: None) == 0                 # a second run finds nothing to do
-    editor.command('standards_list', {})
-    assert S.blocks()['plasma']['rev'] == 'A' and {note: prints(drawing(note)) for note in NOTES} == before
-
-
-def test_newer_built_in_values_follow_until_a_person_makes_a_rev(editor, tool, monkeypatch):
-    """Until the cutoff handbuilt-cad owns the values (Daniel 2027-01-02, ADR-393)."""
-    vault, said = editor.vault_client, []
-    tool.load(vault, True, say=lambda _t: None)
-    step(editor, 'start', 'saw')
-    step(editor, 'submit', 'saw', content=dict(B.built_in()['saw'], angle=2), note='Our saw')
-    step(editor, 'approve', 'saw')
-    newer = {k: dict(b, angle=3) if k in ('saw', 'plasma') else b for k, b in B.built_in().items() if k != 'punch_thin'}
+def test_newer_built_in_values_arrive_by_themselves_where_nobody_saved(editor, monkeypatch):
+    """Until the cutoff handbuilt-cad owns the values; what a person saved here stays (Daniel 2027-01-02, ADR-393)."""
+    now = opened(editor, 'saw')
+    step(editor, 'save', now, content=dict(now['typed'], angle=2))
+    newer = {k: dict(b, angle=3) if k in ('saw', 'plasma') else b for k, b in B.built_in().items()}
     monkeypatch.setattr(B, 'built_in', lambda: newer)
-    assert tool.load(vault, True, say=said.append) == 2
-    assert said == ['left alone, a person made its newest rev: block saw', 'loaded block plasma, after Rev A', 'loaded block punch_thin, after Rev A']
-    now = {r['key']: r for r in vault.drawing_standards()['items']}
-    assert (now['plasma']['rev'], now['plasma']['content']['angle'], now['punch_thin']['content']['retired'], now['saw']['content']['angle']) == ('B', 3, True, 2)
-    assert tool.load(vault, True, say=lambda _t: None) == 0
+    assert (B.table()['plasma']['angle'], B.table()['saw']['angle']) == (3, 2)

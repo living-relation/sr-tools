@@ -71,7 +71,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'slot_style', 'slot_marks',                           # how the engineer wants the slots sized; absent: by the end radius, ADR-359
                    'build_direction',                                    # the model axis a 3D print is built along, the engineer's word, ADR-385
                    'tol_block',                                          # the tolerance block the engineer picked; absent: by the process note, ADR-388
-                   'tol_blocks',                                         # the vault's tolerance blocks this drawing was made with, ADR-393
+                   'tol_blocks',                                         # the shared tolerance blocks this drawing was made with, ADR-393
                    'tol_tiers_xy', 'tol_harness', 'tol_own_units',       # the block's rows changed for this drawing only, ADR-392
                    'boards',                                             # which parts of a circuit board the engineer wants to see, ADR-383
                    'boards_drawn',                                       # how the views show the circuit boards, ADR-383

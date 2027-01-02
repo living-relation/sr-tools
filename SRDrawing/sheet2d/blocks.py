@@ -1,6 +1,6 @@
 """The tolerance blocks (ADR-393). A block is one record: what it is called, which ways of making a part it is for, and its numbers in
-inches and in millimetres. The official ones are controlled files in the vault (`standards`). `built_in` is the start every SR Tools
-has for when the vault never answered on this PC; its numbers are those of `processes`, and what was loaded into the vault as Rev A.
+inches and in millimetres. The shared ones are on the sparkCAD server (`standards`). `built_in` is what SR Tools brings, in use for
+every block nobody saved there; its numbers are those of `processes`.
 
 A block:
   key, name, group, order      the pick list on the Sheet tab
@@ -15,7 +15,7 @@ A block:
   lines                        None, or {'in': [text], 'mm': [text]}: lines of its own under the rows
   harness                      None, or {'in': [[up to, plus]], 'mm': ...}: wire length, plus only; the last, up to None, in percent
   adds                         True: never a block by itself, only its lines come under the block of the part
-  rev                          the vault's rev letter; not there on a built-in one
+  version                      the server's mark of one save; not there on a built-in one
 Plain Python: no Fusion and no OCP."""
 import functools
 import math
@@ -100,7 +100,7 @@ def _bands(inch):
 
 
 def table(props=None):
-    """{key: block} for a drawing: the ones it was made with first, then the vault's, then the built-in ones (ADR-393)."""
+    """{key: block} for a drawing: the ones it was made with first, then the shared ones, then the built-in ones (ADR-393)."""
     from . import standards
     out = dict(built_in())
     for key, block in standards.blocks().items():
@@ -233,7 +233,7 @@ def harness_rows(block, inch, own=None):
         ['    ' + '  '.join(said[i:i + 3]) for i in range(2, len(said), 3)] + ['  POSITIONS: \u00b1 HALF THE LENGTH TOLERANCE']
 
 
-# ---- what an app owner types (ADR-393) ----
+# ---- what is typed on the screen for the shared blocks (ADR-393) ----
 def _numbers(values, what, count=3):
     try:
         out = [float(str(v).strip()) for v in values]
@@ -245,7 +245,7 @@ def _numbers(values, what, count=3):
 
 
 def clean(data):
-    """A block as typed or as the vault sent it, every field checked; ValueError in plain words."""
+    """A block as typed or as the server sent it, every field checked; ValueError in plain words."""
     if not isinstance(data, dict):
         raise ValueError('this is not a tolerance block')
     key, name = str(data.get('key') or ''), ' '.join(str(data.get('name') or '').split())
@@ -292,8 +292,8 @@ def clean(data):
             out['angle_long'] = _numbers([data['angle_long']], 'Angle of a long bend', 1)[0]
         if max(out['angle'], out['angle_long'] or 0) > 180:
             raise ValueError('Angle: in degrees, 180 at most')
-    if data.get('rev'):
-        out['rev'] = str(data['rev'])
+    if data.get('version'):
+        out['version'] = str(data['version'])
     if data.get('retired'):
         out['retired'] = True
     return out
@@ -311,7 +311,7 @@ def _clean_bands(bands, unit):
 
 
 def doubts(block, others):
-    """What an owner should look at before submitting a block: [(text, True when it stops the submit)]."""
+    """What to look at before saving a block: [(text, True when it stops the save)]."""
     from .annotate import sample_text
     from .canvas import tol_lines, tol_max_lines
     out = []

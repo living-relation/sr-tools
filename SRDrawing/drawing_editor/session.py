@@ -1429,7 +1429,7 @@ class Session(object):
         return doc, {}
 
     def _command(self, name, a):
-        if name in standardsscreen.COMMANDS:        # the app owner's screen; it never touches the drawing (ADR-393)
+        if name in standardsscreen.COMMANDS:        # the screen for the shared ones; it never touches the drawing (ADR-393)
             return standardsscreen.command(self, name, a)
         if name in agent.AGENT_COMMANDS:
             # The agent helpers (ADR-144): a batch of these same commands, and read-only questions about the sheet.

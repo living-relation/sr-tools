@@ -81,6 +81,7 @@ class VaultRefused(VaultError):
 
 
 OPEN_ITEM = 'open_item'
+LOOK_AGAIN = 'look_again'          # the hint of a save over what somebody else saved since (ADR-393)
 
 
 class NotCheckedOut(VaultRefused):
@@ -118,7 +119,7 @@ def _odd_answer(what):
 def _refused(status, reason, hint=''):
     if hint == OPEN_ITEM:
         return NotCheckedOut(reason)
-    if reason and status < 500:
+    if reason and (status < 500 or hint == LOOK_AGAIN):        # a no by a database state comes with a 500
         return VaultRefused('sparkCAD said no: %s' % reason, status, reason)
     return VaultRefused('sparkCAD had a problem (%s). Try again in a minute; if it says this twice, tell your sparkCAD '
                         'admin' % (reason or 'HTTP %d' % status), status, reason)
@@ -568,9 +569,8 @@ class HttpVault(object):
         return svg if isinstance(svg, str) and svg else None
 
     def drawing_standards(self):
-        """The official tolerance blocks and sheet templates (ADR-393, IAP scad_drawing_standards): {'owner': whether this person may
-        edit them, 'items': [{'kind', 'key', 'rev', 'content', 'retired'}], 'drafts': an owner's open changes}. None when the server
-        has no such call yet."""
+        """The shared tolerance blocks and sheet templates (ADR-393, IAP scad_drawing_standards): {'may_edit': whether this person may
+        change them, 'items': [{'kind', 'key', 'version', 'content', 'by', 'at'}]}. None when the server has no such call yet."""
         try:
             answer = self._rpc('scad_drawing_standards', {})
         except VaultUnavailable as e:
@@ -581,19 +581,14 @@ class HttpVault(object):
             raise _odd_answer('no list of drawing standards')
         return answer
 
-    def change_standard(self, action, kind, key, **args):
-        """One step of an app owner's change to a block or template (IAP scad_drawing_standard_<action>): start, save, submit, approve,
-        send_back, drop. The server checks who may, and by `version` that the one approved or sent back is the one that was looked at."""
-        if action not in STANDARD_STEPS:
-            raise ValueError('unknown step %r' % action)
-        return self._rpc('scad_drawing_standard_' + action, dict({'p_kind': kind, 'p_key': key}, **{'p_' + k: v for k, v in args.items()}))
+    def save_standard(self, kind, key, content, version):
+        """Save one for everyone. version: the one that was opened, None when it was never saved; the server refuses when somebody saved
+        another one since, and when this person may not change them."""
+        return self._rpc('scad_drawing_standard_save', {'p_kind': kind, 'p_key': key, 'p_content': content, 'p_version': version})
 
-    def standard_history(self, kind, key):
-        """[{'rev', 'note', 'by', 'approved_by', 'approved_at', 'content'}] of one block or template, newest first."""
-        answer = self._rpc('scad_drawing_standard_history', {'p_kind': kind, 'p_key': key})
-        if not isinstance(answer, list):
-            raise _odd_answer('no history')
-        return answer
+    def remove_standard(self, kind, key, version):
+        """Take a saved one away; a built-in one of that name counts again."""
+        return self._rpc('scad_drawing_standard_remove', {'p_kind': kind, 'p_key': key, 'p_version': version})
 
     def note_old_number(self, number, old):
         """Tell sparkCAD that vault part `number` used to be called `old` (IAP scad_note_old_number, ADR-217), so a
@@ -942,11 +937,8 @@ def engine_check(client):
     return engine_version.check(tag)
 
 
-STANDARD_STEPS = ('start', 'save', 'submit', 'approve', 'send_back', 'drop')
-
-
 def keep_sheet_files(client):
-    """Right after a sign-in: this PC's copies of the Spark logo (ADR-204) and of the official tolerance blocks and sheet templates
+    """Right after a sign-in: this PC's copies of the Spark logo (ADR-204) and of the shared tolerance blocks and sheet templates
     (ADR-393) become the ones sparkCAD serves. No answer keeps the copies this PC has."""
     from sheet2d import standards
     from sheet2d.formats import keep_spark_logo

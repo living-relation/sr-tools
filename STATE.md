@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: f0d54ab9
-Updated: 2027-01-02 -- Claude Code: handbuilt-cad owns the drawing values until a cutoff before go-live, then the two are separate (393). All of docs/TEST-VERSION-CHECKS.md passes in work Fusion, except the split with long file names (214; one more look) and T28 (waits for sparkCAD, 393)
+Updated: 2027-01-02 -- Claude Code: tolerance blocks and sheet templates are one shared copy, edited freely, no revs (393). Every point of docs/TEST-VERSION-CHECKS.md passes in work Fusion, except T28 (waits for sparkCAD, 393) and M6 and F5, by hand in Daniel's own test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,13 +16,13 @@ Updated: 2027-01-02 -- Claude Code: handbuilt-cad owns the drawing values until 
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main a8b5c1cf or newer; what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main f0d54ab9 or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-398 (round-bottom grooves and text in an angled face), ADR-397 (the drawing shows the model and judges nothing), ADR-393 (official values and templates in the vault)
+- Latest_ADR: ADR-398 (round-bottom grooves and text in an angled face), ADR-397 (the drawing shows the model and judges nothing), ADR-393 (one shared copy of blocks and templates)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

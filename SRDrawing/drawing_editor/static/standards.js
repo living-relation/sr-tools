@@ -1,9 +1,9 @@
-// The official tolerance blocks and sheet templates (ADR-393): controlled files in the vault. Everyone signed in can look; an app owner starts
-// a change, edits with a live sample, saves, and submits; an approver sees what changed and approves it or sends it back. The open drawing is
-// never touched: a new drawing, or a Rebuild, takes the approved rev. sparkCAD decides who may do what; this page shows what it answers.
+// The shared tolerance blocks and sheet templates (ADR-393): one stored copy that every drawing is made from. Everyone signed in can look;
+// engineers and admins type, with a live sample, and Save puts it in use for everyone at once. No revs, no approval. The open drawing is
+// never touched: a new drawing, or a Rebuild, takes the newest. sparkCAD decides who may save; this page shows what it answers.
 'use strict';
 
-var std = null;        // {rows, owner, choices, now: the opened one, content: as typed, sel: box id, dirty, ask: number of the last look asked for}
+var std = null;        // {rows, may_edit, choices, now: the opened one, content: as typed, sel: box id, dirty, ask: number of the last look asked for}
 
 function stdSay(text, bad) {
   $('std-msg').textContent = text || '';
@@ -27,8 +27,8 @@ $('std-open').addEventListener('click', function () {
   $('std-dialog').showModal();
   stdSay('Asking sparkCAD…');
   stdPost('standards_list', {}).then(function (r) {
-    std = {rows: r.rows, owner: r.owner, choices: r.choices, now: null, ask: 0};
-    stdSay(r.owner ? 'Pick a block or template. You are an app owner, so you can change them.' : 'Pick one to look at. An app owner can change them.');
+    std = {rows: r.rows, may_edit: r.may_edit, choices: r.choices, now: null, ask: 0};
+    stdSay(r.may_edit ? 'Pick a block or template to change it.' : 'Pick one to look at. Engineers and admins can change them.');
     stdList();
   }).catch(stdFail);
 });
@@ -36,7 +36,7 @@ $('std-open').addEventListener('click', function () {
 function stdBlank() {
   $('std-name').textContent = $('std-state').textContent = '';
   $('std-pics').innerHTML = $('std-problems').innerHTML = $('std-actions').innerHTML = '';
-  $('std-changes').hidden = $('std-history').hidden = $('std-whole-row').hidden = true;
+  $('std-changes').hidden = $('std-whole-row').hidden = true;
 }
 
 function stdLeave(then) {
@@ -66,16 +66,16 @@ function stdAsk(title, label, ok, then, value) {
 }
 
 function stdList() {
-  var group = null, html = std.owner ? '<button type="button" id="std-new">New tolerance block…</button>' : '';
+  var group = null, html = std.may_edit ? '<button type="button" id="std-new">New tolerance block…</button>' : '';
   std.rows.filter(function (r) { return r.kind === 'block'; }).concat(std.rows.filter(function (r) { return r.kind !== 'block'; })).forEach(function (r) {
     if (r.group !== group) {
       html += '<h3>' + esc(r.group) + '</h3>';
     }
     group = r.group;
     var on = std.now && std.now.kind === r.kind && std.now.key === r.key;
-    var mark = r.state === 'submitted' ? 'submitted' : r.state ? 'changing' : r.retired ? 'retired' : r.rev ? 'Rev ' + r.rev : 'built in';
+    var mark = r.retired ? 'not in the list' : r.saved ? '' : 'built in';
     html += '<button type="button" data-kind="' + r.kind + '" data-key="' + esc(r.key) + '"' + (on ? ' class="on" aria-current="true"' : '') + '><span>' + esc(r.name) +
-      '</span><small' + (r.state ? ' class="open"' : '') + '>' + esc(mark) + '</small></button>';
+      '</span><small>' + esc(mark) + '</small></button>';
   });
   $('std-list').innerHTML = html;
 }
@@ -100,15 +100,14 @@ $('std-list').addEventListener('click', function (e) {
 
 function stdRow(kind, key) { return std.rows.filter(function (r) { return r.kind === kind && r.key === key; })[0] || {name: key}; }
 
-function stdMay() { var n = std.now; return n.state === 'editing' && n.mine; }
+function stdMay() { return std.now.may_edit && !std.now.retired; }
 
 function stdShow(now) {
   std.now = now;
   std.content = now.typed;
-  std.dirty = false;
+  std.dirty = now['new'];
   std.sel = null;
   std.was = JSON.stringify(now.typed);
-  $('std-history').hidden = true;
   $('std-whole-row').hidden = now.kind === 'block';
   stdList();
   stdForm();
@@ -117,66 +116,49 @@ function stdShow(now) {
 }
 
 function stdButtons() {
-  var n = std.now, rows = [], name = (std.content || {}).name || stdRow(n.kind, n.key).name;
-  $('std-name').textContent = name;
-  $('std-state').textContent = n.state === 'submitted' ? 'Rev ' + n.next + ', waits for approval, by ' + n.by : n.state ? 'Rev ' + n.next + ', being changed by ' + (n.mine ? 'you' : n.by) :
-    n.retired ? 'Retired' : n.rev ? 'Rev ' + n.rev + ', approved' : 'Built in, not in the vault yet';
+  var n = std.now, rows = [];
+  $('std-name').textContent = (std.content || {}).name || stdRow(n.kind, n.key).name;
+  $('std-state').textContent = n['new'] ? 'New, not saved yet' : n.version ? (n.retired ? 'Taken out of the list' : 'Saved') + (n.by ? ' by ' + n.by : '') + (n.at ? ', ' + new Date(n.at).toLocaleDateString('en-CA') : '') : 'Built in';
   function add(step, text, title, primary) { rows.push('<button type="button" data-step="' + step + '"' + (primary ? ' class="primary"' : '') + ' title="' + esc(title) + '">' + esc(text) + '</button>'); }
-  if (n.rev) add('history', 'History', 'Every approved rev, and who approved it');
-  if (!n.state && n.owner) {
-    if (n.retired) add('unretire', 'Bring back…', 'Starts a change that puts it in the list again');
-    else {
-      if (n.kind === 'block' && n.rev && n.key !== 'general') add('retire', 'Retire…', 'Starts a change that takes it out of the list. Drawings that have it keep it');
-      add('start', 'Change', 'Checks it out to you. The approved one stays in use until the change is approved', true);
-    }
-  }
-  if (stdMay()) {
-    add('drop', 'Discard change…', 'The approved one stays as it is');
-    add('save', 'Save', 'Keep what you typed; nobody else sees it in use yet');
-    add('submit', 'Submit for approval…', 'The approver sees what changed', true);
-  }
-  if (n.state === 'submitted') {
-    if (n.mine) add('drop', 'Discard change…', 'The approved one stays as it is');
-    if (n.may_approve) { add('send_back', 'Send back…', 'The change goes back to be put right'); add('approve', 'Approve Rev ' + n.next, 'New drawings, and a Rebuild, take it from now on', true); }
+  if (n.may_edit && n.retired) add('back', 'Put back in the list', 'Engineers can pick it again', true);
+  else if (n.may_edit) {
+    if (n.version && n.built_in) add('reset', 'Back to built-in…', 'Takes the values SR Drawing brings');
+    if (!n['new'] && n.kind === 'block' && n.key !== 'general') add('remove', 'Remove…', 'Takes it out of the list. Drawings that have it keep it until a Rebuild');
+    add('save', 'Save', 'In use for every new drawing at once. An older drawing takes it at its next Rebuild', true);
   }
   $('std-actions').innerHTML = rows.join('');
-  if (n.sent_back && n.state === 'editing') stdSay('Sent back: ' + n.sent_back);
-  else if (n.state === 'submitted' && n.note) stdSay(n.by + ': ' + n.note);
 }
+
+function stdListed(yes) { return Object.assign(JSON.parse(JSON.stringify(std.was ? JSON.parse(std.was) : std.content)), {retired: !yes}); }
 
 $('std-actions').addEventListener('click', function (e) {
   var step = (e.target.closest('button') || {dataset: {}}).dataset.step;
-  if (!step) return;
-  if (step === 'history') { stdHistory(); return; }
-  if (step === 'submit') { stdAsk('Submit for approval', 'What changed, and why?', 'Submit', function (t) { stdStep('submit', {content: std.content, note: t}); }, std.now.note); return; }
-  if (step === 'send_back') { stdAsk('Send back', 'What has to change?', 'Send back', function (t) { stdStep('send_back', {reason: t, version: std.now.version}); }); return; }
-  if (step === 'drop') { stdAsk('Discard this change?', '', 'Discard', function () { stdStep('drop', {}); }); return; }
-  if (step === 'retire' || step === 'unretire') {
-    var c = JSON.parse(JSON.stringify(std.content));
-    c.retired = step === 'retire';
-    stdStep('start', {content: c});
-    return;
+  if (step === 'save') stdStep('save', {content: std.content});
+  else if (step === 'back') stdStep('save', {content: stdListed(true)}, null, null, 'It is in the list again.');
+  else if (step === 'reset') stdAsk('Go back to the built-in one? What was saved is gone.', '', 'Go back', function () { stdStep('remove', {}, null, null, 'The built-in one is in use again.'); });
+  else if (step === 'remove') {
+    stdAsk('Remove this block for everyone?', '', 'Remove', function () {          // a built-in one is only hidden, so it can come back
+      if (std.now.built_in) stdStep('save', {content: stdListed(false)}, null, null, 'Removed from the list.'); else stdStep('remove', {});
+    });
   }
-  stdStep(step, step === 'save' ? {content: std.content} : step === 'approve' ? {version: std.now.version} : {});
 });
 
-var STD_SAID = {start: 'Checked out to you. The approved one stays in use.', 'new': 'A new block, checked out to you. Say what it is for, and its numbers.', save: 'Saved.',
-                submit: 'Submitted for approval.', approve: 'Approved. New drawings take it; an older drawing takes it at its next Rebuild.', send_back: 'Sent back.', drop: 'The change is discarded.'};
+var STD_SAID = {'new': 'A new block. Say what it is for and its numbers, then Save.', save: 'Saved. New drawings take it; an older drawing takes it at its next Rebuild.', remove: 'Removed.'};
 
-function stdStep(step, args, kind, key) {
+function stdStep(step, args, kind, key, said) {
   var d = $('std-dialog');
   if (d.getAttribute('aria-busy')) return;
   d.setAttribute('aria-busy', 'true');
   args.step = step;
   args.kind = kind || std.now.kind;
   args.key = key || std.now.key;
+  if (step !== 'new') args.version = std.now.version;       // the one that was opened: a save over somebody else's is refused
   stdPost('standards_step', args).then(function (r) {
     d.removeAttribute('aria-busy');
     std.rows = r.rows;
-    stdSay('');
     if (r.open) stdShow(r.open); else { std.now = null; std.dirty = false; $('std-form').innerHTML = ''; stdBlank(); stdList(); }
-    stdSay(STD_SAID[step]);
-    if (step === 'approve') run('set_sheet', {sheet: scene.sheet.id});       // the open drawing's lists show it
+    stdSay(said || STD_SAID[step]);
+    if (step !== 'new') run('set_sheet', {sheet: scene.sheet.id});       // the open drawing's lists show it
   }).catch(stdFail);
 }
 
@@ -197,30 +179,11 @@ function stdLook(r) {
   }
   $('std-pics').classList.toggle('edit', stdMay());
   $('std-pics').innerHTML = r.pictures.map(function (p) { return '<figure>' + p[1] + (p[0] ? '<figcaption>' + esc(p[0]) + '</figcaption>' : '') + '</figure>'; }).join('');
-  $('std-problems').innerHTML = (std.now.state ? r.problems : []).map(function (p) { return '<li' + (p[1] ? ' class="stop"' : '') + '>' + esc(p[0]) + '</li>'; }).join('');
-  $('std-changes').hidden = !std.now.state || !r.changes.length;
+  $('std-problems').innerHTML = (stdMay() ? r.problems : []).map(function (p) { return '<li' + (p[1] ? ' class="stop"' : '') + '>' + esc(p[0]) + '</li>'; }).join('');
+  $('std-changes').hidden = std.now['new'] || !r.changes.length;
   $('std-changes').querySelector('tbody').innerHTML = r.changes.map(function (c) { return '<tr><td>' + esc(c[0]) + '</td><td>' + esc(c[1]) + '</td><td>' + esc(c[2]) + '</td></tr>'; }).join('');
   if (std.now.kind === 'template') stdBoxes();
 }
-
-function stdHistory() {
-  var box = $('std-history');
-  if (!box.hidden) { box.hidden = true; return; }
-  stdPost('standards_history', {kind: std.now.kind, key: std.now.key}).then(function (r) {
-    std.history = r.rows;
-    box.hidden = false;
-    box.querySelector('tbody').innerHTML = r.rows.map(function (h, i) {
-      return '<tr><td>Rev ' + esc(h.rev) + '</td><td>' + esc(h.note) + '</td><td>' + esc(h.by) + '</td><td>' + esc(h.approved_by ? 'approved by ' + h.approved_by + ', ' + String(h.approved_at).slice(0, 10) : '') +
-        '</td><td>' + (i && std.now.owner && !std.now.state ? '<button type="button" data-rev="' + i + '" title="Starts a change with what this rev said. It still needs approval">Roll back to this…</button>' : '') + '</td></tr>';
-    }).join('');
-    box.scrollIntoView({block: 'nearest'});
-  }).catch(stdFail);
-}
-
-$('std-history').addEventListener('click', function (e) {
-  var b = e.target.closest('button[data-rev]');
-  if (b) stdStep('start', {content: std.history[+b.dataset.rev].content});
-});
 
 // ---- the form ----
 function stdForm() {
