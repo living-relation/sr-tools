@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 27940451
-Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templates in the drawing editor, kept in the vault (393), sparkCAD's side is being built; handbuilt-cad PRs 305, 306, 307 and 322 are copied (391, 394 to 397); Question IDs: the coordinator hands them out
+Updated: 2027-01-02 -- Claude Code: Save to vault and the looks T25 to T27 and T29 pass in work Fusion; T28 waits for sparkCAD's side of the official blocks (393); handbuilt-cad PRs 305, 306, 307 and 322 are copied (391, 394 to 397), its PR 326 is next; Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,7 +16,7 @@ Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templa
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] One Save to vault from work Fusion on main f11d2e2a or newer, then Daniel's own test (docs/DANIEL-TEST-STEPS.md); what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 27940451 or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
