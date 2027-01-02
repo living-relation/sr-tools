@@ -255,6 +255,23 @@ def balloons_round(ses, doc, vid, far):
     return _give_back(doc, own)
 
 
+def balloons_again(ses, doc, vid):
+    """The program's balloons of a view at a new scale, placed round it as on a new drawing: where they stood at the old scale is too near
+    or too far now. Their arrows and the engineer's balloons stay."""
+    from sheet2d.partpick import balloon_tip
+    drawing, sheet, tips = DrawingDocument.from_dict(doc), links.find_view(doc, vid)[0], {}
+    ours = [b for b in _balloons(doc, vid) if not _own(b) and not b.get('off')]
+    for b in ours:
+        tips[b['bom_key']] = dict(zip('xy', balloon_tip(drawing, b)))
+    if not ours or len(tips) < len(ours):       # two on one item: each only moves clear
+        return doc
+    new = execute(doc, 'auto_balloons', {'sheet': sheet['id'], 'view': vid, 'tips': tips, 'layout': 'square', 'skip_untargeted': True})['document']
+    at = {b['bom_key']: (b['x'], b['y']) for b in _balloons(new, vid) if not _own(b)}
+    for b in ours:
+        b['x'], b['y'] = at.get(b['bom_key'], (b['x'], b['y']))
+    return keep_off(ses, doc, vid) if ses.step and links.find_view(doc, vid)[1].get('kind') == 'exploded' else doc
+
+
 def clear(doc, vids):
     """The exploded views of `vids` that lie on nothing now and whose scale the engineer did not give: `fit_again` may touch these."""
     out = set()
