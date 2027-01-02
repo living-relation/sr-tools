@@ -331,8 +331,10 @@ def test_a_countersink_or_counterbore_is_no_mismatch_but_a_pocket_is():
         got = unfold(B.cut(s, hole, step), B.K)
         assert got['warnings'] == [] and _size(got) == pytest.approx(plain, abs=.01)
         assert sorted(round(e['r'], 2) for lp in got['loops'] if not lp['outer'] for e in lp['edges'] if e.get('r')) == [2.0]      # the small hole is cut
-    pocket = [B.cut(s, ring(4.0, B.T - .5, 5)), B.cut(s, hole, B.sink(23, 20, 4.0, 4.0001, B.T - .5, 5)),
+    pocket = [B.cut(s, hole, B.sink(23, 20, 4.0, 4.0001, B.T - .5, 5)),
               B.cut(s, B.cut(ring(5.0, B.T - .5, 5), ring(3.0, B.T - 1, 9)))]
     for shape in pocket:
-        said, = unfold(shape, B.K)['warnings']
+        got = unfold(shape, B.K)
+        (said,), (_spot,) = got['warnings'], got['odd']
+        assert got['pockets'] == []                 # no square one with one flat floor (`test_flat_pockets`)
         assert 'cut back more than the other' in said

@@ -7,6 +7,9 @@ model and the engineer's answers at every render (nothing here is stored text):
     tables   bend table, hole table (more than MAX_CALLED_OUT holes; they then leave the ordinates), rolling
              direction arrow, and a draft's numbered problems (rule 99), stacked down the right side
     notes    flat pattern notes
+    other    title, ordinates, bend tags and callouts of the view of the blank's other face, which sizes only the blind holes and pockets cut
+             from that face (rule 81b, ADR-396)
+    other_note  what the sheet of that view says, when it has one of its own
 
 The view's lines are made from the facts in the drawing, so the sheet draws the same with no model beside it.
 Plain Python.
@@ -18,7 +21,7 @@ import math
 from . import gauges as G
 from . import sheetmetal as SM
 from .canvas import CMARK_FRAC
-from .features import DIA, num
+from .features import DEPTH, DIA, num
 from .font import text_width_mm
 from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle
 from .annotate import with_own_text
@@ -26,8 +29,12 @@ from .units import along, at_hole, bent, degrees_text, tight, whole, worked
 
 SHEET = 'flat'
 VIEW = 'v_flat'
+OTHER_SHEET, OTHER_VIEW = 'flat_other', 'v_flat_other'      # the blank turned over: beside the flat pattern when both fit, else on a sheet of its own
 REGION = (40.0, 95.0, 240.0, 216.0)     # the blank at its largest: room for ordinates round it and tables beside it
+OTHER_REGION = (60.0, 95.0, 330.0, 216.0)      # the blank turned over, on a sheet of its own
 TABLE_X, TABLE_TOP = 303.0, 262.0
+TABLE_FLOOR = 26.0      # the column of tables under that view ends above this, over the title strip
+RIGHT_EDGE = 417.0      # and the view's own sizes stay inside this
 NOTES_XY, NOTES_W = (14.0, 60.0), 128.0
 TEXT = 2.3
 ORD_H, ORD_OFF = 2.3, 12.0
@@ -76,22 +83,31 @@ MARKS_APART = 0.4       # a slot's two marks: the longest arm of each, as a part
 
 def ensure_geometry(doc):
     """Register the flat view's lines, made from the facts in the drawing."""
-    from .viewsheet import register_view_geometry, view_geometry
     if SM.data_of(doc.properties) is None:
         return
     els = [el for sheet in doc.sheets for el in sheet.get('elements') or []
            if el.get('type') == 'view' and el.get('kind') == 'flat']
     if not els:
         return
-    st = SM.state(doc.properties)
-    if st['blank'] is None:
+    both = SM.state(doc.properties)
+    if both['blank'] is None:
         return
-    key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 3] + [q['centers'] for q in st['blank']['cuts'] if st['slots'] != 'radius'] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
+    for el in els:
+        st = both['other'] if el.get('id') == OTHER_VIEW else both
+        if st:
+            el['geom'] = _registered(st)
+
+
+def _registered(st):
+    """The name its lines are kept under."""
+    from .viewsheet import register_view_geometry, view_geometry
+    more = [bool(st.get('front'))] + [[q['depth'], q['loop'], q['near']] for q in st['unfolded'].get('pockets') or []] if st.get('front') or any(
+        'deep' in q for q in st['blank']['holes'] + st['blank']['cuts']) else []
+    key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 3] + more + [q['centers'] for q in st['blank']['cuts'] if st['slots'] != 'radius'] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
     if view_geometry(key) is None:
         register_view_geometry(key, {'lines': _lines(st), 'name': 'flat', 'marks': _marks_of(st),
                                      'extent': (0.0, st['blank']['w'], 0.0, st['blank']['h'])})
-    for el in els:
-        el['geom'] = key
+    return key
 
 
 # ---------------------------------------------------------------- build
@@ -103,6 +119,7 @@ def build(doc):
     st = SM.state(doc.properties)
     old = next((s for s in doc.sheets if s.get('id') == SHEET), None)
     if st is None or st['blank'] is None:
+        _drop_other(doc)
         if old is not None and len(doc.sheets) > 1:
             doc.sheets.remove(old)
         return False
@@ -124,12 +141,101 @@ def build(doc):
             old['elements'].insert(0, view)
         view.update(x=round((x0 + x1 - w * s) / 2, 4), y=round((y0 + top(s) - h * s) / 2, 4), w=round(w * s, 4),
                     h=round(h * s, 4))
-    have = {e.get('part') for e in old['elements'] if e.get('type') == 'flat_item'}
-    for part in ITEMS:
-        if part not in have:
-            old['elements'].append({'id': 'flat_' + part, 'type': 'flat_item', 'part': part, 'view': VIEW})
+    _add_items(old, ITEMS, VIEW)
+    _place_other(doc, st, old, view, s)
     ensure_geometry(doc)
     return True
+
+
+def _add_items(sheet, parts, view):
+    have = {e.get('part') for e in sheet['elements'] if e.get('type') == 'flat_item'}
+    for part in parts:
+        if part not in have:
+            sheet['elements'].append({'id': 'flat_' + part, 'type': 'flat_item', 'part': part, 'view': view})
+
+
+def _other_on(doc):
+    """(sheet, view) of the view of the blank's other face, or (None, None)."""
+    return next(((sh, e) for sh in doc.sheets for e in sh.get('elements') or [] if e.get('id') == OTHER_VIEW), (None, None))
+
+
+def _drop_other(doc):
+    sheet, _view = _other_on(doc)
+    if sheet is not None:
+        sheet['elements'][:] = [e for e in sheet['elements'] if e.get('id') != OTHER_VIEW and e.get('view') != OTHER_VIEW]
+    own = next((s for s in doc.sheets if s.get('id') == OTHER_SHEET), None)
+    if own is not None and len(doc.sheets) > 1:
+        doc.sheets.remove(own)
+
+
+def _place_other(doc, st, sheet, flat, s):
+    """Add, keep or remove the view of the blank's other face (handbuilt-cad DRAWING-RULES 81b): right of the flat pattern and in line with it, the
+    tables under it, where that fits; else on a sheet of its own after it. It stays where the engineer moved it while the blank keeps its size."""
+    from .annotate import scale_value
+    from .model import sheet_scale
+    from .viewsheet import NO_ROOM, STD_SCALES
+    w, h, other = st['blank']['w'], st['blank']['h'], st['other']
+    at, view = _other_on(doc)
+    if other is None:
+        _drop_other(doc)
+        return
+    if view is not None:
+        k = scale_value(sheet_scale(doc, at)) or 0
+        if abs(view['w'] - w * k) < .01 and abs(view['h'] - h * k) < .01:
+            return
+        kept = [e for e in at['elements'] if e.get('part') == 'other' and e.get('own')]
+        _drop_other(doc)
+    else:
+        kept = []
+    words = [t for _l, t, _c in hole_groups(other)] + [t for t, _p, _k in _radius_notes(other)] + [t for t, _q, _k in _slot_notes(other)]
+    right = max([text_width_mm(_said(r), ORD_H) for r in _other_rows(other, s)[1]] or [0.0]) + ORD_OFF + 8.0 + max(
+        text_width_mm('2X ' + line, 2.5) for t in words for line in t.split('\n'))      # its callouts stand right of its values
+    beyond = max([text_width_mm(_said(r), ORD_H) for r in ordinate_rows(st, s)[1] if r['far']] or [-ORD_OFF]) + ORD_OFF
+    x, y = flat['x'] + w * s + beyond + OTHER_GAP, flat['y']
+    view = {'id': OTHER_VIEW, 'type': 'view', 'kind': 'flat', 'label': 'FLAT PATTERN, OTHER FACE', 'x': round(x, 4), 'y': y, 'w': round(w * s, 4), 'h': round(h * s, 4)}
+    fits = x + w * s + right <= RIGHT_EDGE and y + h * s + _tag_room(st) + OTHER_TITLE <= TITLE_TOP
+    if fits:
+        tall = TABLE_TOP - column_bottom(st)
+        fits = _under(other, view, s) - tall >= TABLE_FLOOR
+    if not fits:
+        x0, y0, x1, y1 = OTHER_REGION
+        k, label = next(((v, t) for v, t in STD_SCALES if w * v <= x1 - x0 and h * v <= y1 - y0), NO_ROOM)
+        view.update(x=round((x0 + x1 - w * k) / 2, 4), y=round((y0 + y1 - h * k) / 2, 4), w=round(w * k, 4), h=round(h * k, 4))
+        sheet = {'id': OTHER_SHEET, 'name': 'Flat pattern, other face', 'size': sheet.get('size') or 'B', 'scale': label, 'elements': []}
+        doc.sheets.insert(next(i for i, sh in enumerate(doc.sheets) if sh.get('id') == SHEET) + 1, sheet)
+    sheet['elements'].insert(1 if fits else 0, view)
+    _add_items(sheet, ('other',) if fits else ('other', 'other_note'), OTHER_VIEW)
+    for e in kept:
+        next(i for i in sheet['elements'] if i.get('part') == 'other')['own'] = e['own']
+
+
+OTHER_GAP = 26.0        # between the two blanks on one sheet, with the left one's values: the bend tags of the right one
+OTHER_TITLE = 14.0      # the two lines over it
+
+
+def _under(other, view, s):
+    """Where the tables start under the view of the other face: below its values."""
+    return view['y'] - max([text_width_mm(_said(r), ORD_H) for r in _other_rows(other, s)[0]] or [0.0]) - ORD_OFF - 8.0
+
+
+def beside(sheet):
+    """The view of the other face on a sheet that has the flat pattern too, right of it, or None."""
+    got = {e.get('id'): e for e in sheet.get('elements') or []}
+    flat, view = got.get(VIEW), got.get(OTHER_VIEW)
+    return view if flat and view and view['x'] >= flat['x'] + flat['w'] else None
+
+
+def table_top(sheet, st):
+    """Where the column of tables starts: under the view of the other face when that stands over it."""
+    view = beside(sheet) if st['other'] else None
+    if view is None or view['x'] + view['w'] + ORD_OFF + 10.0 < TABLE_X:
+        return TABLE_TOP
+    top = _under(st['other'], view, view['w'] / st['blank']['w'])
+    return top if view['y'] + view['h'] / 2 > 120.0 else TABLE_TOP
+
+
+def _said(r):
+    return ordlines.counted(r['n'], num(r.get('say', r['v']), r['units']))
 
 
 TITLE_TOP = 270.0       # nothing of this sheet's own prints above it
@@ -230,14 +336,44 @@ def _spots(st, with_holes=True):
             if not all(any(abs(row[0] - wall) < .01 for row in out[k]) for wall in (c[k] - r, c[k] + r)):      # its two walls say it already
                 out[k].append((c[k], c[1 - k], True, None))
     if with_holes:
-        for i, h in enumerate(blank['holes']):
-            point(h['c'], True, ('hole', i))
         for c in [] if cuts else [c for s in blank['slots'] for c in s['ends']]:
             point(c, True)
-    for i, q in enumerate(cuts):
+    for k, rows in enumerate(_feature_spots(st, with_holes)):
+        out[k].extend(rows)
+    return out
+
+
+def _feature_spots(st, with_holes=True):
+    """The part of `_spots` of the holes, slots and cut-outs."""
+    blank = st['blank']
+    out = tuple([(h['c'][k], h['c'][1 - k], True, ('hole', i)) for i, h in enumerate(blank['holes'] if with_holes else [])] for k in (0, 1))
+    for i, q in enumerate(blank['cuts'] if st.get('cuts') else []):
         for k in (0, 1):
             out[k].extend(p + (('cut', i),) for p in q['anchors'][k])
     return out
+
+
+def _other_rows(st, s):
+    """`ordinate_rows` of the view of the other face: the places of what is cut from that face, and only those, from the flat pattern's own 0,0,
+    which is bottom right here. Across they stand below, up on the right, beside that corner; 'v' is where the line is on this view and 'say'
+    what it prints (handbuilt-cad `sheetmetal.other_face`)."""
+    wide, front, out = st['blank']['w'], st['front'], []
+    for k, spots in enumerate(_feature_spots(st)):
+        rows = [{'v': wide if k == 0 else 0.0, 'say': 0.0, 'q': 0.0 if k == 0 else wide, 'centre': False, 'far': k == 1, 'name': '', 'n': 1, 'units': st['units'], 'own': {None}}]
+        for say, p in sorted(((wide - p[0] if k == 0 else p[0]), p) for p in spots):
+            units = bendplaces.units_at(front, (say, p[1]) if k == 0 else (wide - p[1], say), k)
+            last = rows[-1]
+            if say <= .05:
+                continue
+            if last['say'] > 0 and (say - last['say'] <= .05 or float(num(say, units)) == float(num(last['say'], last['units']))):
+                last['own'].add(p[3])
+                last['n'] = len(last['own'])
+                if (p[1] < last['q']) == (k == 0):
+                    last.update(q=p[1], centre=p[2])
+            else:
+                rows.append(dict(rows[0], v=p[0], say=say, q=p[1], centre=p[2], units=units, own={p[3]}))
+        out.append(sorted(rows, key=lambda r: r['v']))
+    return tuple(out)
 
 
 def _notch_ends(blank):
@@ -392,16 +528,19 @@ def _ordinate_row(sh, side, place, box, rows, st, own):
     longest = 0.0
     edges = _line_edges(st) if st['cuts'] else ordlines.Edges((), 1.0)
     el, props = own
-    for r, pos in zip(rows, jogged([box[k] + r['v'] * s for r in rows])):
+    at_line = [box[k] + r['v'] * s for r in rows]
+    stand = [-p for p in jogged([-p for p in at_line[::-1]])][::-1] if k == 0 and st.get('front') else jogged(at_line)        # from the 0 at the right end
+    for r, pos in zip(rows, stand):
+        say = r.get('say', r['v'])
         v, q = r['v'], (edge - box[1 - k]) / s if r['q'] is None else r['q'] - (OVERRUN / s if r['name'] else 0.0)
         leave, level = _jog(pos - box[k] - v * s)
         key = side if not far else 'below' if k == 0 else 'left'          # a tolerance stays with its size when the size changes sides
-        mine = ownsize.find(el, key, (v,))
-        t = ordlines.counted(r['n'], ownsize.worded(mine, ownsize.sized(mine, 'size', v, r['units'], props)))
+        mine = ownsize.find(el, key, (say,))
+        t = ordlines.counted(r['n'], ownsize.worded(mine, ownsize.sized(mine, 'size', say, r['units'], props)))
         wide, half = text_width_mm(t, ORD_H), JOG_NEAR / 2
         lo, hi = sorted((at + sg * 0.8, at + sg * (0.8 + wide)))
-        if v > 0:
-            ownsize.hit(sh, el, key, (v,), t, turn(pos - half, lo) + turn(pos + half, hi))
+        if say > 0:
+            ownsize.hit(sh, el, key, (say,), t, turn(pos - half, lo) + turn(pos + half, hi))
         longest = max(longest, wide)
         ordlines.draw(sh, on, edges, k, v, q, (at - sg * leave - box[1 - k]) / s, s, r['centre'], [turn(pos, at - sg * level), turn(pos, at)])
         sh.txt(*turn(pos, at + sg * 0.8), t, h=ORD_H, rot=90 - 90 * k, ha='left' if far else 'right')
@@ -418,11 +557,12 @@ def _groups(items, key):
 
 def hole_key(d, rec=None):
     """The numbers that tell a hole callout of this sheet from the others (`ownsize`): its size, then its thread and its steps, those
-    of the far side below 0."""
+    of the far side below 0; a blind one's depth last."""
     rec = rec or {}
+    deep = [0.0, rec['depth']] if rec.get('through') is False and rec.get('depth') else []
     sign = lambda q: -1.0 if q.get('far') else 1.0
     out = [sign(rec['thread']) * rec['thread']['major']] if rec.get('thread') else []
-    return (d,) + tuple(out + [v for s in rec.get('steps') or [] for v in (sign(s) * s['dia'], s['value'])])
+    return (d,) + tuple(out + [v for s in rec.get('steps') or [] for v in (sign(s) * s['dia'], s['value'])] + deep)
 
 
 def _hole_words(st, d, call, own, props, parts):
@@ -442,9 +582,19 @@ def _hole_words(st, d, call, own, props, parts):
             parts.insert(0, ('drill', 'Bore', False))
             named = call['rec']['thread'].get('designation')
             bore = ownsize.sized(own, 'drill', call['rec']['dia'], u, props, DIA, kind='tapped' if named else 'dia',
-                                 where=None if named else at_hole(call['rec'].get('center'))) + ' THRU'
+                                 where=None if named else at_hole(call['rec'].get('center'))) + (
+                                     ' THRU' if call['rec'].get('through') else ' ' + _deep(st, None, call['rec']['depth'], props))
         lines = [bore] + [t for t in lines if t is not bore]
     return '\n'.join(with_own_text(own, lines))
+
+
+def _deep(st, own, deep, props):
+    """How deep a blind hole or pocket is, as its callout ends."""
+    from .partdims import _deep as places
+    return '%s %s' % (DEPTH, ownsize.sized(own, 'depth', deep, st['units'], props, decimals=places(st['units']), kind='depth'))
+
+
+DEEP = ('depth', 'Depth', False)
 
 
 def hole_groups(st, el=None, props=None, keys=None):
@@ -464,6 +614,12 @@ def hole_groups(st, el=None, props=None, keys=None):
     if st.get('cuts') and _curved(st):
         ids.append(('cutout', (), ()))
         out.append(('CUTOUT THRU, CURVED SIDE PER 3D MODEL', _curved(st)))
+    for g in _groups([q for q in st['blank']['cuts'] if q.get('deep') and (q['odd'] or not q['radii'] and q['kind'] != 'slot')] if st.get('cuts') else [],
+                     lambda q: (q['odd'], round(q['deep'], 2))):        # a pocket with no radius to say its depth beside (rule 81b)
+        deep, odd = g[0]['deep'], g[0]['odd']
+        ids.append(('cutout', (deep, float(odd)), (DEEP,)))
+        text = _deep(st, ownsize.find(el, 'cutout', (deep, float(odd))), deep, props)
+        out.append(('POCKET %s, CURVED SIDE PER 3D MODEL' % text if odd else text, [cutouts.inside(q['poly']) for q in g]))
     for g in [] if st.get('cuts') else _groups(st['blank']['slots'], lambda s: (round(s['w'], 2), round(s['l'], 2))):
         w, l = g[0]['w'], g[0]['l']
         ids.append(('slot', (w, l), SLOT_PARTS))
@@ -484,7 +640,7 @@ def _slot_text(st, own, w, ends, props):
 def _curved(st):
     """The cut-outs with a side that no size can give: one note says so. Every other one is said by its ordinates and radii, a slot by its end
     radius and its two radius centres, a rectangle by its four sides (handbuilt-cad DRAWING-RULES 53, 81a)."""
-    return [cutouts.inside(q['poly']) for q in st['blank']['cuts'] if q['odd']]
+    return [cutouts.inside(q['poly']) for q in st['blank']['cuts'] if q['odd'] and not q.get('deep')]
 
 
 def _letter(i):
@@ -493,7 +649,7 @@ def _letter(i):
 
 
 def uses_hole_table(st):
-    return sum(len(c) for _l, _n, c in hole_groups(st)) > MAX_CALLED_OUT
+    return not st.get('front') and sum(len(c) for _l, _n, c in hole_groups(st)) > MAX_CALLED_OUT
 
 
 def _mid(arc):
@@ -505,7 +661,7 @@ def _mid(arc):
 def _radius_notes(st, el=None, props=None):
     """[(text, model points on the arcs, (kind, numbers, parts))]: corner radii, outside and inside apart (rule 54)."""
     found = {}
-    for edges, cutout in [(st['blank']['outer'], False)] + ([] if st.get('cuts') else [(o, True) for o in st['blank']['openings']]):
+    for edges, cutout in ([] if st.get('front') else [(st['blank']['outer'], False)]) + ([] if st.get('cuts') else [(o, True) for o in st['blank']['openings']]):
         for e in edges:
             if e['kind'] != 'arc' or abs(e['a1'] - e['a0']) > math.radians(200):
                 continue
@@ -521,13 +677,14 @@ def _radius_notes(st, el=None, props=None):
         text = ('%dX ' % len(ps) if len(ps) > 1 else '') + ownsize.sized(own, 'size', r, st['units'], props, 'R', kind='rad')
         out.append((ownsize.worded(own, text), [p for p, _r in ps], key))
     found = {}
-    for kind, r, p, _c in [(q['kind'],) + a for q in st['blank']['cuts'] for a in q['radii']] if st.get('cuts') else []:
-        found.setdefault((kind != 'slot', round(r, 2)), []).append((p, r))
-    for (shape, _key), ps in sorted(found.items()):      # counted over the sheet: slot ends, then the arcs of other shapes (rules 53, 81a)
+    for kind, deep, r, p, _c in [(q['kind'], 0.0 if q['odd'] else q.get('deep') or 0.0) + a for q in st['blank']['cuts'] for a in q['radii']] if st.get('cuts') else []:
+        found.setdefault((kind != 'slot', round(r, 2), round(deep, 2)), []).append((p, r))
+    for (shape, _key, deep), ps in sorted(found.items()):      # counted over the sheet: slot ends, then the arcs of other shapes (rules 53, 81a)
         r = ps[0][1]
-        key = ('cut_radius' if shape else 'slot_end', (r,), (('size', 'Radius', False),))
+        key = ('cut_radius' if shape else 'slot_end', (r, deep) if deep else (r,), (('size', 'Radius', False),) + ((DEEP,) if deep else ()))
         own = ownsize.find(el, *key[:2])
-        out.append((ownsize.worded(own, ('%dX ' % len(ps) if len(ps) > 1 else '') + ownsize.sized(own, 'size', r, st['units'], props, 'R')), [p for p, _r in ps], key))
+        out.append((ownsize.worded(own, ('%dX ' % len(ps) if len(ps) > 1 else '') + ownsize.sized(own, 'size', r, st['units'], props, 'R') + (
+            ' ' + _deep(st, own, deep, props) if deep else '')), [p for p, _r in ps], key))
     return out
 
 
@@ -537,21 +694,32 @@ def _slot_notes(st, el=None, props=None):
     found = {}
     for q in st['blank']['cuts'] if st.get('cuts') and st['slots'] != 'radius' else []:
         if q['kind'] == 'slot' and not slotstyle.in_pair(q['ends'], props):
-            found.setdefault(tuple(round(v, 2) for v in slotstyle.size_of(q['ends'], q['w'] / 2)), []).append(q)
+            found.setdefault(tuple(round(v, 2) for v in slotstyle.size_of(q['ends'], q['w'] / 2, q.get('deep') or 0.0)), []).append(q)
     return [(text, qs, key) for _k, qs in sorted(found.items()) for text, key in [slotstyle.callout(
-        el, qs[0]['ends'], qs[0]['w'] / 2, 0.0, st['units'], props, bendplaces.units_between(st, *qs[0]['ends']), '%dX ' % len(qs) if len(qs) > 1 else '')]]
+        el, qs[0]['ends'], qs[0]['w'] / 2, qs[0].get('deep') or 0.0, st['units'], props, bendplaces.units_between(st, *qs[0]['ends']), '%dX ' % len(qs) if len(qs) > 1 else '')]]
 
 
-def _slot_pairs(st, place, taken, light, el, props):
+def _slot_pairs(st, place, taken, light, el, props, bounds):
     """What `slotstyle.lay` gives for the slots with two dimensions."""
     from .anchors import to_sheet
     rows = [q for q in st['blank']['cuts'] if q['kind'] == 'slot' and slotstyle.in_pair(q['ends'], props)] if st.get('cuts') else []
     jobs = [(tuple(to_sheet(place, *c) for c in q['ends']) + (q['w'] / 2 * place['s'],), slotstyle.pair(
-        el, q['ends'], q['w'] / 2, 0.0, st['units'], props, bendplaces.units_between(st, *q['ends']))) for q in rows]
-    return slotstyle.lay(jobs, taken, light, BOUNDS, to_sheet(place, 0, 0) + to_sheet(place, st['blank']['w'], st['blank']['h'])) if jobs else []
+        el, q['ends'], q['w'] / 2, q.get('deep') or 0.0, st['units'], props, bendplaces.units_between(st, *q['ends']))) for q in rows]
+    return slotstyle.lay(jobs, taken, light, bounds, to_sheet(place, 0, 0) + to_sheet(place, st['blank']['w'], st['blank']['h'])) if jobs else []
 
 
 BOUNDS = (12.0, 64.0, TABLE_X - 3.0, 266.0)         # where the callouts may stand
+
+
+def _bounds(sheet, other, low):
+    """The same on this sheet: between the two views each keeps to its side, and the tables are under the right one. low: the bottom of its values."""
+    view = beside(sheet)
+    if view is None:
+        return BOUNDS[:2] + (RIGHT_EDGE,) + BOUNDS[3:] if other else BOUNDS
+    mid = view['x'] - TAG_OFF - 5.0
+    return (mid, max(BOUNDS[1], low - 1.0), RIGHT_EDGE, BOUNDS[3]) if other else (BOUNDS[0], BOUNDS[1], min(BOUNDS[2], mid), BOUNDS[3])
+
+
 OVER = 20.0             # a leader off the blank counts as this much longer for each bend line or location line it crosses (rule 108b)
 STRIP = 10.0            # and words among the location values as this much
 CLEAR = 1.5             # mm on paper between a callout's words and the blank
@@ -757,18 +925,27 @@ def _marks(sh, doc, sheet, st, place, el):
     box = (x0, y0, x1, y1)
     table = uses_hole_table(st)
     rows, first = _as_on_views(doc, st, ordinate_rows(st, s, with_holes=not table)), len(sh.items)
+    other = bool(st.get('front'))
+    if other:
+        rows = _other_rows(st, s)
     below, left, above, right = (_ordinate_row(sh, side, place, box, [r for r in rows[k] if r['far'] == far], st, (el, doc.properties))
-                                 if far == 0 or any(r['far'] for r in rows[k]) else 0.0
+                                 if far == 0 and not (other and k) or any(r['far'] for r in rows[k]) else 0.0
                                  for side, k, far in (('below', 0, False), ('left', 1, False), ('above', 0, True), ('right', 1, True)))
     lines = ordlines.boxes(sh, first) if st['cuts'] else []
     words = [_printed(it) for it in sh.items[first:] if it[0] == 'tx'] if st['cuts'] else []
     for q in st['blank']['cuts'] if st['cuts'] else []:
         for a, b in q['meet']:              # a rounded corner's sharp point, which its sizes are to
             sh.line(to_sheet(place, *a), to_sheet(place, *b), 'dim')
-    if SM.origin_on(st):                    # off the metal nothing is written there: the two 0 places show it (rule 81)
+    if other:
+        if SM.origin_on(st['front']):
+            sh.txt(x1 + 1.5, y0 - 1.5, '0,0', h=2.2, ha='left', va='top')
+    elif SM.origin_on(st):                  # off the metal nothing is written there: the two 0 places show it (rule 81)
         sh.txt(x0 - 1.5, y0 - 1.5, '0,0', h=2.2, ha='right', va='top')     # under the 0.00 beside it
     top = y1 + max(above, 6.0, _tag_room(st)) + 3.0
-    sh.txt((x0 + x1) / 2, top, 'FLAT PATTERN', h=3.8, bold=True, va='bottom')       # no words under it: the last places give the blank's size, UP and DOWN the side
+    title, high = ('FLAT PATTERN, OTHER FACE', 10.0) if other else ('FLAT PATTERN', 5.0)
+    if other:
+        sh.txt((x0 + x1) / 2, top, '(BLANK TURNED OVER, LEFT TO RIGHT)', h=2.4, va='bottom')
+    sh.txt((x0 + x1) / 2, top + high - 5.0, title, h=3.8, bold=True, va='bottom')       # no words under it: the last places give the blank's size, UP and DOWN the side
     tags, edges = [], _line_boxes(dict(st, bends=[]), place)
     for b in st['bends']:
         p, q = to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])
@@ -777,7 +954,7 @@ def _marks(sh, doc, sheet, st, place, el):
         sh.line((p[0] - d[0] * OVERRUN, p[1] - d[1] * OVERRUN), (q[0] + d[0] * OVERRUN, q[1] + d[1] * OVERRUN),
                 'bend')
         wide, up = text_width_mm(b['id'], 2.8, True) / 2 + 0.8, _runs_up(b)
-        if d[1 if up else 0] < 0:
+        if (d[1 if up else 0] < 0) != (other and not up):         # the other face's values stand on the right, so its tags on the left
             q, d = p, (-d[0], -d[1])
         off = TAG_OFF if up else OVERRUN + 1.0 + wide
         spots = [(q[0] + d[0] * (off + on) + (by if up else 0), q[1] + d[1] * (off + on) + (0 if up else by)) for on, by in sorted(
@@ -800,26 +977,28 @@ def _marks(sh, doc, sheet, st, place, el):
             for n, c in enumerate(cs, 1):
                 p = to_sheet(place, *c)
                 sh.txt(p[0] + 1.6, p[1] + 1.6, '%s%d' % (letter, n), h=2.0, ha='left', va='bottom')
-    key = (st['key'], st.get('see'), repr((doc.properties.get('typed_sizes'), el.get('own'))), st['bend_ends'], st['named'], round(place['cx'], 3), round(place['cy'], 3), round(s, 6))
+    key = (other, repr(beside(sheet)), st['key'], st.get('see'), repr((doc.properties.get('typed_sizes'), el.get('own'))), st['bend_ends'], st['named'], round(place['cx'], 3), round(place['cy'], 3), round(s, 6))
     if key not in _PLACED:
         around = None
-        _PLACED.clear()
+        if len(_PLACED) > (1 if st.get('other') or other else 0):
+            _PLACED.clear()
+            _PAIRS.clear()
         occupied = [(x0, y0 - below, x1, y0), (x0 - left, y0, x0, y1), (x0, y1, x1, top + 5.0),
                     (x1, y0, x1 + right, y1)] + tags + _line_boxes(st, place)
         if st['cuts']:              # only the words round the blank are in the way, so a leader may go out between them
-            half = max(text_width_mm('FLAT PATTERN', 3.8, True), x1 - x0) / 2 + 1.0         # and the strip beside it: no callout stands at the title's level
-            words.append(((x0 + x1) / 2 - half, top - 0.5, (x0 + x1) / 2 + half, top + 5.0))
+            half = max(text_width_mm(title, 3.8, True), x1 - x0) / 2 + 1.0         # and the strip beside it: no callout stands at the title's level
+            words.append(((x0 + x1) / 2 - half, top - 0.5, (x0 + x1) / 2 + half, top + high))
             occupied = tags + words * CROSSED + _line_boxes(st, place, CROSSED)
             around = _Around(st, place, tags + words, lines, [(x0, y0 - below, x1, y0), (x0 - left, y0, x0, y1), (x0, y1, x1, y1 + above), (x1, y0, x1 + right, y1)], box)
         elif st['bend_ends']:       # the title's own strips: a leader through it costs more than one box (rule 13a, ADR-267)
             half = text_width_mm('FLAT PATTERN', 3.8, True) / 2 + 1.0
             occupied += [((x0 + x1) / 2 - half, top + i, (x0 + x1) / 2 + half, top + 1.0 + i) for i in range(5)]
-        pairs = _slot_pairs(st, place, tags + words, _line_boxes(st, place) + lines, el, doc.properties)
+        bounds = _bounds(sheet, other, y0 - below)
+        pairs = _slot_pairs(st, place, tags + words, _line_boxes(st, place) + lines, el, doc.properties, bounds)
         if around:
             around.solid += slotstyle.boxes(pairs)
         occupied += slotstyle.boxes(pairs)
-        _PLACED[key] = _callouts(st, place, occupied, BOUNDS, st['bend_ends'], el, doc.properties, lines, around)
-        _PAIRS.clear()
+        _PLACED[key] = _callouts(st, place, occupied, bounds, st['bend_ends'], el, doc.properties, lines, around)
         _PAIRS[key] = pairs
     from .autodims import _text_box
     slotstyle.draw(sh, el, _PAIRS.get(key) or [])
@@ -827,9 +1006,9 @@ def _marks(sh, doc, sheet, st, place, el):
         words = text.split('\n')
         ownsize.hit(sh, el, k, p, text.replace('\n', ' / '), _text_box(words, x, y, path[1][0] <= x), numbers)
         draw_hole_callout(sh, {'x': x, 'y': y, 'ax': path[0][0], 'ay': path[0][1], 'path': path}, words)
-    view = next((e for e in sheet['elements'] if e.get('id') == VIEW), {})
+    view = next((e for e in sheet['elements'] if e.get('id') == (OTHER_VIEW if other else VIEW)), {})
     if view.get('center_marks', True):
-        arcs = [(_mid(e), e['c'], e['r']) for edges in [st['blank']['outer']] + st['blank']['openings'] for e in edges if e['kind'] == 'arc']
+        arcs = [(_mid(e), e['c'], e['r']) for edges in ([] if other else [st['blank']['outer']]) + st['blank']['openings'] for e in edges if e['kind'] == 'arc']
         arcs += [(p, c, r) for q in st['blank']['cuts'] for r, p, c in q['radii']] if st.get('cuts') else []
         have = [c for c, _r in _marks_of(st)] + [c for c, _r, _a in center_marks(_lines(st), s)]
         mark_radii(sh, [(to_sheet(place, *p), to_sheet(place, *c), r * s) for p, c, r in arcs],
@@ -1075,7 +1254,15 @@ def draw_item(sh, doc, sheet, el):
         from .partdims import dims_sheets
         st = dict(st, see='SHEET %d' % (doc.sheets.index(next(iter(dims_sheets(doc)), doc.sheets[0])) + 1))
     part = el.get('part')
-    if part == 'marks':
+    if part in ('other', 'other_note'):
+        st = st['other']
+        if st is None:
+            return
+    if part == 'other_note':
+        _numbered(sh, NOTES_XY[0], NOTES_XY[1], 'NOTES:', ['THIS VIEW SIZES ONLY WHAT IS CUT FROM THIS FACE. ALL OTHER SIZES: SHEET %d.' % (
+            next((i for i, one in enumerate(doc.sheets, 1) if one.get('id') == SHEET), 1))], NOTES_W)
+        return
+    if part in ('marks', 'other'):
         view = next((e for e in sheet.get('elements') or [] if e.get('id') == el.get('view')), None)
         place = view_place(doc, sheet, view) if view is not None else None
         if place:
@@ -1086,11 +1273,11 @@ def draw_item(sh, doc, sheet, el):
         return
     if part != 'tables':
         return
-    _column(sh, st, doc, el)
+    _column(sh, st, doc, el, table_top(sheet, st))
 
 
-def _column(sh, st, doc=None, el=None):
-    y = _holes(sh, st, TABLE_X, _bends(sh, st, TABLE_X, TABLE_TOP, doc, el), doc, el)
+def _column(sh, st, doc=None, el=None, top=TABLE_TOP):
+    y = _holes(sh, st, TABLE_X, _bends(sh, st, TABLE_X, top, doc, el), doc, el)
     if st['answers'].get('grain'):          # only a direction the engineer set (rule 85)
         y = _grain(sh, TABLE_X, y, st['answers']['grain'])
     if st['mode'] == 'draft':
@@ -1103,7 +1290,7 @@ def _column(sh, st, doc=None, el=None):
     return y
 
 
-def column_bottom(st):
+def column_bottom(st, top=TABLE_TOP):
     """How far down the right-hand column reaches (for the check that it clears the strip)."""
     from .canvas import Sheet
-    return _column(Sheet(), st)
+    return _column(Sheet(), st, top=top)

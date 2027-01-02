@@ -302,7 +302,7 @@ def _callouts_on_part(doc):
     from .layoutcheck import element_box
     out = []
     for sheet in doc.sheets:
-        flat = sheet.get('id') == 'flat'
+        flat = sheet.get('id') in ('flat', 'flat_other')
         if not flat and sheet.get('id') not in partdims.SHEETS:
             continue
         boxes = {view.get('id'): partdims._view_box(place) for view, place in _places(doc, sheet).values()}

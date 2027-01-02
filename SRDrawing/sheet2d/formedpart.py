@@ -66,7 +66,7 @@ def mark(doc, facts, basis, sizes=()):
     st = flat_of(doc)
     if st:
         along = any(abs(_dot(s['along'], basis[0])) > 1 - 1e-6 for s in st['unfolded'].get('sizes') or [])
-        facts['flat'] = {'holes': _middles(st, basis), 'slots': [[s['w'], s['l']] for s in st['blank']['slots']], 'sizes': list(sizes),
+        facts['flat'] = {'holes': _middles(st, basis), 'slots': [[s['w'], s['l']] for one in (st, st['other']) if one for s in one['blank']['slots']], 'sizes': list(sizes),
                          'inside': SM.own_callouts(doc.properties) if along else []}
     return facts
 
@@ -180,7 +180,7 @@ def repeats(doc, name):
     if not told(doc):
         return out
     for sheet in doc.sheets:
-        if sheet.get('id') == 'flat':
+        if sheet.get('id') in ('flat', 'flat_other'):
             continue
         views = {e['id']: e for e in sheet.get('elements') or [] if e.get('type') == 'view'}
         for el in sheet.get('elements') or []:

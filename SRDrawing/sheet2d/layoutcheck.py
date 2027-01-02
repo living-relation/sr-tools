@@ -184,10 +184,11 @@ def layout_warnings(doc):
     from .model import _sheet_wh, resolved_title
     out = []
     if any(el.get('type') == 'flat_item' for sheet in doc.sheets for el in sheet.get('elements') or []):
-        from .flatsheet import column_bottom
+        from .flatsheet import SHEET, column_bottom, table_top
         from .sheetmetal import state
         st = state(doc.properties)
-        if st and st['blank'] and column_bottom(st) < FRAME_MARGIN + 10.0 + (7.0 if doc.draft or st['mode'] == 'draft' else 0.0):
+        flat = next((s for s in doc.sheets if s.get('id') == SHEET), {})
+        if st and st['blank'] and column_bottom(st, table_top(flat, st)) < FRAME_MARGIN + 10.0 + (7.0 if doc.draft or st['mode'] == 'draft' else 0.0):
             out.append('the tables on the flat pattern sheet run into the title strip')
     for index, sheet in enumerate(doc.sheets):
         width, height = _sheet_wh(doc, sheet)
