@@ -24,7 +24,7 @@ import hashlib
 import json
 import math
 
-from . import bendplaces, cutouts, slotstyle
+from . import cutouts, slotstyle
 from . import gauges as G
 from .features import num
 from .modelrule import same_numbers
