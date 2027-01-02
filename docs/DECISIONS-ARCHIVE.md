@@ -5804,6 +5804,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Kept difference: 1:30, which handbuilt-cad's list does not have.
 - HB: rule 44a and rule 44b, the same (its template 21ad221584f5), but for 1:30.
 - Added 2026-12-27 (full run in Fusion): a scale given to one view, a detail too, stays as given when the sheet gets another scale (1:12.5 became 1:8.4459). `Sheet` in the scale list puts the view back with its sheet.
+- Added 2027-01-02 (look in work Fusion): at a new scale the program's balloons stand round the view as on a new drawing. Moving each only clear of the others piled them up after a big step (1:2 to 1:12.5) and left them far out on the way
+  back. Their arrows stay, and so do the engineer's balloons.
 - Tests: `tests/test_typed_scales.py`.
 - Reopen if: Daniel says so in words.
 

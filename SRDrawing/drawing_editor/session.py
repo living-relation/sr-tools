@@ -1019,7 +1019,8 @@ class Session(object):
         """The engineer gave the sheet or one view a scale: a Rebuild leaves it (grown.fit_again), unless it follows the sheet again."""
         doc, result = self._rescaled(grown.scaled_by_hand(doc, scale, **what), result)
         doc = _reanchored(doc)              # the balloons on their view's new lines first
-        for vid in links.rescaled(self.doc, doc):       # the program's balloons keep their lines bent and apart (ADR-357)
+        for vid in links.rescaled(self.doc, doc):       # the program's balloons stand round the view as on a new drawing (ADR-357)
+            doc = grown.balloons_again(self, doc, vid)
             doc = grown.with_room(doc, vid, [b['id'] for b in grown._balloons(doc, vid)])
         return doc, result
 
