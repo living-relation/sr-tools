@@ -1887,7 +1887,7 @@ def unsaid_texts(doc, parts):
 def unread_steps(doc):
     """What was found in a hole and its callout does not give: a taper, an undercut, a cone with no bore (handbuilt-cad
     `hole_step_not_called_out`, DRAWING-RULES 21b, 109; ADR-280). The engineer's own note on edges covers a broken edge."""
-    from vieweng.holes import BROKEN_EDGE, THIN
+    from vieweng.holes import BROKEN_EDGE
     rows = doc.properties.get('hole_unread') or []
     said = _said(doc) if rows else ''
     edges, units = re.search(r'\b(BREAK|DEBUR|CHAMFER)', said), shown_units(doc.properties)
@@ -1896,7 +1896,7 @@ def unread_steps(doc):
     def size(m):        # as the callout of that hole prints it: a tapped bore is 5.0 in both, not 5.03 here
         bore = next((d for d in taps if abs(d - float(m.group(1))) < .02), None)
         return DIA + num(bore or float(m.group(1)), units, kind='tapped' if bore else 'dia')
-    return [('%s%s: %s' if THIN in why else '%s%s is not called out (%s): add a note with its size') % ('%dX ' % n if n > 1 else '', re.sub(DIA + r'([\d.]+)', size, what), why)
+    return ['%s%s is not called out (%s): add a note with its size' % ('%dX ' % n if n > 1 else '', re.sub(DIA + r'([\d.]+)', size, what), why)
             for _axis, what, why, n in rows if not (edges and why == BROKEN_EDGE) and not any(posts.gives_bore(doc, float(d)) for d in re.findall('^' + DIA + r'([\d.]+) bore\b', what))]
 
 

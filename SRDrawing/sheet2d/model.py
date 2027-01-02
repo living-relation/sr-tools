@@ -788,7 +788,7 @@ def tol_mismatch_text(props):
 
 
 def _faceted_warnings(doc, warnings):
-    """A body made from a mesh, or with curves cut into flats, is drawn without the lines between its flats; drawings need solid bodies."""
+    """A body made from a mesh, or with curves cut into flats, is drawn without the lines between its flats: a note, nothing is held (ADR-397)."""
     from .viewsheet import view_geometry
     seen = set()
     for sheet in doc.sheets:
@@ -797,8 +797,7 @@ def _faceted_warnings(doc, warnings):
             for body in (geom or {}).get('faceted') or []:
                 if body not in seen:
                     seen.add(body)
-                    warnings.append('%s is made of flat facets (a mesh, not a true curve): drawn without the lines between them. '
-                                    'Use the real solid for a full drawing.' % body)
+                    warnings.append('%s is a mesh, or has curves cut into flats: it is drawn without the lines between the flats.' % body)
 
 
 def _annotation_warnings(doc, warnings):

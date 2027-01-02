@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'SRDrawing'))
 
 pytest.importorskip('OCP')
 
+import bent_parts as B  # noqa: E402
+from test_mesh_part import die, scan  # noqa: E402
 from vieweng import xq  # noqa: E402
 from sheet2d import threads  # noqa: E402
 from sheet2d.engines import normalize_lines  # noqa: E402
@@ -28,21 +30,51 @@ def _faceted_cylinder(sides=48, radius=10.0, height=20.0):
     return BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height)).Shape()
 
 
-def test_a_faceted_body_is_found_and_a_box_is_not():
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    assert xq._facet_edges(BRepPrimAPI_MakeBox(10, 20, 30).Shape(), 0.5) is None
-    data = xq._facet_edges(_faceted_cylinder(), 0.5)
-    assert data is not None
-    _points, counts, _tangent, _analytic, normals, crease = data
-    assert len(counts) == 48 * 3
-    assert int(crease.sum()) == 96  # the top and bottom rims; the 48 side seams are smooth
+def _hook_strip():
+    """A strip with 14 arms, each with the same slope at its tip, all cut from one flat top face."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
+    from OCP.gp import gp_Pnt, gp_Vec
+    shape = B.box(0, 0, 0, 172, 20, 4)
+    for i in range(14):
+        x = 4 + 12 * i
+        shape = BRepAlgoAPI_Fuse(shape, B.box(x, 19, 0, 6, 9, 4)).Shape()
+        poly = BRepBuilderAPI_MakePolygon()
+        for y, z in ((25, 4), (29, 4), (29, 2.8)):
+            poly.Add(gp_Pnt(x - 1, y, z))
+        poly.Close()
+        shape = BRepAlgoAPI_Cut(shape, BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(poly.Wire()).Face(), gp_Vec(8, 0, 0)).Shape()).Shape()
+    one = ShapeUpgrade_UnifySameDomain(shape)
+    one.Build()
+    return one.Shape()
 
 
-def test_a_faceted_body_keeps_its_rims_and_only_the_silhouette_seams():
-    empty = xq._empty_edges()
-    faceted = [('band', xq._facet_edges(_faceted_cylinder(), 0.5))]
-    _points, counts, _tangent, _analytic = xq._with_facet_outline(*empty, faceted, (0.0, -1.0, 0.0))
-    assert len(counts) == 96 + 2  # both rims plus the two seams on the left and right outline
+def _solid(shape):
+    return xq._solid_list(shape)[0]
+
+
+def test_a_mesh_is_found_and_a_real_solid_is_not():
+    """handbuilt-cad DRAWING-RULES 16c, ADR-397: only a scan or a mesh draws as its outline."""
+    assert xq._facet_edges(B.box(0, 0, 0, 10, 20, 30), 0.5) is None
+    assert xq._facet_edges(_solid(_faceted_cylinder()), 0.5) is None        # a curve cut into flats is no mesh ...
+    assert xq._facet_edges(_solid(die()), 0.5) is None
+    _points, counts, _tangent, _analytic, _normals, crease = xq._facet_edges(_solid(scan()), 0.5)
+    assert len(counts) and not crease[:16].all()
+
+
+def test_a_curve_cut_into_flats_keeps_its_rims_and_only_the_silhouette_seams():
+    points, counts, _tangent, _analytic, _normals, crease = xq._seam_edges(_solid(_faceted_cylinder()), 0.5)
+    assert len(counts) == 48 and not crease.any()                           # ... its 48 joins are left out
+    _p, left, _t, _a = xq._with_facet_outline(*xq._empty_edges(), [('band', xq._seam_edges(_solid(_faceted_cylinder()), 0.5))], (0.0, -1.0, 0.0))
+    assert len(left) == 2                                                   # but the two on the left and right outline
+
+
+def test_many_equal_slopes_keep_every_line():
+    """14 equal slopes off one flat face are no curve cut into flats, however many flats the solid has (ADR-397)."""
+    strip = _solid(_hook_strip())
+    assert xq._facet_edges(strip, 0.5) is None and xq._seam_edges(strip, 0.5) is None
 
 
 def _helix(radius=3.0, pitch=1.0, turns=3.0, n=200):
