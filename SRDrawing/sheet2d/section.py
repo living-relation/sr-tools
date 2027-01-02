@@ -161,9 +161,20 @@ def project_section(step, doc, el, workers=None):
     return key
 
 
+def _sides(loops):
+    return [(loop[i], loop[(i + 1) % len(loop)]) for loop in loops for i in range(len(loop))]
+
+
+def _across(segs, y):
+    """[(from, to)] of the level line y inside the loops (even-odd)."""
+    hits = sorted(x0 + (y - y0) * (x1 - x0) / (y1 - y0) for (x0, y0), (x1, y1) in segs if y0 <= y < y1 or y1 <= y < y0)
+    return list(zip(hits[::2], hits[1::2]))
+
+
 def hatch_lines(hatch, scale):
     """Thin hatch lines (model units) for the cut faces: 45 degrees, the next part at 135, then 45 again at a
-    wider spacing, so parts that touch are told apart. Even-odd fill, so a face's holes stay clear."""
+    wider spacing, so parts that touch are told apart. Even-odd fill, so a face's holes stay clear. region['clear']: the outlines of the
+    screws that stay whole, where no hatch goes (ADR-382)."""
     out = []
     if not hatch or not scale:
         return out
@@ -178,19 +189,20 @@ def hatch_lines(hatch, scale):
         gap = max(HATCH_MIN_MM, min(HATCH_MM * (1.0 + 0.5 * ((n // 2) % 2)), size / 4.0)) / scale
         c, s = math.cos(angle), math.sin(angle)
         # Rotate so the hatch runs along x, scan across y.
-        rot = [[(x * c + y * s, -x * s + y * c) for x, y in loop] for loop in loops]
-        segs = [(loop[i], loop[(i + 1) % len(loop)]) for loop in rot for i in range(len(loop))]
+        def turned(some):
+            return [[(x * c + y * s, -x * s + y * c) for x, y in loop] for loop in some]
+
+        rot = turned(loops)
+        segs, clear = _sides(rot), [_sides(turned(some)) for some in region.get('clear') or []]
         lo = min(p[1] for loop in rot for p in loop)
         hi = max(p[1] for loop in rot for p in loop)
         y = lo + gap / 2.0
         while y < hi:
-            xs_hit = []
-            for (x0, y0), (x1, y1) in segs:
-                if (y0 <= y < y1) or (y1 <= y < y0):
-                    xs_hit.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
-            xs_hit.sort()
-            for i in range(0, len(xs_hit) - 1, 2):
-                a, b = xs_hit[i], xs_hit[i + 1]
+            spans = _across(segs, y)
+            for other in clear:
+                for a, b in _across(other, y):
+                    spans = [part for p, q in spans for part in ((p, min(q, a)), (max(p, b), q)) if part[1] > part[0]]
+            for a, b in spans:
                 if b - a > 1e-9:
                     out.append({'kind': 'poly', 'style': 'thin', 'hatch': True,
                                 'pts': [(a * c - y * s, a * s + y * c), (b * c - y * s, b * s + y * c)]})

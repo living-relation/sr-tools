@@ -601,7 +601,39 @@ def split_save(design, cid, name, description=''):
     folder. Returns Fusion's upload (DataFileFuture); split_saved asks it."""
     comp = components_by_id(design)[cid]
     folder = design.parentDocument.dataFile.parentFolder
-    return comp.saveCopyAs(name, folder, description or '', '')
+    before = _named(folder, name) if len(name) > TOLD_UP_TO else None
+    upload = comp.saveCopyAs(name, folder, description or '', '')
+    return upload if before is None else LongName(upload, folder, name, {f.id for f in before})
+
+
+TOLD_UP_TO = 49             # characters: Fusion saves a copy with a longer name, but never says that it is done (work Fusion 2027-01-02)
+LOOK_AGAIN_S = 2
+
+
+def _named(folder, name):
+    files = folder.dataFiles
+    return [f for f in (files.item(i) for i in range(files.count)) if f.name == name]
+
+
+class LongName(object):
+    """The upload of a file whose name is too long for Fusion to say that it is there: it is looked up in its folder."""
+
+    def __init__(self, upload, folder, name, before):
+        self._upload, self._folder, self._name, self._before = upload, folder, name, before
+        self._file, self._look = None, 0.0
+
+    @property
+    def dataFile(self):
+        if self._file is None and time.monotonic() >= self._look:
+            self._look = time.monotonic() + LOOK_AGAIN_S
+            new = [f for f in _safe(lambda: _named(self._folder, self._name), []) if f.id not in self._before]
+            self._file = next((f for f in new if _safe(lambda f=f: f.isComplete, True)), None)
+        return self._file or _safe(lambda: self._upload.dataFile)
+
+    @property
+    def uploadState(self):
+        state = int(self._upload.uploadState)
+        return state if state == UPLOAD_FAILED or self.dataFile is None else UPLOAD_DONE
 
 
 def split_saved(upload):

@@ -242,3 +242,28 @@ def test_a_cut_goes_round_the_screws_of_an_assembly(tmp_path):
         assert not any(28 < p[0] < 32 and 21 < p[1] < 23 for line in view['lines'] for p in line.get('pts') or [])
         drawn = [p for line in view['lines'] for p in line.get('pts') or [] if 20 < p[1] <= 26.01 and abs(p[0] - 20) < 3.1]
         assert drawn                                          # the head side of the screw shows above the plates
+
+
+def test_the_hatch_of_a_tapped_hole_stops_at_the_screw_in_it(tmp_path):
+    """Seen in work Fusion 2027-01-02: the lower plate's hatch ran on to the thread's minor diameter, into the whole screw."""
+    pytest.importorskip('OCP')
+    pytest.importorskip('vtk')
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    import thread_parts as tp
+    from sheet2d.project import basis_of
+    from sheet2d.section import hatch_lines
+    from vieweng import xq
+    step = str(tmp_path / 'in.step')
+    block = tp.tapped_block()
+    lo, hi = xq._bbox(block)
+    x, y = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
+    tp.write_step(step, [(block, 'block'), (BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, hi[2] - 6), gp_Dir(0, 0, 1)), 3.0, 20).Shape(), 'SSH-M6-1 x 20 18-8 SS')])
+    ring = [[lo[0] + 1, lo[2] + 1], [hi[0] - 1, lo[2] + 1], [hi[0] - 1, hi[2] + 2], [lo[0] + 1, hi[2] + 2]]
+    for view in (xq.render_section(step, (x, y, 0), (0, -1, 0), (0, 0, 1), small_pct=0, workers=1)[0],
+                 xq.render_broken_out(step, basis_of('front'), [{'points': ring, 'at': -y}], small_pct=0, workers=1)[0]):
+        ends = [p for line in hatch_lines(view['hatch'], 4.0) for p in line['pts']]
+        assert len(view['hatch']) == 1 and ends
+        beside = [abs(p[0] - x) for p in ends if p[1] > hi[2] - 5.9]
+        assert min(beside) == pytest.approx(3.0, abs=0.02)            # the screw's own edge
+        assert min(abs(p[0] - x) for p in ends if hi[2] - 10 < p[1] < hi[2] - 6.1) < 2.9      # below the screw: the hole's

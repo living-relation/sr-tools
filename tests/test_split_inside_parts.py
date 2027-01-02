@@ -258,6 +258,24 @@ def test_a_part_is_saved_into_the_designs_own_folder_under_its_name():
         lf.split_saved(type('Upload', (), {'uploadState': 2, 'dataFile': None})())
 
 
+def test_a_long_name_is_looked_up_in_the_folder_because_fusion_never_says_it_is_saved(monkeypatch):
+    """Work Fusion 2027-01-02: a copy with 50 characters or more was in the folder within a second, and its upload stayed at 'busy'."""
+    name = 'PRT-0849 BASE, STAND, LONG DESCRIPTION FOR THE WIDTH OF A WINDOW'
+
+    def file(ident, called, complete=True):
+        return type('DataFile', (), {'id': ident, 'name': called, 'isComplete': complete})()
+    files, clock = Items([file('old', name)]), [100.0]
+    monkeypatch.setattr(lf.time, 'monotonic', lambda: clock[0])
+    design, _root, _arm, _pin, bracket = _design()
+    design.parentDocument.dataFile.parentFolder = type('Folder', (), {'dataFiles': files})()
+    bracket.saveCopyAs = lambda *_a: type('Upload', (), {'uploadState': 0, 'dataFile': None})()
+    upload = lf.split_save(design, 'b', name)
+    assert lf.split_saved(upload) is None                 # the older file of that name is not the new one
+    files.append(file('new', name))
+    clock[0] += 10
+    assert lf.split_saved(upload).id == 'new'
+
+
 def test_every_placement_becomes_the_linked_file_at_the_same_spot():
     design, root, _arm, _pin, _bracket = _design()
     assert lf.split_swap(design, 'b', 'file-b') == []

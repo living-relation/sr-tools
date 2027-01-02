@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: e6968e88
-Updated: 2027-01-02 -- Claude Code: handbuilt-cad's drawing rules are copied up to its PR 327 and pass in work Fusion; the older points of docs/TEST-VERSION-CHECKS.md are nearly all tried; fixed after the look: broken views move at Rebuild, screws cut in a section (382), two triangles beside the list (361); T28 waits for sparkCAD's side (393)
+Last_Verified_SHA: a8b5c1cf
+Updated: 2027-01-02 -- Claude Code: all points of docs/TEST-VERSION-CHECKS.md were tried in work Fusion; last fixes: the split with long file names (214), a wider names window (169), hatch beside a whole screw (382), all three to look at once more; T28 waits for sparkCAD's side (393); M6 and F5 are by hand in Daniel's test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,7 +16,7 @@ Updated: 2027-01-02 -- Claude Code: handbuilt-cad's drawing rules are copied up 
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 5068ce1b or newer; what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main a8b5c1cf or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

@@ -4602,7 +4602,7 @@ def _chain(projected, segs, tol):
 
 # Section views (ADR-117): the model cut by the section plane, seen square to it, with the cut faces hatched.
 DETAIL_TAG = 'detail-4'  # bump when a detail view's lines change for the same window (ADR-165)
-SECTION_TAG = 'sec5'
+SECTION_TAG = 'sec6'
 
 
 def section_basis(toward, up_hint):
@@ -4883,7 +4883,7 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     defl = PAPER_DEFL / max(_rough_scale(lo, hi, ('section',), {'section': (t, r, u)}), 1e-6)
     kept = []
     threads = []
-    hatch = []
+    hatch, clear = [], []
     for index, solid in enumerate(solids):
         slo, shi = _bbox(solid)
         depth = _corners(slo, shi) @ tv
@@ -4893,6 +4893,10 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
             continue  # wholly on the side taken away
         own = _find_threads(solid)
         if uncut[index] or depth.max() <= far:
+            if depth.max() > far:
+                taken = BRepAlgoAPI_Cut(solid, cutter)
+                if taken.IsDone():
+                    clear.append([loop for plane in planes for loop in _outline_cut(taken.Shape(), own, plane, t, r, u, defl)])
             kept.append(solid)
             if not real_threads:
                 threads.extend(own)
@@ -4912,6 +4916,7 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
             loops = _hatch_to_outline(loops, own, o, t, r, u)
         if loops:
             hatch.append({'part': index, 'loops': loops})
+    _stop_at(hatch, clear)
     if not kept:
         raise ValueError('the section plane leaves nothing to draw')
     if window:
@@ -4934,7 +4939,7 @@ def render_section(step, origin, toward, up_hint, real_threads=False, small_pct=
     return view, timing
 
 
-BROKEN_OUT_TAG = 'bro2'
+BROKEN_OUT_TAG = 'bro3'
 
 
 def _not_cut(solids, names, cutoff):
@@ -4942,6 +4947,20 @@ def _not_cut(solids, names, cutoff):
     from srdp_lifecycle.hardware import whole_in_cuts
     names = (list(names or []) + [''] * len(solids))[:len(solids)]
     return [fastener or _is_small(solid, cutoff) for solid, fastener in zip(solids, whole_in_cuts(names))]
+
+
+def _outline_cut(piece, threads, origin, toward, right, up, defl):
+    """The loops where the cut meets a part that stays whole, its threads taken to their outline: no hatch of another part goes in there
+    (a tapped hole is hatched to its minor diameter, and the screw in it is wider)."""
+    loops = _cut_faces(piece, origin, toward, right, up, defl)
+    return _hatch_to_outline(loops, threads, origin, toward, right, up) if loops and threads else loops
+
+
+def _stop_at(hatch, clear):
+    """Every hatch region keeps out of the whole parts' outlines: region['clear'] = [the loops of one part]."""
+    clear = [loops for loops in clear if loops]
+    for region in hatch if clear else ():
+        region['clear'] = clear
 
 
 def _broken_out(solids, threads_of, basis, breakouts, uncut, defl):
@@ -4974,8 +4993,9 @@ def _broken_out(solids, threads_of, basis, breakouts, uncut, defl):
         out = t * (front - at + 1.0)
         cutter = BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(poly.Wire(), True).Face(), gp_Vec(*(float(c) for c in out))).Shape()
         flat = np.asarray(spec['points'], float)
+        first, clear = len(hatch), []
         for i, solid in enumerate(solids):
-            if solid is None or _along(solid, t)[1] <= at + 1e-6 or uncut[i] and _along(solid, t)[0] < at - 1e-6:
+            if solid is None or _along(solid, t)[1] <= at + 1e-6:
                 continue
             corners = _corners(*_bbox(solid))
             if any(c.max() < flat[:, k].min() or c.min() > flat[:, k].max() for k, c in enumerate((corners @ r, corners @ u))):
@@ -4988,6 +5008,7 @@ def _broken_out(solids, threads_of, basis, breakouts, uncut, defl):
                 continue
             piece = cut.Shape()
             if uncut[i] and not _empty(piece):
+                clear.append(_outline_cut(taken.Shape(), threads[i], at * t, t, r, u, defl))
                 continue
             # The faces the cut made are where what was taken away ended; a floor the part has at that depth is no cut face.
             loops = _cut_faces(taken.Shape(), at * t, t, r, u, defl)
@@ -4998,6 +5019,7 @@ def _broken_out(solids, threads_of, basis, breakouts, uncut, defl):
             told[-1]['nothing'] = False
             threads[i] = _threads_left(threads[i], cutter, t)
             solids[i] = None if _empty(piece) else piece
+        _stop_at(hatch[first:], clear)
     kept = [i for i, solid in enumerate(solids) if solid is not None]
     return [solids[i] for i in kept], hatch, [th for i in kept for th in threads[i]], told, kept
 

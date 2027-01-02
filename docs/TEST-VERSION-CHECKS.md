@@ -28,15 +28,13 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396), T30 (ADR-397) and a
 save, open and save again of a plate: on 2027-01-02.
 The same day: T31 (ADR-398), S1 to S4 (ADR-357), P1 to P5 (ADR-370), L3, T1 (ADR-355), T2 and T3 (ADR-360), T8 (ADR-377), T14 (ADR-373), K1 and K2 (ADR-371, which stays: four bends give the one line in Checks, one bend none), K3, S5 (after the fix of PR 522), T6 (ADR-365), T7 (ADR-351),
-T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), Edit lines on an exploded view (ADR-380), G1 (ADR-381), T4 (ADR-362).
+T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), Edit lines on an exploded view (ADR-380), G1 (ADR-381), T4 (ADR-362), G2 and the screws of G3 (ADR-382).
 - T28 (ADR-393): on the Sheet tab `Official blocks and templates…`: change one number of a block as an app owner, submit, approve: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before.
-- G2 (ADR-382), the rest passed: a break over the middle of a long part, in two views in line: change the model and Rebuild three times: no view moves by itself.
-- G3 (ADR-382), the rest passed: an assembly with M6 x 20 screws, a full section and a broken-out section through them: the screws stay whole, without hatch; the shape's edge is a thin full line.
-- T13 (ADR-361), the rest passed: a click on the parts list's heading gives one triangle beside the list.
+- G3 (ADR-382), the rest passed: the lower plate's hatch ends at the screw's edge, in a full section and in a broken-out one.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 
 ## Owed from earlier (features Daniel asked for)
-- Required Fusion settings are put back at a connection, read live (ADR-211).
-- The split of inside parts on an import with a turned part and one placed more than once (ADR-214).
-- The names window and the material window are wide enough to read (2026-12-23).
+Passed 2027-01-02: required Fusion settings are put back (ADR-211); the split of an import with a turned part and one placed twice, with short names (ADR-214).
+- The split with file names of more than 50 characters (ADR-214): it finishes, and leaves no extra file in the folder.
+- The names window for several parts opens wide enough to read long names, descriptions and materials (ADR-169).
