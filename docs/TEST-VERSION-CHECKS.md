@@ -34,6 +34,4 @@ T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), E
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 
 ## Owed from earlier (features Daniel asked for)
-Passed 2027-01-02: required Fusion settings are put back (ADR-211); the split of an import with a turned part and one placed twice, with short names (ADR-214); the names window is wide enough to read (ADR-169).
-- The split with file names of more than 50 characters (ADR-214): Fusion could not read the newest files of the folder for some seconds and it gave up
-  after 11 s (three of five tries; a second click finished it). Now it waits up to 30 s: five tries more.
+Passed 2027-01-02: required Fusion settings are put back (ADR-211); the split of an import with a turned part and one placed twice, with short and with long file names (ADR-214, five of five tries); the names window is wide enough to read (ADR-169).

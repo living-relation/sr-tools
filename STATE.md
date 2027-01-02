@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: a4b4af82
-Updated: 2027-01-02 -- Claude Code: all points of docs/TEST-VERSION-CHECKS.md were tried in work Fusion and pass, except: the split with long file names (214; fixed again, one more look) and T28, which waits for sparkCAD's side (393); M6 and F5 are by hand in Daniel's test
+Last_Verified_SHA: f0d54ab9
+Updated: 2027-01-02 -- Claude Code: every point of docs/TEST-VERSION-CHECKS.md was tried in work Fusion and passes, except T28, which waits for sparkCAD's side (393), and M6 and F5, which are by hand in Daniel's own test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,7 +16,7 @@ Updated: 2027-01-02 -- Claude Code: all points of docs/TEST-VERSION-CHECKS.md we
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main a8b5c1cf or newer; what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main f0d54ab9 or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
