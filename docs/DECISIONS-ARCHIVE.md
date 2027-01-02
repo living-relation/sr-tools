@@ -6364,6 +6364,6 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - In an exploded view a balloon's leader keeps off the other parts where a free place exists, by another point of its part or a place farther out. A balloon goes as far out as the paper reaches before it stays on a crossing.
   - A view's own scale or name stands right under the view, and the balloons below it stand lower.
 - Rejected: a switch to turn the shape checks back on (nobody asked for it).
-- HB: rules 16c, 24a, 27a, 27b, 44a, 50d, 74, 80, 83, 86, 86a and 93a at 7842b314720b. Kept differences are in `docs/engine/hb-drawing-template.json`.
+- HB: rule 86, with 16c, 24a, 27a, 27b, 44a, 50d, 74, 80, 83, 86a and 93a at 7842b314720b. Kept differences are in `docs/engine/hb-drawing-template.json`.
 - Tests: `tests/test_sheet_metal.py`, `tests/test_unfold.py`, `tests/test_flat_texts.py`, `tests/test_leader_off_holes.py`, `tests/test_leader_off_parts.py`, `tests/test_weldment.py`, `tests/test_faceted_and_threads.py`, `tests/test_letters.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
