@@ -13,6 +13,7 @@ PICK = 'Choose'
 MORE = 'More materials...'
 WRITE_S, WORDS_S = 6, 3 # what Fusion needs per part for its number and description, and for the description alone (work Fusion 2026-12-26)
 SAY_FROM = 5            # parts; fewer are done before anybody wonders
+ONE_LINE = 24           # characters of a file name that fit its column
 _handlers = []          # the open window's event handlers, kept alive
 _answer = None          # {component id: {'description', 'material'}} once approved
 
@@ -76,7 +77,7 @@ def _build(cmd, rows, lists, done):
         cmd.setDialogInitialSize(430, 420 if _copied(rows) else 330)
         _one(inputs, rows[0], lists)
     else:
-        cmd.setDialogMinimumSize(760, 360)      # in screen pixels: on a scaled screen 820 cut the names off (work Fusion)
+        cmd.setDialogMinimumSize(1000, 360)     # in screen pixels; Fusion opens it at its last width, so only this makes it wide (2027-01-02)
         cmd.setDialogInitialSize(1150, 520)
         inputs.addTextBoxCommandInput('state', '', '', 5 if _others(rows) else 3, True)     # above the table: Fusion opens the window too short
         _many(inputs, rows, lists)                                  # for a line under it (work Fusion 2026-12-23)
@@ -142,13 +143,15 @@ def _many(inputs, rows, lists):
         _drop_down(inputs, 'all', 'Material for all', lists)
     column = bool(bare) or any(row.get('vault_material') for row in rows)
     titles = ('File name now', 'Part number', 'Description') + (('Material',) if column else ())
-    table = inputs.addTableCommandInput('names', 'File names', len(titles), '3:2:4:4' if column else '3:2:4')
+    table = inputs.addTableCommandInput('names', 'File names', len(titles), '3:2:5:4' if column else '3:2:5')
     table.minimumVisibleRows = min(len(rows) + 1, 4)
     table.maximumVisibleRows = 12
     for col, title in enumerate(titles):
         table.addCommandInput(inputs.addTextBoxCommandInput('h%d' % col, '', '<b>%s</b>' % title, 1, True), 0, col)
     for i, row in enumerate(rows):
-        table.addCommandInput(inputs.addTextBoxCommandInput('o%d' % i, '', _plain(row['old']), 1, True), i + 1, 0)
+        old = inputs.addTextBoxCommandInput('o%d' % i, '', _plain(row['old']), 2 if len(row['old']) > ONE_LINE else 1, True)
+        old.tooltip = row['old']
+        table.addCommandInput(old, i + 1, 0)
         table.addCommandInput(inputs.addTextBoxCommandInput('n%d' % i, '', '<b>%s</b>' % _plain(row['number']), 1,
                                                             True), i + 1, 1)
         table.addCommandInput(inputs.addStringValueInput('d%d' % i, '', row['description']) if row.get('rename', True) else
