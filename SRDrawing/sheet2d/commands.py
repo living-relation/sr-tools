@@ -2089,7 +2089,8 @@ def _cmd_sheet_metal(doc, args):
     if args.get('step') and sheetmetal.data_of(doc.properties) and (
             args.get('unfold_again') or not sheetmetal.data_of(doc.properties).get('unfolded')):
         from vieweng.unfold import unfold_step
-        sheetmetal.set_unfolded(doc, unfold_step(args['step'], sheetmetal.state(doc.properties)['k']))
+        sheetmetal.set_unfolded(doc, unfold_step(args['step'], sheetmetal.state(doc.properties)['k'],
+                                                 [t for t in doc.properties.get('texts') or [] if t.get('text') and not t.get('raised')], doc.properties.get('letters') or []))
     flatsheet.follow_bends(doc, before)
     if args.get('key'):
         sheetmetal.answer(doc, args['key'], args.get('value'))

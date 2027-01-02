@@ -63,6 +63,8 @@ def _lines(st):
                     out[-1]['mark'] = False         # an opening is marked where it is placed (`_marks_of`)
             else:
                 out.append({'kind': 'poly', 'pts': e['pts'], 'style': 'vis'})
+            if e.get('letter'):
+                out[-1]['mark'] = False
     for b in st['bends']:       # snapped to like any line; drawn with their overrun by _marks
         out.append({'kind': 'poly', 'pts': [b['p0'], b['p1']], 'style': 'bend'})
     return out
@@ -102,7 +104,7 @@ def _registered(st):
     """The name its lines are kept under."""
     from .viewsheet import register_view_geometry, view_geometry
     more = [bool(st.get('front'))] + [[q['depth'], q['loop'], q['near']] for q in st['unfolded'].get('pockets') or []] if st.get('front') or any(
-        'deep' in q for q in st['blank']['holes'] + st['blank']['cuts']) else []
+        'deep' in q for q in st['blank']['holes'] + st['blank']['cuts']) or st.get('texts') else []
     key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 3] + more + [q['centers'] for q in st['blank']['cuts'] if st['slots'] != 'radius'] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
     if view_geometry(key) is None:
         register_view_geometry(key, {'lines': _lines(st), 'name': 'flat', 'marks': _marks_of(st),
@@ -187,7 +189,8 @@ def _place_other(doc, st, sheet, flat, s):
         _drop_other(doc)
     else:
         kept = []
-    words = [t for _l, t, _c in hole_groups(other)] + [t for t, _p, _k in _radius_notes(other)] + [t for t, _q, _k in _slot_notes(other)]
+    from .partdims import text_words
+    words = [text_words(t, {}, st['units'], doc.properties) for t in other['texts']] + [t for _l, t, _c in hole_groups(other)] + [t for t, _p, _k in _radius_notes(other)] + [t for t, _q, _k in _slot_notes(other)]
     right = max([text_width_mm(_said(r), ORD_H) for r in _other_rows(other, s)[1]] or [0.0]) + ORD_OFF + 8.0 + max(
         text_width_mm('2X ' + line, 2.5) for t in words for line in t.split('\n'))      # its callouts stand right of its values
     beyond = max([text_width_mm(_said(r), ORD_H) for r in ordinate_rows(st, s)[1] if r['far']] or [-ORD_OFF]) + ORD_OFF
@@ -350,6 +353,11 @@ def _feature_spots(st, with_holes=True):
     for i, q in enumerate(blank['cuts'] if st.get('cuts') else []):
         for k in (0, 1):
             out[k].extend(p + (('cut', i),) for p in q['anchors'][k])
+    for i, t in enumerate(st.get('texts') or []):       # the line a text stands on places it: its left end, and both ends of one that runs up (rule 50d)
+        line = t['line'] or []
+        for p in line[:1] if line and min(abs(line[1][k] - line[0][k]) for k in (0, 1)) < .001 else line:
+            for k in (0, 1):
+                out[k].append((p[k], p[1 - k], False, ('text', i)))
     return out
 
 
@@ -829,6 +837,13 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
         ends = sorted(near, key=lambda q: (mid[0] - q[0][0]) + 0.6 * (mid[1] - q[0][1]))
         jobs.append((text, [(to_sheet(place, *c), c[0] >= mid[0], [to_sheet(place, *p) for p in poly]) for c, poly in ends[:TRY]], key,
                      [(to_sheet(place, *c), [to_sheet(place, *p) for p in poly]) for c, poly in ends]))
+    for t in st.get('texts') or []:         # on the flat pattern too, in the words of the Dimensions sheet (rule 50d, ADR-397)
+        from .partdims import TEXT_PARTS, text_words
+        ends = [p for lp in t['polys'] for p in lp]
+        key = ('text', tuple(round((min(p[k] for p in ends) + max(p[k] for p in ends)) / 2, 3) for k in (0, 1)))
+        tips = [(to_sheet(place, *cutouts.inside(lp)), [to_sheet(place, *p) for p in lp]) for lp in t['polys']]
+        row = [(c, c[0] >= to_sheet(place, *mid)[0], poly) for c, poly in tips]
+        jobs.append((text_words(t, ownsize.find(el, *key), st['units'], props), [row[0], row[-1]] if len(row) > 1 else row, key + (TEXT_PARTS,), tips))
     for text, ps, key in _radius_notes(st, el, props):
         p = max(ps, key=lambda p: (p[0] - mid[0]) + 0.6 * (p[1] - mid[1]))
         jobs.append((text, [(to_sheet(place, *p), p[0] >= mid[0], 0.0)], key, [(to_sheet(place, *p), 0.0) for p in ps]))
@@ -917,7 +932,7 @@ def _marks(sh, doc, sheet, st, place, el):
     from .anchors import to_sheet
     from .canvas import draw_hole_callout
     from .draftcheck import _printed
-    from .partdims import mark_radii
+    from .partdims import mark_radii, text_line
     from .viewsheet import center_marks
     u, s = st['units'], place['s']
     x0, y0 = to_sheet(place, 0, 0)
@@ -991,6 +1006,9 @@ def _marks(sh, doc, sheet, st, place, el):
         _PLACED[key] = _callouts(st, place, occupied, bounds, st['bend_ends'], el, doc.properties, lines, around)
         _PAIRS[key] = pairs
     from .autodims import _text_box
+    for t in st.get('texts') or []:
+        if t['line']:
+            text_line(sh, place, t['line'])
     slotstyle.draw(sh, el, _PAIRS.get(key) or [])
     for text, path, (x, y), (k, p, numbers) in _PLACED[key]:
         words = text.split('\n')

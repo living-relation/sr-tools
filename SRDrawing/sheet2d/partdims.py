@@ -701,12 +701,25 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
         u0, v0, u1, v1 = t['box']
         k, p = 'text', ((u0 + u1) / 2, (v0 + v1) / 2)
         own = ownsize.find(el, k, p)
-        said = ['FONT: ' + t['font']] if t.get('font') else []
-        if t.get('size'):
-            said.append(('' if said else 'FONT ') + 'SIZE ' + _font_size(t['size'], units))
-        lines = ['TEXT "%s" %s %s' % (t['text'], ownsize.sized(own, 'size', t['depth'], units, props, kind='depth'), 'HIGH' if t['raised'] else 'DEEP')]
-        out.append(('\n'.join(with_own_text(own, lines + ([', '.join(said)] if said else []))), t['at'], 0.0, (k, p, TEXT_PARTS)))
+        out.append((text_words(t, own, units, props), t['at'], 0.0, (k, p, TEXT_PARTS)))
     return out
+
+
+def text_words(t, own, units, props):
+    """The callout of a text: what it says and how deep, then its font and size where the model gives them."""
+    said = ['FONT: ' + t['font']] if t.get('font') else []
+    if t.get('size'):
+        said.append(('' if said else 'FONT ') + 'SIZE ' + _font_size(t['size'], units))
+    lines = ['TEXT "%s" %s %s' % (t['text'], ownsize.sized(own, 'size', t['depth'], units, props, kind='depth'), 'HIGH' if t.get('raised') else 'DEEP')]
+    return '\n'.join(with_own_text(own, lines + ([', '.join(said)] if said else [])))
+
+
+def text_line(sh, place, line):
+    """The thin line a text stands on, on a little past its last letter (ADR-355)."""
+    from .anchors import to_sheet
+    a, b = (to_sheet(place, *p) for p in line)
+    f = 1.0 + 1.0 / max(math.dist(a, b), 1e-6)
+    sh.line(a, (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), 'dim')
 
 
 def _deep(units):
@@ -1136,11 +1149,8 @@ def draw_item(sh, doc, sheet, el):
         if any(not m['hidden'] and abs(m['at'] - at) < SAME * 2 for m in ords[(el['id'], 'uv'[k])]):
             _draw_corner(sh, place, corner)
     for t in what['texts']:
-        if t.get('line'):           # the thin line the text stands on, on a little past its last letter (ADR-355)
-            from .anchors import to_sheet
-            a, b = (to_sheet(place, *p) for p in t['line'])
-            f = 1.0 + 1.0 / max(math.dist(a, b), 1e-6)
-            sh.line(a, (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), 'dim')
+        if t.get('line'):
+            text_line(sh, place, t['line'])
     slotstyle.draw(sh, el, _slot_pairs(doc, sheet, parts).get(el['id'], []))
     _draw_callouts(sh, doc, el, view, place, what, _callouts(doc, sheet, parts).get(el['id'], []))
 

@@ -413,7 +413,7 @@ def _generated(st, where, doc=None):
             out.append(('lines', 'BEND LINES ARE BEND CENTER LINES (THIN DASHED).'))
         at = next((i for i, s in enumerate(doc.sheets, 1) if s.get('id') == 'flat_other'), None) if doc and st['other'] else None
         if at:
-            many = len(st['other']['blank']['holes']) + len(st['other']['blank']['cuts'])
+            many = sum(len(row) for row in (st['other']['blank']['holes'], st['other']['blank']['cuts'], st['other'].get('texts') or []))
             out.append(('other', '%d FEATURE%s CUT FROM THE OTHER FACE %s SIZED ON SHEET %d.' % (many, *(('', 'IS') if many == 1 else ('S', 'ARE')), at)))
     elif st['bends']:
         out.append(('bends', bend_note(st) + ' FORMED DIMENSIONS ARE TO OUTSIDE (MOLD LINE) SURFACES AND GOVERN.'))
