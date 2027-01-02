@@ -22,7 +22,7 @@ Updated: 2027-01-02 -- Claude Code: handbuilt-cad owns the drawing values until 
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-398 (round-bottom grooves, text in an angled face), ADR-397 (the drawing shows the model and judges nothing), ADR-393 (official values and templates in the vault)
+- Latest_ADR: ADR-398 (round-bottom grooves and text in an angled face), ADR-397 (the drawing shows the model and judges nothing), ADR-393 (official values and templates in the vault)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8
