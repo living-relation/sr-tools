@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools
 Branch: living-relation/project-thread-cy61da
-Last_Verified_SHA: 1619841b
+Last_Verified_SHA: 8323f7bc
 Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal

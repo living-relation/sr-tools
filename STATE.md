@@ -1,7 +1,7 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 1619841b
+Last_Verified_SHA: 8323f7bc
 Updated: 2027-01-02 -- Claude Code: Save to vault and the looks T25 to T27, T29 and T30 pass in work Fusion; T28 waits for sparkCAD's side of the official blocks (393); handbuilt-cad PRs 305 to 307, 321, 322, 326 and 327 are copied (391, 394 to 398); Question IDs: the coordinator hands them out
 
 ## Current Goal
