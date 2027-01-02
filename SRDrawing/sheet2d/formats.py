@@ -308,8 +308,8 @@ def clean_template(data):
     out = {'size': size, 'width': SIZES[size][0], 'height': SIZES[size][1], 'boxes': boxes, 'logo': None}
     if data.get('kind') == CONTINUATION:
         out['kind'] = CONTINUATION
-    if data.get('rev'):
-        out['rev'] = str(data['rev'])
+    if data.get('version'):
+        out['version'] = str(data['version'])
     return out
 
 
@@ -331,7 +331,7 @@ def template_for(document, size, continuation=False):
 
 
 def sheet_format(document, size, continuation=False):
-    """`template_for` without the owner's logo and name: where its boxes are. First the one the drawing holds, then the vault's as
+    """`template_for` without the owner's logo and name: where its boxes are. First the one the drawing holds, then the shared one as
     this PC has it (`standards`, ADR-393), then the built-in one."""
     from . import standards
     key = format_key(size, continuation)

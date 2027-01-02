@@ -1,5 +1,5 @@
-"""What an app owner sees while changing a tolerance block or a sheet template (ADR-393): a live sample as the sheet prints it, what
-stops the submit, and what changed since the approved rev. The same answers are for the one who approves.
+"""What the screen for the shared tolerance blocks and sheet templates shows while one is changed (ADR-393): a live sample as the sheet
+prints it, what stops the save, and what differs from the one in use.
 Plain Python: no Fusion and no OCP."""
 import copy
 
@@ -24,7 +24,7 @@ SAMPLE = {'title': 'BRACKET, MOTOR MOUNT, LEFT HAND', 'pn': 'PRT-000000', 'rev':
 
 
 def start(kind, key):
-    """The record a change starts from: the vault's as this PC has it, else the built-in one; None when there is neither."""
+    """The record in use: the shared one as this PC has it, else the built-in one; None when there is neither."""
     have = S.have_all().get((kind, key))
     if have:
         return copy.deepcopy(have)
@@ -35,33 +35,33 @@ def start(kind, key):
 
 
 def names():
-    """[{'kind', 'key', 'name', 'group', 'rev', 'retired'}] of every block and template there is, in the order of the list."""
+    """[{'kind', 'key', 'name', 'group', 'saved', 'retired'}] of every block and template there is, in the order of the list."""
     have, out = S.have_all(), []
     blocks = dict(B.built_in(), **S.blocks())
     for key, b in sorted(blocks.items(), key=lambda kv: (kv[1].get('order', 0), kv[0])):
-        out.append({'kind': S.BLOCK, 'key': key, 'name': b['name'], 'group': b['group'], 'rev': b.get('rev') or '', 'retired': bool(b.get('retired'))})
+        out.append({'kind': S.BLOCK, 'key': key, 'name': b['name'], 'group': b['group'], 'saved': bool(b.get('version')), 'retired': bool(b.get('retired'))})
     for size, (_w, _h, label) in SIZES.items():
         for more in (False, True):
             key = format_key(size, more)
             out.append({'kind': S.TEMPLATE, 'key': key, 'name': label + (', sheet 2 and on' if more else ''), 'group': 'Sheet templates',
-                        'rev': (have.get((S.TEMPLATE, key)) or {}).get('rev') or '', 'retired': False})
+                        'saved': (S.TEMPLATE, key) in have, 'retired': False})
     return out
 
 
 def checked(kind, content):
-    """The record as the vault keeps it; ValueError in plain words. The rev letter is the vault's own, so it is left out."""
+    """The record as the server keeps it; ValueError in plain words. The version is the server's own, so it is left out."""
     if not isinstance(content, dict):
         raise ValueError('Something is missing. Fill in every box')
     try:
         out = B.clean(content) if kind == S.BLOCK else clean_template(content)
     except (AttributeError, KeyError, TypeError):
         raise ValueError('Something is missing. Fill in every box') from None
-    out.pop('rev', None)
+    out.pop('version', None)
     return out
 
 
 def look(kind, content, was=None):
-    """{'content': checked, 'pictures': [[title, svg]], 'problems': [[text, stops]], 'changes': [[what, was, now]]} for what the owner has
+    """{'content': checked, 'pictures': [[title, svg]], 'problems': [[text, stops]], 'changes': [[what, was, now]]} for what is
     typed so far; {'error': in plain words} while it cannot be read. was: the one in use, None for a new one."""
     try:
         now = checked(kind, content)
@@ -109,7 +109,7 @@ def _name(box):
 
 
 def template_doubts(template):
-    """[(text, True when it stops the submit)] of a template."""
+    """[(text, True when it stops the save)] of a template."""
     more, boxes, out = template.get('kind') == CONTINUATION, template['boxes'], []
     fields = [b['field'] for b in boxes]
     for field in NEEDED[more]:
@@ -176,7 +176,7 @@ def _flat(block):
     out['Angles'] = '\u00b1%g\u00b0' % block['angle'] if block.get('angle') else ''
     out['Percent of a large size'] = '\u00b1%g%%' % block['percent'] if block.get('percent') else ''
     out['Angles of a long bend'] = '\u00b1%g\u00b0' % block['angle_long'] if block.get('angle_long') else ''
-    out['In the list'] = 'no, retired' if block.get('retired') else 'yes'
+    out['In the list'] = 'no' if block.get('retired') else 'yes'
     return out
 
 

@@ -198,7 +198,7 @@ def block_text(props):
 
 
 def sample_text(block, unit):
-    """What one block prints on a part of its own, for its owner (ADR-393). unit: 'in' or 'mm'."""
+    """What one block prints on a part of its own, for the sample (ADR-393). unit: 'in' or 'mm'."""
     props = {'units': unit, 'tol_block': block['key'], 'tol_blocks': {block['key']: block}}
     if block['adds']:
         props = {'units': unit, 'tol_block': B.GENERAL}
