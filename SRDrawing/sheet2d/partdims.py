@@ -229,7 +229,7 @@ def shown(geom, facts, faces=((), ()), join=True):
                 out['bosses'].append({'c': tuple(ln['c']), 'r': ln['r']})
             else:
                 old['r'] = max(old['r'], ln['r'])
-    if facts.get('posts') is not None or facts.get('middle'):       # each diameter of a stepped post, in the view that gives it (ADR-392)
+    if facts.get('posts') is not None or facts.get('middle'):       # each diameter of a stepped post, in the view that gives it (ADR-394)
         out['bosses'] = posts.drawn(geom, facts, arcs)
     out['chamfers'] = facts.get('chamfers') or []
     groups, opened, middle = {}, [], {}
@@ -527,7 +527,7 @@ def ordinates(parts):
                         merged[-1]['name'] = '/'.join(both)
                 else:
                     merged.append({'at': at, 'name': name})
-            said = ax is not None and ax[0] in whole_round       # a diameter that is the part's whole size is said on its circle (ADR-392)
+            said = ax is not None and ax[0] in whole_round       # a diameter that is the part's whole size is said on its circle (ADR-394)
             if merged or what['holes'] and not said:
                 last = ext[2 * k] if far else ext[2 * k + 1]
                 merged = [m for m in merged if abs(m['at'] - zero) > SAME]
@@ -694,7 +694,7 @@ def _round_notes(what, units, scale=None, el=None, props=None, basis=None):
     seen = [g for g in what['radii'] if scale is None or g['r'] * scale >= MIN_ROUND]
     for g in seen[:MAX_ROUNDS]:
         add('radius', (g['r'], float(bool(g['inside']))), g['at'], 0.0, _times(g['at']), lambda own: ownsize.sized(own, 'size', g['r'], units, props, 'R', kind='rad'))
-    for along_, across, pts in what.get('chamfers') or []:      # on the slanted edge, seen from the side (rule 49a, ADR-392)
+    for along_, across, pts in what.get('chamfers') or []:      # on the slanted edge, seen from the side (rule 49a, ADR-394)
         add('chamfer', (along_, across), [tuple(p) for p in pts], 0.0, _times(pts), lambda own: posts.words(along_, across, units, own, props),
             (('size', 'Size', False), ('angle', 'Angle', True)))
     for t in what.get('texts') or []:           # one note, on the view that faces it (handbuilt-cad DRAWING-RULES 50d, ADR-355)
@@ -1350,7 +1350,7 @@ def views_behind(doc, step, features, rounds):
     posts.read(doc, rounds)
     for name in facts:
         what, other = shown(geoms[name], facts[name]), BEHIND[name]
-        turned = posts.plan(doc, name, other)[1]        # outside diameters only that side shows (ADR-392)
+        turned = posts.plan(doc, name, other)[1]        # outside diameters only that side shows (ADR-394)
         missed, text, covered = set(what['missed_at']), letters.facing(doc.properties, basis_of(other)), _corners(facts[name], what)
         if not missed and not text and not covered and not turned:
             continue

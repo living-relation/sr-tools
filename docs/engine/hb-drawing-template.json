@@ -1,5 +1,5 @@
 {
-  "template_id": "9cd367455f1a",
+  "template_id": "5462eef36b23",
   "matched": "2027-01-02",
   "copy": "SRDrawing",
   "kept_differences": [
@@ -7,13 +7,14 @@
     "Rules 4a and 57a (handbuilt-cad e9006ec2c654): sparkCAD approves every revision, so the letter always waits for the approval and there is no one letter a day",
     "Rule 33 (ADR-361): the engineer clicks what changed; the drawing is not compared with the revision before it, and the notes have a triangle of their own",
     "Rule 21e (ADR-387): no setting for a section and detail at the wall between two holes drilled toward each other; the engineer cuts it with the section and detail tools of the editor",
-    "Rule 49a (ADR-392): a section the engineer cuts does not take the diameter by itself, and a drawing that has its Dimensions sheet gets no new view from behind after a model change; Checks says what has no size",
-    "Rule 50b (ADR-392): a note about broken edges takes no chamfer callout away",
+    "Rule 49a (ADR-394): a section the engineer cuts does not take the diameter by itself, and a drawing that has its Dimensions sheet gets no new view from behind after a model change; Checks says what has no size",
+    "Rule 50b (ADR-394): a note about broken edges takes no chamfer callout away",
     "Rule 50e (ADR-387): a bought part has no lighter sheet; if an engineer draws one, it is dimensioned like any part",
     "Rule 54 (ADR-387): chamfers are called out by the engineer with Smart dimension, one at a time, so there is no count to check",
     "Rule 49 (ADR-387): no list of typed sizes that end where a view draws no line; a size in the editor is made by clicking lines or points the view draws",
     "Rules 58a and 92 (ADR-378): a weldment that does not say its kind opens with an empty tolerance block and cannot be saved to the vault; handbuilt-cad makes no drawing until it is said",
     "Rule 58 (handbuilt-cad bb735b89ceef): no search for typed tolerances; there it finds the ones an agent may have added, here only the engineer types one, so none is held or listed",
+    "Rule 58e (ADR-395): our parts list has no process, tolerance or long bend of each part, so a part's own block and its 2 degrees do not reach the assembly, and a part nobody said how it is made is a line in Checks; handbuilt-cad holds the release",
     "Rule 58c (ADR-385): no room for the build direction arrow is a line in Checks; handbuilt-cad stops the drawing",
     "Rule 83a (ADR-371): no K factor table of a user; the K comes only from Fusion's sheet metal rule, because Fusion makes the DXF with that K",
     "Rule 108a (ADR-354): a leader with no bend is a line in Checks; handbuilt-cad holds the drawing for it",

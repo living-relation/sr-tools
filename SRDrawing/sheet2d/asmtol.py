@@ -1,5 +1,5 @@
 """How the parts of an assembly are made, for its tolerance block: an assembly never asks for more than a part in it holds (handbuilt-cad
-DRAWING-RULES 58e, `dwg.asm_part`, ADR-394). Plain Python: no Fusion and no OCP."""
+DRAWING-RULES 58e, `dwg.asm_part`, ADR-395). Plain Python: no Fusion and no OCP."""
 import re
 
 from . import processes as P

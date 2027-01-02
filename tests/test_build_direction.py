@@ -12,7 +12,7 @@ from sheet2d.render import render_sheets
 from test_part_dimensions import _drawing
 
 ROWS = {        # method: inch XY, inch Z, mm XY, mm Z, as handbuilt-cad's locked table has them
-    'mjf': ((.1, .02, .012), (.1, .02, .012), (.5, .4, .3), (.5, .4, .3)),        # the same in every direction (ADR-394)
+    'mjf': ((.1, .02, .012), (.1, .02, .012), (.5, .4, .3), (.5, .4, .3)),        # the same in every direction (ADR-395)
     'sls': ((.1, .02, .012), (.1, .04, .035), (.5, .4, .3), (2.0, 1.0, .89)),
     'sla': ((.1, .02, .012), (.1, .03, .025), (.5, .4, .3), (2.0, .8, .64)),
     'fdm': ((.1, .03, .020), (.1, .04, .035), (1.0, .8, .5), (2.0, 1.0, .89)),

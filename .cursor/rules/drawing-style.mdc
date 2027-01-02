@@ -30,8 +30,9 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - A scale the engineer typed or picked prints as given; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
 - Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
-- Tolerance block: rows by how the part is made, locked; no standard named (ADR-378, ADR-390); a 3D print: XY, Z (ADR-385); a press brake tool: `GROUND SURFACES` (ADR-391); engineer may pick (ADR-388).
-- The process never changes dimensions (ADR-387).
+- Tolerance block: rows by process, no standard named (ADR-378, ADR-390); 3D print: XY, Z (ADR-385);
+  assembly: loosest part (ADR-395); brake tool: `GROUND SURFACES` (ADR-391); the engineer may edit (ADR-392).
+- Process never changes dimensions (ADR-387).
 - Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
 - Finish: one note `FINISH: ...`, engineer's pick; a standard without its revision, no brand, no title box (ADR-389).
@@ -74,7 +75,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
 - A location line stops at the first feature it places; its number counts all there (`2X 60`, ADR-377).
 - A dimension never names its feature; a small radius goes to a larger view (ADR-391).
-- A diameter: on its full circle, or in a section along it (ADR-392).
+- A diameter: on its full circle, or in a section along it (ADR-394).
 - Location lines stop at other words (ADR-324). Callout words never stand on the part (ADR-384).
 - Checks lists drafting mistakes (ADR-263, ADR-267).
 - Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).

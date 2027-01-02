@@ -1,5 +1,5 @@
 """An outside diameter is called out on its full circle and nowhere else, or on its profile in a section along it where no end view shows the circle; the
-chamfer round its end is called out in the side view (handbuilt-cad DRAWING-RULES 49a, 50b, ADR-392)."""
+chamfer round its end is called out in the side view (handbuilt-cad DRAWING-RULES 49a, 50b, ADR-394)."""
 import os
 import re
 

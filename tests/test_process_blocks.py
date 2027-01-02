@@ -24,7 +24,7 @@ def test_the_note_names_its_processes(note, keys, kind, plate):
     assert (P.keys(note), P.kind(note), P.is_plate_cut(note)) == (keys, kind, plate)
 
 
-A_, Y, C, V = (.1, .01, .005), (.1, .02, .017), (.1, .02, .012), (.1, .04, .035)     # CAD, the heights of nylon, MJF and FDM in inches (ADR-385, ADR-394)
+A_, Y, C, V = (.1, .01, .005), (.1, .02, .017), (.1, .02, .012), (.1, .04, .035)     # CAD, the heights of nylon, MJF and FDM in inches (ADR-385, ADR-395)
 T, N, R, L = (.1, .02, .010), (.1, .02, .015), (.1, .06, .030), (.2, .13, .063)   # cut, bent and sawn, punch, rough, large weldment (ADR-378, ADR-390)
 
 

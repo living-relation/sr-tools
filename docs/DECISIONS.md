@@ -144,12 +144,12 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-273, ADR-281, ADR-282, ADR-295, ADR-304, ADR-308, ADR-313, ADR-319, ADR-324, ADR-331.
 - ADR-159: SR Tools updates itself when Fusion closes, the same on every PC. Changed in part by ADR-223.
 - ADR-160: Part drawings get a Dimensions sheet with named ordinates. Changed in part by ADR-221, ADR-285, ADR-295, ADR-304,
-  ADR-324, ADR-359, ADR-391, ADR-392.
+  ADR-324, ADR-359, ADR-391, ADR-394.
 - ADR-161: Weldment drawings follow the handbuilt-cad template. Changed in part by ADR-218, ADR-222, ADR-279, ADR-313, ADR-319.
 - ADR-162: Save to vault guesses the part type, browses for files, and shows its answer in the window. Changed in part by ADR-166.
 - ADR-163: The editor screen stays put, with icons instead of paragraphs.
 - ADR-164: One drawing template with handbuilt-cad: tangent edges always dashed, a plain Shaded mode, rev letters skip Q. Changed
-  in part by ADR-351.
+  in part by ADR-351, ADR-393.
 - ADR-165: Detail views are drawn again from the model at their own scale.
 - ADR-166: One universal Part; the process is a drawing note. Changed in part by ADR-208, ADR-261, ADR-301, ADR-311, ADR-314.
 - ADR-167: Centre marks are a small cross inside the circle.
@@ -194,7 +194,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-205: A big assembly gets as many exploded views as it takes for a balloon on every item. Changed in part by ADR-332.
 - ADR-206: A dimension goes where its feature can clearly be seen. Changed in part by ADR-302.
 - ADR-207: A design keeps the part numbers it was given, saved or not.
-- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388, ADR-390.
+- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388, ADR-390, ADR-393.
 - ADR-209: A parent view drives its children; each sheet has its own scale; the title block has a DATE box. Changed in part by
   ADR-289, ADR-306, ADR-332, ADR-357.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
@@ -206,7 +206,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-216: sparkCAD's description drives the Fusion file. Changed in part by ADR-260.
 - ADR-217: A part's old number goes to sparkCAD when it takes its vault number.
 - ADR-218: handbuilt-cad's new drawing style: value in a broken dimension line, the projection box under the tolerances, one
-  simple tolerance block, no balloons on the assembled view. Changed in part by ADR-227, ADR-378, ADR-390.
+  simple tolerance block, no balloons on the assembled view. Changed in part by ADR-227, ADR-378, ADR-390, ADR-392, ADR-393.
 - ADR-219: Fusion stops only the save over a vault model that is not checked out. Changed in part by ADR-337, ADR-374.
 - ADR-220: The sparkCAD strip starts a change or checks out, by sparkCAD's own rules.
 - ADR-221: More of handbuilt-cad's template: inches to 2 places, the parts list on top of the title block, overall sizes as
@@ -314,7 +314,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
   no word says what a cut-out is for. Changed in part by ADR-324, ADR-359.
 - ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show. Changed in part by
-  ADR-360, ADR-387, ADR-391, ADR-392.
+  ADR-360, ADR-387, ADR-391, ADR-394.
 - ADR-310: One of our numbers on two parts stops Save to vault.
 - ADR-311: A shop file is made from the model in the same save; nothing sliced or nested goes to the vault. Changed in part by
   ADR-334, ADR-335.
@@ -399,16 +399,20 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
 - ADR-384: The words of a callout never stand on the part.
 - ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height. Changed in part by
-  ADR-390.
+  ADR-390, ADR-395.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
-  process is dimensioned alike. Changed in part by ADR-391, ADR-392.
-- ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391.
+  process is dimensioned alike. Changed in part by ADR-391, ADR-394.
+- ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391,
+  ADR-392, ADR-395.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
-- ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block.
+- ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block. Changed in part
+  by ADR-393, ADR-395.
 - ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its
-  own tolerance line. Changed in part by ADR-392.
-- ADR-392: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
+  own tolerance line. Changed in part by ADR-394, ADR-395.
+- ADR-392: The engineer changes the numbers of the tolerance block for one drawing.
+- ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
+- ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it.
 
 ### Replaced or finished: kept as history
 
@@ -1062,3 +1066,17 @@ ADR-301 by ADR-378.
 - HB: not a drawing rule.
 - No test: an update is a step an agent takes when the notice comes, and no test here can see a notice. `tests/test_rules_check.py` holds our check; workstation-core tests its own.
 - Reopen if: Daniel says "turn automatic updates off", or the shipped check asks for something ours lets through.
+
+## ADR-393: The official tolerance values and sheet templates live in the vault, and Daniel edits them in the drawing editor (2027-01-02, Daniel in words, question H7; changes ADR-164, ADR-208, ADR-218, ADR-390)
+- Context, the owner's words, asked who owns the values once app owners can edit them: "in the vault in a template file of some sort that i can edit in the drawing editor". On the plan: "Do it".
+- Decision:
+  - Each tolerance block and each sheet template (a sheet size, and that size's sheet 2 and on) is one controlled file in the vault, with its own rev, check-out, approval, History and roll back. Not one file for all: a change would lock and re-rev every block.
+  - App owners edit and add them in the drawing editor, with a live sample. App owner is a mark on a person that a platform admin gives, Daniel first. Engineers use them and can change one drawing only (ADR-392).
+  - Every engineer's editor takes the approved ones from the vault, with a copy on the PC for when the vault is away. A new block needs no SR Tools update.
+  - A drawing carries the template and block it was made with, and their revs. An approval never changes a drawing by itself; Rebuild takes the newest.
+  - Today's values load as Rev A. From then on the vault leads for values and sheet templates and handbuilt-cad copies from it. handbuilt-cad keeps deciding how things are drawn. Until Rev A is loaded, values still change in handbuilt-cad first.
+  - The Spark logo stays locked (ADR-204).
+- Rejected: handbuilt-cad stays in charge and the vault shows a copy (owners could not edit); the values in SR Tools' code (every change would need an update on every PC).
+- HB: rules 58 and 97 to 99 follow the vault once Rev A is loaded; sent 2027-01-02.
+- No test: nothing of it is built yet. Each part names its test when it is built; the change for one drawing is ADR-392.
+- Reopen if: Daniel says so in words.

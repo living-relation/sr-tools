@@ -109,7 +109,7 @@ TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
     'PRINT XY': (0.5, 0.4, 0.3),        # .1  .02  .012     SLS, SLA, and nylon with no method named: width and length
     'FDM XY': (1.0, 0.8, 0.5),          # .1  .03  .020     FDM and a print that names no method: width and length
     'SLA Z': (2.0, 0.8, 0.64),          # .1  .03  .025     height
-    'MJF': (0.5, 0.4, 0.3),             # .1  .02  .012     MJF in any material, the same in every direction (ADR-394)
+    'MJF': (0.5, 0.4, 0.3),             # .1  .02  .012     MJF in any material, the same in every direction (ADR-395)
     'LAYER Z': (2.0, 1.0, 0.89),        # .1  .04  .035     SLS, FDM and no method named: height
 }
 # The rows each process takes. A tighter tolerance goes beside its own dimension, never in the block. Welded with no kind
@@ -191,7 +191,7 @@ def mm_rows(note=None, material=None, t_mm=None, axis='z'):
 
 
 def asm_rows(parts, axis='z', guess=True):
-    """An assembly's mm rows: each the loosest of its made parts, so it never asks for more than a part in it holds (rule 58e, ADR-394).
+    """An assembly's mm rows: each the loosest of its made parts, so it never asks for more than a part in it holds (rule 58e, ADR-395).
     parts: [(process words or None, material)]. A cut counts as thick, because a parts list gives no thickness. guess: count a part
     nobody said how it is made as bent sheet metal; without it such a part sets nothing (the engineer picked the block)."""
     rows = [TOL_STD[TOL_CLASS['generic']]] + [mm_rows(note or ASM_UNKNOWN, material, 1000.0, axis) for note, material in parts if note or guess]
@@ -224,12 +224,18 @@ def inches(rows):
     return max(one, .1), two, three
 
 
-def harness_rows(inch):
-    """The rows of a harness block, title first: wire length plus only by length, places along a run half of it each
-    way."""
+def harness_bands(inch):
+    """[(its length, the plus allowed, True for a percentage)] of a harness block, shortest first."""
     i = 0 if inch else 1
-    bands = ['TO %g +%g' % (up[i], tol[i]) if up else 'OVER %g +%g%%' % (lo[i], tol[i])
-             for (up, tol), lo in zip(HARNESS_LEN, [None] + [u for u, _ in HARNESS_LEN[:-1]])]
+    return [('TO %g' % up[i] if up else 'OVER %g' % lo[i], tol[i], not up)
+            for (up, tol), lo in zip(HARNESS_LEN, [None] + [u for u, _ in HARNESS_LEN[:-1]])]
+
+
+def harness_rows(inch, own=None):
+    """The rows of a harness block, title first: wire length plus only by length, places along a run half of it each
+    way. own: the amounts of this drawing's own, one for each band (ADR-392)."""
+    bands = ['%s +%g%s' % (name, value, '%' if part else '')
+             for (name, _std, part), value in zip(harness_bands(inch), own or [b[1] for b in harness_bands(inch)])]
     return ['HARNESS TOLERANCES:', '  LENGTH (NEVER SHORT): ' + '  '.join(bands[:2]), '    ' + '  '.join(bands[2:]),
             '  POSITIONS: \u00b1 HALF THE LENGTH TOLERANCE']
 

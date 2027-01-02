@@ -167,24 +167,23 @@ The values follow how the part is made (the process note); a note that names sev
 
 | Made by | Rows | `X` (inch `.X`) | `X.X` (inch `.XX`) | `X.XX` (inch `.XXX`) |
 | --- | --- | --- | --- | --- |
-| nothing named, assembly, circuit board, milled, turned, routed, laser or CO2 laser under 1/4 in, punched up to .13 in | `CAD` | ±0.5 (.1) | ±0.25 (.01) | ±0.13 (.005) |
-| laser or CO2 laser 1/4 in and thicker; waterjet; machined plastic or wood | `CUT .010` | ±1 (.1) | ±0.5 (.02) | ±0.25 (.010) |
+| nothing named, circuit board, milled, turned, routed, laser or CO2 laser under 1/4 in, punched up to .13 in | `CAD` | ±0.5 (.1) | ±0.25 (.01) | ±0.13 (.005) |
+| laser or CO2 laser 1/4 in and thicker; waterjet; sawn; machined plastic or wood | `CUT .010` | ±1 (.1) | ±0.5 (.02) | ±0.25 (.010) |
 | punched over .13 in | `PUNCH .015` | ±1 (.1) | ±0.5 (.02) | ±0.38 (.015) |
 | press brake | `BENT` | ±1 (.1) | ±0.5 (.02) | ±0.25 (.010) |
-| sawn | `SAWN` | ±1 (.1) | ±0.8 (.03) | ±0.38 (.015) |
 | welded sheet metal; plasma | `ROUGH` | ±2 (.1) | ±1.5 (.06) | ±0.76 (.030) |
 | large weldment | `LARGE WELDMENT` | ±5 (.2) | ±3.2 (.13) | ±1.60 (.063) |
-| nylon by MJF, SLS or no method named: width and length | `NYLON XY` | ±0.5 (.1) | ±0.4 (.02) | ±0.30 (.012) |
-| the same: height | `NYLON Z` | ±1 (.1) | ±0.6 (.02) | ±0.42 (.017) |
-| MJF and SLS not in nylon, SLA: width and length | `PRINT XY` | ±2 (.1) | ±0.8 (.03) | ±0.50 (.020) |
-| FDM / FFF, or a print that names no method: width and length | `FDM XY` | ±2 (.1) | ±0.8 (.03) | ±0.64 (.025) |
+| MJF in any material, every direction | `MJF` | ±0.5 (.1) | ±0.4 (.02) | ±0.30 (.012) |
+| SLS, SLA, and nylon with no method named: width and length | `PRINT XY` | ±0.5 (.1) | ±0.4 (.02) | ±0.30 (.012) |
+| nylon by SLS or with no method named: height | `NYLON Z` | ±1 (.1) | ±0.6 (.02) | ±0.42 (.017) |
+| FDM / FFF, or a print that names no method: width and length | `FDM XY` | ±1 (.1) | ±0.8 (.03) | ±0.50 (.020) |
 | SLA: height | `SLA Z` | ±2 (.1) | ±0.8 (.03) | ±0.64 (.025) |
-| MJF not in nylon: height | `MJF Z` | ±2 (.1) | ±1.0 (.04) | ±0.76 (.030) |
 | SLS and no method named, not in nylon; FDM / FFF: height | `LAYER Z` | ±2 (.1) | ±1.0 (.04) | ±0.89 (.035) |
 
 A 3D print has a column `XY` (width and length) and a column `Z` (height) once the engineer picks its `Build direction` on the Sheet tab, a
 model axis; sheet 1 then has one arrow marked `Z`, `BUILD DIRECTION`, beside a view that sees it from the side. It can be dragged and goes
-with its view. With no direction the block has one column, the height values. Nobody but the engineer picks it (ADR-385).
+with its view. With no direction the block has one column, the height values. Nobody but the engineer picks it (ADR-385). MJF has
+neither columns nor arrow. Under a print's rows stands `OR ±0.3% OF SIZE IF LARGER`, 0.5% for FDM and a print that names no method (ADR-395).
 
 The values are the ones other shops publish, from pages that handbuilt-cad names (ADR-378, ADR-390). A note or a weldment that
 says welded and not which kind has no rows until it is said. The mm rows are kept; the inch block prints them converted. The values are locked: they
@@ -193,10 +192,11 @@ one is written beside the dimension that needs it (own tolerance on a dimension,
 names no standard. The handbuilt-cad template id this copy matches is in `hb-drawing-template.json` in this folder.
 
 A bend longer than 24 in makes the angles ±2°. A harness has length rows
-of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the first row
-unless it is a harness. With no unit read the block has no length rows and the drawing check says so. The
+of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the loosest
+of the first row and the rows of its made parts (`sheet2d/asmtol.py`, ADR-395), unless it is a harness. With no unit read the block has no length rows and the drawing check says so. The
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first.
 `set_tolerance_block` with a `block` of `sheet2d/tolblock.py` `CHOICES` prints another block of that table on this drawing; empty follows the process note again (ADR-388).
+`change_tolerance_block` changes its numbers for this drawing only: `rows`, one for each row in the order it prints, `xy` for a 3D print's width and length, `angle`; `harness` for a harness; `standard` goes back (ADR-392).
 
 `set_finish` with a `key` of `sheet2d/finishnote.py` `FINISHES` and its `values`, or with `text` of your own, puts the finish note on the drawing (`FINISH: ...`); empty text takes it off. `finish_words` gives the words and what is still missing, and changes nothing (ADR-389).
 

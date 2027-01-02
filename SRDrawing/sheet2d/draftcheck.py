@@ -8,7 +8,7 @@ this looks at what the engineer added or moved, for the editor's Checks tab. It 
     48  two sizes whose ends print closer than NEAR_MM: nobody can tell them apart (steps without a size: smallsteps)
     49  text on a view of the part; a longer dimension inside a shorter one; one size given twice; an angle whose sides are not
         parallel to its view, and what stands on a 3D view (`on_3d_views`, ADR-302)
-    49a a diameter typed in a plain view from the side (`posts.from_the_side`, ADR-392)
+    49a a diameter typed in a plain view from the side (`posts.from_the_side`, ADR-394)
     50  plain length dimensions beside ordinates on one sheet
     51  the engineer's words beside a size name or describe the feature (SLOT, TOP FACE, LEFT; ADR-391)
     53  a slot whose radius centers no shown ordinate or dimension places; a slot's overall length typed in a note (ADR-359)

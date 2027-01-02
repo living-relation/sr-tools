@@ -1,4 +1,4 @@
-"""An assembly's tolerance block is never tighter than a part in it (handbuilt-cad DRAWING-RULES 58e, ADR-394)."""
+"""An assembly's tolerance block is never tighter than a part in it (handbuilt-cad DRAWING-RULES 58e, ADR-395)."""
 import pytest
 
 from sheet2d import annotate as A

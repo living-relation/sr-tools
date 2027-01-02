@@ -6294,7 +6294,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_no_feature_names.py`, `tests/test_small_radius.py`, `tests/test_brake_die.py`, `tests/test_part_dimensions.py`, `tests/test_ordinate_lines.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
 
-## ADR-392: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out (2027-01-02, handbuilt-cad PR 306, template 9cd367455f1a; changes ADR-160, ADR-309, ADR-387, ADR-391)
+## ADR-392: The engineer changes the numbers of the tolerance block for one drawing (2027-01-02, Daniel in words; changes ADR-218, ADR-388)
+- Context, the owner's words, 2026-12-30: "how do we allow small modifications to an individual drawing file's tolerance block by the engineer editing a drawing? Such changes would only be saved within the drawing file itself, so must not alter the controlled tolerance block saved in the vault."
+- Decision:
+  - The Sheet tab's Tolerance block has `Change for this drawing only…`: one box for each row, the angle too, with the standard number beside it. A 3D print with a build direction has its XY and its Z rows, a wire harness one number for each length.
+  - The numbers are kept in the drawing file only. The list says `Changed here:` and the name of the block. `Back to the standard block` takes them away and keeps the pick; picking another block takes them away too. Numbers equal to the standard ones are no change. One undo step.
+  - The rows, the words and the ASME line stay the block's. Only numbers can be typed, each over 0.
+  - Sizes follow the changed row as they follow the block. On a released drawing it is another tolerance, so it takes the next full letter (ADR-319).
+  - The numbers are in the unit they were typed in. When the model's unit changes, Save to vault stops until they are typed again or taken away (ADR-150).
+- Rejected: typing free text in the block (a row could say anything); a second list of changed blocks (it would look like a controlled one).
+- HB: rule 58 has the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
+- Tests: `tests/test_tolerance_own.py`.
+- Reopen if: Daniel wants words or rows of the engineer's own in the block.
+
+## ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out (2027-01-02, handbuilt-cad PR 306, template 9cd367455f1a; changes ADR-160, ADR-309, ADR-387, ADR-391)
 - Context: the rest of handbuilt-cad's PR 306, its rules 49a and 50b. A turned neck printed no diameter at all and Checks said nothing. Copied without asking (ADR-284).
 - Decision:
   - The outside diameters of a part (posts, shafts, necks) are read from the model with whether an end view shows their full circle. Each size has one callout, on the circle; the count is what that view shows, and equal
@@ -6310,3 +6323,16 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 49a, with 50b, at 9cd367455f1a.
 - Tests: `tests/test_outside_diameters.py`, `tests/test_cut_along_holes.py`, `tests/test_part_dimensions.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it (2027-01-02, handbuilt-cad PR 307, template 5462eef36b23; changes ADR-385, ADR-388, ADR-390, ADR-391)
+- Context: handbuilt-cad's PR 307 corrected the rows of ADR-390, and an assembly printed the machined rows also over printed or welded parts. Copied without asking (ADR-284).
+- Decision:
+  - Sawn parts have the bent sheet metal row, `.XXX ±.010`; the row `SAWN` is gone. MJF has one row in every material and every direction, so no XY and Z columns, no arrow and no build direction. SLS, SLA and nylon are `±.012` in width and length, FDM `±.020`; the heights stay.
+  - The block of a 3D print has the line `OR ±0.3% OF SIZE IF LARGER` (FDM and an unnamed print 0.5%). A tolerance the engineer typed on a size of such a part always prints, because the block has no one value.
+  - Each row of an assembly is the loosest of the machined row and the rows of every made part in its parts list. How a part is made is read from its material's words (`PA12, MJF`) or from its name as an assembled board. Fasteners, bought parts and harnesses set nothing. A cut counts as thick.
+  - A part nobody said how it is made counts as bent sheet metal, and Checks lists it until the engineer picks a block. A picked block is never tighter than the parts that are known. Numbers the engineer types for the drawing (ADR-392) win.
+  - A small radius called out on the Dimensions sheet (ADR-391) also moves to sheet 1, and back, when a view's scale is changed by hand.
+- Kept differences: our parts list has no process, tolerance or long bend of each part, so a part's own block and its ±2° do not reach the assembly, and the line in Checks stops no save; handbuilt-cad holds the release.
+- HB: rule 58, with 58c, 58e and 77, at 5462eef36b23.
+- Tests: `tests/test_assembly_tolerance.py`, `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`, `tests/test_small_radius.py`.
+- Reopen if: handbuilt-cad changes one of these rules, or the parts list gets a process for each part.

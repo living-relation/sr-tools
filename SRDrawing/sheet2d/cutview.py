@@ -1,7 +1,7 @@
 """A section along a hole that no view can show, on a sheet of its own, with the hole's callout at its wall and the places of the holes it cuts
 through (handbuilt-cad DRAWING-RULES 21c, 21d; ADR-309, ADR-387). It is an ordinary section view: el['along'] on it keeps which hole it was cut for and
 which dimensions give the places, so all of it goes along when the model changes. A diameter no end view shows, a neck or a groove inside a bore, is cut the
-same way (`posts.with_lands`, rule 49a, ADR-392): one section for all of them in one plane, each size called out on its profile."""
+same way (`posts.with_lands`, rule 49a, ADR-394): one section for all of them in one plane, each size called out on its profile."""
 import math
 
 from . import auxview

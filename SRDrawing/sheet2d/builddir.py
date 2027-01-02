@@ -1,6 +1,6 @@
 """The build direction of a 3D print (handbuilt-cad DRAWING-RULES 58c, ADR-385). A print holds its size within a layer better than
 from layer to layer, so its tolerance block has a column for width and length (XY) and one for height (Z), and sheet 1 an arrow
-marked Z; MJF holds the same in every direction and has neither (ADR-394). The engineer gives the direction, a model axis; nobody else picks it. With none the block has one column, the height
+marked Z; MJF holds the same in every direction and has neither (ADR-395). The engineer gives the direction, a model axis; nobody else picks it. With none the block has one column, the height
 values, because any size could lie along the build.
 
 Property: `build_direction`, '+X' to '-Z'. Element on sheet 1: {'id', 'type': 'build_mark', 'view', 'dx', 'dy', 'x', 'y'}: x, y is the
@@ -19,7 +19,8 @@ ROOM = 'No room on sheet 1 for the build direction arrow beside a view that sees
 
 def columns(props):
     """True when the block has the two columns: a print whose height holds looser, its direction given, and no block of the engineer's own."""
-    return bool(props.get('build_direction') and P.two_columns(tol_words(props)) and not props.get('tol') and not props.get('tol_tiers'))
+    return bool(props.get('build_direction') and P.two_columns(tol_words(props)) and not props.get('tol')
+                and (props.get('tol_tiers_xy') or not props.get('tol_tiers')))
 
 
 def _asked(doc):
