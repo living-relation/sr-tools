@@ -70,6 +70,11 @@ def compare(flat, other):
     return False in found, True in found
 
 
+def same_blank(flat, other):
+    """True when the two flat patterns are one blank, seen from either face and turned any way."""
+    return bool(_moves(flat, other))
+
+
 def bend_radii_of(flat, own):
     """The inside radius of each bend of a flat pattern (in `placed_flat` order), from the same blank worked out from the bent model, whose
     bends each have theirs: Fusion's does not say which bend has which. [] unless every way to lay the two on each other gives the same."""
@@ -82,14 +87,11 @@ def bend_radii_of(flat, own):
 
 
 def _ways(st):
-    """How the blank worked out from the bent model lies on the one the sheet shows (`_moves`); the engineer's word on the side decides where
-    both fit."""
-    own, flat = st['unfolded'], st['facts'].get('flat')
+    """How the blank worked out from the bent model lies on the one the sheet shows (`_moves`)."""
+    own, flat = st['unfolded'], st['flat']
     if not own.get('flat'):
         return []
-    ways = _moves(own['flat'], flat) if flat else [(False, lambda p: p)]
-    said = {'same': False, 'opposite': True}.get((st['answers'] or {}).get('flat_side')) if own.get('top') else None
-    return [w for w in ways if w[0] == said] if said is not None and len({over for over, _m in ways}) == 2 else ways
+    return [(False, lambda p: p)] if st['from_model'] else _moves(own['flat'], flat)
 
 
 def moved_edge(e, move):
@@ -162,7 +164,7 @@ def with_pockets(st):
                     holes=[], slots=[], openings=[], cuts=[])
         far, calls = carry(bare, [], faces[1], flip)
         bends = [dict(b, p0=p, p1=q, dir={'UP': 'DOWN', 'DOWN': 'UP'}.get(b['dir'])) for b in st['bends'] for p, q in [sorted((flip(b['p0']), flip(b['p1'])))]]
-        st['other'] = dict(st, blank=far, through=bare, bends=bends, holes={'calls': calls, 'told': []}, front=st, other=None, problems=[], accepted=[])
+        st['other'] = dict(st, blank=far, through=bare, bends=bends, holes={'calls': calls, 'told': []}, front=st, other=None)
     return st
 
 

@@ -412,7 +412,7 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
     """Title-block fields for one sheet. Linked to the document, plus sheet n of m."""
     from .settings import title_info
     info = title_info(dict(doc.properties))
-    from .sheetmetal import material_text, stamp, state
+    from .sheetmetal import material_text, state
     metal = state(doc.properties)
     from .savedwords import keep
     material = keep(doc, 'material', material_text(doc.properties))
@@ -433,8 +433,6 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
         from .annotate import block_text
         info['tol'] = keep(doc, 'tolerances', block_text(props_with_process(doc)))
     info['draft'] = doc.draft
-    info['stamp'] = keep(doc, 'stamp', stamp(doc.properties))
-    info['no_tolerances'] = bool(metal and metal['mode'] == 'override')
     info['projection'] = projection_of(doc)
     info['revlog'] = table_rows(doc.revlog, REVLOG_MAX_ROWS) if sheet_no == 1 else None
     if sheet_no > 1 and notes_with_auto(doc):

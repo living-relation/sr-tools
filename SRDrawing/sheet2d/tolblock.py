@@ -12,7 +12,6 @@ from .blocks import CHOICES, SEED_WORDS, harness_bands, harness_of, table  # noq
 OWN = 'own'             # rows or words of the drawing's own, set before; a pick takes their place
 _OWN = ('tol_tiers', 'tol_tiers_xy', 'tol_angle', 'tol_harness', 'tol_own_units')
 _CLEAR = dict.fromkeys(_OWN + ('tol',))
-AS_MODELED = 'This part is drawn as modeled, with no tolerances. Change that under Sheet metal first.'
 
 
 def picked(props):
@@ -32,8 +31,6 @@ def put(doc, key):
     have = _list(doc)
     if key and key not in have:
         raise ValueError('tolerance block: one of %s, or empty to follow the process note' % ', '.join(have))
-    if _as_modeled(doc):
-        raise ValueError(AS_MODELED)
     _standard(doc)
     doc.properties.pop('tol_block', None)
     if key:
@@ -66,7 +63,7 @@ def numbers(doc):
     from .builddir import columns
     from .model import process_open, props_with_process
     props = props_with_process(doc)
-    if _as_modeled(doc) or not props.get('units') or props.get('tol') or (process_open(props) and not picked(props)):
+    if not props.get('units') or props.get('tol') or (process_open(props) and not picked(props)):
         return None
     inch, plain = units_key(props['units']) == 'in', dict(props, **_CLEAR)
     if tol_units_mismatch(props):           # typed in the other unit: those numbers mean nothing here
@@ -101,8 +98,6 @@ def _typed(values, count, what):
 def change(doc, args):
     """The engineer's own numbers for this drawing only (ADR-392): rows, xy and harness, one number for each row `numbers` gives, and
     angle. Numbers equal to the standard ones are no change; standard=True goes back to the block as it is."""
-    if _as_modeled(doc):
-        raise ValueError(AS_MODELED)
     if args.get('standard'):
         _standard(doc)
         return {'changed': False, 'text': _text(doc)}
@@ -132,11 +127,6 @@ def change(doc, args):
     return {'changed': bool(new), 'text': _text(doc)}
 
 
-def _as_modeled(doc):
-    from .sheetmetal import block_facts
-    return bool((block_facts(doc.properties) or {}).get('override'))
-
-
 def _text(doc, **change):
     from .annotate import block_text
     from .model import props_with_process
@@ -156,5 +146,5 @@ def summary(doc):
     if doc.sheets:                      # the one in force reads as the sheet does, also when a saved drawing keeps its words (ADR-330)
         prints = resolved_title(doc, doc.sheets[0], 1, len(doc.sheets)).get('tol') or ''
         next(r for r in rows if r[0] == now)[3] = prints
-    return {'now': now, 'choices': rows, 'locked': AS_MODELED if _as_modeled(doc) else '', 'numbers': numbers(doc), 'block': _label(doc.properties),
+    return {'now': now, 'choices': rows, 'numbers': numbers(doc), 'block': _label(doc.properties),
             'newer': newer(doc.to_dict())}

@@ -46,8 +46,7 @@ def facts(reliefs=True, material='Steel', rule='Steel (in)', **over):
 
 
 def drawing(units='in', answers=None, **kw):
-    """A drawing with an empty first sheet, the sheet metal facts and the answers. No bent model comes with the sample,
-    so the side its flat pattern shows is answered too (ADR-274)."""
+    """A drawing with an empty first sheet, the sheet metal facts and the answers."""
     from sheet2d.commands import execute
     doc = execute(None, 'add_sheet', {'id': 's1', 'name': 'Sheet 1'})['document']
     for field, value in (('title', 'BRACKET'), ('pn', 'SM-101'), ('company', 'SAMPLE CO')):
@@ -55,6 +54,6 @@ def drawing(units='in', answers=None, **kw):
     doc = execute(doc, 'set_drawing_units', {'units': units, 'source': 'fusion'})['document']
     doc = execute(doc, 'place_notes', {'sheet': 's1', 'x': 14, 'y': 62, 'width': 128})['document']
     doc = execute(doc, 'sheet_metal', {'facts': facts(**kw)})['document']
-    for key, value in dict(answers or {'cut': 'laser'}, flat_side='same').items():
+    for key, value in (answers or {'cut': 'laser'}).items():
         doc = execute(doc, 'sheet_metal', {'key': key, 'value': value})['document']
     return doc

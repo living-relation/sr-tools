@@ -168,14 +168,10 @@ COMMAND_DOCS = {
 }
 COMMAND_DOCS.update(_REV_DOCS)
 COMMAND_DOCS['sheet_metal'] = (
-    'Sheet metal part (ADR-158). Answer a question: key stock (sheet or bar), gauge, cut, mode, flat_side (same, opposite or unknown, asked when the drawing cannot tell) or grain (x or y, never asked), and value (null clears it). '
+    'Sheet metal part (ADR-158). Answer a question: key stock (sheet or bar), cut or grain (x or y, never asked), and value (null clears it). '
     'notes (part or flat), note and text reword a generated note (empty drops it, null restores it); no note adds one. '
-    'facts: what the Fusion model says (fusion_read); step: the bent model, unfolded once (ADR-268), or again with unfold_again true (a changed model). Adds or refreshes the FLAT PATTERN sheet. Returns the questions, '
-    'the answers and the model problems.')
-COMMAND_DOCS['accept_limit'] = (
-    'Accept one sheet metal shape limit (hole, flange or bend relief) as designed (ADR-255): check and where as sheet_metal '
-    'reports them, by (initials), reason; on false takes it back. The engineer\'s own answer: no agent batch may hold it.')
-
+    'facts: what the Fusion model says (fusion_read); step: the bent model, unfolded once (ADR-268), or again with unfold_again true (a changed model). Adds or refreshes the FLAT PATTERN sheet. Returns the questions and '
+    'the answers.')
 COMMAND_DOCS['weldment'] = (
     'Weldment (ADR-161). on true marks the assembly as welded (step: the model, read for the cut list), false takes it '
     'back; process (ISO 4063 number) and quality (such as ISO 5817-C) are the engineer\'s and print only when given; cut_list_down true turns the cut list around, headings on top (ADR-365); notes true with note and text rewords '
@@ -2094,8 +2090,6 @@ def _cmd_sheet_metal(doc, args):
             args.get('unfold_again') or not sheetmetal.data_of(doc.properties).get('unfolded')):
         from vieweng.unfold import unfold_step
         sheetmetal.set_unfolded(doc, unfold_step(args['step'], sheetmetal.state(doc.properties)['k']))
-    if args.get('unfold_again'):
-        sheetmetal.forget_side(doc)
     flatsheet.follow_bends(doc, before)
     if args.get('key'):
         sheetmetal.answer(doc, args['key'], args.get('value'))
@@ -2104,14 +2098,6 @@ def _cmd_sheet_metal(doc, args):
     if doc.sheets:
         flatsheet.build(doc)
         formedpart.follow(doc)
-    return sheetmetal.summary(doc.properties, doc)
-
-
-def _cmd_accept_limit(doc, args):
-    from . import flatsheet, sheetmetal
-    sheetmetal.accept(doc, args)
-    if doc.sheets:
-        flatsheet.build(doc)
     return sheetmetal.summary(doc.properties, doc)
 
 
@@ -2267,7 +2253,6 @@ def _cmd_part_dimensions(doc, args):
 COMMANDS = {
     'list_commands': _cmd_list,
     'sheet_metal': _cmd_sheet_metal,
-    'accept_limit': _cmd_accept_limit,
     'part_dimensions': _cmd_part_dimensions,
     'weldment': _cmd_weldment,
     'place_weld': _cmd_place_weld,

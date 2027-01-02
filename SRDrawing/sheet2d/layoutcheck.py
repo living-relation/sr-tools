@@ -182,7 +182,7 @@ def layout_warnings(doc):
         from .sheetmetal import state
         st = state(doc.properties)
         flat = next((s for s in doc.sheets if s.get('id') == SHEET), {})
-        if st and st['blank'] and column_bottom(st, table_top(flat, st)) < FRAME_MARGIN + 10.0 + (7.0 if doc.draft or st['mode'] == 'draft' else 0.0):
+        if st and st['blank'] and column_bottom(st, table_top(flat, st)) < FRAME_MARGIN + 10.0 + (7.0 if doc.draft else 0.0):
             out.append('the tables on the flat pattern sheet run into the title strip')
     for index, sheet in enumerate(doc.sheets):
         width, height = _sheet_wh(doc, sheet)

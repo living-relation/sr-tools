@@ -43,7 +43,7 @@ MAX_CALLED_OUT = 12
 OVERRUN = 4.0           # sheet mm a bend line runs past the blank
 TAG_OFF = OVERRUN + 3.0 # and how far its tag stands from the blank
 ROW_H = 4.6
-BEND_COLS = (12, 19, 13, 17, 9, 22, 23)
+BEND_COLS = (13, 21, 15, 18, 24, 24)
 HOLE_COLS = (13, 21, 21)
 ITEMS = ('marks', 'tables', 'notes')
 
@@ -962,16 +962,6 @@ def _marks(sh, doc, sheet, st, place, el):
         t = next((t for t in spots if not any(r[0] < t[0] + wide and t[0] - wide < r[2] and r[1] < t[1] + 2.2 and t[1] - 2.2 < r[3] for r in lines + tags + edges)), spots[0])
         sh.txt(t[0], t[1], b['id'], h=2.8, bold=True)       # past the line's top or right end: its place reads at the other end, below or left (rule 82)
         tags.append((t[0] - 3, t[1] - 2.5, t[0] + 3, t[1] + 2.5))
-    flags = []
-    for i, p in enumerate(_flagged(st), 1):
-        if p.get('where'):
-            tip = to_sheet(place, *p['where'])
-            c = (tip[0] + 7.0, tip[1] + 7.0)
-            while any(abs(c[0] - f[0]) < 6 and abs(c[1] - f[1]) < 6 for f in flags):
-                c = (c[0] + 6.5, c[1])
-            flags.append(c)
-            _problem_box(sh, c, i, tip)
-            tags.append((c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3))
     if table:
         for letter, _note, cs in hole_groups(st):
             for n, c in enumerate(cs, 1):
@@ -1015,17 +1005,6 @@ def _marks(sh, doc, sheet, st, place, el):
                    [path[0] for _t, path, _at, (k, _p, _n) in _PLACED[key] if k in ('radius', 'cut_radius')], [to_sheet(place, *c) for c in have])
 
 
-def _problem_box(sh, c, number, tip=None):
-    """A problem's number in a square: the one shape no other annotation uses (ADR-154)."""
-    r = 2.6
-    if tip is not None:
-        from .canvas import leader
-        side = 1 if c[0] >= tip[0] else -1
-        leader(sh, leads.bent(tip, (c[0] - side * r, c[1]), side) if sh.leads == 'bent' else [tip, (c[0] - r, c[1] - r)])
-    sh.pl([(c[0] - r, c[1] - r), (c[0] + r, c[1] - r), (c[0] + r, c[1] + r), (c[0] - r, c[1] + r)], 'vis', closed=True)
-    sh.txt(c[0], c[1], str(number), h=2.6, bold=True)
-
-
 # ---------------------------------------------------------------- tables
 def draw_table(sh, x0, ytop, cols, header, rows, title=None, h=2.2):
     """A ruled table with an optional title row; text shrinks to its column. Returns the bottom y."""
@@ -1065,22 +1044,17 @@ def cell_box(x0, ytop, cols, row, col):
 
 
 def direction_lines(st, doc=None):
-    """What the bend table says about UP and DOWN. They are read from the side the sheet shows, so while nobody knows that side, or a
-    bend came with no direction, the shop is sent to the formed views (rules 80, 83, ADR-274)."""
-    no = [b['id'] for b in st['bends'] if st['named'] and (SM.side_unknown(st) or not b['dir'])]
-    out = ['UP = TOWARD VIEWER.'] if len(no) < len(st['bends']) else []
-    if no:
-        out.append('%s NOT CONFIRMED. BEND AS SHOWN ON SHEET %d.' % (
-            'DIRECTIONS' if len(no) == len(st['bends']) else '- =', SM.top_sheet(doc) or 1))
-    return out
+    """What the bend table says about UP and DOWN, which are read on this sheet itself (rule 83). A bend that came with no direction sends
+    the shop to the formed views."""
+    no = [b['id'] for b in st['bends'] if st['named'] and not b['dir']]
+    return (['UP = TOWARD VIEWER.'] if len(no) < len(st['bends']) else []) + (['- = BEND AS SHOWN ON SHEET %d.' % (SM.top_sheet(doc) or 1)] if no else [])
 
 
 def bend_rows(st, el=None, props=None, keys=None):
     """The bend table's rows. The radius is the model's own; the allowance and deduction are worked out from it with one place more
     (rules 50a, 83, ADR-295). keys: a list that gets [(column, kind, numbers, parts)] of each row's sizes."""
     u, k, t = st['units'], st['k'], st['t_mm']
-    k_cell = ('%.2f' % k).lstrip('0') if st['k_from'] else '-'
-    out, unknown, ids = [], SM.side_unknown(st), [] if keys is None else keys
+    out, ids = [], [] if keys is None else keys
     for b in st['bends']:
         at, row = [(p + q) / 2 for p, q in zip(b['p0'], b['p1'])], []
         ids.append(row)
@@ -1089,19 +1063,19 @@ def bend_rows(st, el=None, props=None, keys=None):
             row.append((col, kind, at, (('size', name, angle, zeros),)))
             return ownsize.find(el, kind, at)
         a = own(2, 'angle', 'Angle', True)
-        cells = [b['id'], '-' if unknown else b['dir'] or '-', ownsize.worded(a, ownsize.angled(a, 'size', b['angle']))]
+        cells = [b['id'], b['dir'] or '-', ownsize.worded(a, ownsize.angled(a, 'size', b['angle']))]
         if SM.mixed_radii(st):
-            out.append(cells + ['SEE MODEL', k_cell, '-', '-'])
+            out.append(cells + ['SEE MODEL', '-', '-'])
             continue
         r = SM.bend_radius(st, b)
         if r is None or not st['k_from']:       # nothing made up in their place (rules 78 and 83)
             own(3, 'bend_radius', 'Inside radius')
-            out.append(cells + ['NOT READ' if r is None else 'R' + num(r, bent(u)), k_cell, '-', '-'])
+            out.append(cells + ['NOT READ' if r is None else 'R' + num(r, bent(u)), '-', '-'])
             continue
         ded = G.bend_deduction(b['angle'], r, t, k)
         mine = own(3, 'bend_radius', 'Inside radius')
-        cells += [ownsize.worded(mine, ownsize.sized(mine, 'size', r, bent(u), props, 'R', kind='rad')), k_cell]
-        for col, kind, name, v in ((5, 'allowance', 'Bend allowance', G.bend_allowance(b['angle'], r, t, k)), (6, 'deduction', 'Bend deduction', ded)):
+        cells += [ownsize.worded(mine, ownsize.sized(mine, 'size', r, bent(u), props, 'R', kind='rad'))]
+        for col, kind, name, v in ((4, 'allowance', 'Bend allowance', G.bend_allowance(b['angle'], r, t, k)), (5, 'deduction', 'Bend deduction', ded)):
             mine = own(col, kind, name, zeros=False) if v is not None else {}
             cells.append('-' if v is None else ownsize.worded(mine, ownsize.sized(mine, 'size', v, tight(u), props)))
         out.append(cells)
@@ -1141,13 +1115,11 @@ def _bends(sh, st, x, y, doc=None, el=None):
         return y
     keys = []
     rows = bend_rows(st, el, doc.properties if doc else None, keys)
-    heads = ['BEND', 'DIRECTION', 'ANGLE', 'INSIDE R', 'K', 'BEND ALLOW.', 'BEND DEDUCT.']
+    heads = ['BEND', 'DIRECTION', 'ANGLE', 'INSIDE R', 'BEND ALLOW.', 'BEND DEDUCT.']
     cols = _room(BEND_COLS, heads, rows) if (el or {}).get('own') else BEND_COLS
     _cells(sh, el, x, y, cols, rows, keys)
     y = draw_table(sh, x, y, cols, heads, rows, title='BEND TABLE')
     lines = direction_lines(st, doc) + (slant_lines(st) if st['named'] else [])
-    if st['k_from'] == 'usual':
-        lines.append(SM.k_text(st) + '.')
     for i, line in enumerate(lines):
         sh.txt(x, y - 1.5 - 3.6 * i, line, h=2.2, ha='left', va='top')
     return y - 9.0 - 3.6 * (len(lines) - 1)
@@ -1210,24 +1182,15 @@ def _holes(sh, st, x, y, doc=None, el=None):
     return y - 5.0
 
 
-def _flagged(st):
-    """The problems numbered on the flat pattern: a draft's open ones, then the accepted ones. An as-modeled drawing
-    claims no standard, so it numbers none (rule 99)."""
-    return (st['problems'] if st['mode'] == 'draft' else []) + (st['accepted'] if st['mode'] != 'override' else [])
-
-
-def _numbered(sh, x, y, title, lines, width, boxes=False, start=1):
+def _numbered(sh, x, y, title, lines, width):
     from .canvas import _wrap
     sh.txt(x, y, title, h=2.8, ha='left', va='top', bold=True)
     y -= 5.5
-    for i, t in enumerate(lines, start):
+    for i, t in enumerate(lines, 1):
         body = _wrap(t, width - 7.0, TEXT)
-        if boxes:
-            _problem_box(sh, (x + 2.8, y - 2.0), i)
-        else:
-            sh.txt(x, y, '%d.' % i, h=TEXT, ha='left', va='top')
+        sh.txt(x, y, '%d.' % i, h=TEXT, ha='left', va='top')
         sh.txt(x + 7.0, y, '\n'.join(body), h=TEXT, ha='left', va='top')
-        y -= max(len(body) * TEXT * 1.6 + 1.0, 6.4 if boxes else 0)
+        y -= len(body) * TEXT * 1.6 + 1.0
     return y
 
 
@@ -1245,7 +1208,7 @@ def _grain(sh, x, y, axis):
 
 
 def draw_item(sh, doc, sheet, el):
-    """One flat_item. The column on the right stacks in order: bend table, hole table, grain arrow, problems."""
+    """One flat_item. The column on the right stacks in order: bend table, hole table, grain arrow."""
     from .anchors import view_place
     st = SM.state(doc.properties)
     if st is None or st['blank'] is None:
@@ -1280,13 +1243,6 @@ def _column(sh, st, doc=None, el=None, top=TABLE_TOP):
     y = _holes(sh, st, TABLE_X, _bends(sh, st, TABLE_X, top, doc, el), doc, el)
     if st['answers'].get('grain'):          # only a direction the engineer set (rule 85)
         y = _grain(sh, TABLE_X, y, st['answers']['grain'])
-    if st['mode'] == 'draft':
-        y = _numbered(sh, TABLE_X, y, 'MODEL PROBLEMS TO FIX BEFORE RELEASE:',
-                      [SM.problem_text(p, st['units']) for p in st['problems']], 114.0, boxes=True)
-    if st['accepted'] and st['mode'] != 'override':
-        y = _numbered(sh, TABLE_X, y - (3.0 if st['mode'] == 'draft' else 0.0), 'ACCEPTED AS DESIGNED:',
-                      [SM.accepted_text(p, st['units']) for p in st['accepted']], 114.0, boxes=True,
-                      start=len(st['problems']) + 1)
     return y
 
 

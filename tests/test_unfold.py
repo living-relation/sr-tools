@@ -65,15 +65,15 @@ def test_a_sharp_corner_says_why_it_cannot_be_laid_flat(tmp_path):
         unfold(sharp, B.K)
     why = unfold_step(_step(tmp_path, sharp), B.K)['error']
     doc = _drawing(tmp_path, sharp)
-    stop, = SM.release_problems(doc['properties'])
-    assert why in stop and 'Create Flat Pattern' in stop and SM.summary(doc['properties'])['no_flat'] == why
+    said, = [w for w in SM.warnings(doc['properties']) if 'no FLAT PATTERN sheet' in w]
+    assert why in said and SM.release_problems(doc['properties']) == [] and len(doc['sheets']) == 1 and SM.summary(doc['properties'])['no_flat'] == why
 
 
 def test_a_part_with_no_flat_pattern_gets_its_sheet_from_the_bent_model(tmp_path):
     doc = _drawing(tmp_path, B.tray())
     assert len(doc['sheets']) == 2 and SM.summary(doc['properties'])['flat']
     st = SM.state(doc['properties'])
-    assert st['from_model'] and not SM.differences(st) and not any('no flat pattern' in p for p in SM.release_problems(doc['properties']))
+    assert st['from_model'] and not st['not_used'] and SM.release_problems(doc['properties']) == []
     assert not SM.needs_unfolding(doc['properties'])
     assert not any('by hand' in w for w in SM.warnings(doc['properties']))
 
@@ -110,13 +110,20 @@ def test_fusions_flat_pattern_is_held_against_the_bent_model(tmp_path):
     part = B.cut(B.strip([30, 90, 20]), B.drill(10, 20, 3, -1, 5))
     good = unfold(part, B.K)
     same = _drawing(tmp_path, part, {'loops': good['loops'], 'bends': good['bends']})
-    assert SM.differences(SM.state(same['properties'])) == []
+    assert SM.state(same['properties'])['not_used'] == [] and not SM.state(same['properties'])['from_model']
     turned = [dict(b, up=not b['up']) for b in good['bends']]           # Fusion shows the other face
-    assert SM.differences(SM.state(_drawing(tmp_path, part, {'loops': good['loops'], 'bends': turned})['properties'])) == []
+    assert SM.state(_drawing(tmp_path, part, {'loops': good['loops'], 'bends': turned})['properties'])['not_used'] == []
     stale = unfold(B.strip([30, 60, 25]), B.K)
     doc = _drawing(tmp_path, part, {'loops': stale['loops'], 'bends': stale['bends']})
     said = ' '.join(SM.warnings(doc['properties']))
-    assert 'its blank is' in said and 'cutouts' in said and '60' in said
+    assert 'its blank is' in said and 'cutouts' in said and '60' in said and 'cut file is made from it' in said
+    # handbuilt-cad rule 86a (ADR-397): the sheet then shows the model's own blank, and nothing stops the save
+    st, own = SM.state(doc['properties']), SM.state(same['properties'])
+    assert st['from_model'] and (st['blank']['w'], st['blank']['h']) == pytest.approx((own['blank']['w'], own['blank']['h']))
+    assert len(st['blank']['holes']) == 1 and SM.release_problems(doc['properties']) == []
+    moved = unfold(B.cut(B.strip([30, 90, 20]), B.drill(14, 20, 3, -1, 5)), B.K)      # the same outline, its hole 4 mm off
+    st = SM.state(_drawing(tmp_path, part, {'loops': moved['loops'], 'bends': moved['bends']})['properties'])
+    assert st['from_model'] and st['not_used'] == ['an edge, a hole or a bend is at another place']
 
 
 def _over(flat):
@@ -173,7 +180,7 @@ def test_the_note_names_the_sheets(tmp_path):
 
 
 def _sharp(tmp_path, bends=True):
-    """A bent part with a sharp corner, which cannot be laid flat, and the flat pattern Fusion has for it: nobody can tell its side."""
+    """A bent part with a sharp corner, which cannot be laid flat, and the flat pattern Fusion has for it."""
     sharp = B.join(B.box(0, 0, 0, 40, 40, B.T), B.box(0, 0, 0, B.T, 40, 30))
     got = unfold(B.cut(B.strip([30, 90, 20]), B.drill(10, 20, 5.41 / 2, -1, 5)), B.K)
     flat = {'loops': got['loops'], 'bends': [dict(b, up=b['up'] if bends else None) for b in got['bends']]}
@@ -182,48 +189,23 @@ def _sharp(tmp_path, bends=True):
     return doc, flat, sharp
 
 
-def _say(doc, side):
-    return execute(doc, 'sheet_metal', {'key': 'flat_side', 'value': side})['document']
-
-
-def test_a_side_nobody_can_tell_is_never_printed_as_known(tmp_path):
-    """handbuilt-cad DRAWING-RULES 80, 83 (template 8fd1bf9a4fb3, ADR-274)."""
+def test_a_flat_pattern_we_cannot_check_is_fusions_own_and_asks_nothing(tmp_path):
+    """Fusion makes it from the model, so it is drawn (ADR-397). UP and DOWN are read on the sheet itself, so no side is asked or doubted."""
     doc = _sharp(tmp_path)[0]
-    dashes = ('THE SIDE OF THE PART SHOWN HERE IS NOT CONFIRMED; THE FORMED VIEWS ON SHEET 1 GOVERN.',
-              'DIRECTIONS NOT CONFIRMED. BEND AS SHOWN ON SHEET 1.', 'B1 - 90\u00b0')
-    known = ('TOP VIEW', 'TOWARD VIEWER', ' UP ', ' DOWN ')
-    for doc in (doc, _say(doc, 'unknown')):
-        text = _flat_sheet(doc)
-        assert all(w in text for w in dashes) and not any(w in text for w in known)
-        assert any('which side the flat pattern shows is not known' in w for w in SM.warnings(doc['properties']))
-    assert SM.release_problems(doc['properties']) == []                   # said, not guessed: the sheet sends the shop to ask
-    for side in ('same', 'opposite'):
-        said = _say(doc, side)
-        text = _flat_sheet(said)
-        assert 'B1 UP 90\u00b0' in text and 'NOT CONFIRMED' not in text
-        assert [w for w in SM.warnings(said['properties']) if 'says only STEEL' not in w] == []
-
-
-def test_the_side_is_asked_only_when_it_cannot_be_told_and_again_for_a_changed_model(tmp_path):
-    doc, flat, sharp = _sharp(tmp_path)
-    assert SM.summary(doc['properties'])['open'] == 'flat_side' and 'which side' in SM.release_problems(doc['properties'])[0]
-    doc = _say(doc, 'opposite')
+    text = _flat_sheet(doc)
+    assert 'B1 UP 90\u00b0' in text and 'UP = TOWARD VIEWER.' in text and 'NOT CONFIRMED' not in text
     assert SM.summary(doc['properties'])['open'] is None and SM.release_problems(doc['properties']) == []
-    again = {'facts': _facts(flat), 'step': _step(tmp_path, sharp, 'moved.step')}
-    assert SM.summary(execute(doc, 'sheet_metal', again)['document']['properties'])['open'] is None
-    assert SM.summary(execute(doc, 'sheet_metal', dict(again, unfold_again=True))['document']['properties'])['open'] == 'flat_side'
-    told = _drawing(tmp_path, B.tray())
-    assert 'flat_side' not in [q['key'] for q in SM.summary(told['properties'])['questions']]
+    assert [w for w in SM.warnings(doc['properties']) if 'says only STEEL' not in w] == []
 
 
 def test_a_bend_with_no_direction_prints_none(tmp_path):
     from sheet2d.flatsheet import direction_lines
-    doc = _say(_sharp(tmp_path, bends=False)[0], 'same')
+    doc = _sharp(tmp_path, bends=False)[0]
     text = _flat_sheet(doc)
-    assert 'B1 - 90\u00b0' in text and 'DIRECTIONS NOT CONFIRMED. BEND AS SHOWN ON SHEET 1.' in text
+    assert 'B1 - 90\u00b0' in text and '- = BEND AS SHOWN ON SHEET 1.' in text
     assert any('no direction for B1' in w for w in SM.warnings(doc['properties']))
     st = dict(SM.state(doc['properties']), bends=[{'id': 'B1', 'dir': 'UP'}, {'id': 'B2', 'dir': None}])
-    assert direction_lines(st) == ['UP = TOWARD VIEWER.', '- = NOT CONFIRMED. BEND AS SHOWN ON SHEET 1.']
+    assert direction_lines(st) == ['UP = TOWARD VIEWER.', '- = BEND AS SHOWN ON SHEET 1.']
 
 
 def test_sheet_metal_prints_the_places_of_the_other_drawings():
@@ -258,16 +240,6 @@ def test_the_title_stays_inside_the_frame_over_long_bend_names(tmp_path):
     assert title[2] + 3.8 <= TITLE_TOP + .1
 
 
-def test_a_notch_in_a_bend_line_does_not_make_the_flange_short():
-    """The flange is measured where the bend line has metal: a notch across its middle is not a short flange (rule 86)."""
-    part = B.cut(B.strip([30, 90, 20]), B.box(24, 15, -5, 20, 10, 30))
-    got = unfold(part, B.K)
-    doc = execute(None, 'add_sheet', {'id': 's1'})['document']
-    doc = execute(doc, 'set_drawing_units', {'units': 'mm', 'source': 'fusion'})['document']
-    doc = execute(doc, 'sheet_metal', {'facts': _facts({'loops': got['loops'], 'bends': got['bends']})})['document']
-    assert not any('flange' in p['what'] for p in SM.state(doc['properties'])['problems'])
-
-
 def test_no_leader_runs_through_the_flat_patterns_title(tmp_path):
     from drawing_editor.sheetchecks import drafting
     for shape in (B.tray(), B.strip([120, 90, 20]), B.cut(B.strip([30, 90, 20]), B.drill(10, 20, 3, -1, 5))):
@@ -284,7 +256,7 @@ def test_a_moved_hole_is_laid_flat_again_when_the_drawing_is_opened(tmp_path):
 
     def part(x):
         return B.cut(B.strip([60, 90, 20]), B.drill(x, 20, 3, -1, 5))
-    doc = _drawing(tmp_path, part(20), answers=(('cut', 'laser'), ('mode', 'override')))
+    doc = _drawing(tmp_path, part(20), answers=(('cut', 'laser'),))
     old = _step(tmp_path, part(20), 'old.step')
     folder = tmp_path / 'read'
     folder.mkdir()
@@ -302,7 +274,7 @@ def test_a_moved_hole_is_laid_flat_again_when_the_drawing_is_opened(tmp_path):
     assert hole(same.doc) == pytest.approx(hole(doc))
     ses = opened(same.doc, _step(tmp_path, part(35), 'new.step'))
     assert ses.dirty and max(abs(a - b) for a, b in zip(hole(ses.doc), hole(doc))) == pytest.approx(15, abs=.01)
-    assert 'mode' not in SM.data_of(ses.doc['properties'])['answers']         # a new model is asked about anew
+    assert SM.data_of(ses.doc['properties'])['answers'] == {'cut': 'laser'}
     again = opened(ses.doc, str(tmp_path / 'new.step'))
     assert not again.dirty and hole(again.doc) == pytest.approx(hole(ses.doc))
 
