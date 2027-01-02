@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: a8b5c1cf
-Updated: 2027-01-02 -- Claude Code: all points of docs/TEST-VERSION-CHECKS.md were tried in work Fusion; last fixes: the split with long file names (214), a wider names window (169), hatch beside a whole screw (382), all three to look at once more; T28 waits for sparkCAD's side (393); M6 and F5 are by hand in Daniel's test
+Last_Verified_SHA: 021843bd
+Updated: 2027-01-02 -- Claude Code: all points of docs/TEST-VERSION-CHECKS.md were tried in work Fusion and pass, except: the split with long file names (214; fixed again, one more look) and T28, which waits for sparkCAD's side (393); M6 and F5 are by hand in Daniel's test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
