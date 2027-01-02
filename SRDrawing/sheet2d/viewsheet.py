@@ -57,7 +57,7 @@ _STALE = {}
 # 2: countersink angles and the face of each hole step (ADR-280). 3: callouts of holes in angled faces (ADR-285).
 # 4: blind holes that read as THRU (ADR-288). 5: auxiliary views for holes in angled faces (ADR-305).
 # 6: equal counterbores on both faces, and sections along holes no view can show (ADR-309).
-# 7: outside diameters on their full circle or in a section along them (ADR-392).
+# 7: outside diameters on their full circle or in a section along them (ADR-394).
 VIEW_RULES = 7
 
 

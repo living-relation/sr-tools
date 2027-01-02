@@ -1,4 +1,4 @@
-"""Outside diameters: a round post, boss, disc or shaft, and the chamfer round its end (handbuilt-cad DRAWING-RULES 49a, 50b and its `posts.py`; ADR-392).
+"""Outside diameters: a round post, boss, disc or shaft, and the chamfer round its end (handbuilt-cad DRAWING-RULES 49a, 50b and its `posts.py`; ADR-394).
 
 A diameter is called out only in the view that shows its full circle, never in a side view. One that no end view shows, a neck between two larger ends or
 a groove inside a bore, gets a section along it (`cutview`), which shows its profile. Where a post starts and ends, and the chamfer round its end, are

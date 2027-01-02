@@ -6,11 +6,11 @@ Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 
 ## Current Goal
 - Objective: handbuilt-cad's drawing template 9cd367455f1a (its PR 306) is copied into SR Drawing (finish list line 2), before Daniel's own test.
-- Spec_Ref: docs/DECISIONS.md ADR-391, ADR-392
+- Spec_Ref: docs/DECISIONS.md ADR-391, ADR-394
 
 ## Built
 - Sizes without names, small radii on the larger view with a center mark, the tolerance line of a press brake punch or die (391).
-- Outside diameters on their full circle or in a section along them, end chamfers (392).
+- Outside diameters on their full circle or in a section along them, end chamfers (394).
 
 ## Not built
 - handbuilt-cad PR 307 (corrected tolerance rows): the next pull request on this branch.
@@ -25,4 +25,4 @@ Updated: 2027-01-02 -- Claude Code (thread "Copy HB's new view and hole rules")
 ## Pointers
 - Branch_States: none
 - Backlog: BACKLOG.md
-- Latest_ADR: ADR-392, ADR-391, ADR-390
+- Latest_ADR: ADR-394, ADR-391, ADR-390

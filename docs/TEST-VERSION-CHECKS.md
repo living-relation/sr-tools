@@ -44,12 +44,8 @@ Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both o
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
-- T21 (ADR-388): on the Sheet tab pick another Tolerance block: the sample changes, the drawing only after `Use this block`; Undo, Save, open again: it stands as picked.
-- T22 (ADR-389): on the Sheet tab pick a Finish note, `Anodize, colored`: `Put on drawing` stays off until the color is given; then the note is on the sheet; Save, open again, change only the color.
-- T23 (ADR-390): a bent sheet metal part prints `.XXX ±.010` (mm `X.XX ±0.25`); a milled mm part prints `X ±0.5`, `X.X ±0.25`, `X.XX ±0.13`, and so does a circuit board.
-- T24 (ADR-391): a milled part with a slot, holes and 2 mm corner radii: no size has a word like SLOT or INSIDE beside it; the small radius is on sheet 1 with a small cross at its center when that view is larger.
-  On the Sheet tab pick `Press brake punch or die`: the block gains `GROUND SURFACES`.
-- T25 (ADR-392): a turned part with a neck between two larger ends and a chamfer on one end: each diameter stands once, on its circle; the neck's stands in a section on a sheet of its own; the chamfer reads like `1 X 45°`.
+- T25 (ADR-392): on the Sheet tab `Change for this drawing only…`, type another last number, `Use these values`: the sheet prints it; save, open again: it stands; `Back to the standard block` takes it away.
+- T26 (ADR-394): a turned part with a neck between two larger ends and a chamfer on one end: each diameter stands once, on its circle; the neck's stands in a section on a sheet of its own; the chamfer reads like `1 X 45°`.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.

@@ -59,7 +59,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'tilted_radii',                                       # rounded corners along no model axis, ADR-227
                    'covered_radii',                                      # round corners along one that no view shows, ADR-387
                    'model_steps',                                        # flat faces along X, Y, Z, ADR-222
-                   'posts',                                              # full round outside faces, ADR-392
+                   'posts',                                              # full round outside faces, ADR-394
                    'unseen_holes',                                       # holes no standard view shows, ADR-160
                    'customer', 'spark_logo',                             # who owns the design, and the logo it carries, ADR-204
                    'process_confirmed',                                  # False until the engineer says how the part is made, ADR-221
@@ -70,6 +70,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'slot_style', 'slot_marks',                           # how the engineer wants the slots sized; absent: by the end radius, ADR-359
                    'build_direction',                                    # the model axis a 3D print is built along, the engineer's word, ADR-385
                    'tol_block',                                          # the tolerance block the engineer picked; absent: by the process note, ADR-388
+                   'tol_tiers_xy', 'tol_harness', 'tol_own_units',       # the block's rows changed for this drawing only, ADR-392
                    'boards',                                             # which parts of a circuit board the engineer wants to see, ADR-383
                    'boards_drawn',                                       # how the views show the circuit boards, ADR-383
                    'first_explode')                                      # the first exploded view is still to come, ADR-201
@@ -776,6 +777,10 @@ def document_warnings(doc):
 def tol_mismatch_text(props):
     from .annotate import tol_units_mismatch
     from .annotate import units_key
+    if not props.get('tol'):
+        return ('the tolerance block was changed for this drawing in %s but the drawing is in %s now: on the Sheet tab type the values '
+                'again or go back to the standard block'
+                % tuple('inches' if u == 'in' else 'mm' for u in (props.get('tol_own_units'), units_key(props.get('units')))))
     return ('the custom tolerance text names %s but the drawing is in %s; fix the tolerance text or the units'
             % ('/'.join(sorted(tol_units_mismatch(props))),
                'inches' if units_key(props.get('units')) == 'in' else 'mm'))
