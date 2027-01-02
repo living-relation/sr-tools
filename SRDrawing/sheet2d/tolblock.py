@@ -146,6 +146,7 @@ def _text(doc, **change):
 def summary(doc):
     """What the Sheet tab shows: every block with the text it would print on this drawing, the one in force and its numbers."""
     from .model import resolved_title
+    from .standards import newer
     own = any(doc.properties.get(k) not in (None, '', []) for k in ('tol', 'tol_tiers', 'tol_angle', 'tol_harness'))
     now = OWN if own else doc.properties['tol_block'] if picked(doc.properties) else ''
     rows = [['', '', 'From the process note', _text(doc, tol_block=None, **_CLEAR)]] + [
@@ -155,4 +156,5 @@ def summary(doc):
     if doc.sheets:                      # the one in force reads as the sheet does, also when a saved drawing keeps its words (ADR-330)
         prints = resolved_title(doc, doc.sheets[0], 1, len(doc.sheets)).get('tol') or ''
         next(r for r in rows if r[0] == now)[3] = prints
-    return {'now': now, 'choices': rows, 'locked': AS_MODELED if _as_modeled(doc) else '', 'numbers': numbers(doc), 'block': _label(doc.properties)}
+    return {'now': now, 'choices': rows, 'locked': AS_MODELED if _as_modeled(doc) else '', 'numbers': numbers(doc), 'block': _label(doc.properties),
+            'newer': newer(doc.to_dict())}

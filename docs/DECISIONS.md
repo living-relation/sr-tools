@@ -1076,5 +1076,6 @@ ADR-301 by ADR-378.
   - The Spark logo stays locked (ADR-204).
 - Rejected: handbuilt-cad stays in charge and the vault shows a copy (owners could not edit); the values in SR Tools' code (every change would need an update on every PC).
 - HB: rules 58 and 97 to 99 follow the vault once Rev A is loaded; sent 2027-01-02.
-- No test: nothing of it is built yet. Each part names its test when it is built; the change for one drawing is ADR-392.
+- As built in SR Tools: one record per block (`sheet2d/blocks.py`) holds its numbers in inches and in millimeters, what it is for and the words that mean it; `sheet2d/standards.py` keeps this PC's copy and the drawing's own; the screen is `Official blocks and templates…` under Tolerance block on the Sheet tab. Anyone signed in can look. Retiring or going back to an earlier rev is a change like any other and is approved. A block that two drawings could not tell apart, text that does not fit and a template with a box missing, over another or over the border are not submitted. The page for developers that made template files is gone.
+- Tests: `tests/test_drawing_standards.py`, `tests/test_tolerance_pick.py`. Not built yet: sparkCAD's side (the files, the app owner mark) and Rev A.
 - Reopen if: Daniel says so in words.

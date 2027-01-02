@@ -21,7 +21,7 @@ from sheet2d.scene import build_scene
 from sheet2d.threads import turned_on
 from sheet2d.viewsheet import project_display, scale_label, register_view_geometry, view_geometry
 
-from . import agent, arrange, bom_change, docio, explode_panel, exports, first_explode, fusion_link, grown, links, palette_panel, vaultwindow, view_jobs
+from . import agent, arrange, bom_change, docio, explode_panel, exports, first_explode, fusion_link, grown, links, palette_panel, standardsscreen, vaultwindow, view_jobs
 from .freeplace import free_centre
 
 UNDO_DEPTH = 50
@@ -1429,6 +1429,8 @@ class Session(object):
         return doc, {}
 
     def _command(self, name, a):
+        if name in standardsscreen.COMMANDS:        # the app owner's screen; it never touches the drawing (ADR-393)
+            return standardsscreen.command(self, name, a)
         if name in agent.AGENT_COMMANDS:
             # The agent helpers (ADR-144): a batch of these same commands, and read-only questions about the sheet.
             return agent.run(self, name, a)

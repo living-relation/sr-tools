@@ -159,3 +159,83 @@ def test_a_template_never_brings_its_own_logo():
     with pytest.raises(ValueError):
         clean_template(dict(default_template('B'), size='Z'))
     assert 'GROUND SURFACES' in sample_text(B.built_in()['brake_die'], 'in') and 'ENGRAVED' in sample_text(B.built_in()['engraved'], 'mm')
+
+
+# ---- the owner's screen in the editor ----
+@pytest.fixture
+def editor():
+    from drawing_editor.session import Session
+    from standards_vault import StandardsVault
+    ses = Session(drawing('PLASMA CUT'))
+    ses.vault_client = StandardsVault()
+    return ses
+
+
+def step(ses, what, key='plasma', kind='block', **a):
+    return ses.command('standards_step', dict(a, step=what, kind=kind, key=key))['open']
+
+
+def test_an_owner_changes_a_block_and_a_drawing_takes_it_once_it_is_approved(editor):
+    before = copy.deepcopy(editor.doc)
+    got = step(editor, 'start')
+    assert got['state'] == 'editing' and got['mine'] and got['next'] == 'A'
+    typed = dict(got['typed'], **{'in': ['.1', '.09', '.05']})
+    looks = editor.command('standards_look', {'kind': 'block', 'key': 'plasma', 'content': typed})
+    assert ['.XXX in', '\u00b10.03', '\u00b10.05'] in looks['changes'] and '\u00b1.050' in looks['pictures'][0][1]
+    step(editor, 'save', content=typed)
+    assert '\u00b1.030' in prints(drawing('PLASMA CUT'))                    # not in use before the approval
+    with pytest.raises(ValueError, match='what changed and why'):
+        step(editor, 'submit', content=typed)
+    assert step(editor, 'submit', content=typed, note='The shop holds .050')['may_approve']
+    assert step(editor, 'approve')['rev'] == 'A'
+    assert '\u00b1.050' in prints(drawing('PLASMA CUT'))
+    assert editor.doc == before and not editor.undo_stack                   # the open drawing is never touched
+    rows = editor.command('standards_history', {'kind': 'block', 'key': 'plasma'})['rows']
+    assert [(r['rev'], r['by'], r['approved_by'], r['note']) for r in rows] == [('A', 'dan', 'dan', 'The shop holds .050')]
+    step(editor, 'start')
+    with pytest.raises(ValueError, match='Nothing is changed'):
+        step(editor, 'submit', content=typed, note='again')
+
+
+def test_who_may_do_what_is_sparkcads_word(editor):
+    step(editor, 'start')
+    editor.vault_client.me = 'rob'
+    seen = editor.command('standards_open', {'kind': 'block', 'key': 'plasma'})
+    assert seen['state'] == 'editing' and not seen['mine'] and not seen['may_approve']
+    with pytest.raises(ValueError, match='dan is changing it'):
+        step(editor, 'start')
+    editor.vault_client.me = 'ann'              # an engineer, no owner
+    listed = editor.command('standards_list', {})
+    assert not listed['owner'] and len(listed['rows']) == len(B.built_in()) + 18
+    with pytest.raises(ValueError, match='app owner'):
+        step(editor, 'start', 'saw')
+
+
+def test_a_new_block_and_a_retired_one(editor):
+    got = step(editor, 'new', 'mill_metal', name='Wire EDM')
+    assert got['key'] == 'wire_edm' and got['typed']['process'] == [] and got['typed']['in'] == B.built_in()['mill_metal']['in']
+    step(editor, 'submit', 'wire_edm', content=dict(got['typed'], words=['WIRE EDM']), note='New machine')
+    step(editor, 'approve', 'wire_edm')
+    assert [b['key'] for b in in_force({'process': 'WIRE EDM'})] == ['wire_edm']
+    assert step(editor, 'new', 'mill_metal', name='Wire EDM')['key'] == 'wire_edm_2'
+    assert editor.command('standards_step', {'step': 'drop', 'kind': 'block', 'key': 'wire_edm_2'})['open'] is None
+    gone = dict(step(editor, 'start', 'wire_edm')['typed'], retired=True)
+    step(editor, 'submit', 'wire_edm', content=gone, note='Machine sold')
+    assert step(editor, 'approve', 'wire_edm')['retired'] and [b['key'] for b in in_force({'process': 'WIRE EDM'})] == ['general']
+
+
+def test_a_template_with_a_box_missing_or_over_another_is_not_submitted(editor):
+    typed = step(editor, 'start', 'B', 'template')['typed']
+    for boxes, words in (([b for b in typed['boxes'] if b['id'] != 'rev'], 'Rev box is missing'),
+                         ([dict(b, x=b['x'] - 30) if b['id'] == 'rev' else b for b in typed['boxes']], 'lies over'),
+                         ([dict(b, x=b['x'] + 30) if b['id'] == 'material' else b for b in typed['boxes']], 'over the border')):
+        with pytest.raises(ValueError, match=words):
+            step(editor, 'submit', 'B', 'template', content=dict(typed, boxes=boxes), note='x')
+    step(editor, 'submit', 'B', 'template', content=typed, note='Rev A, as it is')       # a built-in one may become Rev A unchanged
+    assert step(editor, 'approve', 'B', 'template')['rev'] == 'A' and drawing('SAWN')['formats']['B']['rev'] == 'A'
+
+
+def test_a_server_without_it_says_so(editor, monkeypatch):
+    monkeypatch.setattr(editor.vault_client, 'drawing_standards', lambda: None)
+    with pytest.raises(ValueError, match='does not keep'):
+        editor.command('standards_list', {})

@@ -88,7 +88,7 @@ def built_in():
         if 'brake_die' in process:
             block['lines'] = {u: [P.ground_row(u == 'in')] for u in KINDS}
         out[key] = block
-    out[ENGRAVED] = _record(ENGRAVED, 'General', 'Engraved marks', order=len(CHOICES), process=['laser_engrave'], adds=True, angle=None,
+    out[ENGRAVED] = _record(ENGRAVED, 'Added under any block', 'Engraved marks', order=len(CHOICES), process=['laser_engrave'], adds=True, angle=None,
                             lines={u: [P.engraved_row(u == 'in')] for u in KINDS})
     return out
 
