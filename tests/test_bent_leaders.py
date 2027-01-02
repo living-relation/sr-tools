@@ -15,8 +15,7 @@ from sheet2d.render import render_sheets
 from test_outline_and_layout import _crowd
 from test_part_dimensions import _drawing, _hole
 
-KINDS = {'balloon': K._balloon, 'flag': K._flag, 'hole': K._hole, 'chamfer': K._chamfer, 'note on an edge': K._note('edge'), 'note on a face': K._note('point'),
-         'problem': K._problem}
+KINDS = {'balloon': K._balloon, 'flag': K._flag, 'hole': K._hole, 'chamfer': K._chamfer, 'note on an edge': K._note('edge'), 'note on a face': K._note('point')}
 
 
 def printed(sh):

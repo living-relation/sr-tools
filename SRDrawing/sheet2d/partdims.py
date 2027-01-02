@@ -1878,7 +1878,7 @@ def undrawn_radii(doc):
 def unsaid_texts(doc, parts):
     """The texts cut into the part or raised on it that no note gives: no view of the Dimensions sheet looks straight at them, or the
     model has no one depth for them (handbuilt-cad DRAWING-RULES 50d, ADR-355). The engineer's own note with the text covers it. Also what the note
-    of a text still lacks: its font or size, its line, and a color the model gives its letters that no words name."""
+    of a text still lacks: its font or size and its line. A color is the engineer's to give, never asked for (rule 50d)."""
     rows, noted = (doc.properties or {}).get(letters.NOTES) or [], [t['text'] for _e, _v, _p, what in parts for t in what['texts']]
     out, said = [], _said(doc) if rows else ''
     for t in rows:
@@ -1892,11 +1892,7 @@ def unsaid_texts(doc, parts):
             continue
         lacks = [w for w, k in (('font', 'font'), ('size', 'size'), ('line under it', 'line')) if not t.get(k)]
         if lacks:
-            out.append('the note of the text "%s" lacks its %s: Fusion gives none. Type it there' % (t['text'], ' and its '.join(lacks)))
-        words = ' '.join(str(o.get(k) or '') for e, _v, _p, _w in parts for o in e.get('own') or [] if o.get('k') == 'text' for k in TEXT_FIELDS)
-        if t.get('finish') and not words.strip():
-            out.append('the letters of the text "%s" have the color "%s" in Fusion and the part has another. If that is a finish, type it under '
-                       'the callout, such as PAINT FILL: WHITE, RAL 9003' % (t['text'], t['finish']))
+            out.append('the note of the text "%s" lacks its %s: Fusion gives none. Type it there if the shop needs it' % (t['text'], ' and its '.join(lacks)))
     return out
 
 

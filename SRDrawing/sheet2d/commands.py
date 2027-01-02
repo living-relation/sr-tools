@@ -1048,6 +1048,7 @@ def make_room(doc, view_id, ids):
 def _cmd_auto_balloons(doc, args):
     """Leaders on one view. Item numbers are the BOM item numbers."""
     from .callouts import LAYOUTS, layout_balloons, rollup_components
+    from .layoutcheck import caption_box
     sheet_id = args.get('sheet')
     if not sheet_id and doc.sheets:
         sheet_id = doc.sheets[0].get('id')
@@ -1081,9 +1082,11 @@ def _cmd_auto_balloons(doc, args):
     spec = size_of(doc, sheet.get('size') or 'B')
     from .canvas import balloon_radius
     radius = max([balloon_radius(row.get('item')) for row, _tip, _i in jobs] or [0.0])
+    words = caption_box(doc, sheet, view)
     placements, lines = layout_balloons(
         frame, [tip for _row, tip, _i in jobs], pattern, reverse,
-        _balloon_blockers(doc, sheet, view), (float(spec['width']), float(spec['height'])), magnetic, radius)
+        _balloon_blockers(doc, sheet, view), (float(spec['width']), float(spec['height'])), magnetic, radius,
+        max(0.0, frame[1] - words[1]) if words else 0.0)
     if not magnetic:
         own = [el for el in sheet.get('elements') or [] if el.get('type') == 'balloon' and el.get('view') == view.get('id') and not el.get('auto')]
         placements = _settled(doc, sheet, view, placements, radius, own)

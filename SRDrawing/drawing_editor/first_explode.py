@@ -293,31 +293,6 @@ def parts_of(step, doc, vid, lines):
     return parts_shown(step, DrawingDocument.from_dict(doc), el, lines) if el.get(MARK) else None
 
 
-def _clear_caption(doc, vid, wish):
-    """The drawing with view `vid`'s caption moved below its balloons when one of them, or its leader, is on the words."""
-    from sheet2d.callouts import runs_into
-    from sheet2d.canvas import balloon_radius
-    from sheet2d.layoutcheck import caption_box
-    from sheet2d.model import find_element, item_of
-
-    def look(doc):
-        drawing = DrawingDocument.from_dict(doc)
-        sheet, el = find_element(drawing, vid)
-        mine = [(b, balloon_radius(item_of(drawing, b.get('bom_key')))) for b in sheet['elements']
-                if b.get('type') == 'balloon' and b.get('view') == vid]
-        return caption_box(drawing, sheet, el), mine
-    box, mine = look(doc)
-    if box is None or not any(runs_into((b['x'], b['y'], b['ax'], b['ay']), box)
-                              or (box[0] - r < b['x'] < box[2] + r and box[1] - r < b['y'] < box[3] + r) for b, r in mine):
-        return doc
-    links.find_view(doc, vid)[1]['caption_drop'] = BALLOONS     # out of the way while they are placed
-    doc = execute(doc, 'auto_balloons', wish)['document']
-    el = links.find_view(doc, vid)[1]
-    under = min([b['y'] - r for b, r in look(doc)[1]] + [float(el['y'])])
-    el['caption_drop'] = round(float(el['y']) - under, 3)
-    return doc
-
-
 def finish(doc, vid, parts, near=None):
     """Its lines are in: the largest standard scale that leaves room for balloons, the middle of the sheet, and a balloon
     on each of its BOM items that shows, tied to its part. near: where its middle was put by hand: it stays as close to that as its
@@ -365,14 +340,15 @@ def finish(doc, vid, parts, near=None):
     if not rows:
         return doc
     wish = {'sheet': sheet['id'], 'view': vid, 'tips': rows, 'layout': 'square', 'skip_untargeted': True}
-    doc = _clear_caption(execute(doc, 'auto_balloons', wish)['document'], vid, wish)
+    doc = execute(doc, 'auto_balloons', wish)['document']
     tie(doc, vid, rows)
     return doc
 
 
-def tie(doc, vid, rows):
+def tie(doc, vid, rows, room=True):
     """The program's balloons of view `vid` on the BOM items of `rows` {BOM row: its leader tip}, each tied to its part. One on a
-    round edge has its arrow on the side of its balloon now: where that leaves the line no room to bend, the balloon moves a little."""
+    round edge has its arrow on the side of its balloon now: where that leaves the line no room to bend, the balloon moves a little
+    (room; False: every balloon stays)."""
     from sheet2d.commands import make_room
     from sheet2d.partpick import _frame, link_for
     from sheet2d.model import find_element
@@ -384,6 +360,8 @@ def tie(doc, vid, rows):
         if item.get('type') == 'balloon' and item.get('view') == vid and item.get('auto') and item['bom_key'] in rows:
             u, v = to_view(float(item['ax']), float(item['ay']))
             item['link'] = link_for(drawing, el, geom, rows[item['bom_key']]['solid'], u, v)
+    if not room:
+        return
     drawing = DrawingDocument.from_dict(doc)
     ours = {b['id']: b for b in links.find_view(doc, vid)[0]['elements'] if b.get('type') == 'balloon' and b.get('view') == vid and b.get('auto')}
     make_room(drawing, vid, list(ours))
