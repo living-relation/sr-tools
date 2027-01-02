@@ -87,7 +87,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - `BOTH SIDES` and `, FAR SIDE` are for the steps of one through hole (ADR-387); a countersink prints its diameter and angle, whatever the angle (ADR-360).
 - `THRU` means all the way through; with more walls in line it says which: `THRU ALL`, `THRU NEAR SIDE ONLY`, `THRU 2 WALLS` (ADR-360).
 - A slot is its end radius and a place for each radius center, on every part; only the engineer picks another way (ADR-359).
-- Callouts in ISO syntax; never invent a depth. A thread comes from Fusion's feature, never the bore's size; no tap drill prints (ADR-172, ADR-288, ADR-295).
+- Callouts in ISO syntax; never invent a depth. A thread comes from Fusion's feature, never the bore's size; no tap drill prints (ADR-288, ADR-295).
 - A bent part's holes, pockets and cutouts are sized on the FLAT PATTERN, in the face they are cut from (ADR-396); formed views: what bending makes (ADR-304, ADR-320).
 - A bend radius prints in the note; where bends differ, in the bend table and from inside each bend (ADR-327, ADR-329, ADR-373).
 - Sheet metal and weld lines say only what the model or the engineer says; what nobody gave prints NOT READ or ASSUMED (ADR-313).
