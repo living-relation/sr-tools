@@ -29,7 +29,8 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 
 ## Batch 5 (in the integration branch since 2026-12-27)
-Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01).
+Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396) and a
+save, open and save again of a plate: on 2027-01-02.
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
   a view keeps its typed scale through Rebuild; an assembly longer than 50 m gets a drawing at 1:500 or smaller; balloons stand clear after a new scale.
 - P1 to P5 (ADR-370): the parts list can be dragged anywhere, a dashed box shows where it lands, it lines up within about 4 mm of the title block
@@ -44,12 +45,7 @@ Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both o
 - T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
-- T25 (ADR-392): on the Sheet tab `Change for this drawing only…`, type another last number, `Use these values`: the sheet prints it; save, open again: it stands; `Back to the standard block` takes it away.
-- T26 (ADR-394): a turned part with a neck between two larger ends and a chamfer on one end: each diameter stands once, on its circle; the neck's stands in a section on a sheet of its own; the chamfer reads like `1 X 45°`.
-- T27 (ADR-395): an assembly with parts whose material does not say how they are made: its block prints `.XXX ±.010` and Checks names those items; pick a block on the Sheet tab: the line goes.
-  A part with 2 mm corners called out on sheet 1: make that view smaller by hand, so the Dimensions view is the larger one: the callout moves there.
 - T28 (ADR-393): on the Sheet tab `Official blocks and templates…`: change one number of a block as an app owner, submit, approve: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before.
-- T29 (ADR-396): a bent part with a flat pattern in Fusion, a 1 mm deep hole on one face and one on the other: each is on the flat pattern with its depth, the second in `FLAT PATTERN, OTHER FACE`; none on the formed views. Drag that view, Rebuild: it stays.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.

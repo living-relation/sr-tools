@@ -145,6 +145,14 @@ def test_a_neck_no_end_view_shows_is_sized_in_a_section_along_it(tmp_path, way):
     assert off == pytest.approx([0, 12], abs=0.05)                # on the edge of its profile, halfway along it
 
 
+@pytest.mark.parametrize('steps', [((21, 20), (12, 20), (18, 20)), ((30, 20), (8, 6), (30, 20))])
+def test_the_leader_of_a_neck_comes_off_it_at_an_angle(tmp_path, steps):
+    from sheet2d import leads
+    doc = DrawingDocument.from_dict(draw(tmp_path, bar('x', *steps)))
+    paths = [path for sheet in doc.sheets for el, path in leads.of_sheet(doc, sheet) if el.get('type') == 'hole' and el['feature'].get('land')]
+    assert len(paths) == 1 and leads.problem(paths[0]) is None and leads.angle(*paths[0][:2]) <= leads.GOOD[1] + 0.1
+
+
 def test_equal_necks_are_counted_in_one_section(tmp_path):
     doc = draw(tmp_path, bar('x', (12, 6), (11, 2), (12, 64), (11, 2), (12, 6)))
     said = words(doc)

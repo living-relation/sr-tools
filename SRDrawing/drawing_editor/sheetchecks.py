@@ -66,7 +66,7 @@ def _name(doc, sheet, el):
         return 'Dimension %s' % _short(dimension_text(doc, sheet, el))
     if kind == 'hole':
         from sheet2d.render import hole_lines
-        return 'Hole callout %s' % _short(hole_lines(doc, el)[0])
+        return ('Diameter %s' if (el.get('feature') or {}).get('land') else 'Hole callout %s') % _short(hole_lines(doc, el)[0])
     if kind == 'balloon':
         return 'Balloon %s' % (item_of(doc, el.get('bom_key')) or '')
     if kind == 'text_note':
@@ -423,7 +423,7 @@ def sheet_checks(ses, printed=()):
             add(el, 'The line of %s runs over %s' % (_name(doc, sheet, el).lower(), what))
         for el, path in leads.of_sheet(doc, sheet) if leads.style(doc) == 'bent' else []:      # ADR-354
             if leads.problem(path):
-                add(el, 'The line of %s has no bend: %s' % (_lower(_name(doc, sheet, el)), leads.problem(path)))
+                add(el, 'The line of %s does not read well: %s' % (_lower(_name(doc, sheet, el)), leads.problem(path)))
         views = []
         for ident, boxes in items.items():
             el = by_id[ident]

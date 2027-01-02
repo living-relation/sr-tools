@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-394 · the leader of a neck's diameter in a section
+- No picture: its text stands further to the side, so the line leaves the neck at 65 degrees or flatter (it was 81 and Checks named it). Measured on made-up turned parts; seen in work Fusion before the fix.
+
 ## 2027-01-02 · ADR-396 · the flat pattern from one corner, blind holes and pockets, the other face
 - Folder: `2027-01-02-flat-pattern/`: `before-` and `after-tray.png`, `shown-face.png` (a pocket and a blind hole with their depth), `other-face-beside.png`, `other-face-own-sheet.png`. Made-up parts.
 - Result: read at print scale; no value on another, no callout on the part. In the tray pictures the flat sheet is printed alone, so the revision table lies over the bend table: only there. Cloud; work Fusion later (T29).
