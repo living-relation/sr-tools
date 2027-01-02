@@ -239,6 +239,8 @@ def execute(document, command, args=None):
     from . import builddir
     builddir.follow(doc)      # and so does the arrow of a 3D print's build direction (ADR-385)
     _follow_rev_marks(doc)    # rev markers follow what they mark (ADR-148)
+    from .weldment import follow_table
+    follow_table(doc)         # the weld table stays on the cut list (ADR-397)
     from .standards import pin
     pin(doc)                  # the drawing holds the vault's template and tolerance block it is made with (ADR-393)
     return {'document': doc.to_dict(), 'result': result}

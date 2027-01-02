@@ -45,7 +45,14 @@ def _leaders(doc, sheet):
         for other, line in lines[:i]:
             if frozenset((id(el), id(other))) not in told and meet(path, line):
                 out.append((el, 'the line of %s' % _lower(_name(doc, sheet, other))))
-    return out
+    return out + [(el, 'another hole') for el, path in lines if el.get('type') == 'hole' and _near_hole(doc, sheet, path)]
+
+
+def _near_hole(doc, sheet, path):
+    """True when a hole callout's line runs over a hole it does not point at, or grazes it (ADR-397, handbuilt-cad DRAWING-RULES 27b)."""
+    from sheet2d import leads, partdims
+    from sheet2d.autodims import near_hole
+    return near_hole(leads.legs(path), partdims.hole_spots(partdims._sheet_parts(doc, sheet)), path[0])
 
 
 def _lower(name):

@@ -383,7 +383,7 @@ def center_marks(lines, scale):
         if ln['kind'] == 'arc' and ln.get('mark', True) and abs(ln['a1'] - ln['a0']) < math.radians(MARK_ARC_SWEEP) - 1e-6:
             bits.setdefault((round(ln['c'][0], 2), round(ln['c'][1], 2), round(ln['r'], 2)), []).append(ln)
     for line in lines + [arc for some in bits.values() if len(some) > 1 for arc in _joined(some)]:
-        if line['kind'] == 'circle':
+        if line['kind'] == 'circle' and line.get('mark', True):
             arc = False
         elif line['kind'] == 'arc' and line.get('mark', True) and abs(line['a1'] - line['a0']) >= math.radians(MARK_ARC_SWEEP) - 1e-6:
             arc = True

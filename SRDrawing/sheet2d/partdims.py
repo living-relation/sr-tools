@@ -832,12 +832,18 @@ def _tips(points, r, place):
     return [(p, p[0] >= mid[0] - 0.01, r * place['s']) for p in pts]
 
 
-def _place(lines, tips, taken, light, bounds):
+def hole_spots(parts):
+    """[(middle, radius)] on the sheet of every hole its views show as a circle: a leader that points at another keeps off them (rule 27b)."""
+    from .anchors import to_sheet
+    return [(to_sheet(place, *h['c']), h['r'] * place['s']) for _el, _v, place, what in parts for h in what['holes']]
+
+
+def _place(lines, tips, taken, light, bounds, holes=()):
     """(tip, (x, y)) of one callout: of the first members of the group, the one whose text and leader cross least."""
     from .autodims import best_text
     best = None
     for i, (tip, right, rad) in enumerate(tips[:TRY]):
-        got = best_text(lines, tip, right, taken, bounds, min_dy=min(rad, 20.0) + 4.0, light=light, rad=rad)
+        got = best_text(lines, tip, right, taken, bounds, min_dy=min(rad, 20.0) + 4.0, light=light, rad=rad, holes=holes)
         if got and (best is None or got[0] + 5.0 * i < best[0]):
             best = (got[0] + 5.0 * i, tips[i], got[1:])
         if best and best[0] < 60.0:         # near and clear
@@ -967,14 +973,14 @@ def _callouts(doc, sheet, parts):
         return _PLACED[key]
     taken, light, bounds = blocked(doc, sheet, parts)
     out = {}
-    tips = [_tips(pts, r, place) for _i, _t, pts, r, place, _z in jobs]
+    tips, spots = [_tips(pts, r, place) for _i, _t, pts, r, place, _z in jobs], hole_spots(parts)
     ends = [(t[0][0][0] - 2.5, t[0][0][1] - 2.5, t[0][0][0] + 2.5, t[0][0][1] + 2.5) for t in tips]
     bends = {id(g['at']): g for el, _v, _p, what in parts for g in what['radii'] if g['inside'] and el.get('flat')} \
         if doc.properties.get('radius_in_bend') else {}
     for n, (ident, text, pts, _r, at, size) in enumerate(jobs):
         others = taken + ends[:n] + ends[n + 1:]
         found = id(pts) in bends and _in_bend(text.split('\n'), bends[id(pts)], at, others, [b for b in _view_boxes(doc, sheet) if math.dist(b, _view_box(at)) > 0.1], bounds)
-        (tip, _right, rad), (x, y) = ((found[0], True, 0.0), found[1]) if found else _place(text.split('\n'), tips[n], others, light, bounds)
+        (tip, _right, rad), (x, y) = ((found[0], True, 0.0), found[1]) if found else _place(text.split('\n'), tips[n], others, light, bounds, spots)
         taken.append(_text_box(text.split('\n'), x, y, tip[0] <= x))
         path = leads.bent(tip, (x, y), 1 if tip[0] <= x else -1, rad)
         taken += _path_boxes(path)
@@ -1610,7 +1616,7 @@ def place_hole_callouts(doc, sheet):
     from .layoutcheck import element_box
     from .smartdim import _hole_callout
     parts = _sheet_parts(doc, sheet)
-    taken = light = bounds = None
+    taken, light, bounds, spots = None, None, None, hole_spots(parts)
     for el, view, place, what in parts:
         done = el.setdefault('called', [])
         have = [e for e in sheet['elements'] if e.get('type') == 'hole' and (e.get('bind') or {}).get('view') == view['id']]
@@ -1629,7 +1635,7 @@ def place_hole_callouts(doc, sheet):
             lines = hole_callout_lines({'feature': rec, 'count': len(holes), 'dia': rec['dia']}, doc.properties)
             more = [PATTERN] if g in patterned(what) else []
             lines = lines + more
-            (tip, _right, _rad), (x, y) = _place(lines, tips, taken, light, bounds)
+            (tip, _right, _rad), (x, y) = _place(lines, tips, taken, light, bounds, spots)
             u, v = A.to_model(place, *tip)
             h = min(holes, key=lambda q: math.dist(q['c'], (u, v)))
             circle = {'kind': 'circle', 'u': h['c'][0], 'v': h['c'][1], 'r': h['r']}

@@ -24,6 +24,7 @@ from .canvas import CMARK_FRAC
 from .features import DEPTH, DIA, num
 from .font import text_width_mm
 from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle
+from .autodims import near_hole
 from .annotate import with_own_text
 from .units import along, at_hole, bent, degrees_text, tight, whole, worked
 
@@ -746,7 +747,9 @@ def _split(rects, box):
 class _Around:
     """What stands round the blank on paper, for the words that go off it (`_off_blank`). box: the blank's outline. solid: rectangles that words
     and leaders keep off. runs: the location lines over the blank. folds: the bend lines. openings: the holes and cut-outs. strips: where the
-    location values stand."""
+    location values stand. holes: [(middle, radius)] of the round ones."""
+    holes = ()
+
     def __init__(self, st, place, solid, lines, strips, box):
         from .anchors import to_sheet
         ring = lambda h: [(h['c'][0] + h['d'] / 2 * math.cos(math.pi * i / 12), h['c'][1] + h['d'] / 2 * math.sin(math.pi * i / 12)) for i in range(24)]
@@ -755,6 +758,7 @@ class _Around:
         self.solid = solid + beyond
         self.folds = [(to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])) for b in st['bends']]
         polys = [[to_sheet(place, *p) for p in poly] for poly in [q['poly'] for q in st['blank']['cuts']] + [ring(h) for h in st['blank']['holes']]]
+        self.holes = [(to_sheet(place, *h['c']), h['d'] / 2 * place['s']) for h in st['blank']['holes']]
         self.openings = [(p, (min(q[0] for q in p), min(q[1] for q in p), max(q[0] for q in p), max(q[1] for q in p))) for p in polys]
 
     def through(self, path):
@@ -767,10 +771,15 @@ class _Around:
                     return True
         return False
 
+    def near(self, path):
+        """True when a leader grazes a hole it does not point at (rule 27b)."""
+        return near_hole(leads.legs(path), self.holes, path[0]) > 0
 
-def _off_blank(words, tips, around, bounds):
+
+def _off_blank(words, tips, around, bounds, keep=True):
     """(tip, (x, y)) of a callout whose words stand off the blank's outline on the nearest clear side (handbuilt-cad DRAWING-RULES 108b, its
-    `sheetmetal._callout_spot`), or None when no side has room. tips: [(point on paper, the paper radius of its hole, or the shape it is on)]."""
+    `sheetmetal._callout_spot`), or None when no side has room. keep: its leader
+    stays HOLE_GAP clear of every other hole, tried first. tips: [(point on paper, the paper radius of its hole, or the shape it is on)]."""
     from .autodims import CORNER, _hits, _seg_hits, _text_box, at_corner
     from .callouts import crosses
     x0, y0, x1, y1 = around.box
@@ -801,7 +810,7 @@ def _off_blank(words, tips, around, bounds):
         if best and cost >= best[0]:
             continue
         legs = leads.legs(path)
-        if any(_seg_hits(p, q, b) for p, q in legs for b in around.solid) or around.through(path):
+        if any(_seg_hits(p, q, b) for p, q in legs for b in around.solid) or around.through(path) or keep and around.near(path):
             continue
         cost += OVER * (sum(any(crosses(p, q, *fold) for p, q in legs) for fold in around.folds) + sum(any(_seg_hits(p, q, b) for p, q in legs) for b in around.runs)) + (
             CORNER * at_corner(legs, [(a, b) for a in (x0, x1) for b in (y0, y1)]))
@@ -848,6 +857,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
         p = max(ps, key=lambda p: (p[0] - mid[0]) + 0.6 * (p[1] - mid[1]))
         jobs.append((text, [(to_sheet(place, *p), p[0] >= mid[0], 0.0)], key, [(to_sheet(place, *p), 0.0) for p in ps]))
     placed, light = [], Grid(lines) if lines else None
+    holes = [(to_sheet(place, *h['c']), h['d'] / 2 * place['s']) for h in st['blank']['holes']]
     if light and around:
         light.corners = [(around.box[i], around.box[j]) for i in (0, 2) for j in (1, 3)]
     for text, tips, key, all_tips in jobs:
@@ -859,7 +869,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
             # the hole's own rim is no obstacle to its leader (it made a leader leave through the row of sizes below)
             others = [b for b in occupied if max(abs(b[0] - tip[0]), abs(b[2] - tip[0]), abs(b[1] - tip[1]), abs(b[3] - tip[1])) > r + 2 * EDGE]
             for t in dict.fromkeys((text, text.replace(' CENTER TO CENTER', '\nCENTER TO CENTER'))) if lines else (text,):
-                got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light, rad=r)
+                got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light, rad=r, holes=holes)
                 if got and (best is None or got[0] + 15 < best[0]):         # one more line, or another hole of the size, for a much nearer place
                     best = got + (t, tip, r, poly)
         if best:
@@ -869,7 +879,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
             poly = r if isinstance(r, list) else None
             x, y = tip[0] + 10.0, tip[1] + 10.0
         if around and _hits(_text_box(text.split('\n'), x, y, tip[0] <= x), around.box):
-            off = _off_blank(text.split('\n'), all_tips, around, bounds)
+            off = _off_blank(text.split('\n'), all_tips, around, bounds) or _off_blank(text.split('\n'), all_tips, around, bounds, False)
             if off:
                 tip, r, (x, y) = off
                 poly = r if isinstance(r, list) else None
