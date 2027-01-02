@@ -10,7 +10,7 @@ Two kinds are kept: single texts (a size, the material, the tolerance block, the
 or a view's automatic sizes draw by `keep_items`."""
 from .drawingfile import as_saved
 
-DRAWN = ('bolt_circle', 'flat_item', 'part_dims', 'part_tables', 'weld', 'weld_table', 'weld_key', 'gdt')      # drawn as one: kept as one
+DRAWN = ('bolt_circle', 'flat_item', 'part_dims', 'part_tables', 'part_radii', 'weld', 'weld_table', 'weld_key', 'gdt')      # drawn as one: kept as one
 
 ORDER = 'parts list order'      # 'bottom to top' (ADR-353); 'down' in a drawing saved under ADR-346; 'up' before that: the list on the title block only
 
@@ -92,5 +92,6 @@ def differences(document, saved):
 
 
 def older(document):
-    """True when some words are those of another version: Rebuild takes the new ones."""
-    return any(pair[2] for pair in (document.get('words') or {}).values())
+    """True when some words are those of another version, or the vault has a newer template or tolerance block (ADR-393): Rebuild takes the new ones."""
+    from .standards import newer
+    return bool(newer(document)) or any(pair[2] for pair in (document.get('words') or {}).values())

@@ -198,8 +198,6 @@
   .ctx[hidden] { display: none; }
   .ctx button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 5px 12px; background: #fff; }
   .ctx button:hover:not(:disabled) { background: var(--pick); }
-  .ctx .ctx-field { display: block; padding: 6px 12px; font-size: 12px; }
-  .ctx .ctx-field input { width: 130px; }
   .ctx .ctx-head { font-size: 11px; color: #555; padding: 3px 12px 4px; border-bottom: 1px solid #eee; }
   #thumb { width: 110px; height: 76px; flex: none; background: #fff; border: 1px solid var(--line); display: block; }
   #thumb:not([src]) { display: none; }
@@ -241,6 +239,47 @@
   .attach-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #sm-dialog { max-width: 30rem; }
   #bom-dialog { width: 640px; }
+  #std-dialog { width: min(1280px, 97vw); max-width: none; height: min(860px, 94vh); max-height: none; padding: 0; }
+  #std-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  #std-dialog > header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  #std-dialog > header h2 { margin: 0; }
+  #std-body { display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; min-height: 0; }
+  #std-list, #std-show, #std-form { overflow: auto; min-height: 0; padding: 10px 12px; }
+  #std-list { border-right: 1px solid var(--line); }
+  #std-form { border-left: 1px solid var(--line); }
+  #std-list h3, #std-show h3, #std-form h3 { font-size: 12.5px; margin: 12px 0 4px; color: var(--soft); }
+  #std-list h3:first-child { margin-top: 0; }
+  #std-list button { width: 100%; justify-content: space-between; text-align: left; border-color: transparent; background: transparent; white-space: normal; }
+  #std-list button.on { background: var(--pick); border-color: var(--blue); }
+  #std-list button small { color: var(--soft); flex: none; }
+  #std-list button small.open { color: #8a5a00; font-weight: 600; }
+  #std-pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin: 8px 0; }
+  #std-pics figure { margin: 0; }
+  #std-pics figcaption { font-size: 12px; color: var(--soft); }
+  #std-pics svg { width: 100%; height: auto; max-height: 52vh; background: #fff; border: 1px solid var(--line); display: block; }
+  #std-pics svg { user-select: none; touch-action: none; }
+  #std-pics svg text { white-space: pre; }
+  #std-pics .tbox { fill: #000; fill-opacity: 0; stroke: none; }
+  #std-pics.edit .tbox { cursor: move; }
+  #std-pics.edit .tbox:hover { stroke: var(--blue); stroke-width: .5; }
+  #std-pics .tbox.sel { stroke: #c98400; stroke-width: .9; fill: #f5c400; fill-opacity: .18; }
+  #std-pics .tgrip { fill: #fff; stroke: #c98400; stroke-width: .6; cursor: nwse-resize; }
+  #std-problems li { font-size: 12.5px; padding: 4px 8px; border-left: 3px solid #c98400; margin-bottom: 4px; }
+  #std-problems li.stop { border-left-color: var(--bad); color: var(--bad); }
+  #std-show table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+  #std-show td, #std-show th { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  #std-form label.row { grid-template-columns: 96px minmax(0, 1fr); }
+  #std-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  #std-form .grid { display: grid; grid-template-columns: 70px 1fr 1fr; gap: 4px 6px; align-items: center; }
+  #std-form .grid input { width: 100%; min-width: 0; }
+  #std-form .grid b { font-weight: 400; color: var(--soft); font-size: 12px; }
+  #std-form .ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 12px; }
+  #std-form textarea { width: 100%; font: inherit; font-size: 12.5px; border: 1px solid var(--edge); border-radius: 3px; }
+  #std-dialog > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); }
+  #std-msg { margin: 0; min-width: 0; }
+  #std-msg.bad { color: var(--bad); }
+  #std-dialog .actions { margin: 0; flex: none; }
+  #std-ask label { display: grid; gap: 4px; }
   #bom-dialog-lists { max-height: 52vh; overflow-y: auto; }
   #bom-dialog h3 { font-size: 13px; margin: 8px 0 4px; }
   #bom-dialog table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -250,6 +289,24 @@
   body.proc-first #sheet { visibility: hidden; }
   #sm-dialog label { display: block; margin: 6px 0; }
   .step-other input { width: 70%; }
+  #tol-pick { width: 100%; }
+  #tol-sample { margin-top: 6px; padding: 7px 9px; background: #fff; border: 1px solid #1c1c1c; font-family: "DejaVu Sans", sans-serif; font-size: 11px; }
+  #tol-sample.trial { border: 2px dashed var(--blue); padding: 6px 8px; }
+  #tol-own[hidden] { display: none; }
+  #tol-own { margin-top: 6px; }
+  #tol-own table { width: 100%; border-collapse: collapse; }
+  #tol-own th { text-align: left; font-weight: 400; color: var(--soft); }
+  #tol-own td, #tol-own th { padding: 2px 6px 2px 0; }
+  #tol-own input { width: 84px; }
+  #tol-own .differs { font-weight: 600; }
+  #tol-text { margin: 3px 0 0; font: inherit; line-height: 1.55; overflow-x: auto; }
+  #fin-pick, #fin-text { width: 100%; box-sizing: border-box; }
+  #fin-text { font: inherit; font-size: 12px; margin: 6px 0 0; }
+  #fin-text.trial { border: 2px dashed var(--blue); }
+  #fin-fields label { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 4px 8px; align-items: center; margin: 5px 0; }
+  #fin-fields select, #fin-fields input { width: 100%; box-sizing: border-box; min-width: 0; }
+  #fin-fields select + input { grid-column: 2; }
+  #fin-fields .need::after { content: " *"; color: #b3261e; }
   #sheet-metal label { display: block; margin: 4px 0; }
   #sheet-metal select { max-width: 100%; }
   #sm-why { width: 100%; box-sizing: border-box; }
@@ -746,6 +803,27 @@
         <div class="actions"><button data-steps type="button" title="Tick every step the part is made in">Pick steps…</button><button data-suggest type="button"></button></div>
         <p class="muted" data-why></p>
       </details>
+      <details class="sec" id="s-tol" open>
+        <summary title="The general tolerances printed beside the title block. One size that needs more gets its own tolerance">Tolerance block</summary>
+        <select id="tol-pick" aria-label="Tolerance block"></select>
+        <div id="tol-sample" role="group" aria-label="Sample of the block" aria-live="polite"><b>UNLESS OTHERWISE SPECIFIED:</b><pre id="tol-text"></pre></div>
+        <div class="actions"><button id="tol-use" type="button" class="primary">Use this block</button><button id="tol-back" type="button">Cancel</button></div>
+        <div class="actions"><button id="tol-change" type="button" title="Type other numbers in this block. They are kept in this drawing only; the controlled block does not change">Change for this drawing only…</button><button id="tol-standard" type="button">Back to the standard block</button></div>
+        <form id="tol-own" hidden autocomplete="off">
+          <table><thead><tr><th></th><th>Standard</th><th>This drawing</th></tr></thead><tbody id="tol-own-rows"></tbody></table>
+          <div class="actions"><button type="submit" class="primary">Use these values</button><button id="tol-own-back" type="button">Cancel</button></div>
+        </form>
+        <p class="muted" id="tol-why"></p>
+        <div class="actions"><button id="std-open" type="button" title="The controlled tolerance blocks and sheet templates in the vault. App owners change them here">Official blocks and templates…</button></div>
+      </details>
+      <details class="sec" id="s-fin" open>
+        <summary title="How the part is coated, plated or treated. It prints as a numbered note, FINISH: ...">Finish note</summary>
+        <select id="fin-pick" aria-label="Finish"></select>
+        <div id="fin-fields"></div>
+        <textarea id="fin-text" rows="3" aria-label="Words of the finish note" title="Type over any word. Changing a detail above writes the words again"></textarea>
+        <p class="muted" id="fin-why" aria-live="polite"></p>
+        <div class="actions"><button id="fin-use" type="button" class="primary">Put on drawing</button><button id="fin-back" type="button">Cancel</button><button id="fin-off" type="button">Remove</button></div>
+      </details>
       <details class="sec" id="s-notes" open>
         <summary title="Numbered notes printed on this sheet">Notes</summary>
         <table id="note-rows" class="note-rows"></table>
@@ -992,6 +1070,35 @@
     </div>
   </form>
 </dialog>
+<dialog id="std-dialog">
+  <header>
+    <h2>Official tolerance blocks and sheet templates</h2>
+    <button id="std-close" type="button">Close</button>
+  </header>
+  <div id="std-body">
+    <nav id="std-list" aria-label="Blocks and templates"></nav>
+    <section id="std-show" aria-label="Sample">
+      <div id="std-head"><b id="std-name"></b> <span id="std-state" class="chip"></span></div>
+      <div id="std-pics"></div>
+      <label id="std-whole-row" hidden><input id="std-whole" type="checkbox"> Whole sheet</label>
+      <ul id="std-problems" aria-live="polite"></ul>
+      <div id="std-changes" hidden><h3>What changes</h3><table><thead><tr><th></th><th>In use</th><th>Now</th></tr></thead><tbody></tbody></table></div>
+      <div id="std-history" hidden><h3>History</h3><table><tbody></tbody></table></div>
+    </section>
+    <form id="std-form" autocomplete="off"></form>
+  </div>
+  <footer>
+    <p id="std-msg" role="status"></p>
+    <div id="std-actions" class="actions"></div>
+  </footer>
+</dialog>
+<dialog id="std-ask">
+  <form method="dialog">
+    <h2 id="std-ask-title"></h2>
+    <label><span id="std-ask-label"></span><input id="std-ask-text" type="text" maxlength="200"></label>
+    <div class="actions"><button id="std-ask-ok" value="ok" class="primary"></button><button value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
 <dialog id="bom-dialog">
   <form method="dialog">
     <h2>New parts list</h2>
@@ -1097,5 +1204,6 @@
 <script src="/arrange.js"></script>
 <script src="/notes.js"></script>
 <script src="/cuts.js"></script>
+<script src="/standards.js"></script>
 </body>
 </html>

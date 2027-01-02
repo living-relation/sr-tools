@@ -631,6 +631,7 @@ function showTab(name, auto) {
   Array.prototype.forEach.call(document.querySelectorAll('[data-pane]'), function (p) {
     p.hidden = p.getAttribute('data-pane') !== name;
   });
+  if (name === 'sheet' && scene) tolSample();       // its text is fitted once it can be seen
 }
 
 function tabBack() {
@@ -1545,6 +1546,206 @@ function buildRow() {
   }).join('');
 }
 
+// The drawing's tolerance block (ADR-388): the list shows a sample of each one, as it would print here, and Use this block prints it.
+var tolTry = null;          // the block looked at and not used yet; null: the one in force
+var tolFile = '';
+
+function tolRows() {
+  if (tolFile !== scene.file.path) { tolFile = scene.file.path; tolTry = null; tolOwn = false; }
+  var t = scene.tolerance, at = tolTry === null ? t.now : tolTry, group = '', html = '';
+  if (!t.choices.some(function (c) { return c[0] === at; })) { at = t.now; tolTry = null; }
+  t.choices.forEach(function (c) {
+    if (c[1] !== group) html += (group ? '</optgroup>' : '') + (c[1] ? '<optgroup label="' + esc(c[1]) + '">' : '');
+    group = c[1];
+    html += '<option value="' + esc(c[0]) + '"' + (c[0] === at ? ' selected' : '') + '>' + (c[0] === t.now ? '\u2713 ' : '') + esc(c[2]) + '</option>';
+  });
+  $('tol-pick').innerHTML = html + (group ? '</optgroup>' : '');
+  $('tol-pick').disabled = !!t.locked;
+  tolSample();
+}
+
+function tolSample() {
+  var t = scene.tolerance, at = $('tol-pick').value, trial = at !== t.now;
+  $('tol-text').textContent = t.choices.filter(function (c) { return c[0] === at; })[0][3];
+  $('tol-sample').hidden = !!t.locked;
+  for (var px = 11; px >= 7; px -= 0.5) {        // a long row prints smaller, as on the sheet
+    $('tol-text').style.fontSize = px + 'px';
+    if ($('tol-text').scrollWidth <= $('tol-text').clientWidth) break;
+  }
+  $('tol-sample').classList.toggle('trial', trial);
+  $('tol-use').hidden = $('tol-back').hidden = !trial;
+  var n = t.numbers, open = tolOwn && !trial && !!n;
+  $('tol-change').hidden = trial || !n || open;
+  $('tol-standard').hidden = trial || t.now !== 'own' || open;
+  $('tol-own').hidden = !open;
+  $('tol-why').textContent = t.locked || (trial ? 'Sample. The drawing still has its own block.' :
+    t.now === 'own' ? 'These values are in this drawing only. The controlled block is not changed, and a change of the process note does not change them.' : t.now && t.now !== 'own' ? 'Picked for this drawing. A change of the process note does not change it.' : '') +
+    (trial || !t.newer.length ? '' : '\n' + t.newer.map(function (n) { return n[4] === 'retired' ? 'The ' + n[2] + ' is retired.' : 'The ' + n[2] + ' is Rev ' + n[3] + ' here and Rev ' + n[4] + ' in the vault.'; }).join(' ') + ' Rebuild takes the newest.');
+}
+
+$('tol-pick').addEventListener('change', function (e) {
+  tolTry = e.target.value === scene.tolerance.now ? null : e.target.value;
+  tolSample();
+});
+$('tol-use').addEventListener('click', function () {
+  var block = $('tol-pick').value;
+  tolTry = null;
+  run('set_tolerance_block', {block: block});
+});
+$('tol-back').addEventListener('click', function () { tolTry = null; tolRows(); $('tol-pick').focus(); });
+
+// Other numbers in this drawing's block (ADR-392): one box a row, the standard number beside it. Kept in the drawing file only.
+var tolOwn = false;         // the boxes are open
+
+function tolBoxes() {
+  var n = scene.tolerance.numbers, rows = [];
+  function add(part, name, r, sign) { rows.push({part: part, name: name, std: r[0], now: r[1], sign: sign}); }
+  if (n.harness) n.harness.forEach(function (r) { add('harness', r[0], r.slice(1), '+'); });
+  (n.xy || []).forEach(function (r) { add('xy', 'XY ' + r[0], r.slice(1), '\u00b1'); });
+  (n.rows || []).forEach(function (r) { add('rows', (n.xy ? 'Z ' : '') + r[0], r.slice(1), '\u00b1'); });
+  if (n.angle) add('angle', 'Angles \u00b0', n.angle, '\u00b1');
+  $('tol-own-rows').innerHTML = rows.map(function (r) {
+    return '<tr><td>' + esc(r.name) + '</td><td>' + (r.std === null ? '' : r.sign + r.std) + '</td><td>' + r.sign + ' <input type="number" step="any" min="0" required data-part="' +
+      r.part + '" data-std="' + r.std + '" value="' + r.now + '" aria-label="' + esc(r.name) + ', this drawing"></td></tr>';
+  }).join('');
+  tolDiffers();
+}
+
+function tolDiffers() {
+  $('tol-own-rows').querySelectorAll('input').forEach(function (i) { i.classList.toggle('differs', i.value !== '' && Number(i.value) !== Number(i.dataset.std)); });
+}
+
+$('tol-own-rows').addEventListener('input', tolDiffers);
+$('tol-change').addEventListener('click', function () {
+  tolOwn = true;
+  tolBoxes();
+  tolSample();
+  $('tol-own-rows').querySelector('input').select();
+});
+$('tol-own-back').addEventListener('click', function () { tolOwn = false; tolSample(); $('tol-change').focus(); });
+$('tol-own').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var args = {};
+  $('tol-own-rows').querySelectorAll('input').forEach(function (i) {
+    if (i.dataset.part === 'angle') args.angle = i.value;
+    else (args[i.dataset.part] = args[i.dataset.part] || []).push(i.value);
+  });
+  run('change_tolerance_block', args, function () { tolOwn = false; tolRows(); });
+});
+$('tol-standard').addEventListener('click', function () { run('change_tolerance_block', {standard: true}); });
+
+// The finish note (ADR-389): pick a finish, fill in its details, read the words, put them on the drawing. finTry holds the pick
+// while the sheet still has its old note: {key, values, text, missing, own}; own: names of the details typed freely.
+var finTry = null, finFile = '', finShown = '', finAsk = 0;
+
+function finRows() {
+  if (finFile !== scene.file.path) { finFile = scene.file.path; finTry = null; }
+  var f = scene.finish, group = '', html = '', key = finTry ? finTry.key : f.key;
+  if (!f.key) html = '<option value="">' + (f.text ? 'As on the drawing' : 'Not given') + '</option>';
+  f.choices.forEach(function (c) {
+    if (c.group !== group) html += (group ? '</optgroup>' : '') + '<optgroup label="' + esc(c.group) + '">';
+    group = c.group;
+    html += '<option value="' + esc(c.key) + '"' + (c.key === key ? ' selected' : '') + '>' + (c.key === f.key ? '\u2713 ' : '') + esc(c.label) + '</option>';
+  });
+  $('fin-pick').innerHTML = html + '</optgroup>';
+  $('fin-pick').disabled = f.own;
+  finFields();
+  finWords();
+}
+
+function finFields() {
+  var f = scene.finish, key = finTry ? finTry.key : f.key, values = finTry ? finTry.values : f.values, own = finTry ? finTry.own : {};
+  var row = f.choices.filter(function (c) { return c.key === key; })[0], shows = JSON.stringify([finFile, key, finTry ? 0 : values]);
+  if (shows === finShown) return;               // go on typing in it
+  finShown = shows;
+  $('fin-fields').innerHTML = !row ? '' : row.fields.map(function (d) {
+    var v = values[d.name] || '', known = d.choices.some(function (c) { return c[0] === v; }), typed = !!own[d.name] || (v && !known);
+    var name = '<span' + (d.must ? ' class="need" title="The note needs this"' : '') + '>' + esc(d.label) + '</span>';
+    var box = '<input type="text" autocomplete="off" data-fin="' + d.name + '" aria-label="' + esc(d.label) + '" placeholder="' + esc(d.example) + '" value="' + esc(typed || !d.choices.length ? v : '') + '"' +
+      (d.choices.length && !typed ? ' hidden' : '') + '>';
+    if (!d.choices.length) return '<label>' + name + box + '</label>';
+    return '<label>' + name + '<select data-fin-list="' + d.name + '" aria-label="' + esc(d.label) + '"><option value="">' + (d.must ? 'Choose\u2026' : 'Not given') + '</option>' +
+      d.choices.map(function (c) {
+        return '<option value="' + esc(c[0]) + '"' + (!typed && c[0] === v ? ' selected' : '') + '>' + esc(c[0]) + (c[1] ? ' \u00b7 ' + esc(c[1]) : '') + '</option>';
+      }).join('') + '<option value="\u0001"' + (typed ? ' selected' : '') + '>Type your own\u2026</option></select>' + box + '</label>';
+  }).join('');
+}
+
+function finWords() {
+  var f = scene.finish, t = finTry, box = $('fin-text');
+  if (document.activeElement !== box || !t) box.value = t ? t.text : f.text;
+  box.hidden = !t && !f.text;
+  box.readOnly = f.own;
+  box.classList.toggle('trial', !!t);
+  $('fin-use').hidden = $('fin-back').hidden = !t;
+  $('fin-use').disabled = !!t && (t.waiting || t.missing.length > 0 || !t.text.trim());
+  $('fin-use').textContent = f.text ? 'Replace on drawing' : 'Put on drawing';
+  $('fin-off').hidden = !!t || !f.text || f.own;
+  $('fin-why').textContent = f.own ? 'This is a text note on the sheet. Change it there.' : !t ? '' : t.missing.length ? 'Still needed: ' + t.missing.join(', ') : 'Not on the drawing yet.';
+}
+
+function finStart() {           // the first change starts from what is on the drawing
+  if (!finTry) finTry = {key: scene.finish.key, values: Object.assign({}, scene.finish.values), text: scene.finish.text, missing: [], own: {}};
+  return finTry;
+}
+
+function finCompose() {
+  var t = finTry, mine = ++finAsk;
+  t.waiting = true;
+  finWords();
+  post('finish_words', {key: t.key, values: t.values}).then(function (body) {
+    if (mine !== finAsk || finTry !== t) return;
+    t.waiting = false;
+    t.text = body.result.text;
+    t.missing = body.result.missing;
+    finWords();
+  }).catch(function (err) { if (finTry === t) { t.waiting = false; finWords(); } showError(err); });
+}
+
+$('fin-pick').addEventListener('change', function (e) {
+  finTry = null;
+  finAsk++;
+  if (!e.target.value || e.target.value === scene.finish.key) { finRows(); return; }
+  finTry = {key: e.target.value, values: {}, text: '', missing: [], own: {}};
+  finFields();
+  finCompose();
+});
+$('fin-fields').addEventListener('change', function (e) {
+  var name = e.target.getAttribute('data-fin-list');
+  if (!name) return;
+  var t = finStart(), typed = e.target.value === '\u0001', box = $('fin-fields').querySelector('[data-fin="' + name + '"]');
+  box.hidden = !typed;
+  box.value = '';
+  t.own[name] = typed;
+  t.values[name] = typed ? '' : e.target.value;
+  finShown = JSON.stringify([finFile, t.key, 0]);
+  if (typed) box.focus();
+  finCompose();
+});
+$('fin-fields').addEventListener('input', function (e) {
+  var name = e.target.getAttribute('data-fin');
+  if (!name) return;
+  var t = finStart();
+  t.values[name] = e.target.value;
+  finShown = JSON.stringify([finFile, t.key, 0]);
+  finCompose();
+});
+$('fin-text').addEventListener('input', function (e) {
+  var t = finStart();
+  finAsk++;                     // the engineer's words win over an answer still on its way
+  t.waiting = false;
+  t.text = e.target.value;
+  t.missing = t.missing.filter(function (m) { return t.text.toUpperCase().indexOf('[' + m.toUpperCase() + ']') >= 0; });
+  finShown = JSON.stringify([finFile, t.key, 0]);
+  finWords();
+});
+$('fin-use').addEventListener('click', function () {
+  var t = finTry;
+  run('set_finish', {text: t.text, key: t.key, values: t.values}, function () { finTry = null; finShown = ''; finRows(); });
+});
+$('fin-back').addEventListener('click', function () { finTry = null; finAsk++; finShown = ''; finRows(); $('fin-pick').focus(); });
+$('fin-off').addEventListener('click', function () { run('set_finish', {text: ''}); });
+
 function buildOverlay(svg) {
   var b = scene.build && scene.build.box;
   if (!b) return;
@@ -1563,6 +1764,8 @@ function buildOverlay(svg) {
 function scales() {
   slotRows();
   buildRow();
+  tolRows();
+  finRows();
   var host = $('scales');
   host.innerHTML = '';
   $('sheet-size').innerHTML = (scene.sheet_sizes || []).map(function (s) {
@@ -2778,7 +2981,7 @@ function dimOverlay(svg) {
     r.setAttribute('height', Math.max(0.5, o.box[3] - o.box[1]));
     r.setAttribute('data-ord', i);
     var t = document.createElementNS(NS, 'title');
-    t.textContent = o.name + ' ' + o.text + ': click for its name, tolerance and text';
+    t.textContent = o.name + ' ' + o.text + ': click for its tolerance and text, or to hide it';
     r.appendChild(t);
     g.appendChild(r);
   });
@@ -2790,39 +2993,22 @@ function sizeOpen(id) {
   showTab('props', true);
 }
 
-// One named dimension of the Dimensions sheet (ADR-160): its name typed in place, ours back, or hidden. The distance
-// itself always comes from the model.
+// One distance of the Dimensions sheet (ADR-160): its tolerance and text, or hidden. The distance itself always comes from the
+// model, and what it measures is said in the hint only (ADR-391).
 function ordMenu(o, x, y) {
   var menu = $('bom-menu');
   menu.innerHTML = '<div class="ctx-head">Dimension ' + esc(o.text) + '</div>' +
-    '<label class="ctx-field">Name <input id="ord-name" type="text" maxlength="24" value="' + esc(o.name) + '"></label>' +
-    '<button type="button" data-act="ok">Rename</button>' +
-    '<button type="button" data-act="auto"' + (o.name === o.auto ? ' disabled' : '') + '>Back to ' + esc(o.auto || 'no name') + '</button>' +
     '<button type="button" data-act="tol">Tolerance and text…</button>' +
     '<button type="button" data-act="hide">Hide this dimension</button>';
   menu.hidden = false;
   menu.style.left = Math.min(x, window.innerWidth - 230) + 'px';
   menu.style.top = Math.min(y, window.innerHeight - 170) + 'px';
-  function done(change) {
-    menu.hidden = true;
-    var args = {id: o.id, axis: o.axis, at: o.at};
-    Object.keys(change).forEach(function (k) { args[k] = change[k]; });
-    run('part_dimensions', args);
-  }
-  var input = $('ord-name');
-  input.focus();
-  input.select();
-  input.onkeydown = function (ev) {
-    ev.stopPropagation();
-    if (ev.key === 'Enter') done({name: input.value});
-    if (ev.key === 'Escape') menu.hidden = true;
-  };
   menu.onclick = function (ev) {
     var act = ev.target.getAttribute('data-act');
     if (!act) { ev.stopPropagation(); return; }
-    if (ev.target.disabled) return;
-    if (act === 'tol') { menu.hidden = true; sizeOpen(o.size); return; }
-    done(act === 'ok' ? {name: input.value} : act === 'auto' ? {name: null} : {hidden: true});
+    menu.hidden = true;
+    if (act === 'tol') { sizeOpen(o.size); return; }
+    run('part_dimensions', {id: o.id, axis: o.axis, at: o.at, hidden: true});
   };
 }
 

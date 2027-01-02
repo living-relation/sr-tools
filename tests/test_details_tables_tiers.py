@@ -39,9 +39,9 @@ def test_default_tiers_by_units():
         assert tol_lines(text) == text.split('\n') and len(text.split('\n')) <= tol_max_lines()
         assert tol_height(text) == TOL_H
     printed = {'units': 'in', 'part_type': 'print_mjf'}       # a pick kept in drawings made before the process note
-    assert A.block_text(printed) == A.block_text({'units': 'in', 'process': 'PROCESS: MJF, PA12'})
+    assert A.block_text(printed) == A.block_text({'units': 'in', 'process': 'PROCESS: MJF'})
     assert A.block_value(dict(printed, process='PROCESS: 5-AXIS MACHINED'), 3) == .005      # the process note decides
-    assert A.block_value(printed, 3) == .03 and A.tol_units(A.block_text(printed)) == {'in'}
+    assert A.block_tiers(printed)[2]['value'] == .012 and A.tol_units(A.block_text(printed)) == {'in'}
     assert A.tol_units('GENERAL TOLERANCES ISO 2768-c (IN INCHES):') == {'in'}       # an engineer's own text may name it
     assert A.tol_units(A.block_text(printed) + ' MM') == {'in', 'mm'}
     assert '\u00b1.005' in A.block_text(dict(printed, tol_tiers=[{'decimals': 3, 'value': 0.005}]))   # the engineer's own rows
@@ -86,7 +86,7 @@ def test_tiers_are_configurable_and_print_in_the_title_block():
     with pytest.raises(ValueError):
         _go(doc, 'set_tolerance_tiers', tiers=[{'decimals': 1, 'value': 0.1}, {'decimals': 1, 'value': 0.2}])
     doc, res = _go(doc, 'set_tolerance_tiers', clear=True)
-    assert [t['decimals'] for t in res['tiers']] == [0, 1, 2] and 'X.X   \u00b10.3' in res['text']   # back to the process's rows
+    assert [t['decimals'] for t in res['tiers']] == [0, 1, 2] and 'X.X   \u00b10.25' in res['text']   # back to the process's rows
 
 
 def test_size_has_its_own_box():

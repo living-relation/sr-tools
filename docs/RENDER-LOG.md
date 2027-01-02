@@ -4,6 +4,42 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-396 · the flat pattern from one corner, blind holes and pockets, the other face
+- Folder: `2027-01-02-flat-pattern/`: `before-` and `after-tray.png`, `shown-face.png` (a pocket and a blind hole with their depth), `other-face-beside.png`, `other-face-own-sheet.png`. Made-up parts.
+- Result: read at print scale; no value on another, no callout on the part. In the tray pictures the flat sheet is printed alone, so the revision table lies over the bend table: only there. Cloud; work Fusion later (T29).
+
+## 2027-01-02 · ADR-395 · corrected tolerance rows, an assembly's loosest part
+- Folder: `2027-01-02-tolerance-rows/`: `assembly-block.png` (an assembly with an MJF part), `print-block.png` (SLS with its XY and Z columns and the percent line).
+- Result: both fit the box and read as handbuilt-cad's. Cloud; work Fusion later (T27).
+
+## 2027-01-02 · ADR-394 · outside diameters on their circle or in a section
+- Folder: `2027-01-02-outside-diameters/`: `before-` and `after-hub.png`, `before-` and `after-shaft.png`, `before-neck.png` (no diameter for the neck), `after-neck-section.png`, `groove-section.png`. Made-up parts.
+- Result: read at print scale; every callout points at its circle or profile edge and stands off the part. Cloud; work Fusion later (T26).
+
+## 2027-01-02 · ADR-393 · the official blocks and templates, changed in the editor
+- Folder: `2027-01-02-official-standards/`: `block.png` (plasma block being changed, both units live), `approve.png` (what the approver sees), `template.png` (a box added to the B template).
+- Result: each sample is drawn by the sheet's own code. The layout now reads the title block's size from the template: on A and A4 sheets, where it is drawn a little smaller, a parts list stands up to 2 mm lower. Chrome in the cloud with a stand-in vault; work Fusion later (T28).
+
+## 2027-01-02 · ADR-392 · the tolerance block changed for one drawing
+- Folder: `2027-01-02-tolerance-own/`: `boxes.png` (the boxes open, the standard numbers beside them), `used.png` (after Use these values).
+- Result: the sheet prints the typed number, the other rows stay. FH-201, the editor page in the cloud; work Fusion later (T25).
+
+## 2027-01-02 · ADR-391 · sizes without names, small radii, the press brake tool block
+- Folder: `2027-01-02-no-feature-names/`: `before-block-2.png`, `after-block-2.png` (a made-up milled block: no word beside a size), `small-radius-sheet-1.png` (its 2.5 mm corners called out on sheet 1,
+  drawn larger, with a center mark), `after-bent-2.png` (flat pattern: no bend name beside 92.0, a center mark at the R4), `press-brake-tool.png` (the line `GROUND SURFACES`).
+- Result: read at print scale, nothing over the part. The trial found a fault in the new code (a part with sizes on three sides and small corners could not be drawn); fixed and tested. Cloud; work Fusion later (T24).
+
+## 2026-12-30 · ADR-390 · tolerance rows matched to other shops
+- No picture: only the numbers in the tolerance block change, and the tests read the printed text.
+
+## 2026-12-30 · ADR-389 · the finish note picker
+- Folder: `2026-12-30-finish-note/`: `ready.png` (military powder coat picked, its own color typed, not on the sheet yet), `used.png` (after Put on drawing), `alodine.png` (replaced by clear Alodine).
+- Result: the note reads on the sheet as in the panel, wraps inside its block. FH-201, the editor page in the cloud; work Fusion later (T22).
+
+## 2026-12-30 · ADR-388 · the engineer picks the tolerance block, with a sample
+- Folder: `2026-12-30-tolerance-pick/`: `sample.png` (waterjet looked at, the sheet still on its own block), `used.png` (after Use this block), `harness.png` (long rows fit the sample).
+- Result: the sample reads as the sheet does after Use this block. FH-201, the editor page in the cloud; work Fusion later (T21).
+
 ## 2026-12-28 · ADR-114 · very small parts are drawn with all their sides
 - No picture kept. A part under 2 % of the model is drawn as its outline; its left and lower sides were taken for lines inside it (a point just outside was rounded into the part) and left out.
 - Result: a made-up board with 40 parts of 1.6 x 0.8 mm shows each one whole from above and in 3D. Seen first in work Fusion (T18). Small screws and pins gain the same missing sides.

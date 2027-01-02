@@ -7,9 +7,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'SRDrawing'))
 
 from sheet2d.commands import execute  # noqa: E402
-from sheet2d.formats import (  # noqa: E402
-    FORMATS_ENV, add_box, company_template, default_template, field_text, save_template, set_logo, template_for,
-)
+from sheet2d.formats import default_template, field_text, set_logo  # noqa: E402
 from sheet2d.model import DrawingDocument, resolved_title  # noqa: E402
 
 WIDE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 100"><rect width="600" height="100"/></svg>'
@@ -56,17 +54,6 @@ def test_the_logo_fits_the_logo_box_and_keeps_its_shape():
     assert cell['y'] < logo['y'] and logo['y'] + logo['h'] < cell['y'] + cell['h']
 
 
-def test_the_company_format_is_used_when_the_drawing_has_none(tmp_path, monkeypatch):
-    monkeypatch.setenv(FORMATS_ENV, str(tmp_path))
-    assert company_template('B') is None
-    saved = add_box(default_template('B'), field='static', label='CAGE CODE', text='1ABC2')
-    save_template(saved, str(tmp_path / 'B.json'))
-    assert any(b['label'] == 'CAGE CODE' for b in template_for(None, 'B')['boxes'])
-    assert not any(b['label'] == 'CAGE CODE' for b in template_for(None, 'B', continuation=True)['boxes'])
-    (tmp_path / 'B-continuation.json').write_text('not json')
-    assert template_for(None, 'B', continuation=True)['kind'] == 'continuation'
-
-
 def test_drawn_by_comes_from_rev_a_and_date_waits_for_approval():
     doc = DrawingDocument.from_dict(execute(None, 'add_sheet', {'id': 's1', 'size': 'B'})['document'])
     doc.revlog = [{'rev': 'A', 'desc': 'RELEASED', 'by': 'DG', 'date': '2026-12-06'}]
@@ -98,7 +85,7 @@ def test_template_follows_the_model_unit_and_has_standard_sizes_and_no_surface_f
                                                    'INTERPRET PER ASME Y14.5-2018']   # unit unknown: no guess
     assert 'SURFACE FINISH' not in annotate.block_text({}) + canvas.default_tol()
     assert '.X    ±.1' in annotate.block_text({'units': 'in'}) and 'ANGLES ±1°' in annotate.block_text({'units': 'in'})
-    assert 'ISO' not in annotate.block_text({'units': 'mm'}).replace('INTERPRET', '') and 'X.X   ±0.3' in annotate.block_text({'units': 'mm'})
+    assert 'ISO' not in annotate.block_text({'units': 'mm'}).replace('INTERPRET', '') and 'X.X   ±0.25' in annotate.block_text({'units': 'mm'})
 
 
 def test_description_leaves_out_the_part_number():

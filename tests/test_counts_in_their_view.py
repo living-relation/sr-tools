@@ -70,27 +70,27 @@ def test_the_count_goes_in_the_view_that_shows_every_corner(tmp_path):
     """Dan 2026-12-26: "Anytime you use a 2x or 3x on a dimension call out, everything that it's calling out has to be visible in that view normal to the
     screen". The upright covers two of the four corners from above; the view from below shows all four."""
     doc = draw(tmp_path, fused(base(), UPRIGHT()))
-    assert radii(doc) == {'d_bottom': ['4X R8.0 OUTSIDE']} and covered(doc) == []
+    assert radii(doc) == {'d_bottom': ['4X R8.0']} and covered(doc) == []
     doc = draw(tmp_path, fused(base(6.0), UPRIGHT()), 'again', before=doc)
-    assert radii(doc) == {'d_bottom': ['4X R6.0 OUTSIDE']} and covered(doc) == []
+    assert radii(doc) == {'d_bottom': ['4X R6.0']} and covered(doc) == []
 
 
 def test_corners_no_one_view_shows_are_counted_once_each(tmp_path):
     doc = draw(tmp_path, fused(base(), UPRIGHT(), B.box(88, 0, -12, 12, 60, 12)))
-    assert radii(doc) == {'d_top': ['2X R8.0 OUTSIDE'], 'd_bottom': ['2X R8.0 OUTSIDE']} and covered(doc) == []
+    assert radii(doc) == {'d_top': ['2X R8.0'], 'd_bottom': ['2X R8.0']} and covered(doc) == []
 
 
 def test_corners_nothing_shows_are_listed_and_never_counted(tmp_path):
     doc = draw(tmp_path, fused(base(), UPRIGHT(), B.box(0, 0, -12, 12, 60, 12)))
-    assert radii(doc) == {'d_top': ['2X R8.0 OUTSIDE']} and covered(doc) == ['2X R8 OUTSIDE']
+    assert radii(doc) == {'d_top': ['2X R8.0']} and covered(doc) == ['2X R8 OUTSIDE']
 
 
 def test_a_model_change_that_covers_corners_says_so(tmp_path):
     """The drawing has its Dimensions sheet: no view is added by itself, so Checks names the corners."""
     doc = draw(tmp_path, base())
-    assert radii(doc) == {'d_top': ['4X R8.0 OUTSIDE']} and covered(doc) == []
+    assert radii(doc) == {'d_top': ['4X R8.0']} and covered(doc) == []
     doc = draw(tmp_path, fused(base(), UPRIGHT()), 'more', before=doc)
-    assert radii(doc) == {'d_top': ['2X R8.0 OUTSIDE']} and covered(doc) == ['2X R8 OUTSIDE']
+    assert radii(doc) == {'d_top': ['2X R8.0']} and covered(doc) == ['2X R8 OUTSIDE']
 
 
 def test_a_part_that_shows_every_corner_gets_no_view_from_behind(tmp_path):

@@ -16,11 +16,12 @@ from sheet2d import family, stampmap
 from sheet2d.model import DrawingDocument, is_assembly, layout_bom, resolved_title
 from sheet2d.partdims import next_issue
 from sheet2d.formats import template_for
+from sheet2d.standards import taken
 from sheet2d.scene import build_scene
 from sheet2d.threads import turned_on
 from sheet2d.viewsheet import project_display, scale_label, register_view_geometry, view_geometry
 
-from . import agent, arrange, bom_change, docio, explode_panel, exports, first_explode, fusion_link, grown, links, palette_panel, vaultwindow, view_jobs
+from . import agent, arrange, bom_change, docio, explode_panel, exports, first_explode, fusion_link, grown, links, palette_panel, standardsscreen, vaultwindow, view_jobs
 from .freeplace import free_centre
 
 UNDO_DEPTH = 50
@@ -49,10 +50,13 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'sheet_metal',   # one answer: material, gauge, cut or mode (ADR-158)
                 'accept_limit',   # a shape limit accepted by name, never by an agent (ADR-255)
                 'set_process',   # the process note, how the part is made (ADR-166)
+                'set_tolerance_block',   # the drawing's tolerance block, the engineer's pick (ADR-388)
+                'change_tolerance_block',   # its numbers for this drawing only, the engineer's (ADR-392)
+                'set_finish',   # the finish note, the engineer's pick (ADR-389)
                 'set_build_direction', 'move_build_mark',   # how a 3D print is built (ADR-385)
                 'set_slots',   # how the drawing sizes its slots (ADR-359)
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
-                'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
+                'part_dimensions',   # hide or show one dimension of the Dimensions sheet (ADR-160)
                 'weldment', 'place_weld', 'move_weld', 'delete_weld',   # ADR-161
                 'place_gdt', 'move_gdt', 'delete_gdt',   # tolerance frames, datums, surface finish (ADR-381)
                 'crop_view', 'uncrop_view', 'break_view', 'unbreak_view',   # ADR-382
@@ -66,9 +70,9 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
 # itself, from the model it has (ADR-319).
 SAID = {'sheet_metal': ('key', 'value', 'notes', 'note', 'text'),
         'weldment': ('on', 'weld_table', 'cut_list_down', 'notes', 'note', 'text', 'process', 'quality'),
-        'part_dimensions': ('id', 'axis', 'at', 'name', 'hidden', 'added')}
+        'part_dimensions': ('id', 'axis', 'at', 'hidden', 'added')}
 # Commands that read the drawing and change nothing: no undo step.
-READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks')
+READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks', 'finish_words')
 # What still works while a Rebuild draws every view again (ADR-176): looking, not changing.
 LOOKS = READ_ONLY + ('bom_offer', 'set_sheet', 'select_view', 'select_bom_row', 'new_rev_info', 'part_at',
                      'open_vault_window', 'vault_items', 'model_opening')
@@ -369,6 +373,7 @@ class Session(object):
         note = self.bom_note or {}
         parts = ['%d %s' % (note[k], k) for k in ('added', 'changed', 'removed') if note.get(k)]
         said = ['BOM rows: %s.' % ', '.join(parts)] if parts else []
+        said += taken(before, self.doc)
         if not self._same_drawing(before, self.doc):
             self._keep(before, None, made_from)
             self.join, self.rebuild_from = True, before
@@ -1424,6 +1429,8 @@ class Session(object):
         return doc, {}
 
     def _command(self, name, a):
+        if name in standardsscreen.COMMANDS:        # the app owner's screen; it never touches the drawing (ADR-393)
+            return standardsscreen.command(self, name, a)
         if name in agent.AGENT_COMMANDS:
             # The agent helpers (ADR-144): a batch of these same commands, and read-only questions about the sheet.
             return agent.run(self, name, a)
@@ -1722,7 +1729,7 @@ class Session(object):
         self.vault_client = None
         if self.access.can_edit():
             self.version_note = vault_client.engine_check(self.access.client)['message']   # ADR-115: at sign-in
-            vault_client.keep_logo(self.access.client)
+            vault_client.keep_sheet_files(self.access.client)
             self.vault_client = self.access.client
             self._refresh_part_types()
             self.take_approvals()
@@ -1741,7 +1748,7 @@ class Session(object):
             if client is not self.vault_client:
                 self.vault_client = client
                 self.version_note = vault_client.engine_check(client)['message']   # ADR-115: at sign-in
-                vault_client.keep_logo(client)
+                vault_client.keep_sheet_files(client)
                 self._refresh_part_types()
             return client
         if self.vault_client is not None:
@@ -1753,7 +1760,7 @@ class Session(object):
                 raise ValueError('log in to the vault first (sparkCAD email and password)')
             client.login(a.get('user') or '', a['password'])
             self.version_note = vault_client.engine_check(client)['message']   # ADR-115: at sign-in
-            vault_client.keep_logo(client)
+            vault_client.keep_sheet_files(client)
         self.vault_client = client
         self._refresh_part_types()
         return client

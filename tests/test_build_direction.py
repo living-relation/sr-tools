@@ -12,11 +12,11 @@ from sheet2d.render import render_sheets
 from test_part_dimensions import _drawing
 
 ROWS = {        # method: inch XY, inch Z, mm XY, mm Z, as handbuilt-cad's locked table has them
-    'mjf': ((.1, .03, .020), (.1, .04, .030), (2.0, .8, .5), (2.0, 1.0, .76)),
-    'sls': ((.1, .03, .020), (.1, .04, .035), (2.0, .8, .5), (2.0, 1.0, .89)),
-    'sla': ((.1, .03, .020), (.1, .03, .025), (2.0, .8, .5), (2.0, .8, .64)),
-    'fdm': ((.1, .03, .025), (.1, .04, .035), (2.0, .8, .64), (2.0, 1.0, .89)),
-    '3d printed': ((.1, .03, .025), (.1, .04, .035), (2.0, .8, .64), (2.0, 1.0, .89))}
+    'mjf': ((.1, .02, .012), (.1, .02, .012), (.5, .4, .3), (.5, .4, .3)),        # the same in every direction (ADR-395)
+    'sls': ((.1, .02, .012), (.1, .04, .035), (.5, .4, .3), (2.0, 1.0, .89)),
+    'sla': ((.1, .02, .012), (.1, .03, .025), (.5, .4, .3), (2.0, .8, .64)),
+    'fdm': ((.1, .03, .020), (.1, .04, .035), (1.0, .8, .5), (2.0, 1.0, .89)),
+    '3d printed': ((.1, .03, .020), (.1, .04, .035), (1.0, .8, .5), (2.0, 1.0, .89))}
 
 
 def D(doc):
@@ -27,7 +27,7 @@ def do(doc, command, **args):
     return execute(doc, command, args)['document']
 
 
-def print_part(tag, note='MJF, PA12'):
+def print_part(tag, note='SLS, PA12'):
     return do(_drawing(tag), 'set_process', text=note)
 
 
@@ -49,11 +49,12 @@ def test_each_print_method_has_its_two_sets(method):
 def test_a_named_method_wins_over_the_plain_word_and_other_steps_loosen_both():
     assert P.print_keys('PROCESS: MJF, PA12') == ['mjf'] and P.print_keys('3D PRINTED') == ['printed'] and P.print_keys('CNC MILLED') == []
     assert P.dec_rows('MJF, PA12, WELDED SHEET METAL', axis='xy') == pytest.approx((.1, .06, .030))
-    assert P.dec_rows('MJF, CNC MILLED', axis='xy') == pytest.approx((.1, .03, .020))
+    assert P.mm_rows('MJF, PA12', axis='xy') == (.5, .4, .3) and P.mm_rows('SLS', 'NYLON') == (1.0, .6, .42)       # nylon has its own (ADR-390)
+    assert P.dec_rows('FDM, CNC MILLED', axis='xy') == pytest.approx((.1, .03, .020))
 
 
 @pytest.mark.parametrize('units', ['in', 'mm'])
-@pytest.mark.parametrize('note', ['MJF', 'SLS', 'SLA', 'FDM', '3D PRINTED', 'MJF, LASER ENGRAVED'])
+@pytest.mark.parametrize('note', ['SLS', 'SLA', 'FDM', '3D PRINTED', 'SLS, LASER ENGRAVED'])
 def test_the_block_has_two_columns_only_with_a_direction(units, note):
     from sheet2d.canvas import TOL_H, tol_height, tol_lines
     from sheet2d.font import text_width_mm
@@ -74,17 +75,31 @@ def test_the_editor_keeps_the_spaces_between_the_columns():
 
 
 def test_a_part_that_is_not_printed_or_has_its_own_block_gets_one_column():
-    for more in ({'process': 'CNC MILLED'}, {'process': 'MJF', 'tol_tiers': [{'decimals': 2, 'value': .01}]}, {'process': 'MJF', 'tol': 'MINE'}):
+    for more in ({'process': 'CNC MILLED'}, {'process': 'MJF'}, {'process': 'SLS', 'tol_tiers': [{'decimals': 2, 'value': .01}]}, {'process': 'SLS', 'tol': 'MINE'}):
         props = dict({'units': 'in', 'build_direction': '+Z'}, **more)
         assert A.block_text(props) == A.block_text({k: v for k, v in props.items() if k != 'build_direction'})
 
 
 def test_a_tolerance_equal_to_one_column_still_prints():
     """The block then gives no one value for that size, so leaving the engineer's own away would change what it says."""
-    pm = {'kind': 'pm', 'value': .03}
-    one, two = {'units': 'in', 'process': 'MJF'}, {'units': 'in', 'process': 'MJF', 'build_direction': '+Z'}
-    assert A.tol_matches_block(pm, one, 3) and not A.tol_matches_block(pm, two, 3)
-    assert A.tol_matches_block({'kind': 'pm', 'value': .1}, two, 1)
+    pm = {'kind': 'pm', 'value': .035}
+    own = {'units': 'in', 'process': 'SLS', 'build_direction': '+Z'}
+    assert not A.tol_matches_block(pm, own, 3) and A.tol_matches_block({'kind': 'pm', 'value': .005}, {'units': 'in'}, 3)
+
+
+@pytest.mark.parametrize('units', ['in', 'mm'])
+def test_a_large_print_may_be_off_by_a_percent_of_its_size(units):
+    block = lambda note, **more: A.block_text(dict({'units': units, 'process': note}, **more)).split('\n')
+    for note, says in (('MJF', '0.3'), ('SLS, PA12', '0.3'), ('SLA', '0.3'), ('FDM', '0.5'), ('3D PRINTED', '0.5'), ('MJF, FDM', '0.5')):
+        for more in ({}, {'build_direction': '+Z'}):
+            assert block(note, **more)[5] == '  OR \u00b1%s%% OF SIZE IF LARGER' % says and 'ANGLES' in block(note, **more)[6]
+    assert not any('OF SIZE' in row for row in block('CNC MILLED') + block('MJF', tol_tiers=[{'decimals': 2, 'value': .01}]))
+    assert not A.tol_matches_block({'kind': 'pm', 'value': .012}, {'units': 'in', 'process': 'MJF'}, 3)        # an engineer's own always prints beside its size
+
+
+def test_mjf_has_no_build_direction():
+    with pytest.raises(ValueError, match='SLS, SLA or FDM'):
+        execute(print_part('bd0', 'MJF, PA12'), 'set_build_direction', {'axis': '+Z'})
 
 
 @pytest.mark.parametrize('axis, view, up', [('+Z', 'v_front', (0, 1)), ('-Z', 'v_front', (0, -1)), ('+X', 'v_front', (1, 0)), ('+Y', 'v_right', (1, 0))])
@@ -130,7 +145,7 @@ def test_only_the_engineer_gives_it_and_only_for_a_print():
     assert 'build_direction' not in doc['properties'] and not marks(doc)
     with pytest.raises(ValueError, match='model axis'):
         execute(doc, 'set_build_direction', {'axis': 'up'})
-    with pytest.raises(ValueError, match='3D printed'):
+    with pytest.raises(ValueError, match='SLS, SLA or FDM'):
         execute(print_part('bd5', 'CNC MILLED'), 'set_build_direction', {'axis': '+Z'})
 
 

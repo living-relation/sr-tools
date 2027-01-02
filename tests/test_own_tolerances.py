@@ -26,7 +26,7 @@ def _size(ses, name):
 @pytest.mark.parametrize('name, part, plain, want', [
     ('|slot_end|', 'size', '2X R3', '2X R3 ±0.03'), ('|boss|', 'size', '⌀18', '⌀18 ±0.03'),
     ('x:d_top|16', 'size', '16', '16 ±0.03'), ('size:d_top', 'size', '⌀4 THRU', '⌀4 ±0.03 THRU'),
-    ('pd_top|u|45', 'size', 'EDGE 45', 'EDGE 45 ±0.03')])
+    ('pd_top|u|45', 'size', '45', '45 ±0.03')])
 def test_a_size_the_dimensions_sheet_writes_takes_a_tolerance(name, part, plain, want):
     ses = _open(_plate(), 'dims')
     size = _size(ses, name)

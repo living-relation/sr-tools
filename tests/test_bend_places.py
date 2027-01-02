@@ -81,8 +81,8 @@ def test_the_sheet_prints_the_models_number_only_where_no_bend_is_between(tmp_pa
     text = _flat_sheet(doc)
     assert '12.375' in text and '20.25' in text and '40.125' in text
     long = max(st['blank']['w'], st['blank']['h'])
-    assert '%.1f X 40.125' % long in text and '%.2f' % long not in text
-    assert all('%.1f B1' % b['p0'][0] in text for b in st['bends'])
+    assert '%.1f' % long in text and '%.2f' % long not in text
+    assert all('%.1f' % b['p0'][0] in text for b in st['bends'])
 
 
 def test_a_dimension_placed_across_a_bend(tmp_path):
@@ -113,5 +113,5 @@ def test_a_flat_pattern_from_fusion_prints_the_same(tmp_path):
     ours, data = _flat_sheet(doc), doc['properties'][SM.KEY]
     data['facts']['flat'] = data['unfolded']['flat']
     st = SM.state(DrawingDocument.from_dict(doc).properties)
-    line = next(t for t in ours.split('\n') if 'BLANK' in t).split('  (')[0]
-    assert not st['from_model'] and line in _flat_sheet(doc) and '40.125' in line
+    places = lambda text: sorted(t for t in text.split('NOTES:')[0].split() if t.replace('.', '', 1).isdigit())
+    assert not st['from_model'] and places(_flat_sheet(doc)) == places(ours) and '40.125' in places(ours)

@@ -18,7 +18,6 @@ Load the `SRDrawing` folder into Fusion as described in [Install](install.md).
 - `dev/fusion_smoke.py` — live test that runs inside Fusion.
 - `dev/shop_mark_trial.py`: live trial inside Fusion of the ways to make a cut file without marking a just saved design as changed (ADR-311), on a saved test plate it closes unsaved.
 - `dev/render_sample.py` — writes a sample two-sheet PDF with the command API. It does not need Fusion.
-- `dev/title_editor.py` — a separate page for the title block format (boxes, logo, one template per sheet size). It does not need Fusion.
 - `dev/time_views.py` — times front, top, right and trimetric views with the exact-edge engine and writes a PNG. It does not need Fusion. The full set must finish in 120 seconds. It needs OCP and VTK (`pip install cadquery-ocp vtk`). On Windows the depth picture uses the graphics card. OSMesa is only for a Linux machine with no display (`libosmesa6`), or when `SRDP_GL=osmesa` is set and OSMesa is installed. A missing OSMesa library is an error, not a crash. Add `--step assembly.step` to time a real assembly. Keep STEP files outside this repo.
 - `SRDrawing/fusion_read.py` — reads the open Fusion design's component list (visible bodies and placements) into a folder in one short step. See [Sheet editor](sheet-editor.md#real-views-from-the-open-fusion-design).
 - `SRDrawing/sheet_job.py` — the read step, under 5 seconds, no sleeping. When the read is done it starts `generate_sheet.py` in another process.

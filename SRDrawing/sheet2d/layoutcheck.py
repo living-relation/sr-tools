@@ -7,9 +7,9 @@
 Each problem is one warning line; export still works, as for every other check.
 """
 import math
-from .canvas import TOL_W, balloon_radius, note_flag_box, revlog_rect
+from .canvas import balloon_radius, note_flag_box, revlog_rect
 from .callouts import _through, balloon_counts, runs_into
-from .model import FRAME_MARGIN, TITLE_H, TITLE_W, item_of, layout_bom, note_number, table_rows, title_height
+from .model import FRAME_MARGIN, item_of, layout_bom, note_number, table_rows, title_rects
 
 PAD = 0.05
 TABLE_PAD = 0.3     # sheet mm a line may run into a table's edge
@@ -20,17 +20,11 @@ def keepouts(doc, sheet, index, width, height):
     """[(name, rect)]: the areas nothing may touch on this sheet (title block, tolerance block, rev log)."""
     from .revs import REVLOG_MAX_ROWS
     m = FRAME_MARGIN
+    out = list(title_rects(doc, sheet).items())
+    if doc.draft:       # the draft stamp sits on top of the title block or strip
+        out = [(n, (r[0], r[1], r[2], r[3] + 7.0) if n == 'the title block' else r) for n, r in out]
     if index:
-        from .formats import block_rects, template_for
-        out = block_rects(template_for(doc, sheet.get('size') or 'B', continuation=True))
-        if doc.draft:   # the draft stamp sits on top of the title block or strip
-            out = [(n, (r[0], r[1], r[2], r[3] + 7.0) if n == 'the title block' else r) for n, r in out]
         return out
-    top = m + title_height(doc, sheet)
-    if doc.draft:
-        top += 7.0
-    out = [('the title block', (width - m - TITLE_W, m, width - m, top)),
-           ('the tolerance block', (width - m - TITLE_W - TOL_W, m, width - m - TITLE_W, m + TITLE_H))]
     out.append(('the rev log', revlog_rect(table_rows(doc.revlog, REVLOG_MAX_ROWS), x1=width - m, y1=height - m)))
     return out
 
@@ -184,10 +178,11 @@ def layout_warnings(doc):
     from .model import _sheet_wh, resolved_title
     out = []
     if any(el.get('type') == 'flat_item' for sheet in doc.sheets for el in sheet.get('elements') or []):
-        from .flatsheet import column_bottom
+        from .flatsheet import SHEET, column_bottom, table_top
         from .sheetmetal import state
         st = state(doc.properties)
-        if st and st['blank'] and column_bottom(st) < FRAME_MARGIN + 10.0 + (7.0 if doc.draft or st['mode'] == 'draft' else 0.0):
+        flat = next((s for s in doc.sheets if s.get('id') == SHEET), {})
+        if st and st['blank'] and column_bottom(st, table_top(flat, st)) < FRAME_MARGIN + 10.0 + (7.0 if doc.draft or st['mode'] == 'draft' else 0.0):
             out.append('the tables on the flat pattern sheet run into the title strip')
     for index, sheet in enumerate(doc.sheets):
         width, height = _sheet_wh(doc, sheet)

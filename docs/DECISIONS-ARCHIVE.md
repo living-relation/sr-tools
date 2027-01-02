@@ -6226,3 +6226,127 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 54, with 21b, 21d, 50e and 81, at f0bafe5b2f70. Its rules 49 and 58 changed only in checks we do not have.
 - Tests: `tests/test_counts_in_their_view.py`, `tests/test_cut_along_holes.py`, `tests/test_facing_holes.py`, `tests/test_hole_steps.py`, `tests/test_unfold.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first (2026-12-30, Daniel in words; adds to ADR-218, ADR-378, ADR-385; changes ADR-208)
+- Context, the owner's words: "Allow the engineer to select a tolerance block for the drawing in the sr drawing editor file preferences. display a sample tolerance block when choosing."
+- Decision:
+  - The Sheet tab has a Tolerance block list, grouped by how a part is made and of what. The Sheet tab is where the drawing's own settings are; no new button on the toolbar, no new window.
+  - Picking a line shows a sample below the list with the text that block would print on this drawing, in its unit. The drawing changes only with Use this block; Cancel goes back. One undo step.
+  - The list holds the blocks of `processes.py`, handbuilt-cad's table, and no other values. Nobody types a number there. A block added to the table must get a line in the list: a test fails until it has one.
+  - `From the process note` stays the start, and nothing picks another one by itself. A pick stays when the process note changes; the tab says so.
+  - An assembly can take a pick too. Without one it keeps the general block (ADR-208).
+  - A pick does not say how the part is made: that question, the kind of a weldment and their stop at Save to vault stay (ADR-301, ADR-378). Only the block is no longer empty.
+  - What the model says stays: the unit, 2 degrees for a bend longer than 24 in, the row for engraved marks. A sheet metal part drawn as modeled has no tolerances and takes no pick.
+  - A pick takes the place of rows or words a drawing carried of its own. After release another block is another tolerance, so it needs a new full letter, as before (ADR-319).
+- Rejected: changing the drawing as soon as a line is picked (looking at a block would change the drawing); boxes to type rows in (the values are locked, ADR-218).
+- HB: rule 58, the values and the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
+- Tests: `tests/test_tolerance_pick.py`.
+- Reopen if: handbuilt-cad adds or changes a block; it changes there first.
+
+## ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details (2026-12-30, Daniel in words; adds to ADR-180, ADR-319)
+- Context, the owner's words: "Build a finish note selector into the drawing editor that uses industry standard and military acceptable language for finishes like powder coating, wet paint, anodizing, clear alodine coating, electro plating, black oxide, or other protective or appearance finishes that can be generalized but allow us to manually fill in details as needed."
+- Decision:
+  - The Sheet tab has a Finish note list, in five groups: powder coat and paint, aluminum, steel and stainless, plating, appearance and other. No new button on the toolbar, no new window.
+  - A finish shows its details. Each one has a list with the plain meaning beside the standard's word (`TYPE II`, no hex chrome) and can be typed freely. What the standard says a drawing must give has a star; the note cannot go on the sheet with one of those open.
+  - The words show while the engineer picks, and any of them can be typed over. The drawing changes only with Put on drawing. One undo step.
+  - It prints as one numbered note, `FINISH: ...`, with the general notes. No box in the title block (N8b). Nothing picks a finish by itself (ADR-301).
+  - Powder coat and wet paint each have a plain wording, with no standard, and a military one. Everything else is named by its standard, because a type or class means nothing without it.
+  - A standard is named without its revision letter: the one in force counts. A replaced standard is named by its follower (MIL-A-8625, FED-STD-595, AMS-QQ-C-320). "Alodine" is a brand: it stands in the list, never in the note.
+  - The pick is kept with the note, so one detail can be changed later. Once the words are typed over, the words stand and not the pick.
+  - Another finish on a released drawing takes a full letter, and nobody is asked what the changed words mean.
+- What each wording rests on is in `SOURCES` in `SRDrawing/sheet2d/finishnote.py`: what was read, and where. A standard with no line there fails a test.
+- Rejected: a finish box in the title block (Daniel, N8b); a guess from the model's appearance (it can be only for the screen); one free text box (that is the Notes list, and it is still there).
+- HB: rule 43 has the form `FINISH: ...` and no wording for any finish; the list is reported to handbuilt-cad to take over.
+- Tests: `tests/test_finish_note.py`.
+- Reopen if: a standard is replaced, or handbuilt-cad words a finish in another way.
+
+## ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block (2026-12-30, Daniel in words and on a card; follows handbuilt-cad 54ef32648d67, rules 58, 77; changes ADR-208, ADR-218, ADR-378, ADR-385)
+- Context: Daniel asked to compare our ranges with Hubs' pages and picked "a) Tighten bends and prints" on card C9. Same day: "Circuit boards get same tolerance as normal assemblies because our drawings will be of assembled boards, not bare pcbs." Earlier, in handbuilt-cad: "Make them match other shop standards".
+- Decision (inches `.X / .XX / .XXX`, then mm `X / X.X / X.XX`):
+  - Milled, turned, routed, laser cut under 1/4 in, punched up to .13 in, assemblies, no process named, and now circuit boards: `.1 / .01 / .005`, `0.5 / 0.25 / 0.13`. The board's own row is gone.
+  - Bent on a press brake: `.1 / .02 / .010`, `1 / 0.5 / 0.25`, Hubs' number for one bend to an edge.
+  - Sawn has a row of its own: `.1 / .03 / .015`, `1 / 0.8 / 0.38`. Sawn and then bent takes it too, the looser of the two.
+  - Laser cut 1/4 in and thicker, waterjet, machined plastic or wood, and punched over .13 in: a whole mm is `1`, the rest as before.
+  - Nylon by MJF, SLS or with no method named: width and length `.1 / .02 / .012`, `0.5 / 0.4 / 0.3`; height `.1 / .02 / .017`, `1 / 0.6 / 0.42`. The material or the note says nylon, polyamide or PA with a number.
+  - `.X` never prints under `.1`: half a millimetre is `.02`, which one decimal cannot say.
+  - Each new row has a line in the engineer's list (ADR-388). Thin laser cuts keep `.005`, as Daniel picked, though Hubs promises `.008`.
+  - The K factor line in Checks reads the block in force (ADR-371), so it shows sooner: from three bends in a row in 1/8 in sheet, where it was four. It still never stops a save.
+- Not in yet: the rest of C9 for 3D prints (MJF, SLS, SLA `.1 / .02 / .012`, FDM `.1 / .03 / .020`, "or 0.3% of size if larger", FDM 0.5%). It follows when handbuilt-cad has merged it; until then the other print rows stay as in ADR-385.
+- Rejected: tolerances by part size, as Hubs lists them (Daniel, 2026-12-26: by decimal places, whatever the part size).
+- HB: rule 58, the same. HB: rule 77, the same.
+- Tests: `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`.
+- Reopen if: handbuilt-cad changes a value; it changes there first.
+
+## ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its own tolerance line (2027-01-02, handbuilt-cad PR 306, template 9cd367455f1a; changes ADR-160, ADR-309, ADR-320, ADR-324, ADR-359, ADR-373, ADR-377, ADR-387, adds to ADR-378, ADR-388)
+- Context: handbuilt-cad merged its rules 51, 54b and 58d. Its changes are copied without asking (ADR-284). Its rule 49a, diameters of posts and necks, came in the same pull request and follows here on its own.
+- Decision:
+  - A dimension prints its value, its symbols, its count and its tolerance, and nothing else. Gone beside a value: `HOLE`, `SLOT`, `INSIDE`, `OUTSIDE`, bend names with LEFT or RIGHT, and the name an
+    engineer could type on a location line (`2X HOLE 60` is `2X 60`; `SLOT 2X R3` is `2X R3`; `R2 INSIDE` is `R2`). Notes and the bend table keep their words: they are not dimensions.
+  - The editor no longer offers a name for a location line. Its hint still says what stands there; nothing of it prints.
+  - Checks lists a word typed beside a size, or in a note with an arrow and a size, that names or describes the feature. It prints as typed and stops nothing.
+  - A radius under 2 mm on paper is called out on sheet 1 instead, in the view of the same side, when that view is at least 1.2 times as large. It goes back when that view is made smaller or removed.
+    It takes the engineer's tolerance and words in either place.
+  - The radius a leader points to gets a center mark, on the formed views and the flat pattern, when its arc is at least 1 mm on paper and nothing marks its center yet. The view's `Center marks` switch turns it off too.
+  - A press brake punch or die, the tool itself, is a machined part whose block has one more line, `GROUND SURFACES` ±.0008 (mm ±0.02). It is in the picker's list too. Checks says when the notes leave
+    out its hardness, its ground surfaces or its largest load, and never fills one in. A part bent on a press brake keeps the bent block.
+- Kept difference: no larger view is added for a small radius when no view on sheet 1 is larger; it stays with the other sizes and the engineer can add a detail (ADR-117, ADR-248).
+- HB: rule 51, with 54b and 58d, at 9cd367455f1a.
+- Tests: `tests/test_no_feature_names.py`, `tests/test_small_radius.py`, `tests/test_brake_die.py`, `tests/test_part_dimensions.py`, `tests/test_ordinate_lines.py`.
+- Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-392: The engineer changes the numbers of the tolerance block for one drawing (2027-01-02, Daniel in words; changes ADR-218, ADR-388)
+- Context, the owner's words, 2026-12-30: "how do we allow small modifications to an individual drawing file's tolerance block by the engineer editing a drawing? Such changes would only be saved within the drawing file itself, so must not alter the controlled tolerance block saved in the vault."
+- Decision:
+  - The Sheet tab's Tolerance block has `Change for this drawing only…`: one box for each row, the angle too, with the standard number beside it. A 3D print with a build direction has its XY and its Z rows, a wire harness one number for each length.
+  - The numbers are kept in the drawing file only. The list says `Changed here:` and the name of the block. `Back to the standard block` takes them away and keeps the pick; picking another block takes them away too. Numbers equal to the standard ones are no change. One undo step.
+  - The rows, the words and the ASME line stay the block's. Only numbers can be typed, each over 0.
+  - Sizes follow the changed row as they follow the block. On a released drawing it is another tolerance, so it takes the next full letter (ADR-319).
+  - The numbers are in the unit they were typed in. When the model's unit changes, Save to vault stops until they are typed again or taken away (ADR-150).
+- Rejected: typing free text in the block (a row could say anything); a second list of changed blocks (it would look like a controlled one).
+- HB: rule 58 has the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
+- Tests: `tests/test_tolerance_own.py`.
+- Reopen if: Daniel wants words or rows of the engineer's own in the block.
+
+## ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out (2027-01-02, handbuilt-cad PR 306, template 9cd367455f1a; changes ADR-160, ADR-309, ADR-387, ADR-391)
+- Context: the rest of handbuilt-cad's PR 306, its rules 49a and 50b. A turned neck printed no diameter at all and Checks said nothing. Copied without asking (ADR-284).
+- Decision:
+  - The outside diameters of a part (posts, shafts, necks) are read from the model with whether an end view shows their full circle. Each size has one callout, on the circle; the count is what that view shows, and equal
+    lengths on one axis are one circle. Where only the view from behind shows it, a new Dimensions sheet gets that view.
+  - Where no end view shows the circle (a neck between larger ends, a groove inside a bore), a section along the axis is added with the callout on the edge of its profile. One section takes all of them in one plane, and a
+    groove inside a bore gets both its ends there too. A part whose circles all show gets no section.
+  - The chamfer round an end, up to 6 mm, is called out on its slanted edge in the side view, `1.5 X 45°`, else its length along the axis X the angle. Where it starts is no size of its own.
+  - What stands on the axis of a part that is round as a whole gets no place, and a diameter that is the whole part replaces that overall size.
+  - A diameter or chamfer the engineer typed is not said twice. Checks lists a diameter typed in a plain view from the side, and every outside diameter or end chamfer that has no size.
+  - Left out: sheet metal (its flat pattern sizes it), letters cut in a part, and radii under 0.6 mm.
+- Kept differences: a section the engineer cuts does not take the callout by itself, and the added section can be deleted; an edge-break note takes no chamfer callout away; a drawing that has its Dimensions sheet gets no
+  new view from behind after a model change, Checks says it (as ADR-387).
+- HB: rule 49a, with 50b, at 9cd367455f1a.
+- Tests: `tests/test_outside_diameters.py`, `tests/test_cut_along_holes.py`, `tests/test_part_dimensions.py`.
+- Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it (2027-01-02, handbuilt-cad PR 307, template 5462eef36b23; changes ADR-385, ADR-388, ADR-390, ADR-391)
+- Context: handbuilt-cad's PR 307 corrected the rows of ADR-390, and an assembly printed the machined rows also over printed or welded parts. Copied without asking (ADR-284).
+- Decision:
+  - Sawn parts have the bent sheet metal row, `.XXX ±.010`; the row `SAWN` is gone. MJF has one row in every material and every direction, so no XY and Z columns, no arrow and no build direction. SLS, SLA and nylon are `±.012` in width and length, FDM `±.020`; the heights stay.
+  - The block of a 3D print has the line `OR ±0.3% OF SIZE IF LARGER` (FDM and an unnamed print 0.5%). A tolerance the engineer typed on a size of such a part always prints, because the block has no one value.
+  - Each row of an assembly is the loosest of the machined row and the rows of every made part in its parts list. How a part is made is read from its material's words (`PA12, MJF`) or from its name as an assembled board. Fasteners, bought parts and harnesses set nothing. A cut counts as thick.
+  - A part nobody said how it is made counts as bent sheet metal, and Checks lists it until the engineer picks a block. A picked block is never tighter than the parts that are known. Numbers the engineer types for the drawing (ADR-392) win.
+  - A small radius called out on the Dimensions sheet (ADR-391) also moves to sheet 1, and back, when a view's scale is changed by hand.
+- Kept differences: our parts list has no process, tolerance or long bend of each part, so a part's own block and its ±2° do not reach the assembly, and the line in Checks stops no save; handbuilt-cad holds the release.
+- HB: rule 58, with 58c, 58e and 77, at 5462eef36b23.
+- Tests: `tests/test_assembly_tolerance.py`, `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`, `tests/test_small_radius.py`.
+- Reopen if: handbuilt-cad changes one of these rules, or the parts list gets a process for each part.
+
+## ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from (2027-01-02, handbuilt-cad PR 305, template 06f84019a8b7; changes ADR-271, ADR-273, ADR-274, ADR-304, ADR-308, ADR-324)
+- Context: Daniel's words in handbuilt-cad: "Bend lines must be dashed", "All position dims should be on the same side of the view where possible.", "Use additional jog in the jogged dim lines", "Remove the text notes"; on the other face: "In the appropriate projected view on whichever sheet can show it, or whatever the engineer decides to do." Copied without asking (ADR-284).
+- Decision:
+  - Bend lines are thin dashed. Every place, a bend line's too, stands below or left, beside 0,0. Only a line that would run through more openings there goes above or right. A bend's tag stands at the other end of its line.
+  - Values closer than 1.6 text heights are jogged 2.5 apart, centered on their places; each line has two bends.
+  - The title is `FLAT PATTERN` alone. The words for the blank's size, for the side shown and at a 0,0 off the metal are gone; the two 0 places show that corner.
+  - A blind hole or pocket with square walls and one flat floor is on the blank, in the face it is cut from, and never on the formed views. In the face shown it is placed like any hole or cutout, with its depth (`⌀8 ↧ 0.8`, `4X R2 ↧ 0.8`, or `↧ 0.8` alone with sharp corners).
+  - One in the other face is in a view `FLAT PATTERN, OTHER FACE`, the blank turned over left to right. It sizes only what is cut from that face, from the same 0,0, which is bottom right there. It stands right of the flat pattern, the tables under it, when both fit at that scale; else on a sheet of its own after it, and each sheet names the other. The engineer can drag it, and it stays.
+  - One with no flat floor, round an island or at an edge is not sized there: Checks lists it. A round one with a drill point keeps its callout on the formed views.
+- Found by our own unfolding of the bent model and laid on Fusion's flat pattern, because that one's outline carries only what goes through. Where the two do not match, the hole stays on the formed views and Checks says what has no size.
+- HB: rule 81b, with 62a, 80, 81 and 82, at 06f84019a8b7.
+- Tests: `tests/test_flat_pockets.py`, `tests/test_ordinate_lines.py`, `tests/test_unfold.py`, `tests/test_bend_places.py`.
+- Reopen if: handbuilt-cad changes one of these rules, or Fusion's flat pattern can be read with its pockets.

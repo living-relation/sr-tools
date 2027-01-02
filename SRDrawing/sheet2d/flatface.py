@@ -81,6 +81,91 @@ def bend_radii_of(flat, own):
     return list(found.pop()) if len(found) == 1 else []
 
 
+def _ways(st):
+    """How the blank worked out from the bent model lies on the one the sheet shows (`_moves`); the engineer's word on the side decides where
+    both fit."""
+    own, flat = st['unfolded'], st['facts'].get('flat')
+    if not own.get('flat'):
+        return []
+    ways = _moves(own['flat'], flat) if flat else [(False, lambda p: p)]
+    said = {'same': False, 'opposite': True}.get((st['answers'] or {}).get('flat_side')) if own.get('top') else None
+    return [w for w in ways if w[0] == said] if said is not None and len({over for over, _m in ways}) == 2 else ways
+
+
+def moved_edge(e, move):
+    """One edge with every point through `move`, a turn, a shift or a mirror."""
+    if e['kind'] == 'line':
+        return {'kind': 'line', 'a': move(e['a']), 'b': move(e['b'])}
+    if e['kind'] == 'curve':
+        return {'kind': 'curve', 'pts': [move(p) for p in e['pts']]}
+    c = move(e['c'])
+    if e['kind'] == 'circle':
+        return {'kind': 'circle', 'c': c, 'r': e['r']}
+    at = lambda a: move((e['c'][0] + e['r'] * math.cos(a), e['c'][1] + e['r'] * math.sin(a)))
+    turn = lambda p: math.atan2(p[1] - c[1], p[0] - c[0])
+    a0, quarter = turn(at(e['a0'])), turn(at(e['a0'] + math.pi / 2))
+    way = 1.0 if math.sin(quarter - a0) > 0 else -1.0
+    return {'kind': 'arc', 'c': c, 'r': e['r'], 'a0': a0, 'a1': a0 + way * (e['a1'] - e['a0'])}
+
+
+def with_pockets(st):
+    """The state with the blind holes and pockets of the bent model on its blank (handbuilt-cad DRAWING-RULES 81b, ADR-396), each in the face
+    it is cut from. 'blank' gets those of the face the sheet shows, with how deep they are ('deep'); 'other' is a second state, the blank
+    turned over left to right, with only those of the other face, or None; 'through' stays the blank as it is cut out. 'unsized': the spots
+    where one face is cut back and no size says how; None for one whose place on Fusion's flat pattern nobody can tell."""
+    from . import cutouts
+    from .features import _seen_from, one_sheet
+    from .sheetmetal import _circle_of, _slot_of, flat_placer, loop_points
+    own, blank = st['unfolded'], st['blank']
+    st = dict(st, through=blank, other=None, unsized=[])
+    rows = own.get('pockets') or []
+    if not blank or not st['holes'] or not rows and not own.get('odd'):
+        return st
+    ways = _ways(st)
+    if not ways:
+        st['unsized'] = [None] * (sum(q['hole'] is None for q in rows) + len(own.get('odd') or []))
+        return st
+    put = flat_placer(own['flat'])[0]
+    over, move = next((w for w in ways if w[0] == (st['face'] == -1)), ways[0])       # more than one fits only a blank that is the same either way
+    st['unsized'] = [move(put(p)) for p in own.get('odd') or []]
+    told, recs, faces = [], st['holes']['recs'], ([], [])
+    for q in rows:
+        edges = [moved_edge(e, lambda p: tuple(round(v, 5) for v in move(put(p)))) for e in q['loop']]
+        c, rec = _circle_of(edges), None
+        if c:
+            rec = {'dia': c['d'], 'depth': q['depth'], 'through': False}
+            if q['hole'] is not None:
+                rec = one_sheet(_seen_from(recs[q['hole']], recs[q['hole']]['dir']), c['d'])
+                told.append([rec['center'], rec['dir']])
+        faces[q['near'] == over].append((edges, c, rec, q['depth']))
+
+    def carry(blank, calls, rows, turn=None):
+        """(the blank with these pockets, the calls of its holes with theirs)."""
+        out = dict(blank, **{k: list(blank[k]) for k in ('cutouts', 'holes', 'slots', 'openings', 'cuts')})
+        for edges, c, rec, deep in rows:
+            edges = [moved_edge(e, turn) for e in edges] if turn else edges
+            out['cutouts'].append(edges)
+            if c:
+                out['holes'].append(dict(_circle_of(edges), deep=deep))
+                calls = calls + [{'rec': rec, 'see': False}]
+                continue
+            slot = _slot_of(edges)
+            out['slots' if slot else 'openings'].append(slot or edges)
+            out['cuts'].append(dict(cutouts.read(edges), deep=deep))
+        return out, calls
+    near, calls = carry(blank, st['holes']['calls'], faces[0])
+    st.update(blank=near, holes=dict(st['holes'], calls=calls, told=st['holes']['told'] + told))
+    if faces[1]:
+        flip = lambda p: (round(blank['w'] - p[0], 5), round(p[1], 5))
+        outer = [moved_edge(e, flip) for e in blank['outer']]
+        bare = dict(blank, outer=outer, poly=loop_points(outer), cutouts=[[moved_edge(e, flip) for e in lp] for lp in blank['cutouts']],
+                    holes=[], slots=[], openings=[], cuts=[])
+        far, calls = carry(bare, [], faces[1], flip)
+        bends = [dict(b, p0=p, p1=q, dir={'UP': 'DOWN', 'DOWN': 'UP'}.get(b['dir'])) for b in st['bends'] for p, q in [sorted((flip(b['p0']), flip(b['p1'])))]]
+        st['other'] = dict(st, blank=far, through=bare, bends=bends, holes={'calls': calls, 'told': []}, front=st, other=None, problems=[], accepted=[])
+    return st
+
+
 def hole_calls(st, taps):
     """What the flat pattern sheet says of the model's holes (handbuilt-cad DRAWING-RULES 81), for a drawing that keeps them:
     {'calls': [None | {'rec': the hole as the side shown reads it, 'see': nobody can tell which hole it is and that changes the words}] in
@@ -91,15 +176,8 @@ def hole_calls(st, taps):
     from .tapped import KEY, with_threads
     own = st['unfolded']
     recs = with_threads({'holes': [h['rec'] for h in own['holes']], 'bores': own['bores']}, {KEY: taps})['holes']
-    mine, flat = own.get('flat'), st['facts'].get('flat')
     read = lambda i, over: _seen_from(recs[i], [-v if over else v for v in own['holes'][i]['n']])
-    ways, put = [], None
-    if mine:
-        put = flat_placer(mine)[0]
-        ways = _moves(mine, flat) if flat else [(False, lambda p: p)]
-        said = {'same': False, 'opposite': True}.get((st['answers'] or {}).get('flat_side')) if own.get('top') else None
-        if said is not None and len({over for over, _m in ways}) == 2:
-            ways = [w for w in ways if w[0] == said]
+    ways, put = _ways(st), flat_placer(own['flat'])[0] if own.get('flat') else None
     through = [i for i, h in enumerate(own['holes']) if h['rec'].get('through')]
     spots = [(put(own['holes'][i]['c']), i) for i in through if put and own['holes'][i]['c']]
     sides = (False,) if st['face'] == 1 else (True,) if st['face'] == -1 else (False, True)
@@ -117,7 +195,7 @@ def hole_calls(st, taps):
             see |= ids
         which[ids] = which.get(ids, 0) + 1
     told = {i for ids, n in which.items() if n >= len(ids) for i in ids} - see
-    return {'calls': calls, 'told': [[recs[i]['center'], recs[i]['dir']] for i in sorted(told)]}
+    return {'calls': calls, 'told': [[recs[i]['center'], recs[i]['dir']] for i in sorted(told)], 'recs': recs}
 
 
 def shown(facts, own):

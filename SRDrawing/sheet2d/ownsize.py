@@ -87,10 +87,16 @@ def drawn(doc, sheet, only=None):
             start = len(sh.items), len(sh.sizes), len(sh.ordinates)
             if el.get('type') == 'flat_item':
                 flatsheet.draw_item(sh, doc, sheet, el)
-            elif el.get('type') in ('part_dims', 'part_tables'):
+            elif el.get('type') in ('part_dims', 'part_tables', 'part_radii'):
                 partdims.draw_item(sh, doc, sheet, el)
             keep_items(doc, sh, el, *start)
     return sh.sizes
+
+
+def drawn_of(doc, sheet, el):
+    """The sizes of one item, with the small radii of its view that another sheet calls out for it (ADR-391)."""
+    return drawn(doc, sheet, el) + [h for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'part_radii' and e.get('of') == el.get('id')
+                                    for h in drawn(doc, s, e)]
 
 
 def part_rows(own, parts):
@@ -115,7 +121,7 @@ def resolve(doc, name):
     """(sheet, item, the size as noted) of a size by its id. ValueError when the drawing has no such size now."""
     from .model import find_element
     sheet, el = find_element(doc, str(name).split('|', 1)[0])
-    h = next((h for h in drawn(doc, sheet, el) if h['id'] == name), None) if el is not None else None
+    h = next((h for h in drawn_of(doc, sheet, el) if h['id'] == name), None) if el is not None else None
     if h is None:
         raise ValueError('no size %r on the drawing' % name)
     return sheet, el, h

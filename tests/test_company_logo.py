@@ -102,6 +102,6 @@ def test_the_logo_comes_with_the_sign_in():
 
         def company_logo(self):
             return self.svg
-    assert vault_client.keep_logo(Vault()) and formats.spark_logo() == SVG
+    assert vault_client.keep_sheet_files(Vault()) and formats.spark_logo() == SVG
     Vault.svg = None                                                   # an older server: the kept copy stays
-    assert not vault_client.keep_logo(Vault()) and not vault_client.keep_logo(None) and formats.spark_logo() == SVG
+    assert not vault_client.keep_sheet_files(Vault()) and not vault_client.keep_sheet_files(None) and formats.spark_logo() == SVG

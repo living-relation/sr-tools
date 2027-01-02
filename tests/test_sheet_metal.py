@@ -237,7 +237,7 @@ def test_flat_sheet_text(units):
     doc = drawing(units)
     texts, u = _texts(doc), shown_units(doc['properties'])
     u = worked(u)                                       # both sizes cross a bend: the normal decimals (ADR-326)
-    assert 'BLANK %s X %s  (SAME SIDE AS TOP VIEW)' % (num(XT, u), num(YT, u)) in texts
+    assert num(XT, u) in texts and num(YT, u) in texts             # the last place each way is the blank's size
     assert 'BEND TABLE' in texts and 'FLAT PATTERN' in texts
     assert [t for t in texts if t in ('B1', 'B2', 'B3')] == ['B1', 'B2', 'B3'] * 2          # tags and table
     assert any('4X' in t for t in texts) and 'GRAIN (ROLLING DIRECTION)' not in texts
@@ -278,7 +278,7 @@ def test_a_slot_is_called_out_by_its_width_and_between_its_radius_centers():
         {'kind': 'arc', 'c': [x0, y], 'r': r, 'a0': math.pi / 2, 'a1': 3 * math.pi / 2}]})
     st = SM.state({'units': 'mm', 'sheet_metal': {'facts': f, 'answers': {}}})
     assert [(round(s['w'], 3), round(s['l'], 3)) for s in st['blank']['slots']] == [(4.0, 14.0)]
-    assert any(note == 'SLOT 4.0 X 10.0 CENTER TO CENTER THRU' for _l, note, _c in FS.hole_groups(st))
+    assert any(note == '4.0 X 10.0 CENTER TO CENTER THRU' for _l, note, _c in FS.hole_groups(st))
 
 
 def test_crowded_ordinates_keep_their_order_and_a_step_apart():
@@ -551,10 +551,10 @@ def test_page_has_the_panel_and_the_question_box():
 def test_the_tolerance_block_is_the_simple_one_with_the_cut_and_the_press_brake():
     # handbuilt-cad DRAWING-RULES 77 (ADR-218): each row the looser of the cut and the brake; no rows by feature.
     rows = block_text(drawing()['properties']).split('\n')
-    assert rows == ['DIMENSIONS ARE IN INCHES', 'TOLERANCES:', '  .X    \u00b1.1', '  .XX   \u00b1.03', '  .XXX  \u00b1.020',
+    assert rows == ['DIMENSIONS ARE IN INCHES', 'TOLERANCES:', '  .X    \u00b1.1', '  .XX   \u00b1.02', '  .XXX  \u00b1.010',
                     '  ANGLES \u00b11\u00b0', 'INTERPRET PER ASME Y14.5-2018']
     assert '  .XXX  \u00b1.030' in block_text(drawing(answers={'cut': 'plasma'})['properties'])
-    assert block_text(drawing('mm')['properties']).split('\n')[2:5] == ['  X     \u00b12', '  X.X   \u00b10.8', '  X.XX  \u00b10.50']
+    assert block_text(drawing('mm')['properties']).split('\n')[2:5] == ['  X     \u00b11', '  X.X   \u00b10.5', '  X.XX  \u00b10.25']
     assert 'ANGLES \u00b12\u00b0' in block_text(drawing()['properties'] | {'tol_angle': 2})
 
 
@@ -639,8 +639,8 @@ def test_a_sawn_copper_blank_is_flat_bar_and_prints_its_size_and_bar_spec():
     assert st['problems'] == [] and st['k'] == .44 and st['radius'] == 3.0
     from sheet2d.flatsheet import ordinate_values
     assert ordinate_values(st)[0][-1] == 120.0                      # the round end's real edge, not a point on its arc
-    # sawn and bent: the sawn rows and the brake's, the looser of each (the sawn ones here, ADR-378), nothing by thickness
-    assert block_text(props).split('\n')[2:5] == ['  X     \u00b12', '  X.X   \u00b11.5', '  X.XX  \u00b10.76']
+    # sawn and bent: the sawn rows and the brake's, the looser of each (the sawn ones here, ADR-390), nothing by thickness
+    assert block_text(props).split('\n')[2:5] == ['  X     \u00b11', '  X.X   \u00b10.5', '  X.XX  \u00b10.25']
 
 
 def test_copper_asks_bar_or_sheet_and_sheet_takes_the_models_thickness():
@@ -780,7 +780,7 @@ def test_a_slanted_bend_line_is_placed_by_both_ends():
     f['flat']['bends'].append({'p0': [70.0, 10.0], 'p1': [100.0, 30.0], 'up': True, 'angle': 30.0})
     doc = execute(drawing('mm'), 'sheet_metal', {'facts': f})['document']
     texts = _texts(doc)
-    assert {'70.0 B4 LEFT', '100.0 B4 RIGHT', '10.0 B4 LEFT', '30.0 B4 RIGHT'} <= set(texts)
+    assert {'70.0', '100.0', '10.0', '30.0', 'B4'} <= set(texts) and not any(t.endswith(('LEFT', 'RIGHT')) for t in texts)
     assert not any('by hand' in w for w in SM.warnings(doc['properties']))
     for mark in ('bend_names', 'bend_ends'):
         if mark == 'bend_ends':

@@ -153,6 +153,10 @@ COMMAND_DOCS = {
     'export_pdf': 'Write the PDF. Returns the path, page count, and warnings.',
     'save': 'Save the drawing JSON.',
     'load': 'Replace this drawing with a JSON file.',
+    'set_tolerance_block': 'The tolerance block of the drawing, only ever the engineer\'s pick (ADR-388): block, the key of a block from the vault or of sheet2d/blocks.py, such as "waterjet"; empty follows the process note. Rows set with set_tolerance_tiers go.',
+    'change_tolerance_block': 'The numbers of the tolerance block for this drawing only, only ever the engineer\'s word (ADR-392): rows, one number for each row in the order it prints, xy the same for a 3D print\'s width and length, angle in degrees; harness, one plus for each length. standard true goes back to the block as it is.',
+    'set_finish': 'The finish note, only ever the engineer\'s pick (ADR-389): text, its words, printed as FINISH: ...; key and values, the finish of sheet2d/finishnote.py FINISHES they came from and its details. Empty text takes it off.',
+    'finish_words': 'Read only: the words a finish note would have (key, values) and the details still missing.',
     'set_build_direction': 'The model axis a 3D print is built along (axis +X to -Z, empty takes it back), only ever the engineer\'s word (ADR-385): the tolerance block then has an XY and a Z column and sheet 1 an arrow marked Z.',
     'move_build_mark': 'Drag the build direction arrow to x, y (its lower left corner); it stays with its view.',
     'set_slots': 'How the drawing sizes its slots, one way for all of them, the engineer\'s own pick (ADR-359): slot_style radius (default), center_to_center, overall or separate; slot_marks all, ends or center for the last three.',
@@ -205,8 +209,7 @@ COMMAND_DOCS['broken_out'] = (
 COMMAND_DOCS['remove_broken_out'] = 'Take a broken-out section off a view. id; out (without it: every one).'
 COMMAND_DOCS['part_dimensions'] = (
     'Dimensions sheet of a part drawing (ADR-160). step: make or refresh it from the model (ordinates, hole callouts, '
-    'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), name (null restores '
-    'ours), hidden.')
+    'hole tables, slots and radii, and a view square to each angled face with holes, ADR-305). Or edit one ordinate: id, axis u or v, at (its distance in mm), hidden.')
 
 
 def execute(document, command, args=None):
@@ -240,6 +243,8 @@ def execute(document, command, args=None):
     from . import builddir
     builddir.follow(doc)      # and so does the arrow of a 3D print's build direction (ADR-385)
     _follow_rev_marks(doc)    # rev markers follow what they mark (ADR-148)
+    from .standards import pin
+    pin(doc)                  # the drawing holds the vault's template and tolerance block it is made with (ADR-393)
     return {'document': doc.to_dict(), 'result': result}
 
 
@@ -312,6 +317,26 @@ def _cmd_reorder(doc, args):
     by_id = {s['id']: s for s in doc.sheets}
     doc.sheets = [by_id[i] for i in order]
     return {'order': [s['id'] for s in doc.sheets]}
+
+
+def _cmd_set_tolerance_block(doc, args):
+    from . import tolblock
+    return tolblock.put(doc, args.get('block'))
+
+
+def _cmd_change_tolerance_block(doc, args):
+    from . import tolblock
+    return tolblock.change(doc, args)
+
+
+def _cmd_set_finish(doc, args):
+    from . import finishnote
+    return finishnote.put(doc, args)
+
+
+def _cmd_finish_words(doc, args):
+    from . import finishnote
+    return finishnote.words(args.get('key'), args.get('values'))
 
 
 def _cmd_set_build_direction(doc, args):
@@ -864,8 +889,11 @@ def _room_below_views(doc, sheet_id, anchor):
 
 def take_new_words(doc):
     """This version's words from here on (`savedwords`). A parts list that takes more room by it goes on on another sheet."""
+    from .standards import pin, unpin
     fitted = not bom_layout(doc)['overflow']
     doc.words = {}
+    unpin(doc)
+    pin(doc)
     from .anchors import points_at_middle
     points_at_middle(doc)
     if fitted:
@@ -2344,6 +2372,10 @@ COMMANDS = {
     'export_pdf': _cmd_export,
     'save': _cmd_save,
     'load': _cmd_load,
+    'set_tolerance_block': _cmd_set_tolerance_block,
+    'change_tolerance_block': _cmd_change_tolerance_block,
+    'set_finish': _cmd_set_finish,
+    'finish_words': _cmd_finish_words,
     'set_build_direction': _cmd_set_build_direction,
     'move_build_mark': _cmd_move_build_mark,
     'set_slots': _cmd_set_slots,
@@ -2453,6 +2485,10 @@ check = _bind('check')
 export_pdf = _bind('export_pdf')
 save = _bind('save')
 load = _bind('load')
+set_tolerance_block = _bind('set_tolerance_block')
+change_tolerance_block = _bind('change_tolerance_block')
+set_finish = _bind('set_finish')
+finish_words = _bind('finish_words')
 set_build_direction = _bind('set_build_direction')
 move_build_mark = _bind('move_build_mark')
 set_slots = _bind('set_slots')

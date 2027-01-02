@@ -8,11 +8,14 @@ this looks at what the engineer added or moved, for the editor's Checks tab. It 
     48  two sizes whose ends print closer than NEAR_MM: nobody can tell them apart (steps without a size: smallsteps)
     49  text on a view of the part; a longer dimension inside a shorter one; one size given twice; an angle whose sides are not
         parallel to its view, and what stands on a 3D view (`on_3d_views`, ADR-302)
+    49a a diameter typed in a plain view from the side (`posts.from_the_side`, ADR-394)
     50  plain length dimensions beside ordinates on one sheet
+    51  the engineer's words beside a size name or describe the feature (SLOT, TOP FACE, LEFT; ADR-391)
     53  a slot whose radius centers no shown ordinate or dimension places; a slot's overall length typed in a note (ADR-359)
     62  extension lines that cross more of the view than on its other side, run over it from the far side, or lie on the
         very edge they measure
     63  a leader that ends off the part, or on another size than its text says
+    58  a press brake punch or die with no hardness, ground surfaces or largest load in its notes (ADR-391)
     64  sizes left to the 3D model on a drawing with no note that says so
     72  text closer than ANGLE_MM to an angle's text
 
@@ -37,7 +40,9 @@ SAME = 0.03          # model mm: the same position
 SNAP = re.compile(r'(?<![A-Z])(SNAPS?|CATCH(?:ES)?|LATCH(?:ES)?|BARBS?|BUMPS?)(?![A-Z])')
 OVER_BUMPS = re.compile(r'\bOVER\s+(?:THE\s+)?(?:\w+\s+)?BUMPS?\b')
 SIZE = re.compile(r'(?<![A-Z0-9])(\u2300|\u00d8|R)\s*(\d*\.?\d+)')
-SLOT = re.compile(r'\bSLOTS?\s+(\d*\.?\d+)\s*X\s*(\d*\.?\d+)(?![\d.])')
+SLOT = re.compile(r'(?<![\d.])(?=(\d*\.?\d+)\s*X\s*(\d*\.?\d+)(?![\d.]))')       # each pair in a text: 2X 10 X 36 is two
+FEATURE = re.compile(r'\b(NOTCH|SLOT|POCKET|TAB|RIB|RECESS|SADDLE|TROUGH|HOOK|LAND|GROOVE|CUT-?OUT|OPENING|WINDOW|RELIEF|BOSS|KEYWAY|CHANNEL|FLANGE|LIP|'
+                     r'WALL|HOLE|FACE|SHOULDER|TANG|TOP|BOTTOM|LEFT|RIGHT|INSIDE|OUTSIDE)S?\b')
 SIZED = re.compile(r'[\u2300\u00d8\u21a7\u2334\u2335]|\bM\d|#\d')
 MODEL_NOTE = re.compile(r'\bMODEL\b')
 OPPOSITE = {'below': 'above', 'above': 'below', 'left': 'right', 'right': 'left'}
@@ -286,7 +291,7 @@ def _slots(doc):
     return out + _typed_slots(doc, units) + ([] if by_middle(doc.properties) else _left_slots(doc))
 
 
-CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'radius', 'cut_radius')      # the callouts the drawing places by itself
+CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'chamfer', 'radius', 'cut_radius')      # the callouts the drawing places by itself
 
 
 def _callouts_on_part(doc):
@@ -297,7 +302,7 @@ def _callouts_on_part(doc):
     from .layoutcheck import element_box
     out = []
     for sheet in doc.sheets:
-        flat = sheet.get('id') == 'flat'
+        flat = sheet.get('id') in ('flat', 'flat_other')
         if not flat and sheet.get('id') not in partdims.SHEETS:
             continue
         boxes = {view.get('id'): partdims._view_box(place) for view, place in _places(doc, sheet).values()}
@@ -318,9 +323,8 @@ def _typed_slots(doc, units):
     from . import sheetmetal
     from .partdims import drawn_slots
     from .units import from_mm
-    notes = [(s, e, SLOT.search(' '.join(_text(doc, s, e).upper().split()))) for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'text_note']
-    notes = [n for n in notes + [(None, None, SLOT.search(' '.join(str(n.get('text') or '').upper().split()))) for n in doc.notes]
-             if n[2] and not n[2].string[n[2].end():].startswith(' OVERALL')]
+    notes = [(s, e, _text(doc, s, e)) for s in doc.sheets for e in s.get('elements') or [] if e.get('type') == 'text_note'] + [(None, None, str(n.get('text') or '')) for n in doc.notes]
+    notes = [(s, e, m) for s, e, text in notes for m in SLOT.finditer(' '.join(text.upper().split())) if not m.string[m.end(2):].startswith(' OVERALL')]
     if not notes:
         return []
     blank = (sheetmetal.state(doc.properties) or {}).get('blank') or {}
@@ -333,7 +337,7 @@ def _typed_slots(doc, units):
         w, l = said.groups()
         fits = lambda size: any(same(w, s['w']) and same(l, size(s)) for s in slots)
         if fits(lambda s: s['l']) and not fits(lambda s: math.dist(*s['ends'])):
-            out.append(('"%s" gives the overall length of a slot: give the distance between its two radius centers' % said.group(), sheet, el))
+            out.append(('"%s" gives the overall length of a slot: give the distance between its two radius centers' % said.string[said.start():said.end(2)], sheet, el))
     return out
 
 
@@ -648,9 +652,6 @@ def _words(doc, name):
                 texts.append((sheet, el, _text(doc, sheet, el)))
             elif el.get('type') == 'view':
                 texts.append((sheet, el, str(el.get('label') or '')))
-            elif el.get('type') == 'part_dims':
-                view = next((e for e in sheet['elements'] if e.get('id') == el.get('view')), None)
-                texts += [(sheet, view, str(e.get('name') or '')) for e in el.get('edits') or []]
     snap = False
     for sheet, el, text in texts:
         text = ' '.join(text.upper().split())
@@ -661,6 +662,31 @@ def _words(doc, name):
             snap = True
             out.append(('%s names a snap feature: add a detail of its face and a section of its profile' % said, sheet, el))
     return out
+
+
+def _names_feature(doc, name):
+    """Rule 51: words typed beside a size, or a note with an arrow and a size, that name what is measured. They print as typed."""
+    from .annotate import TEXT_FIELDS
+    from .modelrule import own_of
+    out = []
+    for sheet in doc.sheets:
+        for el in sheet.get('elements') or []:
+            said = [' '.join(str(t.get(k) or '') for k in TEXT_FIELDS[:2]) for t in ([el] if el.get('type') in ('dim', 'hole') else []) + own_of(el)]
+            if el.get('type') == 'text_note' and el.get('ax') is not None and SIZED.search(_text(doc, sheet, el).upper()):
+                said.append(_text(doc, sheet, el).split('\n')[0])
+            for word in dict.fromkeys(m.group() for t in said for m in [FEATURE.search(t.upper())] if m):
+                out.append(('%s: leave %s out, a dimension is its size alone' % (name(sheet, el), word), sheet, el))
+    return out
+
+
+def _brake_die(doc):
+    """Rule 58d: what the notes of a press brake punch or die leave out. Only the engineer has the values."""
+    from .model import props_with_process
+    from .partdims import _said
+    from .processes import die_unsaid
+    from .tolblock import words
+    left = die_unsaid(words(props_with_process(doc)), _said(doc))
+    return [('the notes of this press brake tool do not say %s: add what you know in a note' % ', '.join(left), None, None)] if left else []
 
 
 def _model_note(doc):
@@ -674,11 +700,13 @@ def _model_note(doc):
 
 
 def problems(doc, name, skip=()):
-    """[(line, sheet or None, item or None)] for a part drawing; an assembly's gives only text over text and lines through a text.
+    """[(line, sheet or None, item or None)] for a part drawing; an assembly's gives only text over text, lines through a text and parts nobody said how they are made.
     name(sheet, item): what the editor calls an item. skip: ids of overall sizes the caller already lists for their extension lines."""
+    from .posts import from_the_side
     from .render import render_sheets
     if doc.bom:
-        return _overprint(doc, name, (), render_sheets(doc))
+        from .asmtol import unsaid
+        return _overprint(doc, name, (), render_sheets(doc)) + [(line, None, None) for line in unsaid(doc)]
     out, rows, listed = [], [], set()
     for sheet in doc.sheets:
         def say(el, sheet=sheet):
@@ -694,4 +722,4 @@ def problems(doc, name, skip=()):
     out += _twice(doc, rows, lambda el: name(by_id[id(el)], el))
     with watch_sizes() as sizes:
         canvases = render_sheets(doc)
-    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _model_note(doc) + builddir.problems(doc)
+    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _names_feature(doc, name) + from_the_side(doc, name) + _brake_die(doc) + _model_note(doc) + builddir.problems(doc)

@@ -74,8 +74,11 @@ def state(props):
             _CACHE.clear()
         _CACHE[key] = dict(_resolve(d, units, taps), key=key, bend_ends=bool(d.get('bend_ends')), named=bool(d.get('bend_names')), cuts=bool(d.get('cut_words')),
                            bend_places=bool(d.get('bend_places')), slots=slotstyle.style(props))
-        if slotstyle.by_middle(props) and _CACHE[key]['cuts'] and _CACHE[key]['blank']:
-            _CACHE[key]['blank'] = slotstyle.of_blank(_CACHE[key]['blank'], props)
+        from .flatface import with_pockets
+        st = _CACHE[key] = with_pockets(_CACHE[key])
+        for one in (st, st['other']) if slotstyle.by_middle(props) and st['cuts'] and st['blank'] else ():
+            if one:
+                one['blank'] = slotstyle.of_blank(one['blank'], props)
     return _CACHE[key]
 
 
@@ -274,7 +277,7 @@ def set_unfolded(doc, got):
     from .drawingfile import as_saved
     d = data_of(doc.properties)
     if d is not None and got:
-        shape = lambda u: as_saved({k: v for k, v in u.items() if k not in ('holes', 'bores', 'sizes', 'angled')})        # kept for the words
+        shape = lambda u: as_saved({k: v for k, v in u.items() if k not in ('holes', 'bores', 'sizes', 'angled', 'pockets', 'odd')})        # kept for the words
         if d.get('unfolded') and shape(d['unfolded']) != shape(got):
             d = dict(d, answers=_kept(d.get('answers')))
         doc.properties[KEY] = dict(d, unfolded=got)
@@ -425,6 +428,9 @@ def warnings(props, doc=None):
         if q['odd']:
             out.append('sheet metal: the cutout at X %s, Y %s on the flat pattern has a curved side that is no arc, so its sizes do not fully give its shape; '
                        'its note points to the 3D model' % tuple(num((min(p[k] for p in q['poly']) + max(p[k] for p in q['poly'])) / 2, st['units']) for k in (0, 1)))
+    for p in st['unsized'] if not st['from_model'] else []:
+        out.append('sheet metal: one face is cut back more than the other%s (a pocket with no flat floor or at an edge, or a slanted edge), and no size '
+                   'says how: add it by hand' % (' at X %s, Y %s on the flat pattern' % tuple(num(v, st['units']) for v in p) if p else ''))
     no_dir = [b['id'] for b in st['bends'] if not b['dir']]
     if st['named'] and no_dir:
         out.append('sheet metal: the flat pattern gives no direction for %s, so the bend table prints none' % ', '.join(no_dir))
@@ -557,7 +563,7 @@ def _face(st):
 def formed_sheets(doc):
     """The numbers of the sheets that carry the formed part's sizes (rule 83)."""
     return [i for i, sh in enumerate(doc.sheets, 1) if any(e.get('type') in ('part_dims', 'dim', 'hole') for e in sh.get('elements') or [])
-            and sh.get('id') != 'flat']
+            and sh.get('id') not in ('flat', 'flat_other')]
 
 
 def top_sheet(doc):
@@ -573,21 +579,9 @@ def _sheets_text(nos):
     return 'SHEET ' + nos[0] if len(nos) == 1 else 'SHEETS %s AND %s' % (', '.join(nos[:-1]), nos[-1])
 
 
-def origin_off(st):
-    """None when the blank's bottom-left 0,0 is on the metal; else {'x': where the metal starts along the bottom edge, 'y': along
-    the left edge, 'corner': the nearest corner between two straight cuts to zero on, or None} (rule 81)."""
-    pts = st['blank']['poly']
-    if min(math.hypot(*p) for p in pts) <= .05:
-        return None
-    ends = {}
-    for e in st['blank']['outer']:
-        if e['kind'] == 'line':
-            for p in (e['a'], e['b']):
-                k = (round(p[0], 2), round(p[1], 2))
-                ends.setdefault(k, []).append(p)
-    corners = [tuple(ps[0]) for ps in ends.values() if len(ps) == 2]
-    return {'x': min(p[0] for p in pts if p[1] <= .02), 'y': min(p[1] for p in pts if p[0] <= .02),
-            'corner': min(corners, key=lambda p: (round(math.hypot(*p), 2), p)) if corners else None}
+def origin_on(st):
+    """True when the blank's bottom-left 0,0 is on the metal (rule 81)."""
+    return min(math.hypot(*p) for p in st['blank']['poly']) <= .05
 
 
 def _generated(st, where, doc=None):
@@ -604,14 +598,13 @@ def _generated(st, where, doc=None):
             ' SLOTS ARE LOCATED BY THEIR CENTERS.' if st['slots'] != 'radius' and any(q['kind'] == 'slot' for q in cuts) else '') + (
             ' ROUNDED CORNERS ARE LOCATED AS IF SHARP.' if any(q['sharp'] for q in cuts) else '')))
         if st['bends']:
-            out.append(('lines', 'BEND LINES ARE BEND CENTER LINES (%s).' % (
-                'THIN CONTINUOUS, ISO 128' if st['units'] == 'mm' else 'THIN PHANTOM')))
+            out.append(('lines', 'BEND LINES ARE BEND CENTER LINES (THIN DASHED).'))
+        at = next((i for i, s in enumerate(doc.sheets, 1) if s.get('id') == 'flat_other'), None) if doc and st['other'] else None
+        if at:
+            many = len(st['other']['blank']['holes']) + len(st['other']['blank']['cuts'])
+            out.append(('other', '%d FEATURE%s CUT FROM THE OTHER FACE %s SIZED ON SHEET %d.' % (many, *(('', 'IS') if many == 1 else ('S', 'ARE')), at)))
         if side_unknown(st):
             out.append(('side', 'THE SIDE OF THE PART SHOWN HERE IS NOT CONFIRMED; THE FORMED VIEWS ON SHEET %d GOVERN.' % (top_sheet(doc) or 1)))
-        off = origin_off(st) if st['named'] and st['blank'] else None
-        if off:
-            out.append(('origin', '0,0 IS OFF THE PART, WHERE ITS LEFTMOST AND BOTTOM EDGES WOULD MEET.' + (
-                ' TO ZERO ON METAL USE THE CORNER AT X %s, Y %s.' % tuple(num(v, bendplaces.units_at(st, off['corner'], k)) for k, v in enumerate(off['corner'])) if off['corner'] else '')))
     elif st['bends']:
         out.append(('bends', bend_note(st) + ' FORMED DIMENSIONS ARE TO OUTSIDE (MOLD LINE) SURFACES AND GOVERN.'))
         out.append(('k', '%sFLAT PATTERN AND BEND TABLE ON THE FLAT PATTERN SHEET.%s' % (
@@ -1010,7 +1003,7 @@ def differences(st):
     own = st['unfolded'].get('flat')
     if not own or st['from_model'] or not st['blank']:
         return []
-    u, mine, (bends, blank) = tight(st['units']), st['blank'], placed_flat(own)
+    u, mine, (bends, blank) = tight(st['units']), st.get('through') or st['blank'], placed_flat(own)
     out = []
     if max(abs(mine['w'] - blank['w']), abs(mine['h'] - blank['h'])) > .1:
         out.append('its blank is %s x %s, the model gives %s x %s' % tuple(num(v, u) for v in (mine['w'], mine['h'], blank['w'], blank['h'])))

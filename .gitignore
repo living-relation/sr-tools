@@ -17,7 +17,7 @@ build/
 dist/
 .env
 venv/
-# Title-block templates saved by dev/title_editor.py. A logo file may be inside.
+# A test folder for SR_DRAWING_FORMATS: this PC's copy of templates, blocks and the logo.
 /formats/
 
 # Fusion / CAD artifacts (this repo is public; keep vendor CAD out)

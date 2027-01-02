@@ -51,6 +51,8 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
     from .gdt import choices as gdt_choices, symbols as gdt_symbols     # ADR-381
     from .slotstyle import summary as slots_summary
     from .builddir import summary as build_summary
+    from .tolblock import summary as tolerance_summary
+    from .finishnote import summary as finish_summary
     return {
         'ordinates': ordinate_readouts(doc, sheet),
         'sizes': size_readouts(doc, sheet),
@@ -72,6 +74,8 @@ def build_scene(document, sheet_id=None, selected_key=None, look=None):
         'weldment': weldment_summary(doc),
         'slots': slots_summary(doc),
         'build': build_summary(doc, sheet),
+        'tolerance': tolerance_summary(doc),
+        'finish': finish_summary(doc),
         'gdt': gdt_symbols(doc, sheet),
         'gdt_choices': gdt_choices(doc),
         'views': _views(doc, sheet),
