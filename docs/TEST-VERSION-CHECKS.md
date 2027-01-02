@@ -30,7 +30,7 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 
 ## Batch 5 (in the integration branch since 2026-12-27)
 Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396), T30 (ADR-397) and a
-save, open and save again of a plate: on 2027-01-02.
+save, open and save again of a plate: on 2027-01-02. K1 to K3 are gone with their lines (ADR-397).
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
   a view keeps its typed scale through Rebuild; an assembly longer than 50 m gets a drawing at 1:500 or smaller; balloons stand clear after a new scale.
 - P1 to P5 (ADR-370): the parts list can be dragged anywhere, a dashed box shows where it lands, it lines up within about 4 mm of the title block
@@ -55,8 +55,6 @@ save, open and save again of a plate: on 2027-01-02.
 - G2 (ADR-382): on a long part, Break a view and drag a break line: the view in line breaks too and the sizes do not change. Crop a view with a circle, drag it, Delete, Undo. Rebuild, Save, open again: all stand as made.
 - G3 (ADR-382): on a part with an inside feature, draw a Broken-out section round it and click its depth in another view; type another depth, drag it, Undo. Same on an assembly. Rebuild after a model change: cut again.
 - X1 (ADR-380): on an exploded view, Edit lines, then drag a piece of a line, an end, the whole line with Shift; double-click for a bend; Delete.
-- K1 to K3 (ADR-371): four bends in a row on a 1/8 in steel part give one Checks line about the K factor and the tolerance block; one bend gives none;
-  Save to vault is never stopped by it. (The rows of the block come from how the part is made; the editor has no place to type one.)
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 
