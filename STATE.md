@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 723a46f4
-Updated: 2026-12-30 -- Claude Code: tolerance rows match other shops (390, handbuilt-cad 54ef32648d67); the engineer can pick a finish note (389) and the tolerance block (388); Question IDs: the coordinator hands them out
+Last_Verified_SHA: a388783c
+Updated: 2027-01-01 -- Claude Code: state files checked against GitHub and the work threads; main is at f11d2e2a (pull request 501, 2026-12-29), ADR-388 to 390 wait on the integration branch; Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -12,11 +12,11 @@ Updated: 2026-12-30 -- Claude Code: tolerance rows match other shops (390, handb
 - Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts: docs/DECISIONS-ARCHIVE.md, one entry at a time); docs/SPEC.md
 
 ## Active Blocker
-- Status: NONE
-- Detail: none
+- Status: BLOCKED
+- Detail: since 2026-12-28 9:16 AM ET the test server takes no saves and no uploads (a storage move there stopped halfway; no files missing; still off 2027-01-01 10:25 PM). Nobody starts anything there before Daniel's yes in the vault rules thread. Daniel's own test is on hold until then.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 300c691c or newer; what breaks is fixed first.
+- [NEXT] Once the test server saves again: one Save to vault from work Fusion on main f11d2e2a or newer, then Daniel's own test (docs/DANIEL-TEST-STEPS.md); what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
