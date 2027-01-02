@@ -103,31 +103,31 @@ TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
     'CUT .010': (1.0, 0.5, 0.25),       # .1  .02  .010
     'PUNCH .015': (1.0, 0.5, 0.38),     # .1  .02  .015
     'BENT': (1.0, 0.5, 0.25),           # .1  .02  .010
-    'SAWN': (1.0, 0.8, 0.38),           # .1  .03  .015
     'ROUGH': (2.0, 1.5, 0.76),          # .1  .06  .030
     'LARGE WELDMENT': (5.0, 3.2, 1.6),  # .2  .13  .063
-    'NYLON XY': (0.5, 0.4, 0.3),        # .1  .02  .012     nylon by MJF, SLS or no method named: width and length
-    'NYLON Z': (1.0, 0.6, 0.42),        # .1  .02  .017     the same: height
-    'PRINT XY': (2.0, 0.8, 0.5),        # .1  .03  .020     MJF and SLS not in nylon, SLA: width and length
-    'FDM XY': (2.0, 0.8, 0.64),         # .1  .03  .025     FDM and a print that names no method: width and length
+    'NYLON Z': (1.0, 0.6, 0.42),        # .1  .02  .017     nylon by SLS or with no method named: height
+    'PRINT XY': (0.5, 0.4, 0.3),        # .1  .02  .012     SLS, SLA, and nylon with no method named: width and length
+    'FDM XY': (1.0, 0.8, 0.5),          # .1  .03  .020     FDM and a print that names no method: width and length
     'SLA Z': (2.0, 0.8, 0.64),          # .1  .03  .025     height
-    'MJF Z': (2.0, 1.0, 0.76),          # .1  .04  .030     height
+    'MJF': (0.5, 0.4, 0.3),             # .1  .02  .012     MJF in any material, the same in every direction (ADR-394)
     'LAYER Z': (2.0, 1.0, 0.89),        # .1  .04  .035     SLS, FDM and no method named: height
 }
 # The rows each process takes. A tighter tolerance goes beside its own dimension, never in the block. Welded with no kind
 # has none: the engineer says which (`weld_kind_open`).
 TOL_CLASS = {
-    'generic': 'CAD',                   # assemblies and anything that names no process
+    'generic': 'CAD',                   # anything that names no process; an assembly takes its parts' loosest rows (`asm_rows`)
     'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
     'pcb': 'CAD',                       # our board drawings show assembled boards, not bare ones (ADR-390)
     'brake_die': 'CAD',                 # machined metal; its ground surfaces have a line of their own (GROUND)
     'waterjet': 'CUT .010', 'press_brake': 'BENT',
-    'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'SAWN', 'large_weldment': 'LARGE WELDMENT',
-    'mjf': 'PRINT XY', 'sls': 'PRINT XY', 'sla': 'PRINT XY', 'fdm': 'FDM XY', 'printed': 'FDM XY',      # width and length
+    'welded_sheet': 'ROUGH', 'plasma': 'ROUGH', 'saw': 'CUT .010', 'large_weldment': 'LARGE WELDMENT',
+    'mjf': 'MJF', 'sls': 'PRINT XY', 'sla': 'PRINT XY', 'fdm': 'FDM XY', 'printed': 'FDM XY',      # width and length
 }
-PRINT_Z = {'mjf': 'MJF Z', 'sls': 'LAYER Z', 'sla': 'SLA Z', 'fdm': 'LAYER Z', 'printed': 'LAYER Z'}     # height
+PRINT_Z = {'mjf': 'MJF', 'sls': 'LAYER Z', 'sla': 'SLA Z', 'fdm': 'LAYER Z', 'printed': 'LAYER Z'}     # height
 SOFT_CLASS = 'CUT .010'                 # machined plastic and wood
-NYLON_KEYS = ('mjf', 'sls', 'printed')  # prints that take the nylon rows when the material or the note says nylon
+NYLON_KEYS = ('sls', 'printed')         # prints that take NYLON Z and PRINT XY when the material or the note says nylon
+PRINT_PERCENT = {'MJF': 0.3, 'PRINT XY': 0.3, 'FDM XY': 0.5}     # a print holds this percent of its size when that is more than the row
+ASM_UNKNOWN = 'PRESS BRAKE'             # a made part of an assembly nobody said how: never the tightest row
 _NYLON = re.compile(r'(?<![A-Za-z0-9])(?:NYLON|POLYAMIDE|PA[\s-]?\d{1,2})(?![0-9])', re.I)
 # A thick cut holds less: (limit in inches, the limit itself counts as thick, its rows). Other cuts keep theirs at any thickness.
 THICK_CUT = {'laser': (0.25, True, 'CUT .010'), 'co2_laser': (0.25, True, 'CUT .010'), 'punch': (0.13, False, 'PUNCH .015')}
@@ -174,7 +174,7 @@ def tol_classes(note=None, material=None, t_mm=None, axis='z'):
 
     def row(k):
         if nylon and k in NYLON_KEYS:
-            return 'NYLON Z' if axis == 'z' else 'NYLON XY'
+            return 'NYLON Z' if axis == 'z' else 'PRINT XY'
         return PRINT_Z[k] if axis == 'z' and k in PRINT_Z else TOL_CLASS[k]
     cls = {row(k) for k in named} or {TOL_CLASS['generic']}
     if is_soft(material) and kind(note) in ('machined', 'generic', ''):
@@ -190,11 +190,37 @@ def mm_rows(note=None, material=None, t_mm=None, axis='z'):
     return tuple(max(r[i] for r in rows) for i in range(3))
 
 
+def asm_rows(parts, axis='z', guess=True):
+    """An assembly's mm rows: each the loosest of its made parts, so it never asks for more than a part in it holds (rule 58e, ADR-394).
+    parts: [(process words or None, material)]. A cut counts as thick, because a parts list gives no thickness. guess: count a part
+    nobody said how it is made as bent sheet metal; without it such a part sets nothing (the engineer picked the block)."""
+    rows = [TOL_STD[TOL_CLASS['generic']]] + [mm_rows(note or ASM_UNKNOWN, material, 1000.0, axis) for note, material in parts if note or guess]
+    return tuple(max(r[i] for r in rows) for i in range(3))
+
+
+def percent(parts):
+    """The percent of its size a print may be off when that is more than its row, the loosest of these (process, material); 0 for none."""
+    return max((PRINT_PERCENT[c] for note, material in parts for c in tol_classes(note, material, axis='xy') if c in PRINT_PERCENT), default=0)
+
+
+def percent_row(parts):
+    return ['OR \u00b1%g%% OF SIZE IF LARGER' % p for p in [percent(parts)] if p]
+
+
+def two_columns(note):
+    """True for a print that holds its height looser than its width and length. MJF holds the same in every direction."""
+    return any(PRINT_Z[k] != TOL_CLASS[k] for k in print_keys(note))
+
+
 def dec_rows(note=None, material=None, t_mm=None, axis='z'):
-    """The inch block's (.X, .XX, .XXX) values: the mm rows converted and rounded (half up) to 1, 2 and 3 decimals,
-    so both blocks allow the same amount per row; .X is never under .1, because the next step down is 0."""
-    one, two, three = (math.floor(v / 25.4 * 10 ** d + 0.5 + 1e-9) / 10 ** d
-                       for v, d in zip(mm_rows(note, material, t_mm, axis), (1, 2, 3)))
+    """The inch block's (.X, .XX, .XXX) values of these mm rows (`inches`)."""
+    return inches(mm_rows(note, material, t_mm, axis))
+
+
+def inches(rows):
+    """mm rows converted and rounded (half up) to 1, 2 and 3 decimals, so both blocks allow the same amount per row; .X is
+    never under .1, because the next step down is 0."""
+    one, two, three = (math.floor(v / 25.4 * 10 ** d + 0.5 + 1e-9) / 10 ** d for v, d in zip(rows, (1, 2, 3)))
     return max(one, .1), two, three
 
 

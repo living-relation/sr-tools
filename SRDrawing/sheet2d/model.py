@@ -319,14 +319,17 @@ def is_assembly(doc):
 
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
-    (ADR-166, ADR-168). An assembly mixes part types, so it gets the general block whatever its note says, unless it is a
+    (ADR-166, ADR-168). An assembly mixes part types, so its block comes from its parts (`made_parts`, ADR-394) whatever its note says, unless it is a
     harness or a circuit board (ADR-208). A weldment keeps its note: it says which kind of weldment it is (ADR-378)."""
     from .weldment import data_of
     text = process_text(doc)[0]
     if data_of(doc.properties) is not None:
         return dict(doc.properties, process=text)
     if is_assembly(doc):
-        return dict(doc.properties, process=text if process_kind(text) in ('harness', 'pcb') else 'ASSEMBLY')
+        if process_kind(text) in ('harness', 'pcb'):
+            return dict(doc.properties, process=text)
+        from .asmtol import parts
+        return dict(doc.properties, process='ASSEMBLY', made_parts=[p[1:] for p in parts(doc)])
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
 
 

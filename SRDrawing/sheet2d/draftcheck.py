@@ -700,12 +700,13 @@ def _model_note(doc):
 
 
 def problems(doc, name, skip=()):
-    """[(line, sheet or None, item or None)] for a part drawing; an assembly's gives only text over text and lines through a text.
+    """[(line, sheet or None, item or None)] for a part drawing; an assembly's gives only text over text, lines through a text and parts nobody said how they are made.
     name(sheet, item): what the editor calls an item. skip: ids of overall sizes the caller already lists for their extension lines."""
     from .posts import from_the_side
     from .render import render_sheets
     if doc.bom:
-        return _overprint(doc, name, (), render_sheets(doc))
+        from .asmtol import unsaid
+        return _overprint(doc, name, (), render_sheets(doc)) + [(line, None, None) for line in unsaid(doc)]
     out, rows, listed = [], [], set()
     for sheet in doc.sheets:
         def say(el, sheet=sheet):

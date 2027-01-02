@@ -117,9 +117,17 @@ def block_tiers(props, axis='z'):
     made = None if process_open(props) and not picked(props) else _made(props)
     if made is None:
         return []
-    if units_key(props.get('units')) == 'in':
-        return [{'decimals': d + 1, 'value': v} for d, v in enumerate(P.dec_rows(*made[:3], axis=axis))]
-    return [{'decimals': d, 'value': v} for d, v in enumerate(P.mm_rows(*made[:3], axis=axis))]
+    rows = P.mm_rows(*made[:3], axis=axis)
+    if props.get('made_parts') is not None:         # an assembly is never tighter than a part in it, whatever is picked (ADR-394)
+        rows = tuple(map(max, rows, P.asm_rows(props['made_parts'], axis, guess=not picked(props))))
+    inch = units_key(props.get('units')) == 'in'
+    return [{'decimals': d + inch, 'value': v} for d, v in enumerate(P.inches(rows) if inch else rows)]
+
+
+def _percent_row(props):
+    """[the line under a 3D print's rows, for a size so large that a percent of it is more] (ADR-394); [] with rows of the drawing's own."""
+    made = None if props.get('tol_tiers') or props.get('tol') else _made(props)
+    return P.percent_row([made[:2]] + [p for p in props.get('made_parts') or () if p[0]]) if made else []
 
 
 def block_angle(props):
@@ -132,8 +140,10 @@ def block_angle(props):
 
 def block_value(props, decimals):
     """The block ± tolerance for a dimension shown with `decimals` digits, or None; None also where a 3D print's two columns differ,
-    because the block then gives no one value for it."""
+    because the block then gives no one value for it, and where a large print's value grows with its size."""
     from .builddir import columns
+    if _percent_row(props):
+        return None
     found = {t['value'] for axis in ('z', 'xy')[:1 + columns(props)] for t in block_tiers(props, axis) if t['decimals'] == decimals}
     return found.pop() if len(found) == 1 else None
 
@@ -183,6 +193,7 @@ def block_text(props):
         else:
             lines.append('TOLERANCES:')
             lines += ['  %-6s\u00b1%s' % (_tier_pattern(t['decimals'], inch), _row_value(t, inch)) for t in tiers]
+        lines += ['  ' + row for row in _percent_row(props)]
         if tiers and P.is_brake_die(words(props)) and (picked(props) or not (sheet and sheet['bends'])):
             lines.append('  ' + P.ground_row(inch))
         lines.append(angle)

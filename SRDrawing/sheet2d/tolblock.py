@@ -8,7 +8,7 @@ from . import processes as P
 _THIN, _THICK = 1.0, 25.4      # mm: a cut on either side of every limit in P.THICK_CUT
 # (key, group, what the engineer reads, process words, material words, thickness of the cut). The words are what `processes` reads.
 CHOICES = (
-    ('general', 'General', 'Assemblies, or no process named', '', '', None),
+    ('general', 'General', 'No process named', '', '', None),
     ('mill_metal', 'Machined', 'Milled or turned, metal', 'CNC MILLED', '', None),
     ('mill_soft', 'Machined', 'Milled or turned, plastic or wood', 'CNC MILLED', 'PLASTIC', None),
     ('saw', 'Machined', 'Sawn, metal', 'SAWN', '', None),
@@ -23,8 +23,7 @@ CHOICES = (
     ('press_brake', 'Bent and welded', 'Bent on a press brake', 'PRESS BRAKE', '', None),
     ('welded_sheet', 'Bent and welded', 'Welded sheet metal', 'WELDED SHEET METAL', '', None),
     ('large_weldment', 'Bent and welded', 'Large weldment', 'LARGE WELDMENT', '', None),
-    ('mjf_nylon', '3D printed', 'MJF, nylon', 'MJF', 'NYLON', None),
-    ('mjf', '3D printed', 'MJF, another material', 'MJF', '', None),
+    ('mjf', '3D printed', 'MJF, any material', 'MJF', '', None),
     ('sls_nylon', '3D printed', 'SLS, nylon', 'SLS', 'NYLON', None),
     ('sls', '3D printed', 'SLS, another material', 'SLS', '', None),
     ('sla', '3D printed', 'SLA', 'SLA', '', None),

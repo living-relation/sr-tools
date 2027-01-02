@@ -371,17 +371,14 @@ def _small_radii(doc, item):
 
 
 def _place_small_radii(doc):
-    """Give the first sheet the callouts of the radii that are too small to read on the Dimensions sheets, where it draws the same view larger."""
+    """Give each view of the first sheet that a Dimensions sheet draws too an item for its small radii. Which ones stand there goes by the scales the
+    two views have at each render (`_moves`), so a view the engineer makes smaller or larger moves them; the item is empty when none does."""
     first = doc.sheets[0]
     first['elements'] = [e for e in first['elements'] if e.get('type') != 'part_radii']
-    for el, view, place, what in _all_parts(doc):
-        small = [g for g in what['radii'] if g['r'] * place['s'] < CLEAR_ROUND]
+    for el, view, _place, what in _all_parts(doc):
         twin = next((e for e in first['elements'] if e.get('type') == 'view' and e.get('kind') in (None, 'standard') and e.get('geom') == view.get('geom')), None)
-        if small and twin:
-            item = {'id': 'pr_' + el['id'][3:], 'type': 'part_radii', 'view': twin['id'], 'of': el['id']}
-            first['elements'].append(item)
-            if not _small_radii(doc, item) or not _small_radii(doc, item)[0][3]['radii']:
-                first['elements'].remove(item)
+        if what['radii'] and twin:
+            first['elements'].append({'id': 'pr_' + el['id'][3:], 'type': 'part_radii', 'view': twin['id'], 'of': el['id']})
 
 
 def _size_key(rec):
