@@ -116,7 +116,7 @@ def update_views(doc, step, workers=None, features=None):
     waiting.extend(vid for vid, (sheet, el) in frames.items() if el.get('kind') == 'detail' and vid not in redrawn)
     from . import auxview
     if any(auxview.is_aux(el) for _s, el in frames.values()):       # square to their faces where those are now (ADR-305)
-        redrawn += auxview.follow(doc, step, _read(doc, step, features), workers)
+        redrawn += auxview.follow(doc, step, auxview.with_texts(_read(doc, step, features), step, doc.properties), workers)
         frames = _frames(doc)
     report = {'redrawn': redrawn, 'waiting': waiting, 'kept': [], 'moved': [], 'lost': []}
     for vid, (sheet, el) in frames.items():

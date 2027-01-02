@@ -1146,6 +1146,7 @@ def draw_item(sh, doc, sheet, el):
         view = next((e for e in sheet['elements'] if e.get('id') == el.get('view') and auxview.is_aux(e)), None)
         if view:
             auxview.draw_rows(sh, view, el, auxview.middle(view), auxview.scale_of(doc, view), units, doc.properties, pick=True)
+            auxview.draw_words(sh, doc, sheet, view, el)
         return
     _el, view, place, what = mine
     ords = ordinates(_all_parts(doc, sheet))
@@ -1467,6 +1468,7 @@ def build(doc, features, rounds, overall=False, steps=None, behind=None, step=No
     from .model import projection_of
     from .viewsheet import projected_link, view_geometry
     next_issue(doc.properties)
+    features = auxview.with_texts(features, step, doc.properties)
     if steps is not None:                       # where the model has a flat face along X, Y, Z (`missing_sizes`)
         doc.properties['model_steps'] = [[int(a), float(c)] for a, c in steps]
     doc.properties.pop('tilted_holes', None)
@@ -1879,7 +1881,7 @@ def unsaid_texts(doc, parts):
     """The texts cut into the part or raised on it that no note gives: no view of the Dimensions sheet looks straight at them, or the
     model has no one depth for them (handbuilt-cad DRAWING-RULES 50d, ADR-355). The engineer's own note with the text covers it. Also what the note
     of a text still lacks: its font or size and its line. A color is the engineer's to give, never asked for (rule 50d)."""
-    rows, noted = (doc.properties or {}).get(letters.NOTES) or [], [t['text'] for _e, _v, _p, what in parts for t in what['texts']]
+    rows, noted = (doc.properties or {}).get(letters.NOTES) or [], [t['text'] for _e, _v, _p, what in parts for t in what['texts']] + auxview.noted_texts(doc)
     out, said = [], _said(doc) if rows else ''
     for t in rows:
         if t['text'] in noted:

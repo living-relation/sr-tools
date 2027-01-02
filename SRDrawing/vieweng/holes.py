@@ -391,6 +391,28 @@ def _angled_faces(solid):
     return out
 
 
+def angled_outlines(step, spots):
+    """[outline or None]: for each (direction, points round a text on it) the outline of the flat angled face it stands in, the widest one round its
+    middle: the inside of an O is a face too (ADR-398)."""
+    from .xq import _hash, _solid_list, _solids, load_shape
+    shape, _s, _f, _names = load_shape(step, _hash(step))
+    flats = [f for solid in _solid_list(_solids(shape)) or [shape] for f in _angled_faces(solid)]
+    out = []
+    for way, rim in spots:
+        k, best = max(range(3), key=lambda i: abs(way[i])), None
+        i, j = [q for q in range(3) if q != k]
+        x, y = (sum(p[q] for p in rim) / len(rim) for q in (i, j))
+        for n, at, pts in flats:
+            if _dot(n, way) < 1 - 1e-5 or abs(at - _dot(n, rim[0])) > 0.03:
+                continue
+            pairs = list(zip(pts, pts[1:] + pts[:1]))
+            area = abs(sum(a[i] * b[j] - b[i] * a[j] for a, b in pairs))
+            if sum((a[j] > y) != (b[j] > y) and x < a[i] + (y - a[j]) * (b[i] - a[i]) / (b[j] - a[j]) for a, b in pairs) % 2 and (best is None or area > best[0]):
+                best = area, pts
+        out.append(best and best[1])
+    return out
+
+
 def _whole(face, holes):
     """One of `_angled_faces` with its outline as it was before a hole's mouth, square to it, cut through its edge (ADR-328)."""
     n, at, pts = face
