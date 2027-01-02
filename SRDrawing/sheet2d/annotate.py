@@ -111,7 +111,7 @@ def block_tiers(props, axis='z'):
     millimetres X, X.X and X.XX, the inch rows converted (handbuilt-cad 0105). [] when the unit is not read yet and for a harness.
     axis: a 3D print's height ('z') or its width and length ('xy') (ADR-385)."""
     if props.get('tol_tiers'):
-        return normalize_tiers(props['tol_tiers'])
+        return normalize_tiers((axis == 'xy' and props.get('tol_tiers_xy')) or props['tol_tiers'])
     from .model import process_open
     from .tolblock import picked
     made = None if process_open(props) and not picked(props) else _made(props)
@@ -175,7 +175,7 @@ def block_text(props):
         return '\n'.join(lines + ['TOLERANCES: NOT SET', '  PROCESS NOT PICKED', ASME_LINE])
     harness = not tiers and P.kind(words(props)) == 'harness'
     if harness:
-        lines += P.harness_rows(inch)
+        lines += P.harness_rows(inch, props.get('tol_harness'))
     else:
         from .builddir import columns
         if columns(props):
@@ -229,9 +229,13 @@ def tol_units(text):
 
 
 def tol_units_mismatch(props):
-    """The units a custom tol text names that are not the drawing's, or an empty set (ADR-150)."""
-    if not props.get('tol') or not props.get('units'):
+    """The units a custom tol text names, or the block's own rows were typed in (ADR-392), that are not the drawing's, or an
+    empty set (ADR-150)."""
+    if not props.get('units'):
         return set()
+    if not props.get('tol'):
+        typed = props.get('tol_own_units') if props.get('tol_tiers') or props.get('tol_harness') else None
+        return {typed} - {units_key(props.get('units')), None}
     return tol_units(props['tol']) - {units_key(props.get('units'))}
 
 

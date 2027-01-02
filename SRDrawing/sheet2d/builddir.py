@@ -19,7 +19,8 @@ ROOM = 'No room on sheet 1 for the build direction arrow beside a view that sees
 
 def columns(props):
     """True when the block has the two columns: a print, its direction given, and no block of the engineer's own."""
-    return bool(props.get('build_direction') and P.print_keys(tol_words(props)) and not props.get('tol') and not props.get('tol_tiers'))
+    return bool(props.get('build_direction') and P.print_keys(tol_words(props)) and not props.get('tol')
+                and (props.get('tol_tiers_xy') or not props.get('tol_tiers')))
 
 
 def _asked(doc):

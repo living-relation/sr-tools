@@ -253,6 +253,13 @@
   #tol-pick { width: 100%; }
   #tol-sample { margin-top: 6px; padding: 7px 9px; background: #fff; border: 1px solid #1c1c1c; font-family: "DejaVu Sans", sans-serif; font-size: 11px; }
   #tol-sample.trial { border: 2px dashed var(--blue); padding: 6px 8px; }
+  #tol-own[hidden] { display: none; }
+  #tol-own { margin-top: 6px; }
+  #tol-own table { width: 100%; border-collapse: collapse; }
+  #tol-own th { text-align: left; font-weight: 400; color: var(--soft); }
+  #tol-own td, #tol-own th { padding: 2px 6px 2px 0; }
+  #tol-own input { width: 84px; }
+  #tol-own .differs { font-weight: 600; }
   #tol-text { margin: 3px 0 0; font: inherit; line-height: 1.55; overflow-x: auto; }
   #fin-pick, #fin-text { width: 100%; box-sizing: border-box; }
   #fin-text { font: inherit; font-size: 12px; margin: 6px 0 0; }
@@ -762,6 +769,11 @@
         <select id="tol-pick" aria-label="Tolerance block"></select>
         <div id="tol-sample" role="group" aria-label="Sample of the block" aria-live="polite"><b>UNLESS OTHERWISE SPECIFIED:</b><pre id="tol-text"></pre></div>
         <div class="actions"><button id="tol-use" type="button" class="primary">Use this block</button><button id="tol-back" type="button">Cancel</button></div>
+        <div class="actions"><button id="tol-change" type="button" title="Type other numbers in this block. They are kept in this drawing only; the controlled block does not change">Change for this drawing only…</button><button id="tol-standard" type="button">Back to the standard block</button></div>
+        <form id="tol-own" hidden autocomplete="off">
+          <table><thead><tr><th></th><th>Standard</th><th>This drawing</th></tr></thead><tbody id="tol-own-rows"></tbody></table>
+          <div class="actions"><button type="submit" class="primary">Use these values</button><button id="tol-own-back" type="button">Cancel</button></div>
+        </form>
         <p class="muted" id="tol-why"></p>
       </details>
       <details class="sec" id="s-fin" open>

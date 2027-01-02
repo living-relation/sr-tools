@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-392 · the tolerance block changed for one drawing
+- Folder: `2027-01-02-tolerance-own/`: `boxes.png` (the boxes open, the standard numbers beside them), `used.png` (after Use these values).
+- Result: the sheet prints the typed number, the other rows stay. FH-201, the editor page in the cloud; work Fusion later (T25).
+
 ## 2026-12-30 · ADR-390 · tolerance rows matched to other shops
 - No picture: only the numbers in the tolerance block change, and the tests read the printed text.
 

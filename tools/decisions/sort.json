@@ -296,6 +296,7 @@
   "388": {"tests": ["test_tolerance_pick.py"]},
   "390": {"tests": ["test_process_blocks.py", "test_build_direction.py", "test_tolerance_pick.py"]},
   "389": {"tests": ["test_finish_note.py"]},
+  "392": {"tests": ["test_tolerance_own.py"]},
   "365": {"tests": ["test_weldment.py"]},
   "367": {"tests": ["test_model_rule.py", "test_standing_rules.py"]},
   "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"},
@@ -388,6 +389,7 @@
   "301": "the standing rule behind all others: new code has to follow it, and no test can hold that",
   "334": "the owner's rules for the vault, no test here",
   "366": "how the tools update themselves, and which rule check to follow",
-  "375": "how the work is ordered and worded (one test version, the finish list, the workflow first); no test can hold that"
+  "375": "how the work is ordered and worded (one test version, the finish list, the workflow first); no test can hold that",
+  "393": "not built yet"
  }
 }
