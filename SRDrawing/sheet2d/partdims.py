@@ -299,8 +299,10 @@ def _edge_positions(geom, segs, slots, sides=((), ()), faces=((), ())):
             if face is not None and on_face(a[k], b[k], L, face):
                 a, b = [list(p) for p in (a, b)]
                 a[k] = b[k] = face
-            if abs(a[k] - b[k]) > 1e-3 or L < 1e-3 or min(a[k] - lo, hi - a[k]) < 0.05:
+            if abs(a[k] - b[k]) > max(1e-3, min(ASLANT, L / 1000.0)) or L < 1e-3 or min(a[k] - lo, hi - a[k]) < 0.05:
                 continue
+            if a[k] != b[k]:            # an edge between two angled faces has no flat face to go by: its middle
+                a = [(a[i] + b[i]) / 2 if i == k else a[i] for i in (0, 1)]
             if a[k] != face and any(abs(a[k] - p) < SAME for p in sides[k]):      # a flat face that meets a round is still a face
                 continue
             if any(abs(s['ends'][0][k] - s['ends'][1][k]) < 1e-3 and abs(abs(a[k] - s['c'][k]) - s['r']) < SAME
@@ -1730,6 +1732,7 @@ def edit(doc, args):
     return {'id': el['id'], 'edits': el['edits']}
 
 
+ASLANT = 0.01         # mm: a straight edge the view engine draws aslant by no more than this is square to the axis (ADR-249)
 STEP_TOL = 0.03      # mm: a face this close to a dimensioned position has its size
 
 
