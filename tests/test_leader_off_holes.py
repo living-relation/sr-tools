@@ -46,3 +46,19 @@ def test_the_flat_pattern_keeps_the_same_room(tmp_path):
     spots = [(to_sheet(place, *h['c']), h['d'] / 2 * place['s']) for h in SM.state(doc.properties)['blank']['holes']]
     paths = [path for rows in FS._PLACED.values() for _t, path, _at, key in rows if key[0] == 'hole']
     assert len(paths) == 2 and all(near_hole(leads.legs(p), spots, p[0]) == 0 for p in paths)
+
+
+def test_a_callouts_level_line_never_lies_on_an_edge_of_the_blank():
+    """The line of a hole's callout ran along the top edge of the bracket's flat pattern and read as part of it (ADR-397)."""
+    import sheet_metal_sample as S
+    from sheet2d import flatsheet
+    from sheet2d.model import DrawingDocument
+    from sheet2d.render import render_sheets
+    d = DrawingDocument.from_dict(S.drawing('in'))
+    items = render_sheets(d)[-1].items
+    edges = [i[1] for i in items if i[0] == 'pl' and i[2] == 'vis' and len(i[1]) == 2 and abs(i[1][0][1] - i[1][1][1]) < 1e-6]
+    ends = [i[1][:2] for i in items if i[0] == 'pl' and i[2] != 'vis' and len(i[1]) == 3 and abs(i[1][0][1] - i[1][1][1]) < 1e-6]
+    assert edges and ends
+    for (ax, y), (bx, _y) in ends:
+        for (px, py), (qx, _q) in edges:
+            assert abs(py - y) >= flatsheet.LEVEL_GAP or min(max(ax, bx), max(px, qx)) - max(min(ax, bx), min(px, qx)) <= flatsheet.LEVEL_GAP

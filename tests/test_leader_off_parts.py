@@ -1,5 +1,5 @@
 """Balloon leaders of an exploded view keep off the other parts where a free place exists, balloons spread as far as the paper goes, and a view's
-own scale stands right under it (handbuilt-cad DRAWING-RULES 24a, 27a, 44a; ADR-398)."""
+own scale stands right under it (handbuilt-cad DRAWING-RULES 24a, 27a, 44a; ADR-397)."""
 import math
 
 import pytest

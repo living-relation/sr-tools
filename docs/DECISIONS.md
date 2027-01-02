@@ -141,7 +141,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-155: Sheets 2 and on carry one thin strip; metric drawings print the ISO 2768 rows. Changed in part by ADR-218, ADR-258.
 - ADR-156: SR Export writes a BOM file only for assemblies.
 - ADR-158: Sheet metal drawings follow the handbuilt-cad template. Changed in part by ADR-218, ADR-266, ADR-268, ADR-269, ADR-271,
-  ADR-273, ADR-281, ADR-282, ADR-295, ADR-304, ADR-308, ADR-313, ADR-319, ADR-324, ADR-331.
+  ADR-273, ADR-281, ADR-282, ADR-295, ADR-304, ADR-308, ADR-313, ADR-319, ADR-324, ADR-331, ADR-397.
 - ADR-159: SR Tools updates itself when Fusion closes, the same on every PC. Changed in part by ADR-223.
 - ADR-160: Part drawings get a Dimensions sheet with named ordinates. Changed in part by ADR-221, ADR-285, ADR-295, ADR-304,
   ADR-324, ADR-359, ADR-391, ADR-394.
@@ -191,7 +191,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-203: SR Tools guards a vault model that is not checked out; Save As always works; what is stopped is in ADR-219. Changed in
   part by ADR-219, ADR-337.
 - ADR-204: The Spark logo is locked on Spark's own drawings.
-- ADR-205: A big assembly gets as many exploded views as it takes for a balloon on every item. Changed in part by ADR-332.
+- ADR-205: A big assembly gets as many exploded views as it takes for a balloon on every item. Changed in part by ADR-332,
+  ADR-397.
 - ADR-206: A dimension goes where its feature can clearly be seen. Changed in part by ADR-302.
 - ADR-207: A design keeps the part numbers it was given, saved or not.
 - ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388, ADR-390, ADR-393.
@@ -233,7 +234,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-237: A graphics window that does not open is an error, never a wrong view.
 - ADR-238: Checks keeps many missing part numbers on one line and names balloons that touch.
 - ADR-239: Every leader has the same arrowhead; parts bent from flat bar are drawn as sheet metal. Changed in part by ADR-313,
-  ADR-354.
+  ADR-354, ADR-397.
 - ADR-240: Checks names a step too small to read, and the detail it needs.
 - ADR-241: Title block text stays inside its own box. Changed in part by ADR-258.
 - ADR-242: No engine release that a server would refuse.
@@ -249,7 +250,6 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-252: Room for the 3D view, no false crossing, no counterbore 0.0 deep.
 - ADR-253: A bore open on one side gets its center. Changed in part by ADR-257.
 - ADR-254: Holes that print the same note share it.
-- ADR-255: A sheet metal limit can be accepted as designed, by name.
 - ADR-256: The overall size of a view is the model's, also when a round edge shows as an ellipse in it.
 - ADR-257: A bore that a face cuts far open gets its center too.
 - ADR-258: Title block text has one size and changes only when it is too long.
@@ -265,15 +265,14 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-315.
 - ADR-267: Checks lists text over text and lines through a text.
 - ADR-268: The blank is worked out from the bent model when Fusion has no flat pattern, and compared with it when there is one.
-  Changed in part by ADR-269, ADR-270, ADR-273.
-- ADR-269: A sheet's printed thickness always holds the model; Checks shows the sheet metal checks.
+  Changed in part by ADR-269, ADR-270, ADR-273, ADR-397.
+- ADR-269: A sheet's printed thickness always holds the model; Checks shows the sheet metal checks. Changed in part by ADR-397.
 - ADR-270: A flat pattern deleted in Fusion counts as none; a sheet metal read that fails is a line in Checks and stops Save to
   vault. Changed in part by ADR-271, ADR-272, ADR-315.
 - ADR-271: The flat pattern sheet says which side it shows, and a click works while Fusion shows the flat pattern. Changed in part
   by ADR-273, ADR-396.
 - ADR-273: The flat pattern sheet: 0,0 stays at the bottom-left corner of the blank, every bend location carries its bend name,
   note 1 names the sheets with the formed sizes. Changed in part by ADR-274, ADR-281, ADR-282, ADR-295, ADR-396.
-- ADR-274: A flat pattern side nobody can tell is never printed as known. Changed in part by ADR-315, ADR-396.
 - ADR-275: Rev A starts only when nothing stops the save; the old form for typing press-in sizes is gone.
 - ADR-276: The editor has its own window, with no browser.
 - ADR-277: A corner the line tracing cut off by a pixel is drawn sharp.
@@ -319,7 +318,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-311: A shop file is made from the model in the same save; nothing sliced or nested goes to the vault. Changed in part by
   ADR-334, ADR-335.
 - ADR-312: SR Fastener reads the whole hole, wherever it is picked.
-- ADR-313: Sheet metal and weldment lines say only what the model or the engineer says. Changed in part by ADR-319.
+- ADR-313: Sheet metal and weldment lines say only what the model or the engineer says. Changed in part by ADR-319, ADR-397.
 - ADR-314: A part can be made in several steps, each saved on its own; the tolerance block stays one set of rows with the looser
   value on each. Changed in part by ADR-335.
 - ADR-315: A part drawing says nothing about what goes into a hole.
@@ -357,7 +356,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-342: A model is compared by its measured shape: an unchanged copy is no new part, and a color alone takes no letter.
 - ADR-343: A balloon of an exploded view goes along with its part, and a hole past the edge of an angled face has its place.
 - ADR-344: A part number typed on a part inside the assembly that another Fusion file has is taken off again.
-- ADR-345: A balloon makes room for another one. Changed in part by ADR-354.
+- ADR-345: A balloon makes room for another one. Changed in part by ADR-354, ADR-397.
 - ADR-347: A fastener SR Fastener has must come from SR Fastener, in every model: one from another source is known by its measured
   solid and stops Save to vault; the model is never changed by the program.
 - ADR-348: An exploded view moves the rows of the parts list, and nothing inside one.
@@ -367,9 +366,10 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-353: The parts list always reads bottom to top, on every sheet: header at the bottom, item 1 just above it; only Daniel's
   own words change it.
 - ADR-354: Every leader is bent and ends level at the side of its text.
-- ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place.
+- ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place. Changed
+  in part by ADR-397.
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
-- ADR-358: A leader that crosses another annotation never stops a save.
+- ADR-358: A leader that crosses another annotation never stops a save. Changed in part by ADR-397.
 - ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length. Changed in part by
   ADR-391.
 - ADR-360: THRU means all the way through, and a hole is called out only where it is seen. Changed in part by ADR-387.
@@ -414,6 +414,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
 - ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it.
 - ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from.
+- ADR-397: The drawing shows the model and judges nothing about it; leaders, tables and scales get HB's new places.
 
 ### Replaced or finished: kept as history
 
@@ -452,7 +453,9 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-130: Read-only users can export the drawing PDF to download or print it. Replaced by ADR-132.
 - ADR-152: Rev letters skip I, L and O, matching the vault and the doc control SOP. Replaced by ADR-164.
 - ADR-184: Save to vault on an assembly also saves the made parts inside its file. Replaced by ADR-213.
+- ADR-255: A sheet metal limit can be accepted as designed, by name. Replaced by ADR-397.
 - ADR-272: The side a press-in part goes in is asked, never guessed. Replaced by ADR-315.
+- ADR-274: A flat pattern side nobody can tell is never printed as known. Replaced by ADR-397.
 - ADR-346: The parts list reads down on every sheet. Replaced by ADR-353.
 
 ### In full below, but changed in part by a later one

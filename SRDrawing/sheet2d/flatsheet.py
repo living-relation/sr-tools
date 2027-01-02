@@ -744,11 +744,14 @@ def _split(rects, box):
     return [b for b in (cut(r, box) for r in rects) if real(b)], [b for r in rects for b in (cut(r, s) for s in sides) if real(b)]
 
 
+LEVEL_GAP = 1.0         # mm: a leader's level end nearer than this to an edge reads as part of it
+
+
 class _Around:
     """What stands round the blank on paper, for the words that go off it (`_off_blank`). box: the blank's outline. solid: rectangles that words
     and leaders keep off. runs: the location lines over the blank. folds: the bend lines. openings: the holes and cut-outs. strips: where the
     location values stand. holes: [(middle, radius)] of the round ones."""
-    holes = ()
+    holes = rim = ()
 
     def __init__(self, st, place, solid, lines, strips, box):
         from .anchors import to_sheet
@@ -759,6 +762,7 @@ class _Around:
         self.folds = [(to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])) for b in st['bends']]
         polys = [[to_sheet(place, *p) for p in poly] for poly in [q['poly'] for q in st['blank']['cuts']] + [ring(h) for h in st['blank']['holes']]]
         self.holes = [(to_sheet(place, *h['c']), h['d'] / 2 * place['s']) for h in st['blank']['holes']]
+        self.rim = [(to_sheet(place, *e['a']), to_sheet(place, *e['b'])) for e in st['blank']['outer'] if e['kind'] == 'line']
         self.openings = [(p, (min(q[0] for q in p), min(q[1] for q in p), max(q[0] for q in p), max(q[1] for q in p))) for p in polys]
 
     def through(self, path):
@@ -775,11 +779,17 @@ class _Around:
         """True when a leader grazes a hole it does not point at (rule 27b)."""
         return near_hole(leads.legs(path), self.holes, path[0]) > 0
 
+    def along(self, path):
+        """True when the level end of a leader lies on a level edge of the blank, so that the two read as one line."""
+        (ax, y), (bx, _y) = path[-2:]
+        return any(abs(p[1] - q[1]) < 0.01 and abs(p[1] - y) < LEVEL_GAP and min(max(ax, bx), max(p[0], q[0])) - max(min(ax, bx), min(p[0], q[0])) > LEVEL_GAP
+                   for p, q in self.rim)
+
 
 def _off_blank(words, tips, around, bounds, keep=True):
     """(tip, (x, y)) of a callout whose words stand off the blank's outline on the nearest clear side (handbuilt-cad DRAWING-RULES 108b, its
     `sheetmetal._callout_spot`), or None when no side has room. keep: its leader
-    stays HOLE_GAP clear of every other hole, tried first. tips: [(point on paper, the paper radius of its hole, or the shape it is on)]."""
+    stays HOLE_GAP clear of every other hole and its level end off the blank's edges, tried first. tips: [(point on paper, the paper radius of its hole, or the shape it is on)]."""
     from .autodims import CORNER, _hits, _seg_hits, _text_box, at_corner
     from .callouts import crosses
     x0, y0, x1, y1 = around.box
@@ -810,7 +820,7 @@ def _off_blank(words, tips, around, bounds, keep=True):
         if best and cost >= best[0]:
             continue
         legs = leads.legs(path)
-        if any(_seg_hits(p, q, b) for p, q in legs for b in around.solid) or around.through(path) or keep and around.near(path):
+        if any(_seg_hits(p, q, b) for p, q in legs for b in around.solid) or around.through(path) or keep and (around.near(path) or around.along(path)):
             continue
         cost += OVER * (sum(any(crosses(p, q, *fold) for p, q in legs) for fold in around.folds) + sum(any(_seg_hits(p, q, b) for p, q in legs) for b in around.runs)) + (
             CORNER * at_corner(legs, [(a, b) for a in (x0, x1) for b in (y0, y1)]))

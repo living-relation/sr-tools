@@ -50,6 +50,7 @@ Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both o
   A part with 2 mm corners called out on sheet 1: make that view smaller by hand, so the Dimensions view is the larger one: the callout moves there.
 - T28 (ADR-393): on the Sheet tab `Official blocks and templates…`: change one number of a block as an app owner, submit, approve: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before.
 - T29 (ADR-396): a bent part with a flat pattern in Fusion, a 1 mm deep hole on one face and one on the other: each is on the flat pattern with its depth, the second in `FLAT PATTERN, OTHER FACE`; none on the formed views. Drag that view, Rebuild: it stays.
+- T30 (ADR-397): a bent part with a hole close to a bend: no warning, no K on the sheet, Save to vault goes through. Text cut into its flange: a note on the flat pattern too. A weldment with a weld table: it stands on the cut list. An exploded view: balloon lines keep off other parts where there is room.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.
