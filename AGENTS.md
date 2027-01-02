@@ -42,7 +42,7 @@ Project memory: <Projects>\_claude\Claude Projects\Working Memory\memory\sr-tool
 - `SRExport/`, `SRBom/`, `SRFastener/`: the bundled SR add-ins (ADR-138), tests in `tests/addins/`, SR Fastener's
   catalog builder in `tools/srfastener/`, smoke scripts in `dev/sr*/`, old docs in `docs/addins/`, old state in
   `archives/addins/`. Rules: `.claude/rules/addins-bundled.md`. `tests/`: pytest suite. `tools/check.py`: the repo check CI runs; `tools/rules/`: its checks on rules and decisions.
-  `dev/`: local helpers (sheet demo, title editor, timing). `docs/engine/`: install, usage, editor docs.
+  `dev/`: local helpers (sheet demo, timing). `docs/engine/`: install, usage, editor docs.
 - `SRDrawing/VERSION`, `engine_version.py`, `engine_cli.py`, `release/`, `tools/release/`: the pinned engine release the
   IAP server installs, its version check and its JSON command line (ADR-115, `docs/engine/RELEASE.md`).
 - `SRDrawing/runtime_python.py`: SR Drawing's own per-user Python with OCP and VTK (ADR-092), set up the first time it

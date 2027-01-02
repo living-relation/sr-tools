@@ -115,7 +115,7 @@ TOL_STD = {     # mm: (X, X.X, X.XX)             inches: .X, .XX, .XXX
 # The rows each process takes. A tighter tolerance goes beside its own dimension, never in the block. Welded with no kind
 # has none: the engineer says which (`weld_kind_open`).
 TOL_CLASS = {
-    'generic': 'CAD',                   # anything that names no process; an assembly takes its parts' loosest rows (`asm_rows`)
+    'generic': 'CAD',                   # anything that names no process; an assembly takes its parts' loosest rows (`blocks.of_parts`)
     'mill': 'CAD', 'turn': 'CAD', 'router': 'CAD', 'laser': 'CAD', 'co2_laser': 'CAD', 'punch': 'CAD',
     'pcb': 'CAD',                       # our board drawings show assembled boards, not bare ones (ADR-390)
     'brake_die': 'CAD',                 # machined metal; its ground surfaces have a line of their own (GROUND)
@@ -190,21 +190,9 @@ def mm_rows(note=None, material=None, t_mm=None, axis='z'):
     return tuple(max(r[i] for r in rows) for i in range(3))
 
 
-def asm_rows(parts, axis='z', guess=True):
-    """An assembly's mm rows: each the loosest of its made parts, so it never asks for more than a part in it holds (rule 58e, ADR-395).
-    parts: [(process words or None, material)]. A cut counts as thick, because a parts list gives no thickness. guess: count a part
-    nobody said how it is made as bent sheet metal; without it such a part sets nothing (the engineer picked the block)."""
-    rows = [TOL_STD[TOL_CLASS['generic']]] + [mm_rows(note or ASM_UNKNOWN, material, 1000.0, axis) for note, material in parts if note or guess]
-    return tuple(max(r[i] for r in rows) for i in range(3))
-
-
 def percent(parts):
     """The percent of its size a print may be off when that is more than its row, the loosest of these (process, material); 0 for none."""
     return max((PRINT_PERCENT[c] for note, material in parts for c in tol_classes(note, material, axis='xy') if c in PRINT_PERCENT), default=0)
-
-
-def percent_row(parts):
-    return ['OR \u00b1%g%% OF SIZE IF LARGER' % p for p in [percent(parts)] if p]
 
 
 def two_columns(note):
@@ -222,22 +210,6 @@ def inches(rows):
     never under .1, because the next step down is 0."""
     one, two, three = (math.floor(v / 25.4 * 10 ** d + 0.5 + 1e-9) / 10 ** d for v, d in zip(rows, (1, 2, 3)))
     return max(one, .1), two, three
-
-
-def harness_bands(inch):
-    """[(its length, the plus allowed, True for a percentage)] of a harness block, shortest first."""
-    i = 0 if inch else 1
-    return [('TO %g' % up[i] if up else 'OVER %g' % lo[i], tol[i], not up)
-            for (up, tol), lo in zip(HARNESS_LEN, [None] + [u for u, _ in HARNESS_LEN[:-1]])]
-
-
-def harness_rows(inch, own=None):
-    """The rows of a harness block, title first: wire length plus only by length, places along a run half of it each
-    way. own: the amounts of this drawing's own, one for each band (ADR-392)."""
-    bands = ['%s +%g%s' % (name, value, '%' if part else '')
-             for (name, _std, part), value in zip(harness_bands(inch), own or [b[1] for b in harness_bands(inch)])]
-    return ['HARNESS TOLERANCES:', '  LENGTH (NEVER SHORT): ' + '  '.join(bands[:2]), '    ' + '  '.join(bands[2:]),
-            '  POSITIONS: \u00b1 HALF THE LENGTH TOLERANCE']
 
 
 def ground_row(inch):

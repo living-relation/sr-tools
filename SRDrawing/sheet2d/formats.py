@@ -8,7 +8,6 @@ on the format. The drawing uses the template saved for its sheet size.
 Company and project text still come from the design. An unknown name stays blank.
 """
 import copy
-import json
 import os
 import re
 
@@ -31,8 +30,8 @@ FIELDS = (
     'size_letter', 'sheet1',
 )
 
-# Where the company's saved formats live on this PC until the vault serves them: <size>.json and
-# <size>-continuation.json. SR_DRAWING_FORMATS points somewhere else.
+# This PC's copies of what the vault serves for a sheet: the templates and tolerance blocks (`standards`) and the logo.
+# SR_DRAWING_FORMATS points somewhere else.
 FORMATS_ENV = 'SR_DRAWING_FORMATS'
 
 # The label sits in a band at the top of the box. The value stays below that band.
@@ -287,36 +286,33 @@ def _logo_aspect(data, kind):
     return None
 
 
-def clear_logo(template):
-    out = copy.deepcopy(template)
-    out['logo'] = None
-    return out
-
-
-def move_logo(template, x, y):
-    if not template.get('logo'):
-        raise ValueError('this format has no logo')
-    out = copy.deepcopy(template)
-    out['logo']['x'] = float(x)
-    out['logo']['y'] = float(y)
-    return out
-
-
-def save_template(template, path):
-    with open(path, 'w', encoding='utf-8', newline='\n') as handle:
-        json.dump(template, handle, indent=1)
-        handle.write('\n')
-    return path
-
-
-def load_template(path):
-    with open(path, encoding='utf-8') as handle:
-        data = json.load(handle)
-    if data.get('size') not in SIZES:
+def clean_template(data):
+    """A template as an app owner made it or the vault sent it, every field checked; ValueError in plain words. Its logo is left out: a
+    sheet gets its owner's (`with_owner`, ADR-204)."""
+    size = data.get('size') if isinstance(data, dict) else None
+    if size not in SIZES:
         raise ValueError('template size must be one of %s' % ', '.join(SIZES))
-    if not isinstance(data.get('boxes'), list):
+    if not isinstance(data.get('boxes'), list) or not data['boxes']:
         raise ValueError('template needs boxes')
-    return data
+    boxes, ids = [], set()
+    for box in data['boxes']:
+        bid, field = str(box.get('id') or ''), box.get('field')
+        if not bid or bid in ids:
+            raise ValueError('every box needs a name of its own')
+        if field not in FIELDS:
+            raise ValueError('field must be one of %s' % ', '.join(FIELDS))
+        ids.add(bid)
+        x, y, w, h = (float(box[k]) for k in ('x', 'y', 'w', 'h'))
+        if not all(-1e5 < v < 1e5 for v in (x, y, w, h)) or w <= 0 or h <= 0:
+            raise ValueError('a box needs a width and a height')
+        boxes.append(dict({'id': bid, 'x': round(x, 3), 'y': round(y, 3), 'w': round(w, 3), 'h': round(h, 3), 'field': field,
+                           'label': str(box.get('label') or '')}, **({'text': str(box['text'])} if box.get('text') else {})))
+    out = {'size': size, 'width': SIZES[size][0], 'height': SIZES[size][1], 'boxes': boxes, 'logo': None}
+    if data.get('kind') == CONTINUATION:
+        out['kind'] = CONTINUATION
+    if data.get('rev'):
+        out['rev'] = str(data['rev'])
+    return out
 
 
 def attach_template(document, template):
@@ -333,12 +329,16 @@ def template_for(document, size, continuation=False):
 
     continuation=True asks for the sheet 2-and-on format.
     """
+    return with_owner(sheet_format(document, size, continuation), document)
+
+
+def sheet_format(document, size, continuation=False):
+    """`template_for` without the owner's logo and name: where its boxes are. First the one the drawing holds, then the vault's as
+    this PC has it (`standards`, ADR-393), then the built-in one."""
+    from . import standards
     key = format_key(size, continuation)
-    found = (document.get('formats') or {}).get(key) if isinstance(document, dict) else None
-    if found is None and document is not None and not isinstance(document, dict):
-        found = (getattr(document, 'formats', None) or {}).get(key)
-    template = found or company_template(size, continuation) or default_template(size, continuation)
-    return with_owner(template, document)
+    held = (document.get('formats') if isinstance(document, dict) else getattr(document, 'formats', None)) or {}
+    return held.get(key) or standards.template(key) or default_template(size, continuation)
 
 
 LOGO_FILE = 'spark-logo.svg'        # the logo as sparkCAD served it at the last sign-in (this repo is public: never in it)
@@ -412,21 +412,6 @@ def with_owner(template, document):
 def formats_dir(environ=None):
     environ = os.environ if environ is None else environ
     return environ.get(FORMATS_ENV) or os.path.join(os.path.expanduser('~'), '.sr-drawing', 'formats')
-
-
-def company_template(size, continuation=False, environ=None):
-    """The company's saved format for this size (and kind), or None when none is saved on this PC.
-    A damaged file counts as none, so a drawing still gets the built-in format."""
-    path = os.path.join(formats_dir(environ), '%s%s.json' % (size, '-' + CONTINUATION if continuation else ''))
-    if not os.path.isfile(path):
-        return None
-    try:
-        template = load_template(path)
-    except (OSError, ValueError):
-        return None
-    if template.get('size') != size or (template.get('kind') == CONTINUATION) != bool(continuation):
-        return None
-    return template
 
 
 def label_rect(w, h, label):

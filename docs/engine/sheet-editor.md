@@ -134,7 +134,13 @@ The PDF embeds DejaVu Sans (the same family as the filed drawings), subset to th
 
 ## Title block format
 
-The title block is a template for the sheet size, edited on its own page (`python dev/title_editor.py`, then http://127.0.0.1:8766/). That page is not the sheet editor. Drag a box to move it, set its width and height to resize it, add or remove a box, and drop in a company logo (PNG or SVG). The PDF draws that picture, not an empty frame. Save keeps a file per size: A, B, C, D, and the metric sizes A4, A3, A2, A1 and A0. A sheet draws the template saved for its size. Company and project still come from the design, and stay blank when the design has neither.
+The title block is a template for the sheet size (A to D, A4 to A0), with another one for sheet 2 and on. The official templates and tolerance blocks are controlled files in the vault (ADR-393). On the Sheet tab, under Tolerance block, `Official blocks and templates…` shows them all.
+
+- Anyone signed in can look at them and at their History. An app owner presses Change, types or drags with a live sample, then Save and Submit for approval. The approver sees what changes. The approved one stays in use until then.
+- A template: click a box, drag it to move it, drag its corner to size it, or type its place and size. Add or remove boxes. The Spark logo is locked; its box only says where it goes.
+- A block: its numbers in inches and in millimeters, the processes that take it by themselves, and other words in a process note that mean it. A new block needs no SR Tools update.
+- What does not fit, lies over another box or leaves out a needed box stops the submit, and the screen says what.
+- A drawing keeps the template and blocks it was made with. Rebuild takes the newest. Without the vault this PC uses the copy from the last sign-in, and before the first one the built-in ones.
 
 The options follow SOLIDWORKS Edit Sheet Format ([sheet formats](https://help.solidworks.com/2021/english/SolidWorks/sldworks/c_sheet_formats.htm)): move and resize the format geometry, and keep a different format for each sheet size.
 
@@ -194,7 +200,8 @@ names no standard. The handbuilt-cad template id this copy matches is in `hb-dra
 A bend longer than 24 in makes the angles ±2°. A harness has length rows
 of its own and no angle row. Engraved marks in the process note add one row for their position. An assembly gets the loosest
 of the first row and the rows of its made parts (`sheet2d/asmtol.py`, ADR-395), unless it is a harness. With no unit read the block has no length rows and the drawing check says so. The
-table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first.
+table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first. It is the start of
+the official blocks; once the vault has its own, those count (`sheet2d/blocks.py`, `sheet2d/standards.py`, ADR-393).
 `set_tolerance_block` with a `block` of `sheet2d/tolblock.py` `CHOICES` prints another block of that table on this drawing; empty follows the process note again (ADR-388).
 `change_tolerance_block` changes its numbers for this drawing only: `rows`, one for each row in the order it prints, `xy` for a 3D print's width and length, `angle`; `harness` for a harness; `standard` goes back (ADR-392).
 

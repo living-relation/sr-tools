@@ -12,6 +12,10 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 - Folder: `2027-01-02-outside-diameters/`: `before-` and `after-hub.png`, `before-` and `after-shaft.png`, `before-neck.png` (no diameter for the neck), `after-neck-section.png`, `groove-section.png`. Made-up parts.
 - Result: read at print scale; every callout points at its circle or profile edge and stands off the part. Cloud; work Fusion later (T26).
 
+## 2027-01-02 · ADR-393 · the official blocks and templates, changed in the editor
+- Folder: `2027-01-02-official-standards/`: `block.png` (plasma block being changed, both units live), `approve.png` (what the approver sees), `template.png` (a box added to the B template).
+- Result: each sample is drawn by the sheet's own code. The layout now reads the title block's size from the template: on A and A4 sheets, where it is drawn a little smaller, a parts list stands up to 2 mm lower. Chrome in the cloud with a stand-in vault; work Fusion later (T28).
+
 ## 2027-01-02 · ADR-392 · the tolerance block changed for one drawing
 - Folder: `2027-01-02-tolerance-own/`: `boxes.png` (the boxes open, the standard numbers beside them), `used.png` (after Use these values).
 - Result: the sheet prints the typed number, the other rows stay. FH-201, the editor page in the cloud; work Fusion later (T25).

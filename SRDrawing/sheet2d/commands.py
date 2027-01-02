@@ -153,7 +153,7 @@ COMMAND_DOCS = {
     'export_pdf': 'Write the PDF. Returns the path, page count, and warnings.',
     'save': 'Save the drawing JSON.',
     'load': 'Replace this drawing with a JSON file.',
-    'set_tolerance_block': 'The tolerance block of the drawing, only ever the engineer\'s pick (ADR-388): block, a key of sheet2d/tolblock.py CHOICES such as "waterjet"; empty follows the process note. Rows set with set_tolerance_tiers go.',
+    'set_tolerance_block': 'The tolerance block of the drawing, only ever the engineer\'s pick (ADR-388): block, the key of a block from the vault or of sheet2d/blocks.py, such as "waterjet"; empty follows the process note. Rows set with set_tolerance_tiers go.',
     'change_tolerance_block': 'The numbers of the tolerance block for this drawing only, only ever the engineer\'s word (ADR-392): rows, one number for each row in the order it prints, xy the same for a 3D print\'s width and length, angle in degrees; harness, one plus for each length. standard true goes back to the block as it is.',
     'set_finish': 'The finish note, only ever the engineer\'s pick (ADR-389): text, its words, printed as FINISH: ...; key and values, the finish of sheet2d/finishnote.py FINISHES they came from and its details. Empty text takes it off.',
     'finish_words': 'Read only: the words a finish note would have (key, values) and the details still missing.',
@@ -243,6 +243,8 @@ def execute(document, command, args=None):
     from . import builddir
     builddir.follow(doc)      # and so does the arrow of a 3D print's build direction (ADR-385)
     _follow_rev_marks(doc)    # rev markers follow what they mark (ADR-148)
+    from .standards import pin
+    pin(doc)                  # the drawing holds the vault's template and tolerance block it is made with (ADR-393)
     return {'document': doc.to_dict(), 'result': result}
 
 
@@ -887,8 +889,11 @@ def _room_below_views(doc, sheet_id, anchor):
 
 def take_new_words(doc):
     """This version's words from here on (`savedwords`). A parts list that takes more room by it goes on on another sheet."""
+    from .standards import pin, unpin
     fitted = not bom_layout(doc)['overflow']
     doc.words = {}
+    unpin(doc)
+    pin(doc)
     from .anchors import points_at_middle
     points_at_middle(doc)
     if fitted:

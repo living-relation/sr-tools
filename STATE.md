@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 058ce924
-Updated: 2027-01-02 -- Claude Code: the block's numbers can change for one drawing (392); the vault will own tolerance values and sheet templates (393); handbuilt-cad PRs 306 and 307 are copied (391, 394, 395); Question IDs: the coordinator hands them out
+Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templates in the drawing editor, kept in the vault (393), sparkCAD's side is being built; handbuilt-cad PRs 306 and 307 are copied (391, 394, 395); Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -12,11 +12,11 @@ Updated: 2027-01-02 -- Claude Code: the block's numbers can change for one drawi
 - Spec_Ref: docs/DECISIONS.md (short list and the entries in full; full texts: docs/DECISIONS-ARCHIVE.md, one entry at a time); docs/SPEC.md
 
 ## Active Blocker
-- Status: BLOCKED
-- Detail: since 2026-12-28 9:16 AM ET the test server takes no saves and no uploads (a storage move there stopped halfway; no files missing; still off 2027-01-01 10:25 PM). Nobody starts anything there before Daniel's yes in the vault rules thread. Daniel's own test is on hold until then.
+- Status: NONE
+- Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Once the test server saves again: one Save to vault from work Fusion on main f11d2e2a or newer, then Daniel's own test (docs/DANIEL-TEST-STEPS.md); what breaks is fixed first.
+- [NEXT] One Save to vault from work Fusion on main f11d2e2a or newer, then Daniel's own test (docs/DANIEL-TEST-STEPS.md); what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

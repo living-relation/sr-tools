@@ -2,6 +2,7 @@
 import pytest
 
 from sheet2d import annotate as A
+from sheet2d import blocks as B
 from sheet2d import draftcheck
 from sheet2d import processes as P
 from sheet2d.commands import execute
@@ -34,7 +35,7 @@ SCREW = {'pn': 'SHC-M5x0.8 x 20 18-8 SS', 'desc': 'Screw, M5x0.8 x 20, 18-8 SS'}
 @pytest.mark.parametrize('material', [None, 'PA12', '6061-T6'])
 def test_no_part_is_looser_than_its_assembly(note, material):
     for t_mm in (None, 50.0):
-        assert all(a >= p for a, p in zip(P.asm_rows([('CNC MILLED', None), (note, material)]), P.mm_rows(note, material, t_mm)))
+        assert all(a >= p for a, p in zip(B.rows(B.of_parts([('CNC MILLED', None), (note, material)]), False), P.mm_rows(note, material, t_mm)))
 
 
 def test_a_part_nobody_said_how_counts_as_bent_and_is_listed():

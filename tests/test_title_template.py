@@ -1,21 +1,16 @@
 """Title-block formats: edit the boxes, keep a logo, one template per sheet size."""
-import os
-import sys
 
 import pytest
 
 from sheet2d.commands import execute
 from sheet2d.formats import (
-    SIZES, add_box, attach_template, box_problems, cell_text, default_template, field_text, label_rect, load_template,
-    move_box, remove_box, resize_box, save_template, set_logo, template_for, template_svg,
+    SIZES, add_box, attach_template, box_problems, cell_text, default_template, field_text, label_rect,
+    move_box, remove_box, resize_box, set_logo, template_for, template_svg,
     two_line_place, value_place, value_size,
 )
 from sheet2d.font import text_width_mm
 from sheet2d.model import DrawingDocument, size_of
 from sheet2d.render import render_sheets
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'dev'))
-from title_editor import Editor  # noqa: E402
 
 
 def _overlap(a, b):
@@ -54,7 +49,7 @@ def test_sizes_include_ansi_and_metric():
     assert size_of(doc, 'D')['height'] == 558.8
 
 
-def test_edit_boxes_logo_and_save(tmp_path):
+def test_edit_boxes_and_logo():
     tpl = default_template('B')
     assert any(b['field'] == 'tol' for b in tpl['boxes'])
     assert any(b['label'] == 'COMPANY' for b in tpl['boxes'])
@@ -69,10 +64,7 @@ def test_edit_boxes_logo_and_save(tmp_path):
     assert all(b['label'] != 'CAGE' for b in tpl['boxes'])
     logo = set_logo(tpl, 'mark.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>')
     assert logo['logo']['kind'] == 'svg'
-    path = tmp_path / 'B.json'
-    save_template(logo, str(path))
-    again = load_template(str(path))
-    assert again['logo']['name'] == 'mark.svg'
+    assert logo['logo']['name'] == 'mark.svg'
     assert field_text('project', {'project': ''}) == ''
     assert field_text('project', {'project': 'Spark Robotic'}) == 'Spark Robotic'
 
@@ -93,27 +85,6 @@ def test_sheet_uses_the_template_for_its_size():
     assert template_for(loaded, 'A3')['size'] == 'A3'
     svg = template_svg(tpl, {'title': 'BRACKET'})
     assert 'data-box="tol"' in svg and 'BRACKET' in svg
-
-
-def test_editor_moves_a_box_and_remembers_the_size(tmp_path):
-    editor = Editor(str(tmp_path))
-    body = editor.command('boot', {})
-    assert body['template']['size'] == 'B'
-    assert 'COMPANY' in body['svg'] and 'PROJECT' not in body['svg']
-    moved = editor.command('move', {'id': 'title', 'x': 40, 'y': 50})
-    title = next(b for b in moved['template']['boxes'] if b['id'] == 'title')
-    assert title['x'] == 40 and title['y'] == 50
-    sized = editor.command('resize', {'id': 'title', 'w': 60, 'h': 18})
-    title = next(b for b in sized['template']['boxes'] if b['id'] == 'title')
-    assert title['w'] == 60 and title['h'] == 18
-    editor.command('add', {'field': 'static', 'label': 'CAGE'})
-    editor.command('save', {})
-    fresh = Editor(str(tmp_path))
-    loaded = fresh.command('size', {'size': 'B'})
-    assert any(b['label'] == 'CAGE' for b in loaded['template']['boxes'])
-    other = fresh.command('size', {'size': 'A3'})
-    assert other['template']['size'] == 'A3'
-    assert all(b['label'] != 'CAGE' for b in other['template']['boxes'])
 
 
 def test_a_long_material_name_breaks_at_its_brackets_instead_of_shrinking():
