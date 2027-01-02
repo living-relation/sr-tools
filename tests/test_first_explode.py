@@ -18,7 +18,7 @@ def boxes(tmp_path_factory):
 def _new(boxes, tmp_path, monkeypatch):
     from drawing_editor.first_explode import WANTED
     ses = _session(boxes, tmp_path, monkeypatch)
-    ses.doc['properties'][WANTED] = True
+    ses.doc['properties'].update({WANTED: True, 'tol_block': 'mill_metal'})      # picked: the parts do not say how they are made (ADR-395)
     ses.explode.start(wait=True)
     return ses
 
