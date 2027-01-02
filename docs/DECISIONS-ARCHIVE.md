@@ -5980,7 +5980,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Rejected: a K table of our own (a second home for one value, and the shop file would not follow it); a stop (Daniel's word is "accidentally", and no words of his ask for one); the worst published case, .11, as the limit (it
   would show on nearly every U shape in 1/8 in).
 - HB: not a drawing rule (a line in Checks; handbuilt-cad's project passed the question on and sends the block's new values itself).
-- Tests: `tests/test_bend_k_note.py` (also against the same part unfolded with another K).
+- No test: ADR-399 took the line out of Checks, with its test.
 - Reopen if: Daniel gives his own limit, asks for a stop, or the shop measures its own K values.
 
 ## ADR-376: GitHub runs the main tests on several machines at once (2026-12-27, Daniel, card G7a)

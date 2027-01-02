@@ -62,7 +62,7 @@ def test_a_rule_file_that_grows_is_seen():
     ([], 2),
 ])
 def test_a_new_decision_names_its_check_and_says_where_hb_stands(lines, wrong):
-    entry = '\n'.join(['## ADR-399: A rule (2026-12-26)', '- Decision: x'] + lines) + '\n'
+    entry = '\n'.join(['## ADR-400: A rule (2026-12-26)', '- Decision: x'] + lines) + '\n'
     assert len(rc.new_decisions([(400, entry)], _there)) == wrong
     assert rc.new_decisions([(348, entry)], _there) == []
 
