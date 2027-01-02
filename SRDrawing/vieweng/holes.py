@@ -100,7 +100,7 @@ def _round_faces(solid, tilted=False):
         radial = tuple(rel[i] - _dot(rel, d) * d[i] for i in range(3))
         concave = _dot((vec.X(), vec.Y(), vec.Z()), radial) < 0
         out.append({'kind': 'cyl' if half is None else 'cone', 'r': r, 'axis': name, 'd': d, 'base': base,
-                    't0': t0, 't1': t1, 'span': u1 - u0, 'half': half, 'ends': ends, 'concave': concave,
+                    't0': t0, 't1': t1, 'span': u1 - u0, 'half': half, 'ends': ends, 'concave': concave, 'mid': tuple(c / (math.sqrt(_dot(radial, radial)) or 1.0) for c in radial),
                     'rims': [] if name else _rims_of(face, d)})
     return out
 
@@ -391,6 +391,28 @@ def _angled_faces(solid):
     return out
 
 
+def angled_outlines(step, spots):
+    """[outline or None]: for each (direction, points round a text on it) the outline of the flat angled face it stands in, the widest one round its
+    middle: the inside of an O is a face too (ADR-398)."""
+    from .xq import _hash, _solid_list, _solids, load_shape
+    shape, _s, _f, _names = load_shape(step, _hash(step))
+    flats = [f for solid in _solid_list(_solids(shape)) or [shape] for f in _angled_faces(solid)]
+    out = []
+    for way, rim in spots:
+        k, best = max(range(3), key=lambda i: abs(way[i])), None
+        i, j = [q for q in range(3) if q != k]
+        x, y = (sum(p[q] for p in rim) / len(rim) for q in (i, j))
+        for n, at, pts in flats:
+            if _dot(n, way) < 1 - 1e-5 or abs(at - _dot(n, rim[0])) > 0.03:
+                continue
+            pairs = list(zip(pts, pts[1:] + pts[:1]))
+            area = abs(sum(a[i] * b[j] - b[i] * a[j] for a, b in pairs))
+            if sum((a[j] > y) != (b[j] > y) and x < a[i] + (y - a[j]) * (b[i] - a[i]) / (b[j] - a[j]) for a, b in pairs) % 2 and (best is None or area > best[0]):
+                best = area, pts
+        out.append(best and best[1])
+    return out
+
+
 def _whole(face, holes):
     """One of `_angled_faces` with its outline as it was before a hole's mouth, square to it, cut through its edge (ADR-328)."""
     n, at, pts = face
@@ -552,7 +574,7 @@ def slopes(solid):
 def round_faces_of(step):
     """[{'d', 'base', 'r', 'concave', 'full'}]: every cylinder of a part on an X, Y or Z axis (faces of one cylinder
     joined): concave for a hole, slot end or inside corner, full when it goes all the way round. The round end of a slot with a floor
-    has 'blind' too: [[open toward d, depth, where the floor is along d]]. A full one has 'lands', one for each length of it (`_lands`)."""
+    has 'blind' too: [[open toward d, depth, where the floor is along d]]. A full one has 'lands', one for each length of it (`_lands`), and a groove no view along it shows 'groove' (`_groove`)."""
     from .slots import blind_slots
     from .xq import _hash, _solid_list, _solids, load_shape
     shape, _s, _f, _names = load_shape(step, _hash(step))
@@ -576,11 +598,63 @@ def round_faces_of(step):
                         'concave': bool(g['concave']), 'full': max(around.values()) > 2 * math.pi - 0.05})
             if out[-1]['full']:
                 out[-1]['lands'] = _lands(solid, g, faces)
+            elif out[-1]['concave']:
+                groove = _groove(solid, g, faces)
+                if groove:
+                    out[-1]['groove'] = groove
         for s in blind_slots(solid, faces):
             for g in out[len(out) - len(rows):]:
                 if g['d'] == s['d'] and g['concave'] and abs(g['r'] - s['r']) < 1e-3 and any(math.dist(g['base'], e) < 1e-2 for e in s['ends']):
                     g.setdefault('blind', []).append([bool(s['up']), float(s['depth']), float(s['floor'])])
+    for g in [g for g in out if g.get('groove')]:       # the round end of a slot has the other end across from it
+        o = g['groove']['open']
+        for q in out:
+            w = [a - b for a, b in zip(q['base'], g['base'])]
+            n = math.sqrt(_dot(w, w))
+            if q is not g and q['d'] == g['d'] and q['concave'] and abs(q['r'] - g['r']) < 0.01 and n > 1e-6 and _dot(w, o) > 0.99 * n and _dot((q.get('groove') or g['groove'])['open'], o) < -0.99:
+                g['ends_slot'] = True
+    for g in out:
+        if g.pop('ends_slot', None):
+            g.pop('groove')
     return out
+
+
+def _groove(solid, g, faces):
+    """{'open': the way a round cut is open, 'runs': [[from, to] along d]} of a hollow arc of 150 degrees or more that no view along it shows: metal stands
+    before it both ways (handbuilt-cad DRAWING-RULES 54c, ADR-398), or None. Grooves in line on one axis are one, with a run each."""
+    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+    own = [f for f in faces if f['kind'] == 'cyl' and f['axis'] == g['axis'] and f['concave'] and abs(f['r'] - g['r']) < 1e-3 and math.dist(f['base'], g['base']) < 1e-2]
+    cuts = sorted({t for f in own for t in (f['t0'], f['t1'])})
+    if max((sum(f['span'] for f in own if f['t0'] < (a + b) / 2 < f['t1']) for a, b in zip(cuts, cuts[1:]) if b - a > 1e-3), default=0.0) < math.radians(150) - 1e-3:
+        return None
+    m = [sum(f['mid'][i] * f['span'] * (f['t1'] - f['t0']) for f in own) for i in range(3)]
+    size = math.sqrt(_dot(m, m))
+    if size < 1e-9:
+        return None
+    ray = IntCurvesFace_ShapeIntersector()
+    ray.Load(solid, 1e-6)
+    for f in own:
+        side = _cross3(g['d'], f['mid'])
+        for a in (0.0, 0.1, -0.1, 0.2, -0.2):
+            a *= f['span']
+            n = [math.cos(a) * p + math.sin(a) * q for p, q in zip(f['mid'], side)]
+            p = [float(g['base'][i] + (f['t0'] + f['t1']) / 2 * g['d'][i] + (g['r'] - 0.02) * n[i]) for i in range(3)]
+            for way in (1.0, -1.0):
+                ray.PerformNearest(gp_Lin(gp_Pnt(*p), gp_Dir(*[way * c for c in g['d']])), 1e-3, 1e6)
+                if ray.IsDone() and not ray.NbPnt():
+                    return None
+    runs = []
+    for a, b in sorted((f['t0'], f['t1']) for f in own):
+        if runs and a < runs[-1][1] + 0.01:
+            runs[-1][1] = max(b, runs[-1][1])
+        else:
+            runs.append([a, b])
+    return {'open': [-c / size + 0.0 for c in m], 'runs': [[float(a), float(b)] for a, b in runs]}
+
+
+def _cross3(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 def _lands(solid, g, faces):

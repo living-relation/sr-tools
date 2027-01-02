@@ -73,7 +73,7 @@ def _name(doc, sheet, el):
         return 'Dimension %s' % _short(dimension_text(doc, sheet, el))
     if kind == 'hole':
         from sheet2d.render import hole_lines
-        return ('Diameter %s' if (el.get('feature') or {}).get('land') else 'Hole callout %s') % _short(hole_lines(doc, el)[0])
+        return ('Diameter %s' if (el.get('feature') or {}).get('land') else 'Radius %s' if (el.get('feature') or {}).get('groove') else 'Hole callout %s') % _short(hole_lines(doc, el)[0])
     if kind == 'balloon':
         return 'Balloon %s' % (item_of(doc, el.get('bom_key')) or '')
     if kind == 'text_note':

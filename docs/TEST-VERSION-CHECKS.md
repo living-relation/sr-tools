@@ -29,7 +29,7 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 
 ## Batch 5 (in the integration branch since 2026-12-27)
-Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396) and a
+Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396), T30 (ADR-397) and a
 save, open and save again of a plate: on 2027-01-02.
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
   a view keeps its typed scale through Rebuild; an assembly longer than 50 m gets a drawing at 1:500 or smaller; balloons stand clear after a new scale.
@@ -46,7 +46,7 @@ save, open and save again of a plate: on 2027-01-02.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
 - T28 (ADR-393): on the Sheet tab `Official blocks and templates…`: change one number of a block as an app owner, submit, approve: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before.
-- T30 (ADR-397): a bent part with a hole close to a bend: no warning, no K on the sheet, Save to vault goes through. Text cut into its flange: a note on the flat pattern too. A weldment with a weld table: it stands on the cut list. An exploded view: balloon lines keep off other parts where there is room.
+- T31 (ADR-398): a part with text cut in an angled face: a view square to that face has its note and line. A block with a short round-bottom groove in the middle of its top: both ends and the center placed, the radius in a section or an enlarged view beside it.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.

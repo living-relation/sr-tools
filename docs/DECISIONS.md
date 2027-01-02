@@ -229,6 +229,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-232: Made or bought is read from the part number alone, and every save lists the parts counted as purchased.
 - ADR-233: Notes and the company row follow handbuilt-cad's template.
 - ADR-234: Checks says where a missing size goes, a new detail moves balloons out of its way, and a project's own naming words.
+  Changed in part by ADR-398.
 - ADR-235: A tapped hole always shows the thread symbol. Changed in part by ADR-379.
 - ADR-236: A detail of an exploded view shows its explode lines.
 - ADR-237: A graphics window that does not open is an error, never a wrong view.
@@ -367,7 +368,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   own words change it.
 - ADR-354: Every leader is bent and ends level at the side of its text.
 - ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place. Changed
-  in part by ADR-397.
+  in part by ADR-397, ADR-398.
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save. Changed in part by ADR-397.
 - ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length. Changed in part by
@@ -402,7 +403,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-390, ADR-395.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
-  process is dimensioned alike. Changed in part by ADR-391, ADR-394.
+  process is dimensioned alike. Changed in part by ADR-391, ADR-394, ADR-398.
 - ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391,
   ADR-392, ADR-395.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
@@ -412,9 +413,11 @@ The decisions below this list are in full because no test holds them yet, or bec
   own tolerance line. Changed in part by ADR-394, ADR-395.
 - ADR-392: The engineer changes the numbers of the tolerance block for one drawing.
 - ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
-- ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it.
+- ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it. Changed in part by
+  ADR-398.
 - ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from.
 - ADR-397: The drawing shows the model and judges nothing about it; leaders, tables and scales get HB's new places.
+- ADR-398: Engraved text in an angled face, round-bottom grooves no view shows, and what a typed note gives.
 
 ### Replaced or finished: kept as history
 

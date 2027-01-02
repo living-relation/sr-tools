@@ -259,7 +259,7 @@ The engineer can add zeros to any one size to pick a tighter row of the toleranc
 
 ## Detail views
 
-Detail views are never added automatically, and `place_view` cannot create one. The engineer adds one with `add_detail_view`, or accepts a suggestion. Both ways use the same options. The options follow the SOLIDWORKS Detail View PropertyManager ([help](https://my.solidworks.com/reader/onlinehelp/2021%252Fenglish%252Fsolidworks%252Fsldworks%252Fhidd_dve_detail_circle.htm/detail-view-propertymanager), [detail circle styles](https://my.solidworks.com/reader/onlinehelp/2021%252Fenglish%252Fswconnected%252Fswdotworks%252Fr_detail_circle_styles.htm/detail-circle-styles)):
+The program adds a detail view only for a small round-bottom groove (ADR-398), and `place_view` cannot create one. The engineer adds one with `add_detail_view`, or accepts a suggestion. Both ways use the same options. The options follow the SOLIDWORKS Detail View PropertyManager ([help](https://my.solidworks.com/reader/onlinehelp/2021%252Fenglish%252Fsolidworks%252Fsldworks%252Fhidd_dve_detail_circle.htm/detail-view-propertymanager), [detail circle styles](https://my.solidworks.com/reader/onlinehelp/2021%252Fenglish%252Fswconnected%252Fswdotworks%252Fr_detail_circle_styles.htm/detail-circle-styles)):
 
 | Option | Values |
 | --- | --- |

@@ -308,7 +308,9 @@ def draw_detail_mark(sh, d, letter, frame=None):
     if style in ('with_leader', 'per_standard'):
         lx = d.get('label_x', cx + (r + 8) * math.cos(ang))
         ly = d.get('label_y', cy + (r + 8) * math.sin(ang))
-        sh.line(edge, (lx - 1.5, ly - 1.5), 'thin')
+        far = math.hypot(lx - cx, ly - cy) or 1.0           # the leader runs straight to the letter, wherever it stands
+        vx, vy = (lx - cx) / far, (ly - cy) / far
+        sh.line((cx + r * vx, cy + r * vy), (lx - 2.1 * vx, ly - 2.1 * vy), 'thin')
         sh.txt(lx, ly, letter, h=h, bold=True)
     elif style == 'no_leader':
         sh.txt(d.get('label_x', edge[0] + 2.5), d.get('label_y', edge[1] + 2.5), letter, h=h, bold=True)

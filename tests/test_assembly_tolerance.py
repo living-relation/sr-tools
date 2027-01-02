@@ -44,6 +44,8 @@ def test_a_part_nobody_said_how_counts_as_bent_and_is_listed():
     assert unsaid(doc) == ['the parts list does not say how items 1, 2 are made, so the tolerance block takes the numbers of bent sheet metal: pick the block of '
                            'the loosest part on the Sheet tab']
     assert 'ANGLES \u00b11\u00b0' in block(doc) and 'OF SIZE' not in block(doc)
+    assert values(assembly({'mat': 'ASSEMBLY', 'sub': 1}, {'mat': 'CNC MILLED 6061'})) == list(P.TOL_STD['BENT'])       # the word says nothing about its parts (ADR-398)
+    assert values(assembly({'mat': 'KNOTS STEEL', 'sub': 1}, {'mat': 'OTS'}, {'mat': 'CNC MILLED 6061'})) == list(P.TOL_STD['BENT'])
 
 
 def test_fasteners_bought_parts_and_a_harness_set_nothing():

@@ -6367,3 +6367,18 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 86, with 16c, 24a, 27a, 27b, 44a, 50d, 74, 80, 83, 86a and 93a at 7842b314720b. Kept differences are in `docs/engine/hb-drawing-template.json`.
 - Tests: `tests/test_sheet_metal.py`, `tests/test_unfold.py`, `tests/test_flat_texts.py`, `tests/test_leader_off_holes.py`, `tests/test_leader_off_parts.py`, `tests/test_weldment.py`, `tests/test_faceted_and_threads.py`, `tests/test_letters.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-398: Engraved text in an angled face, round-bottom grooves no view shows, and what a typed note gives (2027-01-02, handbuilt-cad PRs 321, 326 and 327, template d2956cdf2cb8; changes ADR-234, ADR-355, ADR-387, ADR-395)
+- Context: Daniel's words in handbuilt-cad: "Anything with engraved text gets it" (2027-01-01); "As pictured" to "Size round-bottom grooves automatically, as in the picture?" (2027-01-02). Copied without asking (ADR-284).
+- Decision:
+  - A text cut in an angled face is called out in a view square to that face, its line placed there, its depth measured square to the face. Holes in the face share the view.
+  - A hollow arc of 150 degrees or more that no view along it shows is a groove. The view that faces it gives both ends of each run and the center line, and never its sides; a view from behind is added when only that one faces it.
+  - Its radius is called out in a section across it, with the center marked. Grooves side by side share a section and a count, grooves in line get one each. A center below the face gets its height in the section.
+  - A radius under 2 mm on paper is called out in an enlarged view beside the section, at most 21 mm across the groove. This is the one enlarged view the program adds by itself; every other one stays the engineer's.
+  - A radius the engineer typed wins. Checks lists a groove with no radius or no place.
+  - A typed width (`3.4 WIDE`) gives both sides of a groove whose side or middle has its size. A typed note that the 3D model gives every other size clears the lists of faces and radii with no size. The line every Dimensions sheet prints by itself does not.
+  - A sub-assembly whose row only says ASSEMBLY counts as a part nobody said how it is made.
+- Rejected: placing the two sides of a groove (the radius and center give them).
+- HB: rule 54c, with 21c, 50b, 50d, 58e and 64 at d2956cdf2cb8. Kept differences are in `docs/engine/hb-drawing-template.json`.
+- Tests: `tests/test_round_grooves.py`, `tests/test_angled_texts.py`, `tests/test_part_dimensions.py`, `tests/test_assembly_tolerance.py`.
+- Reopen if: handbuilt-cad changes one of these rules.

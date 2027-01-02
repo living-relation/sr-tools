@@ -117,7 +117,7 @@ COMMAND_DOCS = {
     'set_sheet_scale': 'Set one sheet\'s scale (title block; every sheet when none is named). Every view on it moves the same number of steps up or down the scale list. Generated views are laid out again.',
     'set_view_options': 'Small-line rules for generated views: min_line_mm (smallest line on paper), small_feature_mm (smaller features keep only their outline) and small_part_pct (a part smaller than this percent of the model\'s longest side draws as its outline, ADR-114; default 2). 0 turns one off. A new small_part_pct says the views need an update.',
     'set_view_preset': 'What every new view starts at: preset (quality, draft or high, ADR-077), style (display mode) and scale (ADR-177). A view\'s own quality overrides it; views already placed keep theirs.',
-    'add_detail_view': 'Engineer-only: add or edit a detail view (SOLIDWORKS Detail View options). Never added automatically.',
+    'add_detail_view': 'Engineer-only: add or edit a detail view (SOLIDWORKS Detail View options). Added automatically only for a small round-bottom groove (troughs, ADR-398).',
     'suggest_details': 'Flag places that may want a detail view (section features, crowded small features). Changes no sheet.',
     'add_suggestion': 'Record one suggestion from an outside AI pass. Changes no sheet.',
     'list_suggestions': 'All suggestions with their status.',

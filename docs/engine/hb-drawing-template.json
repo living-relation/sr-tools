@@ -1,5 +1,5 @@
 {
-  "template_id": "7842b314720b",
+  "template_id": "d2956cdf2cb8",
   "matched": "2027-01-02",
   "copy": "SRDrawing",
   "kept_differences": [
@@ -49,6 +49,9 @@
     "Rule 49 (ADR-302): a note or note flag the engineer puts on a 3D view of a part or weldment by hand stays, with a line in Checks; handbuilt-cad refuses it",
     "Rule 86a (ADR-397): a Fusion flat pattern our program cannot compare, because the bent model does not unfold, is still drawn: Fusion made it from the model",
     "Rule 16g (ADR-397): a part that is only a Fusion mesh keeps its row in the parts list and is not in the views, because a STEP carries no mesh; handbuilt-cad draws it as well as it can",
+    "Rule 64 (ADR-398): the line about the 3D model that every Dimensions sheet prints by itself clears no check; only a note the engineer typed does",
+    "Rule 50b (ADR-398): hole tables hold round holes only, so there is no width in a table to count",
+    "Rule 58e (ADR-398): a sub-assembly's row carries no tolerance block of its own drawing, so it counts as a part nobody said how it is made",
     "Rule 24a (ADR-397): a leader with no free place stays over another part and is not listed in Checks, because there is nothing to put right",
     "Rules 40b and 40c (ADR-387): SR Drawing makes no build steps, and no drawing unless the engineer asks for one, so there is nothing to ask first"
   ]

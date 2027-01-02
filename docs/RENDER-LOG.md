@@ -4,6 +4,10 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-398 · text in an angled face, round-bottom grooves
+- Folder: `2027-01-02-grooves/`: `text-angled-face.png`, `grooves.png` (three sizes, one in the bottom face), `grooves-side-by-side.png`. Made-up parts.
+- Result: read at print scale. Found there and fixed: the circle of an enlarged view of a groove in the bottom face lay over the section's name, and its letter on the hatch. Cloud; work Fusion later (T31).
+
 ## 2027-01-02 · ADR-397 · sheet metal judges nothing, text on the flat pattern, weld table, leaders off holes and parts
 - Folder: `2027-01-02-model-drives/`: `flat-before.png` and `flat-after.png` (no K), `text-on-flat.png`, `weld-table.png`, `exploded-before-after.png` (25 made-up blocks: leaders ran over 19 parts, now 12). Made-up parts.
 - Result: read at print scale. Found there and fixed: a hole callout's level line lay on the blank's top edge. In the flat pictures the sheet is printed alone, so the revision table lies over the bend table: only there. Cloud; work Fusion later (T30).
