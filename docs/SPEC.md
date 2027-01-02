@@ -105,6 +105,7 @@ The editor is our own (ADR-024), in its own window (ADR-037, ADR-276). Views are
 
 - A part drawing gets a Dimensions sheet after sheet 1: the views that need it, larger, with named ordinates, hole
   callouts, hole tables, slots, bosses and corner radii, all from the model. Letters of a text get no sizes (ADR-341); the text is one note with its font, size and depth over a line that has its place (ADR-355). A location line stops at the first feature it places and its number counts the ones that share the place (ADR-377). A scan or a mesh gets no part drawing (ADR-362).
+  Each tag of a hole table stands at its own hole, or a leader runs from it there, on the flat pattern too (ADR-400).
 - In the editor a dimension there can be renamed or hidden. A hole that opens only at the bottom, back or left brings that view
   onto the sheet (ADR-244), or onto a second one when the first gets too small to read (ADR-251); a hole no view shows is flagged.
 - A hole in an angled face is sized and placed in an auxiliary view square to that face (`VIEW A`, with its arrow and the face's angle in the view it is projected from), never on a view that shows it at an angle (ADR-305). That view shows every visible edge of the whole part, its sizes stand off the part, and its name keeps clear of every other view (ADR-399).
@@ -147,7 +148,7 @@ and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the
   A gauge or standard size is taken only when its printed tolerance holds the model's thickness (ADR-269).
 - The drawing shows the model and judges nothing about it: no limit on reliefs, hole distances, flanges or stock, and no marked draft (ADR-397).
   A part drawing says nothing about what goes into a hole: size as modeled, THRU or depth, and what the engineer types (ADR-315).
-- No flat pattern in Fusion: the blank is worked out from the bent model, or the drawing says why it cannot be. With one, the two are compared; one that is not this model's is not drawn (ADR-268, ADR-397).
+- The flat pattern in the Fusion model is always the one drawn (ADR-401). With none the blank is worked out from the bent model, or the formed part stands alone (ADR-268), and Checks asks for one in Fusion.
   The sheet prints sizes as other drawings do, the bend allowance and deduction one place finer (ADR-273, ADR-295).
   A bend's inside radius prints once, in the note; bends with different radii each have a callout on the formed views, from the open side of the bend (ADR-373, ADR-391), and the outside radius never prints (ADR-327).
   Then the bend table gives each bend's own inside radius and allowance, read from the bent model. Hole leaders on the flat pattern keep off bend lines and words (ADR-329).

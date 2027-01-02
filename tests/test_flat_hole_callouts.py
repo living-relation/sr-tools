@@ -94,15 +94,16 @@ def test_fusions_flat_pattern_may_show_the_other_side(tmp_path, change, text):
 
 
 def test_what_cannot_be_told_points_at_the_formed_sheet(tmp_path):
-    """The flat pattern in Fusion is of an older shape: two holes of one size, one of them countersunk. With Fusion's K known the model's own
-    blank is drawn and every hole is told (ADR-397); without it Fusion's is."""
+    """The flat pattern in Fusion is of an older shape: two holes of one size, one of them countersunk. Fusion's is
+    the one drawn (ADR-401), so nobody can tell which is which; with none in Fusion the blank is the bent model's and every hole is told."""
     part, old = angle(*in_flange(3.4, 6), B.drill(12, 12, 1.7), B.drill(40, 20, 2.5)), angle(*in_flange(3.4), B.drill(20, 12, 1.7), B.drill(40, 20, 2.5))
     flat = {k: v for k, v in unfold(old, B.K).items() if k in ('loops', 'bends')}
-    own = _drawing(tmp_path, part, flat=flat)
+    own = _drawing(tmp_path, part)
     assert 'SEE SHEET' not in str(says(own)) and not warned(own)
-    doc = execute(_drawing(tmp_path, part), 'sheet_metal', {'facts': _facts(flat, k=None), 'step': _step(tmp_path, part)})['document']
-    assert says(doc) == {'⌀3.4 THRU, SEE SHEET 1': 2, '⌀5 THRU': 1}
-    assert len(warned(doc)) == 1 and '⌀3.4' in warned(doc)[0]
+    for k in (B.K, None):
+        doc = execute(_drawing(tmp_path, part), 'sheet_metal', {'facts': _facts(flat, k=k), 'step': _step(tmp_path, part)})['document']
+        assert says(doc) == {'⌀3.4 THRU, SEE SHEET 1': 2, '⌀5 THRU': 1}
+        assert len(warned(doc)) == 1 and '⌀3.4' in warned(doc)[0]
 
 
 def test_a_blank_that_looks_alike_from_both_sides_never_names_a_side(tmp_path):

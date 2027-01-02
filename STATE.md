@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: b27d24b8
-Updated: 2027-01-02 -- Claude Code: a part's overall size is there once after a Rebuild too; a callout beside a turned view is not listed (221, 249, 384). Left in docs/TEST-VERSION-CHECKS.md: T33, T28 (waits for sparkCAD), M6 and F5 (Daniel's own test)
+Last_Verified_SHA: 6e95b9b5
+Updated: 2027-01-02 -- Claude Code: every hole table tag stands at its own hole (400); a bent part shows the flat pattern its model holds (401). Left in work Fusion (docs/TEST-VERSION-CHECKS.md): T33 to T35, T28 (waits for sparkCAD, 393); M6 and F5 by hand in Daniel's own test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2027-01-02 -- Claude Code: a part's overall size is there once after a 
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-399 (whole part in an auxiliary view and no tolerances on an assembly), ADR-397 (the drawing shows the model and judges nothing), ADR-393 (one shared copy of blocks and templates)
+- Latest_ADR: ADR-401 (a bent part shows the flat pattern its model holds), ADR-400 (a hole table tag stands at its own hole), ADR-399 (whole part in an auxiliary view and no tolerances on an assembly)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

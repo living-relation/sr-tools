@@ -73,7 +73,8 @@ def test_a_part_with_no_flat_pattern_gets_its_sheet_from_the_bent_model(tmp_path
     doc = _drawing(tmp_path, B.tray())
     assert len(doc['sheets']) == 2 and SM.summary(doc['properties'])['flat']
     st = SM.state(doc['properties'])
-    assert st['from_model'] and not st['not_used'] and SM.release_problems(doc['properties']) == []
+    assert st['from_model'] and any('the model has no flat pattern, so the FLAT PATTERN sheet is worked out' in w for w in SM.warnings(doc['properties']))
+    assert SM.release_problems(doc['properties']) == []
     assert not SM.needs_unfolding(doc['properties'])
     assert not any('by hand' in w for w in SM.warnings(doc['properties']))
 
@@ -106,24 +107,24 @@ def test_each_bend_prints_its_own_radius():
     assert 'INSIDE RADII PER BEND TABLE.' in str(SM.part_notes(doc['properties'])) + str(SM.flat_notes(doc['properties']))
 
 
-def test_fusions_flat_pattern_is_held_against_the_bent_model(tmp_path):
+def test_the_flat_pattern_in_the_model_is_the_one_drawn(tmp_path):
+    """handbuilt-cad rule 86a (ADR-401): also when a bend table in Fusion gives another blank than the K does, and no line in Checks says so."""
     part = B.cut(B.strip([30, 90, 20]), B.drill(10, 20, 3, -1, 5))
-    good = unfold(part, B.K)
-    same = _drawing(tmp_path, part, {'loops': good['loops'], 'bends': good['bends']})
-    assert SM.state(same['properties'])['not_used'] == [] and not SM.state(same['properties'])['from_model']
-    turned = [dict(b, up=not b['up']) for b in good['bends']]           # Fusion shows the other face
-    assert SM.state(_drawing(tmp_path, part, {'loops': good['loops'], 'bends': turned})['properties'])['not_used'] == []
-    stale = unfold(B.strip([30, 60, 25]), B.K)
-    doc = _drawing(tmp_path, part, {'loops': stale['loops'], 'bends': stale['bends']})
-    said = ' '.join(SM.warnings(doc['properties']))
-    assert 'its blank is' in said and 'cutouts' in said and '60' in said and 'cut file is made from it' in said
-    # handbuilt-cad rule 86a (ADR-397): the sheet then shows the model's own blank, and nothing stops the save
-    st, own = SM.state(doc['properties']), SM.state(same['properties'])
-    assert st['from_model'] and (st['blank']['w'], st['blank']['h']) == pytest.approx((own['blank']['w'], own['blank']['h']))
-    assert len(st['blank']['holes']) == 1 and SM.release_problems(doc['properties']) == []
-    moved = unfold(B.cut(B.strip([30, 90, 20]), B.drill(14, 20, 3, -1, 5)), B.K)      # the same outline, its hole 4 mm off
-    st = SM.state(_drawing(tmp_path, part, {'loops': moved['loops'], 'bends': moved['bends']})['properties'])
-    assert st['from_model'] and st['not_used'] == ['an edge, a hole or a bend is at another place']
+    good, table = unfold(part, B.K), unfold(part, B.K - .14)
+    turned = dict(good, bends=[dict(b, up=not b['up']) for b in good['bends']])           # Fusion shows the other face
+    size = lambda st: (st['blank']['w'], st['blank']['h'])
+    for flat in (good, turned, table):
+        doc = _drawing(tmp_path, part, {'loops': flat['loops'], 'bends': flat['bends']})
+        st = SM.state(doc['properties'])
+        assert not st['from_model'] and len(st['blank']['holes']) == 1 and SM.release_problems(doc['properties']) == []
+        assert size(st) == pytest.approx(size({'blank': SM.placed_flat(flat)[1]}))
+        assert not any('no flat pattern' in w or 'FLAT PATTERN' in w for w in SM.warnings(doc['properties']))
+    assert abs(size(SM.state(doc['properties']))[0] - SM.placed_flat(good)[1]['w']) > .1        # the two blanks are not the same size
+
+
+def test_a_flat_plate_is_not_asked_for_a_flat_pattern(tmp_path):
+    doc = _drawing(tmp_path, B.box(0, 0, 0, 40, 30, B.T))
+    assert SM.state(doc['properties'])['bends'] == [] and not any('Create Flat Pattern' in w for w in SM.warnings(doc['properties']))
 
 
 def _over(flat):

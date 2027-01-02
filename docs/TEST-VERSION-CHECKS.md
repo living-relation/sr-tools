@@ -31,6 +31,8 @@ The same day: T31 (ADR-398), S1 to S4 (ADR-357), P1 to P5 (ADR-370), L3, T1 (ADR
 T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), Edit lines on an exploded view (ADR-380), G1 (ADR-381), T4 (ADR-362), G2 and G3 (ADR-382), T32 (ADR-399; two letters in a triangle on a test drawing, not in Fusion).
 - T28 (ADR-393): on the Sheet tab `Shared blocks and templates…`: change one number of a block as an engineer and Save: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before. Someone who only reads sees no Save.
 - T33 (ADR-221, 249, 384): a plate with a face at 20 degrees and two holes in it; change the face to 35 degrees with an undercut and Rebuild: its length is there once. The callout beside `VIEW A` at 20 degrees has no line in Checks.
+- T34 (ADR-400): a sheet metal part with more than 12 holes, some close together: on the FLAT PATTERN sheet each tag stands at its own hole or has a leader to it, no tag on another hole. The same on a Dimensions sheet with a hole table.
+- T35 (ADR-401): a bent part with a flat pattern in Fusion: the FLAT PATTERN sheet has its size, also after the sheet metal rule's K is changed. Delete the flat pattern and Rebuild: the sheet is still there and Checks asks for one.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 

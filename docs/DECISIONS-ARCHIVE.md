@@ -6415,3 +6415,26 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 21c, with 16b, 25b, 33, 40d, 58e, 104 and 111a at 0510e583f428. Kept differences are in `docs/engine/hb-drawing-template.json`.
 - Tests: `tests/test_angled_faces.py`, `tests/test_assembly_tolerance.py`, `tests/test_rev_marks.py`, `tests/test_drafting_practice.py`, `tests/test_process_blocks.py`, `tests/test_drawing_standards.py`.
 - Reopen if: Daniel says so in words.
+
+## ADR-400: Every tag of a hole table stands at its own hole, or a leader runs to it (2027-01-02, by handbuilt-cad's DRAWING-RULES 52, its template a39d0c2c617a; adds to ADR-160, ADR-229)
+- Context: on a part drawn with handbuilt-cad seven tags stood by the slots next to their holes, so the holes looked untagged and the tags read as the slots'. Its rule now says a tag stands in or right beside its own feature, or a leader runs from it there, and its check lists one that does not. Here the flat pattern put every tag at one fixed distance from its hole, over its neighbors where holes stand close, and nothing looked at it; the Dimensions sheet kept tags off holes and lines but did not ask which hole a tag was nearest to.
+- Decision:
+  - A tag reads as its hole's when its middle is in the hole, or its letters are within 6 mm of it with no other hole, slot, opening or raised shape as near and no line of the view between the two.
+  - Letters are 2 mm high. Where one does not fit, all tags of that table get smaller, down to 1.4 mm. Where that is not enough, a tag stands apart with a bent leader whose arrow is on its own hole and which keeps clear of every other hole, tag and leader.
+  - The Dimensions sheet and the flat pattern use the same placement (`sheet2d/tabletags.py`), and callouts keep off the tags and their leaders on both.
+  - A tag nothing could be done for is a line in Checks that names it and says to give the view a larger scale. It never stops a save.
+- Rejected: a leader for every tag in a crowded row (harder to read than small letters beside the holes); the old lowest height of 1.3 mm.
+- HB: rule 52 at a39d0c2c617a. There the tags start where the drawing's maker asks; here nobody places them, so there is no list of moved tags.
+- Tests: `tests/test_hole_table_tags.py`, `tests/test_part_dimensions.py`.
+- Reopen if: Daniel says so in words.
+
+## ADR-401: A bent part's drawing shows the flat pattern its Fusion model holds (2027-01-02, Daniel in words in handbuilt-cad's project; copies its template d6c249dc6ee7; changes ADR-268, ADR-397)
+- Context, Daniel's words, 2027-01-02: "flat patterns are contained in the model. Every bent part gets a flat pattern in the model which must be shown in the drawing".
+- Decision:
+  - A flat pattern in the Fusion model is always the one drawn. Before, with the K factor known, one that was not the same as the blank worked out here was put aside (ADR-397). A bend table in Fusion can rightly give another size than the K does, and the cut file is made from Fusion's flat pattern, so the drawing and the cut file now always agree.
+  - The two are not compared for Checks any more: the line that Fusion's flat pattern is not what the bent model gives is gone. The comparison stays where it helps the sheet: it tells which hole of the bent part each hole of the flat pattern is. Where the two are not one blank, holes that only differ in a countersink or the like say `SEE SHEET 1`.
+  - With none in the model the drawing is made all the same, as before, from the blank worked out from the bent model, or with the formed part alone. New is a line in Checks that asks for one: Create Flat Pattern in Fusion, then Rebuild. It never stops a save. A part with no bend is not asked.
+- Rejected: making the flat pattern in the engineer's model by ourselves (SR Tools never changes a model's shape); stopping the save without one ("Drawings will be made when requested").
+- HB: rule 86a at d6c249dc6ee7. Its export files beside the STEP are not needed here: SR Drawing reads the flat pattern, its bend lines and K straight from Fusion.
+- Tests: `tests/test_unfold.py`, `tests/test_flat_hole_callouts.py`, `tests/test_formed_views.py`.
+- Reopen if: Daniel says so in words.
