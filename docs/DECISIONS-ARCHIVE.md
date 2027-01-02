@@ -6423,6 +6423,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - Letters are 2 mm high. Where one does not fit, all tags of that table get smaller, down to 1.4 mm. Where that is not enough, a tag stands apart with a bent leader whose arrow is on its own hole and which keeps clear of every other hole, tag and leader.
   - The Dimensions sheet and the flat pattern use the same placement (`sheet2d/tabletags.py`), and callouts keep off the tags and their leaders on both.
   - A tag nothing could be done for is a line in Checks that names it and says to give the view a larger scale. It never stops a save.
+  - Added the same day: on a flat pattern with bends the hole letters go A, C, D: B1, B2 are the bends' names there (rule 82). Seen in work Fusion: one sheet had a bend B1 and a hole B1, each with its own table.
 - Rejected: a leader for every tag in a crowded row (harder to read than small letters beside the holes); the old lowest height of 1.3 mm.
 - HB: rule 52 at a39d0c2c617a. There the tags start where the drawing's maker asks; here nobody places them, so there is no list of moved tags.
 - Tests: `tests/test_hole_table_tags.py`, `tests/test_part_dimensions.py`.

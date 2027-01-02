@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 6e95b9b5
-Updated: 2027-01-02 -- Claude Code: every hole table tag stands at its own hole (400); a bent part shows the flat pattern its model holds (401). Left in work Fusion (docs/TEST-VERSION-CHECKS.md): T33 to T35, T28 (waits for sparkCAD, 393); M6 and F5 by hand in Daniel's own test
+Last_Verified_SHA: 7cc4fbad
+Updated: 2027-01-02 -- Claude Code: T33 to T35 pass in work Fusion; beside bends no hole is tagged B (400). Left (docs/TEST-VERSION-CHECKS.md): T36, T28 (waits for sparkCAD, 393); M6 and F5 by hand in Daniel's own test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,7 +16,7 @@ Updated: 2027-01-02 -- Claude Code: every hole table tag stands at its own hole 
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main b27d24b8 or newer; what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 6e95b9b5 or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)

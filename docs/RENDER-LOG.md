@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-400 · no hole is tagged B beside bends
+- No picture from here: seen in work Fusion (a bend and a hole both B1 on one flat pattern), a test holds it. Work Fusion again next (T36).
+
 ## 2027-01-02 · ADR-401 · the flat pattern the model holds
 - No picture: the sheet looks the same; only which blank it draws changed, and a test holds its size. Work Fusion later (T35).
 
