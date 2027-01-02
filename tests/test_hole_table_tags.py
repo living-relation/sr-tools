@@ -122,3 +122,10 @@ def test_the_flat_pattern_places_every_tag_at_its_hole():
     own = [tuple(to_sheet(place, *at[s[0]])) + (next(h['d'] for h in st['blank']['holes'] if h['c'] == at[s[0]]) / 2 * place['s'],) for s in spots]
     assert len(spots) == len(at) > 12 and all(s[5] for s in spots) and FS.tag_warnings(d) == []
     _reads(spots, own)
+
+
+def test_no_hole_shares_a_bends_name():
+    """On a flat pattern B1, B2 are the bends, so the second hole size is C (seen in work Fusion: a bend and a hole both B1)."""
+    st = dict(units='mm', blank=dict(holes=[dict(d=4.5, c=(5.0, 5.0)), dict(d=5.5, c=(15.0, 5.0)), dict(d=6.6, c=(25.0, 5.0))], cuts=[], slots=[]), bends=[{'id': 'B1'}])
+    assert [g[0] for g in FS.hole_groups(st)] == ['A', 'C', 'D']
+    assert [g[0] for g in FS.hole_groups(dict(st, bends=[]))] == ['A', 'B', 'C']

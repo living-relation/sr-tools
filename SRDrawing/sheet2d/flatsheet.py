@@ -634,7 +634,7 @@ def hole_groups(st, el=None, props=None, keys=None):
         ids.append(('slot', (w, l), SLOT_PARTS))
         own = ownsize.find(el, 'slot', (w, l))
         out.append((ownsize.worded(own, _slot_text(st, own, w, g[0]['ends'], props)), [s['c'] for s in g]))
-    return [(_letter(i), note, sorted(cs, key=lambda c: (c[1], c[0]))) for i, (note, cs) in enumerate(out)]
+    return [(_letter(i, st['bends']), note, sorted(cs, key=lambda c: (c[1], c[0]))) for i, (note, cs) in enumerate(out)]
 
 
 SLOT_PARTS = (('size', 'Width', False), ('centers', 'Between radius centers', False))
@@ -652,8 +652,9 @@ def _curved(st):
     return [cutouts.inside(q['poly']) for q in st['blank']['cuts'] if q['odd'] and not q.get('deep')]
 
 
-def _letter(i):
-    letters = 'ABCDEFGHJKMNPRSTUVWXYZ'
+def _letter(i, bends=()):
+    """The letter of a row's tags. Never B beside bends: B1, B2 are theirs on this sheet (handbuilt-cad DRAWING-RULES 82)."""
+    letters = 'ACDEFGHJKMNPRSTUVWXYZ' if bends else 'ABCDEFGHJKMNPRSTUVWXYZ'
     return letters[i % len(letters)] * (1 + i // len(letters))
 
 
