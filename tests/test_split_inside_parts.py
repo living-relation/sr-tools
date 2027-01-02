@@ -258,41 +258,60 @@ def test_a_part_is_saved_into_the_designs_own_folder_under_its_name():
         lf.split_saved(type('Upload', (), {'uploadState': 2, 'dataFile': None})())
 
 
-def test_a_long_name_is_looked_up_in_the_folder_because_fusion_never_says_it_is_saved(monkeypatch):
-    """Work Fusion 2027-01-02: a copy with 50 characters or more was in the folder within a second, and its upload stayed at 'busy'."""
-    name = 'PRT-0849 BASE, STAND, LONG DESCRIPTION FOR THE WIDTH OF A WINDOW'
+class Unread(object):
+    """A file that Fusion cannot read for some seconds: seen at the newest files of a folder (work Fusion 2027-01-02)."""
+    name = property(lambda self: (_ for _ in ()).throw(RuntimeError('2 : InternalValidationError : item')))
 
-    def file(ident, called, complete=True):
-        return type('DataFile', (), {'id': ident, 'name': called, 'isComplete': complete})()
-    files, clock = Items([file('old', name)]), [100.0]
+
+LONG = 'PRT-0849 BASE, STAND, LONG DESCRIPTION FOR THE WIDTH OF A WINDOW'
+
+
+def _long(monkeypatch, *files):
+    """(upload, the folder's files, the clock, the saves Fusion got) of a part with a long name."""
+    files, clock, saves = Items(files), [100.0], []
     monkeypatch.setattr(lf.time, 'monotonic', lambda: clock[0])
     design, _root, _arm, _pin, bracket = _design()
     design.parentDocument.dataFile.parentFolder = type('Folder', (), {'dataFiles': files})()
-    bracket.saveCopyAs = lambda *_a: type('Upload', (), {'uploadState': 0, 'dataFile': None})()
-    upload = lf.split_save(design, 'b', name)
-    assert lf.split_saved(upload) is None                 # the older file of that name is not the new one
-    class Unread(object):           # Fusion now and then cannot read one file of a folder for some seconds
-        @property
-        def name(self):
-            raise RuntimeError('2 : InternalValidationError : item')
-    files.append(Unread())
-    files.append(file('new', name))
+    bracket.saveCopyAs = lambda *a: saves.append(a[0]) or type('Upload', (), {'uploadState': 0, 'dataFile': None})()
+    return lf.split_save(design, 'b', LONG), files, clock, saves
+
+
+def _file(ident):
+    return type('DataFile', (), {'id': ident, 'name': LONG, 'isComplete': True})()
+
+
+def test_a_long_name_is_looked_up_in_the_folder_because_fusion_never_says_it_is_saved(monkeypatch):
+    """Work Fusion 2027-01-02: a copy with 50 characters or more was in the folder within a second, and its upload stayed at 'busy'."""
+    upload, files, clock, saves = _long(monkeypatch, _file('old'))
+    assert saves == [LONG] and lf.split_saved(upload) is None
     clock[0] += 10
+    assert lf.split_saved(upload) is None                 # the older file of that name is not the new one
+    files.extend([Unread(), _file('new')])
+    clock[0] += 10
+    assert lf.split_saved(upload).id == 'new' and saves == [LONG]
+
+
+def test_a_long_name_waits_with_its_save_until_the_folder_can_be_read(monkeypatch):
+    """With a gap in the list an older file of the name could pass for the new one."""
+    upload, files, clock, saves = _long(monkeypatch, Unread())
+    assert not saves and lf.split_saved(upload) is None
+    clock[0] += 8
+    assert lf.split_saved(upload) is None and not saves
+    files[0] = _file('old')
+    clock[0] += 8
+    assert lf.split_saved(upload) is None and saves == [LONG]
+    files.append(_file('new'))
+    clock[0] += 8
     assert lf.split_saved(upload).id == 'new'
 
 
-def test_a_folder_with_a_file_that_cannot_be_read_starts_no_save_under_a_long_name(monkeypatch):
-    """An older file of the name could pass for the new one."""
+def test_a_folder_that_stays_unreadable_stops_the_split_before_anything_is_saved(monkeypatch):
     import pytest
-
-    class Unread(object):
-        name = property(lambda self: (_ for _ in ()).throw(RuntimeError('item')))
-    monkeypatch.setattr(lf.time, 'sleep', lambda _s: None)
-    design, _root, _arm, _pin, bracket = _design()
-    design.parentDocument.dataFile.parentFolder = type('Folder', (), {'dataFiles': Items([Unread()])})()
+    upload, _files, clock, saves = _long(monkeypatch, Unread())
+    clock[0] += 40
     with pytest.raises(RuntimeError, match='could not read'):
-        lf.split_save(design, 'b', 'PRT-0849 BASE, STAND, LONG DESCRIPTION FOR THE WIDTH OF A WINDOW')
-    assert not bracket.saved
+        lf.split_saved(upload)
+    assert not saves
 
 
 def test_every_placement_becomes_the_linked_file_at_the_same_spot():

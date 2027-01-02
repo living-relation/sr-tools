@@ -35,5 +35,5 @@ T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), E
 
 ## Owed from earlier (features Daniel asked for)
 Passed 2027-01-02: required Fusion settings are put back (ADR-211); the split of an import with a turned part and one placed twice, with short names (ADR-214); the names window is wide enough to read (ADR-169).
-- The split with file names of more than 50 characters (ADR-214): it finished in two tries of three; the third stopped at its last part, most likely because Fusion could not
-  read one file of the folder for some seconds. Fixed for that; to look at once more, with every lookup written down.
+- The split with file names of more than 50 characters (ADR-214): Fusion could not read the newest files of the folder for some seconds and it gave up
+  after 11 s (three of five tries; a second click finished it). Now it waits up to 30 s: five tries more.
