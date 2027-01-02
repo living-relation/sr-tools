@@ -408,6 +408,11 @@ def _bounds(poly):
     return min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly)
 
 
+def on_shape(box, shape):
+    """True when an upright box lies on one of `shapes`."""
+    return _meet(_corners(box), shape)
+
+
 def _meet(a, b):
     """True when two convex shapes overlap (a line is a shape of two points)."""
     for poly in (a, b):

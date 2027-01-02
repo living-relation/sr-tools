@@ -297,7 +297,7 @@ CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'chamfer', 'radius',
 def _callouts_on_part(doc):
     """Rule 108b: a hole, slot or radius callout of the Dimensions or flat pattern sheet whose words found no room beside the part (ADR-384). A
     bend's inside radius stands in its bend on purpose (rule 54a)."""
-    from . import ownsize, partdims
+    from . import auxview, ownsize, partdims
     from .annotate import hole_callout_lines
     from .layoutcheck import element_box
     out = []
@@ -305,14 +305,16 @@ def _callouts_on_part(doc):
         flat = sheet.get('id') in ('flat', 'flat_other')
         if not flat and sheet.get('id') not in partdims.SHEETS:
             continue
-        boxes = {view.get('id'): partdims._view_box(place) for view, place in _places(doc, sheet).values()}
+        places = _places(doc, sheet)
+        boxes = {view.get('id'): partdims._view_box(place) for view, place in places.values()}
+        turned = {i: auxview.shapes(doc, sheet, view)[0] for i, (view, _place) in places.items() if auxview.is_aux(view)}       # its box takes in free paper
         rows = [(h['el'], h['text'], h['box']) for h in ownsize.drawn(doc, sheet) if h['k'] in CALLED_OUT and h['el'].get('type') in ('part_dims', 'flat_item')
                 and h['el'].get('part') != 'tables' and not (h['k'] == 'radius' and h['el'].get('flat'))]
         rows += [(e, ' '.join(hole_callout_lines(e, doc.properties)), element_box(doc, e)) for e in sheet['elements'] if e.get('type') == 'hole']
         for el, text, b in rows:
             view = (el.get('bind') or {}).get('view') or el.get('view')
             v = boxes.get(view)
-            if v and b and b[0] < v[2] and v[0] < b[2] and b[1] < v[3] and v[1] < b[3]:
+            if v and b and b[0] < v[2] and v[0] < b[2] and b[1] < v[3] and v[1] < b[3] and (view not in turned or auxview.on_shape(b, turned[view])):
                 out.append(('%s stands on the part: there was no clear room beside it. Give the view a smaller scale, or move what stands round it' % text, sheet, el))
     return out
 

@@ -28,9 +28,9 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01). T25 to T27 (ADR-392, 394, 395), T29 (ADR-396), T30 (ADR-397) and a
 save, open and save again of a plate: on 2027-01-02.
 The same day: T31 (ADR-398), S1 to S4 (ADR-357), P1 to P5 (ADR-370), L3, T1 (ADR-355), T2 and T3 (ADR-360), T8 (ADR-377), T14 (ADR-373), K1 to K3 (ADR-371; the line is gone since ADR-399), S5 (after the fix of PR 522), T6 (ADR-365), T7 (ADR-351),
-T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), Edit lines on an exploded view (ADR-380), G1 (ADR-381), T4 (ADR-362), G2 and G3 (ADR-382).
+T9 (ADR-378), T10 (ADR-364), T11 (ADR-379), T13 (ADR-361), X1 to X3 (ADR-348), Edit lines on an exploded view (ADR-380), G1 (ADR-381), T4 (ADR-362), G2 and G3 (ADR-382), T32 (ADR-399; two letters in a triangle on a test drawing, not in Fusion).
 - T28 (ADR-393): on the Sheet tab `Shared blocks and templates…`: change one number of a block as an engineer and Save: a new drawing prints it, an older one only after Rebuild, and the Sheet tab said so before. Someone who only reads sees no Save.
-- T32 (ADR-399): a part with holes in an angled face: `VIEW A` shows the whole part, no text on it, its name clear of the other views; change the angle and Rebuild: the view follows. An assembly: the block says `REFER TO COMPONENT DRAWINGS` and the Sheet tab has nothing to pick there. Checks of an assembly with a zinc nut: no line about it.
+- T33 (ADR-221, 249, 384): a plate with a face at 20 degrees and two holes in it; change the face to 35 degrees with an undercut and Rebuild: its length is there once. The callout beside `VIEW A` at 20 degrees has no line in Checks.
 - M6 (ADR-368, by hand, in Daniel's own test): pick a material in the names window with the mouse, then the button. Never by script: that
   crashed Fusion. The rest of ADR-368 passed in work Fusion on 2026-12-26 and 2026-12-27.
 

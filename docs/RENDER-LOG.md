@@ -4,6 +4,9 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-221, ADR-249, ADR-384 · a length that was lost after a Rebuild, a wrong line in Checks
+- No picture from here: seen in work Fusion (a plate with a face at 20, 35 and 15 degrees), fixed and measured on made-up parts. Work Fusion again next (T33).
+
 ## 2027-01-02 · ADR-399 · the whole part in an auxiliary view, an assembly's block, two letters in a triangle
 - Folder: `2027-01-02-whole-part-view/`: `strut-before.png`, `strut-after.png`, `block-after.png` (lined up with its parent), `assembly-block-and-AB.png`. Made-up parts.
 - Result: read at print scale; no text on the part, the name clear of the other views, AB inside its triangle. The strut's view no longer fits beside the other three, so it has its own sheet with the front view. Cloud; work Fusion later (T32).
