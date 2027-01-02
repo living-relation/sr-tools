@@ -412,7 +412,7 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
     """Title-block fields for one sheet. Linked to the document, plus sheet n of m."""
     from .settings import title_info
     info = title_info(dict(doc.properties))
-    from .sheetmetal import material_text, stamp, state
+    from .sheetmetal import material_text, state
     metal = state(doc.properties)
     from .savedwords import keep
     material = keep(doc, 'material', material_text(doc.properties))
@@ -433,8 +433,6 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
         from .annotate import block_text
         info['tol'] = keep(doc, 'tolerances', block_text(props_with_process(doc)))
     info['draft'] = doc.draft
-    info['stamp'] = keep(doc, 'stamp', stamp(doc.properties))
-    info['no_tolerances'] = bool(metal and metal['mode'] == 'override')
     info['projection'] = projection_of(doc)
     info['revlog'] = table_rows(doc.revlog, REVLOG_MAX_ROWS) if sheet_no == 1 else None
     if sheet_no > 1 and notes_with_auto(doc):
@@ -790,7 +788,7 @@ def tol_mismatch_text(props):
 
 
 def _faceted_warnings(doc, warnings):
-    """A body made from a mesh, or with curves cut into flats, is drawn without the lines between its flats; drawings need solid bodies."""
+    """A body made from a mesh, or with curves cut into flats, is drawn without the lines between its flats: a note, nothing is held (ADR-397)."""
     from .viewsheet import view_geometry
     seen = set()
     for sheet in doc.sheets:
@@ -799,8 +797,7 @@ def _faceted_warnings(doc, warnings):
             for body in (geom or {}).get('faceted') or []:
                 if body not in seen:
                     seen.add(body)
-                    warnings.append('%s is made of flat facets (a mesh, not a true curve): drawn without the lines between them. '
-                                    'Use the real solid for a full drawing.' % body)
+                    warnings.append('%s is a mesh, or has curves cut into flats: it is drawn without the lines between the flats.' % body)
 
 
 def _annotation_warnings(doc, warnings):

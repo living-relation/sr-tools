@@ -45,7 +45,14 @@ def _leaders(doc, sheet):
         for other, line in lines[:i]:
             if frozenset((id(el), id(other))) not in told and meet(path, line):
                 out.append((el, 'the line of %s' % _lower(_name(doc, sheet, other))))
-    return out
+    return out + [(el, 'another hole') for el, path in lines if el.get('type') == 'hole' and _near_hole(doc, sheet, path)]
+
+
+def _near_hole(doc, sheet, path):
+    """True when a hole callout's line runs over a hole it does not point at, or grazes it (ADR-397, handbuilt-cad DRAWING-RULES 27b)."""
+    from sheet2d import leads, partdims
+    from sheet2d.autodims import near_hole
+    return near_hole(leads.legs(path), partdims.hole_spots(partdims._sheet_parts(doc, sheet)), path[0])
 
 
 def _lower(name):
@@ -66,7 +73,7 @@ def _name(doc, sheet, el):
         return 'Dimension %s' % _short(dimension_text(doc, sheet, el))
     if kind == 'hole':
         from sheet2d.render import hole_lines
-        return 'Hole callout %s' % _short(hole_lines(doc, el)[0])
+        return ('Diameter %s' if (el.get('feature') or {}).get('land') else 'Hole callout %s') % _short(hole_lines(doc, el)[0])
     if kind == 'balloon':
         return 'Balloon %s' % (item_of(doc, el.get('bom_key')) or '')
     if kind == 'text_note':
@@ -423,7 +430,7 @@ def sheet_checks(ses, printed=()):
             add(el, 'The line of %s runs over %s' % (_name(doc, sheet, el).lower(), what))
         for el, path in leads.of_sheet(doc, sheet) if leads.style(doc) == 'bent' else []:      # ADR-354
             if leads.problem(path):
-                add(el, 'The line of %s has no bend: %s' % (_lower(_name(doc, sheet, el)), leads.problem(path)))
+                add(el, 'The line of %s does not read well: %s' % (_lower(_name(doc, sheet, el)), leads.problem(path)))
         views = []
         for ident, boxes in items.items():
             el = by_id[ident]

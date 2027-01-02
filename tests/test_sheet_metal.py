@@ -1,6 +1,5 @@
-"""Sheet metal drawings (ADR-158): stock and bend math, the model checks, the questions, the FLAT PATTERN sheet, the
+"""Sheet metal drawings (ADR-158): stock and bend math, the model as it is, the questions, the FLAT PATTERN sheet, the
 Fusion read and the editor. The numbers are handbuilt-cad's SM-101 sample."""
-import datetime
 import json
 import math
 import os
@@ -74,10 +73,10 @@ def test_thickness_finds_the_gauge_and_never_guesses_between_two():
     assert _metal('Steel', 'Aluminum (mm)') is None
 
 
-# ---------------------------------------------------------------- the model checks
-def test_the_good_part_passes_and_its_blank_is_the_models():
+# ---------------------------------------------------------------- the model as it is
+def test_the_blank_is_the_models():
     st = _state()
-    assert st['problems'] == [] and st['mode'] is None
+    assert st['open'] is None
     assert (st['blank']['w'], st['blank']['h']) == (pytest.approx(XT, abs=1e-3), pytest.approx(YT, abs=1e-3))
     assert [(b['id'], b['dir'], b['angle']) for b in st['bends']] == [('B1', 'UP', 90), ('B2', 'UP', 90), ('B3', 'UP', 90)]
     assert SM.release_problems(drawing()['properties']) == []
@@ -104,36 +103,41 @@ def test_a_blank_drawn_upright_in_the_model_is_turned_long_side_across():
     assert sorted(b['length'] for b in bends) == pytest.approx(sorted(b['length'] for b in base['bends']))
 
 
-def test_missing_reliefs_are_found_and_make_it_a_draft():
-    doc = drawing(reliefs=False)
-    st = SM.state(doc['properties'])
-    assert st['problems'] and all('relief' in p['what'] for p in st['problems'])
-    assert st['mode'] == 'draft' and st['open'] == 'mode'      # not answered yet: it never looks releasable
-    assert SM.stamp(doc['properties']) == SM.DRAFT_STAMP
-    assert 'fails' in SM.release_problems(doc['properties'])[0]
-    assert any('MODEL PROBLEMS' in t for t in _texts(doc))
+JUDGED = ('RELIEF', 'TOO CLOSE', 'UNDER THE', 'MINIMUM', 'PROBLEM', 'DRAFT', 'ACCEPTED', 'OVERRIDE', 'AS MODELED', 'NONSTANDARD', 'CRACKS', 'FITS NO', 'NOT A STANDARD')
 
 
-def test_hole_size_edge_and_bend_distances_are_checked():
-    f = facts()
-    f['flat']['loops'] += [{'outer': False, 'edges': [{'kind': 'circle', 'c': c, 'r': r}]} for c, r in (
+def test_no_shape_is_judged_and_every_model_gets_its_drawing():
+    """Daniel in handbuilt-cad, 2027-01-01: "Models drive the drawing, not the other way around. The drawing only must accurately show the
+    model." and "No warnings." (its rule 86, ADR-397): no relief, holes at the edge and the bend, a hole smaller than the metal is thick,
+    6061, an odd thickness, a blank no sheet holds."""
+    near = facts(reliefs=False)
+    near['flat']['loops'] += [{'outer': False, 'edges': [{'kind': 'circle', 'c': c, 'r': r}]} for c, r in (
         ([LF - 1.0, D / 2], 1.5), ([1.0, D / 2], .5))]
-    whats = [p['what'] for p in SM.state({'units': 'mm', 'sheet_metal': {'facts': f, 'answers': {}}})['problems']]
-    assert 'hole too close to bend B1' in whats and 'hole too close to the edge' in whats
-    assert 'hole diameter under the thickness' in whats
+    big = bar_facts(length=4000.0, width=2000.0)['flat']
+    for kw in (dict(reliefs=False, flat=near['flat']), dict(material='AL 6061-T6', rule='', thickness=1.7), dict(flat=big)):
+        doc = drawing(**kw)
+        props = doc['properties']
+        assert SM.release_problems(props) == [] and SM.state(props)['open'] is None
+        said = ' '.join(_texts(doc) + SM.part_notes(props) + SM.warnings(props) + [SM.material_text(props), block_text(props)]).upper()
+        assert not [w for w in JUDGED if w in said], said
+        assert '\u00b1' in block_text(props)
+    old = drawing(reliefs=False)            # what an older drawing kept about it counts for nothing
+    old['properties']['sheet_metal'].update(accepted=[{'check': 'X', 'where': [0, 0], 'by': 'DG', 'date': '2026-12-23', 'reason': 'x'}])
+    old['properties']['sheet_metal']['answers'].update(mode='override', gauge='16 GA', flat_side='opposite')
+    assert _texts(old) == _texts(drawing(reliefs=False)) and SM.release_problems(old['properties']) == []
+    for key in ('mode', 'gauge', 'flat_side'):
+        with pytest.raises(ValueError, match='answer one of'):
+            execute(old, 'sheet_metal', {'key': key, 'value': 'draft'})
 
 
-def test_the_models_own_radius_is_drawn_not_flagged():
-    """The owner, 2026-12-21: no limit tied to one shop's tooling."""
-    st = _state(radius=T, radii=[T])        # Fusion's own rules bend at one thickness
-    assert st['problems'] == [] and FS.bend_rows(st)[0][3] == 'R.0598'
-    assert G.match_gauge('A1011', .0598 * IN)[0]['min_flange'] == round(4 * .0598, 3)
+def test_the_models_own_radius_is_drawn():
+    assert FS.bend_rows(_state(radius=T, radii=[T]))[0][3] == 'R.0598'        # Fusion's own rules bend at one thickness
 
 
 def test_two_radii_never_print_a_guess():
     doc = drawing(radii=[R, 2 * R])
     st = SM.state(doc['properties'])
-    assert st['problems'] == [] and {tuple(r[3:4] + r[5:]) for r in FS.bend_rows(st)} == {('SEE MODEL', '-', '-')}
+    assert {tuple(r[3:]) for r in FS.bend_rows(st)} == {('SEE MODEL', '-', '-')}
     assert 'R.071, R.142 PER MODEL' in SM.part_notes(doc['properties'])[0]
     assert any('more than one inside radius' in w for w in SM.warnings(doc['properties']))
 
@@ -174,22 +178,17 @@ def test_a_reworded_note_gives_no_other_number_than_the_model():
     assert 'SEE BEND TABLE.' in SM.part_notes(doc['properties']) and any('reworded' in w for w in SM.warnings(doc['properties']))
 
 
-def test_the_draft_note_stays_last():
-    doc = _note(drawing(reliefs=False), 'part', None, 'MY NOTE.')
-    assert SM.part_notes(doc['properties'])[-2:] == ['MY NOTE.', SM.DRAFT_NOTE]
-
-
 # ---------------------------------------------------------------- questions
 def test_only_the_cut_is_asked_when_the_model_says_the_rest():
     doc = drawing(answers={'cut': None})
     s = SM.summary(doc['properties'])
-    assert s['open'] == 'cut' and [q['key'] for q in s['questions']] == ['cut', 'flat_side']
+    assert s['open'] == 'cut' and [q['key'] for q in s['questions']] == ['cut']
     assert 'answer the sheet metal questions' in s['release'][0]
     doc = execute(doc, 'sheet_metal', {'key': 'cut', 'value': 'laser'})['document']
     assert SM.summary(doc['properties'])['open'] is None
 
 
-def test_an_unknown_material_is_set_in_fusion_and_an_odd_thickness_is_asked():
+def test_an_unknown_material_is_set_in_fusion():
     doc = drawing(material='Mystery', rule='')
     s = SM.summary(doc['properties'])
     assert s['questions'][0]['key'] == 'material' and s['open'] == 'material' and not s['questions'][0]['choices']
@@ -199,37 +198,23 @@ def test_an_unknown_material_is_set_in_fusion_and_an_odd_thickness_is_asked():
     typed = drawing()
     typed['properties']['sheet_metal']['answers']['material'] = 'aluminum'             # an older drawing file
     assert SM.state(typed['properties'])['material'] == SM.state(drawing()['properties'])['material'] != 'aluminum'
-    s = SM.summary(drawing(thickness=1.70)['properties'])
-    assert s['open'] == 'gauge' and 'not a standard' in next(q for q in s['questions'] if q['key'] == 'gauge')['text']
 
 
 def test_bad_answers_are_refused():
     doc = drawing()
-    for key, value in (('cut', 'scissors'), ('gauge', '99 GA'), ('mode', 'whatever'), ('colour', 'red')):
+    for key, value in (('cut', 'scissors'), ('stock', 'pipe'), ('colour', 'red')):
         with pytest.raises(ValueError):
             execute(doc, 'sheet_metal', {'key': key, 'value': value})
 
 
-def test_a_changed_model_asks_about_new_problems_again():
-    doc = drawing(reliefs=False, answers={'cut': 'laser', 'mode': 'override'})
-    assert SM.state(doc['properties'])['mode'] == 'override'
+def test_a_changed_model_keeps_the_answers():
     changed = facts(reliefs=False)
     changed['flat']['loops'].pop()
-    doc = execute(doc, 'sheet_metal', {'facts': changed})['document']
-    answers = doc['properties']['sheet_metal']['answers']
-    assert answers == {'cut': 'laser'} and SM.state(doc['properties'])['open'] == 'flat_side'
-    assert SM.state(doc['properties'])['mode'] == 'draft'
+    doc = execute(drawing(), 'sheet_metal', {'facts': changed})['document']
+    assert doc['properties']['sheet_metal']['answers'] == {'cut': 'laser'} and SM.state(doc['properties'])['open'] is None
 
 
 # ---------------------------------------------------------------- what prints
-def test_as_modeled_prints_no_tolerances_and_never_reaches_the_vault():
-    doc = drawing(reliefs=False, answers={'cut': 'laser', 'mode': 'override'})
-    assert block_text(doc['properties']) == G.NO_TOL_TEXT and block_tiers(doc['properties']) == []
-    assert SM.OVERRIDE_NOTE in SM.part_notes(doc['properties'])
-    assert SM.stamp(doc['properties']) is None
-    assert 'as-modeled' in SM.release_problems(doc['properties'])[0]
-
-
 @pytest.mark.parametrize('units', ['in', 'mm'])
 def test_flat_sheet_text(units):
     from sheet2d.features import num
@@ -312,10 +297,10 @@ def test_a_hole_note_near_the_end_leaves_through_that_end_and_not_through_the_si
     assert at[0] > x1 and y0 < out < y1
 
 
-def test_no_flat_pattern_no_sheet_and_not_releasable():
+def test_with_no_flat_pattern_the_formed_part_is_drawn_alone():
     doc = drawing(flat=None)
-    assert [s['id'] for s in doc['sheets']] == ['s1']
-    assert 'no flat pattern' in SM.release_problems(doc['properties'])[0]
+    assert [s['id'] for s in doc['sheets']] == ['s1'] and SM.release_problems(doc['properties']) == []
+    assert any('no FLAT PATTERN sheet: the model has no flat pattern' in w for w in SM.warnings(doc['properties']))
 
 
 # ---------------------------------------------------------------- the Fusion read, on stand-ins for the API
@@ -496,34 +481,22 @@ def _beside(tmp_path, doc, read_facts):
 
 def test_editor_redraws_the_flat_sheet_when_the_model_changed(tmp_path):
     ses = _beside(tmp_path, drawing(), facts(reliefs=False))
-    assert ses.dirty and ses.scene()['sheet_metal']['open'] == 'flat_side' and ses.scene()['sheet_metal']['mode'] == 'draft'
+    assert ses.dirty and ses.scene()['sheet_metal']['open'] is None
     (tmp_path / 'same').mkdir()
     followed = _beside(tmp_path / 'same', drawing(), facts()).doc       # the title block follows the file name (ADR-173)
     (tmp_path / 'again').mkdir()
     assert not _beside(tmp_path / 'again', followed, facts()).dirty
 
 
-@pytest.mark.parametrize('mode', ['draft', 'override', None])
-def test_a_failing_model_never_goes_to_the_vault(tmp_path, mode):
-    ses = _beside(tmp_path, drawing(reliefs=False, answers={'cut': 'laser', 'mode': mode}), facts(reliefs=False))
-    with pytest.raises(ValueError, match='Not saved to the vault: the model fails'):
-        ses.command('save_to_vault', {'wanted': ['drawing_pdf']})
-    assert not ses.doc.get('revlog')          # a refused save starts no rev A (ADR-275)
-
-
-def test_a_thickness_beside_a_stock_size_is_asked_never_printed_as_that_size():
+def test_a_thickness_that_is_no_gauge_prints_alone_and_asks_nothing():
+    """handbuilt-cad rule 74, ADR-397: 1.5 mm is not .063 \u00b1.0035, so no gauge and no tolerance stands beside it."""
     st = _state('mm', material='Aluminum 5052-H32', thickness=1.5)
-    assert st['open'] == 'gauge' and st['row'] is None
-    assert '.063 (1.6' in next(q for q in st['questions'] if q['key'] == 'gauge')['text'] and '.050 (1.27' in str(st['questions'])
-    st = _state('mm', {'cut': 'laser', 'gauge': SM.NONSTANDARD}, material='Aluminum 5052-H32', thickness=1.5)
-    assert G.material_line(st['row'], 'mm').startswith('(1.50)\nALUMINUM 5052-H32, NONSTANDARD')
+    assert st['open'] is None and G.material_line(st['row'], 'mm') == '(1.50) ALUMINUM 5052-H32\nASTM B209'
+    assert SM.material_text(drawing(thickness=2.286)['properties']) == '(.090) STEEL'
 
 
 def test_checks_shows_what_the_sheet_metal_checks_say(tmp_path):
-    bad = _beside(tmp_path, drawing(reliefs=False), facts(reliefs=False)).part_checks()
-    assert any('relief' in c.lower() and c.startswith('Sheet metal; ') for c in bad)
-    (tmp_path / 'good').mkdir()
-    said = [c for c in _beside(tmp_path / 'good', drawing(), facts()).part_checks() if c.startswith('Sheet metal')]
+    said = [c for c in _beside(tmp_path, drawing(), facts()).part_checks() if c.startswith('Sheet metal')]
     assert len(said) == 1 and 'says only STEEL' in said[0]          # no stock tolerance without a grade (ADR-313)
 
 
@@ -544,7 +517,7 @@ def test_editor_leaves_other_drawings_alone():
 def test_page_has_the_panel_and_the_question_box():
     with open(os.path.join(STATIC, 'index.html'), encoding='utf-8') as handle:
         html = handle.read()
-    for ident in ('sheet-metal', 'sm-answers', 'sm-problems', 'sm-ask', 'sm-notes', 'sm-dialog', 'sm-choices', 'sm-ok'):
+    for ident in ('sheet-metal', 'sm-answers', 'sm-no-flat', 'sm-ask', 'sm-notes', 'sm-dialog', 'sm-choices', 'sm-ok'):
         assert 'id="%s"' % ident in html
 
 
@@ -577,14 +550,14 @@ def bar_facts(material='Copper C110', thickness=3.0, length=120.0, width=15.0, *
 
 def bar_drawing(units='mm', answers=None, **kw):
     doc = execute(drawing(units, answers={'cut': None}), 'sheet_metal', {'facts': bar_facts(**kw)})['document']
-    for key, value in dict(answers or {}, flat_side='same').items():
+    for key, value in (answers or {}).items():
         doc = execute(doc, 'sheet_metal', {'key': key, 'value': value})['document']
     return doc
 
 
 def _asked(doc):
     s = SM.summary(doc['properties'])
-    return s['open'], {q['key']: q['answer'] for q in s['questions'] if q['key'] != 'flat_side'}
+    return s['open'], {q['key']: q['answer'] for q in s['questions']}
 
 
 def test_copper_is_known_by_name_and_only_c110_brings_a_standard():
@@ -608,7 +581,6 @@ def test_material_prints_the_models_own_words_and_nothing_it_does_not_say(words,
     """handbuilt-cad rules 75 and 76 (2026-12-24), ADR-313."""
     hit = G.match_gauge(words, t_in * IN)[0]
     assert G.material_line(G.as_modeled(hit, t_in * IN), 'in') == inch
-    assert '\u00b1' not in G.material_line(G.as_modeled(hit, t_in * IN), 'in', override=True)
 
 
 def test_a_radius_or_k_nobody_read_is_never_made_up():
@@ -618,16 +590,19 @@ def test_a_radius_or_k_nobody_read_is_never_made_up():
     doc = execute(doc, 'sheet_metal', {'facts': f})['document']
     st = SM.state(doc['properties'])
     assert st['radius'] is None and SM.bend_note(st) == 'ALL BENDS 90\u00b0. INSIDE RADIUS NOT READ FROM THE MODEL.'
-    assert all(r[3:] == ['NOT READ', '.40', '-', '-'] for r in FS.bend_rows(st))
-    assert 'K = .40, ASSUMED, NOT FROM THE MODEL.' in _texts(doc)
-    assert any(n.endswith('K = .40, ASSUMED, NOT FROM THE MODEL.') for n in SM.part_notes(doc['properties']))
+    assert all(r[3:] == ['NOT READ', '-', '-'] for r in FS.bend_rows(st))
     assert any('no inside radius was read for B1, B2, B3' in w for w in SM.warnings(doc['properties']))
     copper = bar_drawing(answers={'cut': 'saw'}, k=None)            # copper has no usual K
     st = SM.state(copper['properties'])
-    assert FS.bend_rows(st)[0][3:] == ['R3', '-', '-', '-'] and 'K =' not in ' '.join(SM.part_notes(copper['properties']))
+    assert FS.bend_rows(st)[0][3:] == ['R3', '-', '-']
     assert any('no K was read' in w for w in SM.warnings(copper['properties']))
-    told = ' '.join(SM.part_notes(drawing()['properties']))         # the model's own K prints alone
-    assert 'K = .40.' in told and 'SHOP MAY' not in told and 'ASSUMED' not in told
+
+
+def test_k_is_nowhere_on_the_drawing():
+    """Daniel in handbuilt-cad, 2027-01-01: "K value is an engineering value. Don't show in table" (its rule 83b, ADR-397)."""
+    for doc in (drawing(), execute(drawing(), 'sheet_metal', {'facts': dict(facts(), k=None)})['document'], bar_drawing(answers={'cut': 'saw'}, k=None)):
+        texts = _texts(doc) + SM.part_notes(doc['properties'])
+        assert 'BEND ALLOW.' in texts and not [t for t in texts if t == 'K' or 'K =' in t or 'K FACTOR' in t.upper()]
 
 
 def test_a_sawn_copper_blank_is_flat_bar_and_prints_its_size_and_bar_spec():
@@ -636,7 +611,7 @@ def test_a_sawn_copper_blank_is_flat_bar_and_prints_its_size_and_bar_spec():
     props = doc['properties']
     assert SM.material_text(props) == '3.00 x 15.00 COPPER C110\nFLAT BAR, UNS C11000, ASTM B187'
     st = SM.state(props)
-    assert st['problems'] == [] and st['k'] == .44 and st['radius'] == 3.0
+    assert st['k'] == .44 and st['radius'] == 3.0
     from sheet2d.flatsheet import ordinate_values
     assert ordinate_values(st)[0][-1] == 120.0                      # the round end's real edge, not a point on its arc
     # sawn and bent: the sawn rows and the brake's, the looser of each (the sawn ones here, ADR-390), nothing by thickness
@@ -655,124 +630,23 @@ def test_copper_asks_bar_or_sheet_and_sheet_takes_the_models_thickness():
 def test_bar_takes_no_gauge_or_sheet_size_and_its_width_runs_along_the_bends():
     doc = bar_drawing('in', answers={'cut': 'machined', 'stock': 'bar'}, length=4000.0, width=38.1, thickness=3.175)
     props = doc['properties']
-    assert SM.state(props)['problems'] == []                        # longer than any sheet
     assert SM.material_text(props).startswith('.125 x 1.500 COPPER C110\n')
     short = bar_drawing(answers={'cut': 'saw'}, length=30.0, width=50.0)         # wider than it is long
     assert SM.material_text(short['properties']).startswith('3.00 x 50.00 ')
 
 
-def test_an_odd_thickness_can_be_a_bars_and_no_sheet_spec_is_borrowed():
+def test_a_thickness_that_is_no_gauge_can_be_a_bars_and_no_sheet_spec_is_borrowed():
     doc = bar_drawing(answers={'cut': 'laser'}, material='Steel', thickness=5.0)
-    s = SM.summary(doc['properties'])
-    gauge = next(q for q in s['questions'] if q['key'] == 'gauge')
-    assert s['open'] == 'gauge' and gauge['choices'][-1] == ['bar', 'It is flat bar, 5.00 x 15.00']
-    doc = execute(doc, 'sheet_metal', {'key': 'gauge', 'value': 'bar'})['document']
-    assert _asked(doc) == (None, {'stock': 'bar', 'cut': 'laser'})
+    assert _asked(doc) == (None, {'stock': 'sheet', 'cut': 'laser'}) and SM.material_text(doc['properties']) == '(5.00) STEEL'
+    doc = execute(doc, 'sheet_metal', {'key': 'stock', 'value': 'bar'})['document']
     assert SM.material_text(doc['properties']) == '5.00 x 15.00 STEEL\nFLAT BAR'
     assert any('no standard is on file' in w for w in SM.warnings(doc['properties']))
     doc = execute(doc, 'sheet_metal', {'key': 'stock', 'value': 'sheet'})['document']       # and back
-    assert _asked(doc)[0] == 'gauge'
+    assert SM.material_text(doc['properties']) == '(5.00) STEEL'
 
 
 def test_steel_cut_from_sheet_is_not_asked_about_bar():
     assert _asked(drawing()) == (None, {'cut': 'laser'})
-
-
-def test_a_narrow_slit_is_named_with_its_width_and_a_hole_beside_it_says_inside_corner():
-    """handbuilt-cad DRAWING-RULES 86 (c6427574d3c5): the limits stay, the words say what is there."""
-    # A 3 mm bar bent across half its width; a 1 mm saw slit parts that half from the rest.
-    outer = [(0, 0), (120, 0), (120, 40), (0, 40), (0, 20.5), (70, 20.5), (70, 19.5), (0, 19.5)]
-    flat = {'loops': [{'outer': True, 'edges': [{'kind': 'line', 'a': list(a), 'b': list(b)}
-                                                for a, b in zip(outer, outer[1:] + outer[:1])]},
-                      {'outer': False, 'edges': [{'kind': 'circle', 'c': [75.0, 23.0], 'r': 3.0}]}],
-            'bends': [{'p0': [40.0, 0.0], 'p1': [40.0, 19.5], 'up': True, 'angle': 90.0}]}
-    doc = bar_drawing(answers={'cut': 'saw'}, flat=flat)
-    said = SM.summary(doc['properties'])['problems']
-    assert any(p.startswith('SLIT AT B1 TOP END IS TOO NARROW FOR A BEND RELIEF (1.00 WIDE, 0.51 PAST THE BEND ZONE): MAKE IT AT LEAST 6.00') for p in said), said
-    assert any(p.startswith('HOLE TOO CLOSE TO THE INSIDE CORNER OF A SLIT OR NOTCH: 2.59') for p in said), said
-    assert any('NO BEND RELIEF AT B3 LEFT END: ADD ONE' in p for p in SM.summary(drawing(reliefs=False)['properties'])['problems'])
-
-
-# ---- accepted as designed (ADR-255, handbuilt-cad DRAWING-RULES 86 and 99 at f26f2d65da02) ----
-def _accept(doc, i=0, **over):
-    can = SM.summary(doc['properties'])['can_accept'][i]
-    return execute(doc, 'accept_limit', dict({'check': can['check'], 'where': can['where'], 'by': 'dg', 'reason': 'Fits the jig.'}, **over))['document']
-
-
-def test_limits_accepted_one_by_one_make_a_release_drawing():
-    doc = drawing(reliefs=False)
-    n = len(SM.summary(doc['properties'])['problems'])
-    assert n == 2
-    doc = _accept(doc)
-    st = SM.state(doc['properties'])
-    assert len(st['problems']) == 1 and st['mode'] == 'draft' and SM.release_problems(doc['properties'])      # one yes is for one problem
-    text = _texts(doc)
-    today = datetime.date.today().isoformat()
-    joined = ' '.join(' '.join(text).split())
-    assert 'MODEL PROBLEMS TO FIX BEFORE RELEASE:' in joined and 'ACCEPTED AS DESIGNED:' in joined and 'ACCEPTED DG ' + today in joined
-    assert '1' in text and '2' in text                       # one run of numbers, open ones first
-    doc = _accept(doc)
-    st = SM.state(doc['properties'])
-    assert st['problems'] == [] and st['mode'] is None and st['open'] is None and SM.release_problems(doc['properties']) == []
-    joined = ' '.join(' '.join(_texts(doc)).split())
-    assert 'MODEL PROBLEMS' not in joined and SM.stamp(doc['properties']) is None
-    assert 'ADD ONE' not in joined and '(MIN .131 WIDE, .020 PAST THE BEND ZONE). ACCEPTED DG' in joined     # never tells the shop to change it
-    back = SM.summary(doc['properties'])['accepted'][0]
-    doc = execute(doc, 'accept_limit', {'check': back['check'], 'where': back['where'], 'on': False})['document']
-    assert len(SM.summary(doc['properties'])['problems']) == 1
-
-
-def test_an_acceptance_covers_only_the_problem_as_it_was_measured():
-    f = facts()
-    f['flat']['loops'][1]['edges'][0]['r'] = .5              # a hole smaller than the metal is thick
-    doc = _accept(drawing(flat=f['flat']))
-    assert SM.summary(doc['properties'])['problems'] == []
-    doc = execute(doc, 'set_drawing_units', {'units': 'mm', 'source': 'user'})['document']
-    assert SM.summary(doc['properties'])['problems'] == []   # units change the print, not the hole
-    f['flat']['loops'][1]['edges'][0]['r'] = .4
-    doc = execute(doc, 'sheet_metal', {'facts': f})['document']
-    s = SM.summary(doc['properties'])
-    assert len(s['problems']) == 1 and s['mode'] == 'draft' and s['accepted'][0]['lost']
-    assert any('no longer counts' in w for w in SM.warnings(doc['properties']))
-
-
-def test_what_cannot_be_accepted_and_what_an_acceptance_needs():
-    doc = drawing(reliefs=False)
-    for over, says in (({'by': ''}, 'nitials'), ({'by': 'Claude'}, 'nitials'), ({'reason': ' '}, 'why'), ({'where': [0, 0]}, 'open list')):
-        with pytest.raises(ValueError, match=says):
-            _accept(doc, **over)
-    big = facts()
-    big['flat'] = {'loops': [{'outer': True, 'edges': bar_facts(length=4000.0, width=2000.0)['flat']['loops'][0]['edges']}], 'bends': []}
-    s = SM.summary(drawing(flat=big['flat'])['properties'])
-    assert s['problems'] == ['FLAT BLANK FITS NO STANDARD SHEET'] and s['can_accept'] == [None]
-
-
-def test_an_as_modeled_drawing_lists_nothing_as_accepted():
-    doc = execute(_accept(drawing(reliefs=False)), 'sheet_metal', {'key': 'mode', 'value': 'override'})['document']
-    assert 'ACCEPTED' not in ' '.join(_texts(doc))
-
-
-def test_an_agent_batch_never_accepts_a_limit():
-    ses = _session(drawing(reliefs=False))
-    can = SM.summary(ses.doc['properties'])['can_accept'][0]
-    with pytest.raises(ValueError, match='cannot run inside a batch'):
-        ses.command('agent_apply', {'commands': [{'name': 'accept_limit', 'args': dict(can, by='DG', reason='x')}]})
-    ses.command('accept_limit', dict(can, by='DG', reason='x'))
-    assert len(ses.scene()['sheet_metal']['accepted']) == 1
-
-
-@pytest.mark.parametrize('up,wide,says', [(3.0, 2.0, '(2.00 WIDE, 0.51 PAST'), (-1.0, 4.0, '(3.32 WIDE, ENDS '), (0.2, 4.0, ' WIDE, 0.20 PAST')])
-def test_a_relief_says_how_wide_it_is_and_how_far_it_runs(up, wide, says):
-    """A tab bent up between two reliefs: too narrow, ending inside the bend zone, or not far enough past it."""
-    t, r = T, R
-    ba = G.bend_allowance(90.0, r, t, .40)
-    y = 40.0
-    low = y - ba / 2 - up
-    outer = [(0, 0), (100, 0), (100, 70), (60, 70), (60, low), (60 - wide, low), (60 - wide, 80), (0, 80)]
-    flat = {'loops': [{'outer': True, 'edges': [{'kind': 'line', 'a': list(a), 'b': list(b)} for a, b in zip(outer, outer[1:] + outer[:1])]}],
-            'bends': [{'p0': [0.0, y], 'p1': [60.0 - wide, y], 'up': True, 'angle': 90.0}]}
-    said = SM.summary(drawing('mm', flat=flat)['properties'])['problems']
-    assert len(said) == 1 and says in said[0], said
 
 
 def test_a_slanted_bend_line_is_placed_by_both_ends():

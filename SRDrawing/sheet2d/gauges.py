@@ -8,18 +8,15 @@ owner's template of 2026-12-21). Every number here is handbuilt-cad's; where eac
   A480-22a table A2.5; aluminum ANSI H35.2 (Aluminum Association Standards & Data 2009 reproduction).
 - Gauge thickness: Manufacturers' Standard Gauge (a convention, not a standard), the galvanized gauge, and the stainless
   gauge, so the decimal thickness always prints.
-- Shop values, printed with no standard named: the sheet tolerance rows and the flat pattern limits (Protolabs,
-  SendCutSend, Protocase, Xometry); the inside radius as a share of the die (The Fabricator; the 6061-T6 share is a
-  placeholder, so every bent 6061 part is flagged); die V about 8t, only to
-  look up that radius; minimum flange 4t. No limit tied to one shop's tooling (the owner, 2026-12-21).
+- The drawing shows the model and judges nothing about it (handbuilt-cad rule 86, ADR-397): no limit on holes, flanges, reliefs, radii or sheet sizes.
 - What MATERIAL says (ADR-313, handbuilt-cad rules 75, 76, 78 and 83 of 2026-12-24): the model's own words. A standard only
-  when the words name its grade; a stock tolerance only when every table of that metal agrees; the
-  usual radius serves the checks and is never printed; the usual K prints as assumed.
+  when the words name its grade; a stock tolerance only when every table of that metal agrees.
+  A gauge is named only when it is the one whose tolerance holds the model's thickness. K is never printed (rule 83b).
 - Bend allowance = pi/180 A (R + K t); bend deduction = 2 tan(A/2)(R + t) - allowance.
 
 - Copper C110: UNS C11000 is listed by ASTM B187/B187M (bar) and ASTM B152/B152M (sheet). handbuilt-cad read no size,
   thickness tolerance, inside radius or K for it, so all of them come from the model and none is printed as stock.
-- Flat bar (ADR-239, rule 75): thickness x width from the model, no gauge, no die, no stock tolerance.
+- Flat bar (ADR-239, rule 75): thickness x width from the model, no gauge, no stock tolerance.
 
 Plain Python; lengths are model millimetres unless a name ends in _in.
 """
@@ -44,20 +41,17 @@ STAINLESS = [('24 GA', .025, .002), ('22 GA', .031, .002), ('20 GA', .0375, .002
 ALUMINUM = [('.025', .025, .002), ('.032', .032, .0025), ('.040', .040, .0035), ('.050', .050, .0035),
             ('.063', .063, .0035), ('.080', .080, .0045), ('.090', .090, .0045), ('.100', .100, .006),
             ('.125', .125, .006), ('.160', .160, .009), ('.190', .190, .009)]
-V_DIES_MM = (4, 6, 8, 10, 12, 16, 20, 25, 32, 40)
 # plain 'Steel': the hot rolled gauges, and the cold rolled ones where hot rolled sheet is not made that thin
 PLAIN_STEEL = [r for r in CR if r[1] < HR[0][1]] + HR
 MATERIALS = {
-    'steel': dict(name='STEEL', k=0.40, ri_v=0.15, table=PLAIN_STEEL, stock_tol=False),
-    'steel_hr': dict(name='HOT ROLLED STEEL', k=0.40, ri_v=0.15, table=HR),
-    'steel_cr': dict(name='COLD ROLLED STEEL', k=0.40, ri_v=0.16, table=CR),
-    'galv': dict(name='GALVANIZED STEEL', k=0.40, ri_v=0.16, table=GALV),
-    'stainless': dict(name='STAINLESS STEEL', k=0.45, ri_v=0.21, table=STAINLESS),
-    'aluminum': dict(name='ALUMINUM', k=0.42, ri_v=0.12, table=ALUMINUM),
-    'al6061': dict(name='AL 6061', k=0.42, ri_v=0.20, table=ALUMINUM,
-                   bend_warning='6061-T6 cracks on tight bends: confirm the inside radius with the supplier, or use '
-                                '5052-H32'),
-    'copper': dict(name='COPPER', k=None, ri_v=None, table=[]),
+    'steel': dict(name='STEEL', k=0.40, table=PLAIN_STEEL, stock_tol=False),
+    'steel_hr': dict(name='HOT ROLLED STEEL', k=0.40, table=HR),
+    'steel_cr': dict(name='COLD ROLLED STEEL', k=0.40, table=CR),
+    'galv': dict(name='GALVANIZED STEEL', k=0.40, table=GALV),
+    'stainless': dict(name='STAINLESS STEEL', k=0.45, table=STAINLESS),
+    'aluminum': dict(name='ALUMINUM', k=0.42, table=ALUMINUM),
+    'al6061': dict(name='AL 6061', k=0.42, table=ALUMINUM),
+    'copper': dict(name='COPPER', k=None, table=[]),
 }
 # How far a rule-of-thumb K factor is taken to be off (ADR-371): the spread of the usual values above, .40 to .45. Our pick, in this
 # one place; it only decides when a line shows in Checks and changes nothing printed or cut. Published K runs from .33 to .50, average
@@ -89,10 +83,7 @@ CUT_PROCESSES = ('laser', 'punch', 'waterjet', 'plasma', 'co2_laser', 'router', 
 CUT_LABELS = {'laser': 'Laser', 'punch': 'Punch', 'waterjet': 'Waterjet', 'plasma': 'Plasma',
               'co2_laser': 'CO2 laser', 'router': 'CNC router', 'saw': 'Sawn to length and drilled',
               'machined': 'Machined'}
-STOCK_IN = ((48, 96), (48, 120), (60, 120))
-STOCK_MM = ((1000, 2000), (1250, 2500), (1500, 3000))
 ROUNDING_IN = .00002            # number noise only, handbuilt-cad's: the size printed must hold the model (rule 74, ADR-269)
-NO_TOL_TEXT = 'NO TOLERANCES OR STANDARDS APPLY.\nDRAWN AS MODELED (OVERRIDE).'
 
 
 def read_material(m):
@@ -126,14 +117,8 @@ def material_from_model(material, rule=None):
 
 
 def _row(q, name, t, tol):
-    m = MATERIALS[q['key']]
-    v_mm = min(V_DIES_MM, key=lambda v: abs(v - 8 * t * IN))
-    v = v_mm / IN
-    ri = None if m['ri_v'] is None else round(m['ri_v'] * v, 3)      # for the checks only, never printed
-    flange = round(4 * t, 3)
     return dict(material=q['key'], words=q['words'], spec=q['spec'], stock_tol=q['stock_tol'], name=name, t=t, tol=tol, t_mm=t * IN,
-                v_die=round(v, 3), v_die_mm=v_mm, ri=ri, ri_mm=None if ri is None else ri * IN, min_flange=flange,
-                min_flange_mm=flange * IN, k=m['k'])
+                k=MATERIALS[q['key']]['k'])
 
 
 def _read(material):
@@ -161,18 +146,16 @@ def match_gauge(material, t_mm):
     return sorted(hits, key=lambda r: abs(r['t'] - t))
 
 
-def nonstandard_row(material, t_mm):
-    """A row for a thickness the engineer confirmed as not standard. It has no tolerance: none is known, so none is
-    printed."""
-    return dict(_row(_read(material), 'NONSTD', t_mm / IN, None), nonstandard=True)
+def own_row(material, t_mm):
+    """A row for a thickness that is no gauge: the model's own, alone and with no tolerance (rule 74)."""
+    return dict(_row(_read(material), '', t_mm / IN, None), no_gauge=True)
 
 
 def bar_row(material, t_mm, width_mm):
-    """A row for flat bar: its size from the model, no gauge, no die and no stock tolerance. spec: the named grade's bar
+    """A row for flat bar: its size from the model, no gauge and no stock tolerance. spec: the named grade's bar
     standard, or '' when none is known, never its sheet standard."""
     q = _read(material)
-    return dict(_row(q, 'BAR', t_mm / IN, None), bar=True, width_mm=float(width_mm), v_die=None, v_die_mm=None, ri=None,
-                ri_mm=None, spec=q['bar_spec'])
+    return dict(_row(q, 'BAR', t_mm / IN, None), bar=True, width_mm=float(width_mm), spec=q['bar_spec'])
 
 
 def bar_size(t_mm, width_mm, units):
@@ -195,27 +178,25 @@ def tol_text(v_in, units):
 MATERIAL_W, MATERIAL_H = 68.0, 2.2      # mm: the MATERIAL cell's width, and the text height of two lines in it
 
 
-def _size_text(r, units, tol):
+def _size_text(r, units):
     """'.060 \u00b1.0045': the thickness, and its stock tolerance when one is known."""
     t_mm = r.get('t_printed_mm', r['t_mm'])
     t = places_text(t_mm, 2) if units_of(units) == 'mm' else \
-        tol_text(float(places_text(t_mm / IN, 4 if r.get('nonstandard') else 3)), 'in')
-    return t + (' \u00b1' + tol_text(r['tol'], units) if tol and r['stock_tol'] and r['tol'] is not None else '')
+        tol_text(float(places_text(t_mm / IN, 4 if r.get('no_gauge') else 3)), 'in')
+    return t + (' \u00b1' + tol_text(r['tol'], units) if r['stock_tol'] and r['tol'] is not None else '')
 
 
-def material_line(r, units, override=False):
-    """The MATERIAL box (rule 76): the gauge, the stock thickness with its tolerance when one is known, and the metal in the
-    model's own words; then the standard, only of a named grade. Aluminum goes by its decimal size, flat bar by its size and
-    the bar's own standard. override: drawn as modeled, so no tolerance and no standard."""
-    words, spec = r['words'], '' if override else r['spec']
+def material_line(r, units):
+    """The MATERIAL box (rules 74, 76): the gauge when the thickness is one, the thickness with its stock tolerance when one is
+    known, and the metal in the model's own words; then the standard, only of a named grade. Aluminum goes by its decimal size,
+    flat bar by its size and the bar's own standard."""
+    words, spec = r['words'], r['spec']
     if r.get('bar'):
-        return '%s %s%sFLAT BAR%s' % (bar_size(r['t_mm'], r['width_mm'], units), words, ' ' if override else '\n',
-                                      ', ' + spec if spec else '')
-    size = _size_text(r, units, not override)
-    table = MATERIALS[r['material']]['table']
-    if r.get('nonstandard'):
-        parts = ['(%s)' % size, words + (', AS MODELED' if override else ', NONSTANDARD' if table else '')]
-    elif table is ALUMINUM:
+        return '%s %s\nFLAT BAR%s' % (bar_size(r['t_mm'], r['width_mm'], units), words, ', ' + spec if spec else '')
+    size = _size_text(r, units)
+    if r.get('no_gauge'):
+        parts = ['(%s)' % size, words]
+    elif MATERIALS[r['material']]['table'] is ALUMINUM:
         parts = [words, size]
     else:
         parts = ['%s (%s)' % (r['name'], size), words]
@@ -234,14 +215,3 @@ def bend_deduction(angle_deg, r, t, k):
     if angle_deg >= 179.99:
         return None
     return 2 * math.tan(math.radians(angle_deg) / 2) * (r + t) - bend_allowance(angle_deg, r, t, k)
-
-
-def stock_fit(w_mm, h_mm, units):
-    """The smallest standard sheet the blank fits on, as text, or None."""
-    a, b = sorted((w_mm, h_mm))
-    metric = units_of(units) == 'mm'
-    for w, h in (STOCK_MM if metric else STOCK_IN):
-        u = 1.0 if metric else IN
-        if a <= w * u and b <= h * u:
-            return '%d x %d' % (w, h)
-    return None

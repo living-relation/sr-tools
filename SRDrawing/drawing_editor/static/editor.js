@@ -1560,14 +1560,12 @@ function tolRows() {
     html += '<option value="' + esc(c[0]) + '"' + (c[0] === at ? ' selected' : '') + '>' + (c[0] === t.now ? '\u2713 ' : '') + esc(c[2]) + '</option>';
   });
   $('tol-pick').innerHTML = html + (group ? '</optgroup>' : '');
-  $('tol-pick').disabled = !!t.locked;
   tolSample();
 }
 
 function tolSample() {
   var t = scene.tolerance, at = $('tol-pick').value, trial = at !== t.now;
   $('tol-text').textContent = t.choices.filter(function (c) { return c[0] === at; })[0][3];
-  $('tol-sample').hidden = !!t.locked;
   for (var px = 11; px >= 7; px -= 0.5) {        // a long row prints smaller, as on the sheet
     $('tol-text').style.fontSize = px + 'px';
     if ($('tol-text').scrollWidth <= $('tol-text').clientWidth) break;
@@ -1578,7 +1576,7 @@ function tolSample() {
   $('tol-change').hidden = trial || !n || open;
   $('tol-standard').hidden = trial || t.now !== 'own' || open;
   $('tol-own').hidden = !open;
-  $('tol-why').textContent = t.locked || (trial ? 'Sample. The drawing still has its own block.' :
+  $('tol-why').textContent = (trial ? 'Sample. The drawing still has its own block.' :
     t.now === 'own' ? 'These values are in this drawing only. The controlled block is not changed, and a change of the process note does not change them.' : t.now && t.now !== 'own' ? 'Picked for this drawing. A change of the process note does not change it.' : '') +
     (trial || !t.newer.length ? '' : '\n' + t.newer.map(function (n) { return n[4] === 'retired' ? 'The ' + n[2] + ' is retired.' : 'The ' + n[2] + ' is Rev ' + n[3] + ' here and Rev ' + n[4] + ' in the vault.'; }).join(' ') + ' Rebuild takes the newest.');
 }
@@ -2199,14 +2197,12 @@ function procAsk() {
   $('sm-text').textContent = (p.also ? 'Its cut and bends are set under Sheet metal. Tick what else is done to it.' : 'Tick every step.') +
     (p.suggested ? ' The suggestion is only a guess from the model: nothing prints until you press Use these.' : '') +
     ' The tolerance block takes the looser value on each row.';
-  $('sm-list').innerHTML = '';
   $('sm-choices').innerHTML = choices.map(function (c) {
     var on = procPicked.indexOf(c[0]) >= 0;
     return '<label><input type="checkbox" name="sm-step" value="' + esc(c[0]) + '"' + (on ? ' checked' : '') + '> ' +
       (on && !p.text ? '\u2b50 ' : '') + esc(c[1]) + (on && !p.text ? ' (suggested)' : '') + '</label>';
   }).join('') + '<label class="step-other">Other <input id="sm-step-other" type="text" autocomplete="off" placeholder="type a step"></label>';
   $('sm-ok').setAttribute('data-key', PROC_KEY);
-  $('sm-accept').hidden = true;
   $('sm-ok').textContent = 'Use these';
   $('sm-dialog').returnValue = '';
   if (!$('sm-dialog').open) $('sm-dialog').showModal();
@@ -2396,7 +2392,7 @@ function vaultSend(a) {
 }
 
 // ---- Sheet metal (ADR-158): what the model does not say is asked once, one question at a time ----
-var SM_NAMES = {material: 'Material', stock: 'Cut from', gauge: 'Thickness', cut: 'Cut by', flat_side: 'Flat pattern shows', mode: 'Model problems'};
+var SM_NAMES = {material: 'Material', stock: 'Cut from', cut: 'Cut by'};
 var smAsked = {};   // questions already shown for this drawing: "Later" is not asked again until the button
 
 function smQuestion(key) {
@@ -2419,53 +2415,16 @@ function sheetMetal() {
   $('sm-grain').innerHTML = [['', 'None']].concat(s.grains).map(function (g) {
     return '<option value="' + esc(g[0]) + '"' + (g[0] === s.grain ? ' selected' : '') + '>' + esc(g[1]) + '</option>';
   }).join('');
-  $('sm-accepted').innerHTML = s.accepted.map(function (a, i) {
-    return '<li' + (a.lost ? ' class="lost"' : '') + ' title="' + esc(a.reason) + '">' + (a.lost ? 'No longer matches the model: ' : '') +
-      esc(a.text) + ' <button type="button" data-sm-back="' + i + '">Take back</button></li>';
-  }).join('');
-  $('sm-problems').innerHTML = smProblems(s.problems) +
-    (s.flat ? '' : '<li>' + (s.no_flat ? 'The bent model cannot be laid flat: ' + esc(s.no_flat) + '.' : 'No flat pattern in the model.') +
-      ' In Fusion choose Create Flat Pattern, then click Rebuild.</li>');
+  $('sm-no-flat').textContent = s.flat ? '' : (s.no_flat ? 'The bent model cannot be laid flat: ' + s.no_flat + '.' : 'No flat pattern in the model.') +
+    ' The formed views size the holes. To add the flat pattern sheet, choose Create Flat Pattern in Fusion, then click Rebuild.';
   $('sm-ask').hidden = !s.open;
   if (!$('sm-notes').contains(document.activeElement)) smNotes(s.notes);
-  var mark = scene.file.path + '|' + s.open + '|' + s.problems.join('|');
+  var mark = scene.file.path + '|' + s.open;
   if (s.open && !scene.view_only && !smAsked[mark] && !document.querySelector('dialog[open]')) {
     smAsked[mark] = true;
     smAsk();
   }
 }
-
-// A hole, flange or relief limit can be accepted as designed, one at a time, with initials (ADR-255).
-function smProblems(list) {
-  var can = scene.sheet_metal.can_accept;
-  return list.map(function (p, i) {
-    return '<li>' + esc(p) + (can[i] ? '<button type="button" data-sm-accept="' + i + '">Accept as designed</button>' : '') + '</li>';
-  }).join('');
-}
-
-function smAccept(e) {
-  var i = e.target.getAttribute('data-sm-accept');
-  if (i === null) return;
-  $('sm-title').textContent = 'Accept as designed';
-  $('sm-text').textContent = scene.sheet_metal.problems[i];
-  $('sm-list').innerHTML = $('sm-choices').innerHTML = '';
-  $('sm-accept').hidden = false;
-  $('sm-why').value = '';
-  $('sm-ok').textContent = 'Accept';
-  $('sm-ok').setAttribute('data-key', 'accept');
-  $('sm-ok').smWhat = scene.sheet_metal.can_accept[i];
-  if (!$('sm-dialog').open) $('sm-dialog').showModal();
-  $('sm-by').focus();
-}
-$('sm-accept').addEventListener('keydown', function (e) {        // Enter accepts; the form's own Enter would close it
-  if (e.key === 'Enter') { e.preventDefault(); $('sm-ok').click(); }
-});
-$('sm-problems').addEventListener('click', smAccept);
-$('sm-list').addEventListener('click', smAccept);
-$('sm-accepted').addEventListener('click', function (e) {
-  var i = e.target.getAttribute('data-sm-back'), a = i !== null && scene.sheet_metal.accepted[i];
-  if (a) run('accept_limit', {check: a.check, where: a.where, on: false});
-});
 
 // Generated notes are a starting point: typing over one keeps the engineer's words, "Use the drawing's text" undoes that.
 function smNotes(notes) {
@@ -2497,8 +2456,6 @@ function smAsk() {
   if (!q) return;
   $('sm-title').textContent = 'Sheet metal';
   $('sm-text').textContent = q.text;
-  $('sm-list').innerHTML = q.list ? smProblems(q.list) : '';
-  $('sm-accept').hidden = true;
   $('sm-ok').textContent = q.choices.length ? 'Use this' : 'OK';
   $('sm-choices').innerHTML = q.choices.map(function (c) {
     var pick = c[0] === q.suggest;
@@ -2517,7 +2474,7 @@ var vaultNext = false;
 function smAskOrSave() {
   var open = scene.sheet_metal && scene.sheet_metal.open;
   if (scene.process && scene.process.ask) { procAsk(); return; }
-  if (open && open !== 'mode') { smAsk(); return; }
+  if (open) { smAsk(); return; }
   vaultNext = false;
   openVault();
 }
@@ -2528,8 +2485,7 @@ function smAnswer(key, value) {
     return;
   }
   run('sheet_metal', {key: key, value: value || null}, function () {
-    if (vaultNext) { smAskOrSave(); return; }
-    if (key === 'mode' && value === 'fix') say('Fix the model in Fusion, then click Rebuild.');
+    if (vaultNext) smAskOrSave();
   });
 }
 
@@ -2540,13 +2496,6 @@ $('sm-answers').addEventListener('change', function (e) {
   if (key) smAnswer(key, e.target.value);
 });
 $('sm-ok').addEventListener('click', function () {
-  if ($('sm-ok').getAttribute('data-key') === 'accept') {
-    var by = $('sm-by').value.trim(), why = $('sm-why').value.trim(), what = $('sm-ok').smWhat;
-    if (!by || !why) { $(by ? 'sm-why' : 'sm-by').focus(); return; }
-    $('sm-dialog').close('ok');
-    run('accept_limit', {check: what.check, where: what.where, by: by, reason: why});
-    return;
-  }
   if ($('sm-ok').getAttribute('data-key') === PROC_KEY) {
     var other = $('sm-step-other').value.trim(), steps = procPicked.concat(other ? [other] : []);
     if (!steps.length) { $('sm-step-other').focus(); return; }

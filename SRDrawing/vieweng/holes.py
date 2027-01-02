@@ -14,7 +14,7 @@ Port of handbuilt-cad `drawing/feat.py` `analyze` and the text rules of `drawing
 """
 import math
 
-from .inside import FILM_MM, Inside
+from .inside import Inside
 
 COAXIAL_MM = 0.1  # bores this close are one hole (handbuilt-cad uses 0.01; the FH-201 STEP drifts 0.05)
 # Which end of each axis the drawing's view of it looks from: top from +Z, right from +X, front from -Y.
@@ -25,8 +25,6 @@ DRILL_DEG = (116.0, 142.0)      # drill points, also where a drill steps to a wi
 BROKEN_EDGE = 'a broken edge'
 CHORD_MM = 0.005         # a curved edge of a face drawn as short lines stays this near it
 NOT_SQUARE = 'its mouth is not square to the hole, so it differs round the rim'
-THIN_MM = 0.01                  # a floor thinner than this is most likely a slip in the model: Checks tells it, and it still is a floor
-THIN = ' mm of metal closes it'
 SINK_MIN = 0.3                  # mm deep or wide: a cone smaller than this both ways is a broken edge
 
 
@@ -272,7 +270,6 @@ def analyze(solid, tilted=False):
         h['dia'] = 2 * rmin
         h['walls'] = _walls(h, sinks, inside)
         h['past'] = [h['open_lo'] and _past(h, False, inside, air), h['open_hi'] and _past(h, True, inside, air)]
-        h['thin'] = min((t for t in (None if h['open_' + end] else _floor(h, end == 'hi', inside, air) for end in ('lo', 'hi')) if t), default=None)
         if tilted:
             _mouths(h, inward)
         holes.append(h)
@@ -326,22 +323,6 @@ def _past(h, high, inside, air):
         if inside.cuts(p, d, t0, far) and inside.metal(p, d, t0, far):
             return True
     return False
-
-
-def _floor(h, high, inside, air):
-    """How thick (mm) the metal is that closes this end of the hole, when it is under THIN_MM, else None (handbuilt-cad `feat._floor`)."""
-    sign, end = (1.0, h['hi']) if high else (-1.0, -h['lo'])
-    d, p = tuple(sign * c for c in h['d']), tuple(h['base'][i] + air[0][i] for i in range(3))
-    last = end + 0.35 * min(h['segs']) + 0.1 + THIN_MM
-    at, thick = [sign * air[1]] + [t for t, _face in inside.cuts(p, d, sign * air[1], last)] + [last], 0.0
-    for a, b in zip(at, at[1:]):
-        if b - a <= FILM_MM:
-            continue
-        if inside(tuple(p[i] + (a + b) / 2.0 * d[i] for i in range(3))):
-            thick += b - a
-        elif thick:
-            return thick if thick < THIN_MM else None
-    return None
 
 
 def two_bores(h):

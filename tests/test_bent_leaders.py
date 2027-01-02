@@ -15,8 +15,7 @@ from sheet2d.render import render_sheets
 from test_outline_and_layout import _crowd
 from test_part_dimensions import _drawing, _hole
 
-KINDS = {'balloon': K._balloon, 'flag': K._flag, 'hole': K._hole, 'chamfer': K._chamfer, 'note on an edge': K._note('edge'), 'note on a face': K._note('point'),
-         'problem': K._problem}
+KINDS = {'balloon': K._balloon, 'flag': K._flag, 'hole': K._hole, 'chamfer': K._chamfer, 'note on an edge': K._note('edge'), 'note on a face': K._note('point')}
 
 
 def printed(sh):
@@ -119,6 +118,6 @@ def test_checks_names_a_leader_with_no_room_to_bend_and_no_other():
     for ident, at in (('level', (90.0, 101.5)), ('steep', (60.0, 140.0)), ('good', (90.0, 130.0))):
         doc = execute(doc, 'place_text_note', {'sheet': 's1', 'id': ident, 'text': ident.upper(), 'x': at[0], 'y': at[1], 'ax': 60.0, 'ay': 100.0})['document']
     from drawing_editor.session import Session
-    said = [c['text'] for c in Session(doc).scene()['sheet_checks'] if 'has no bend' in c['text']]
+    said = [c['text'] for c in Session(doc).scene()['sheet_checks'] if 'does not read well' in c['text']]
     assert len(said) == 2 and not any('GOOD' in t for t in said)
     assert [t for t in said if 'LEVEL' in t and 'higher or lower' in t] and [t for t in said if 'STEEP' in t and 'to one side' in t]

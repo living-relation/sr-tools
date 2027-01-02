@@ -182,7 +182,6 @@
   "252": {"tests": ["test_dimension_style.py", "test_tapsymbol.py"]},
   "253": {"tests": ["test_part_dimensions.py"]},
   "254": {"tests": ["test_tapped_and_hidden.py"]},
-  "255": {"tests": ["test_sheet_metal.py"]},
   "256": {"tests": ["test_analytic_curves.py", "test_old_views.py", "test_overall_sizes_match_the_model.py"], "rule": "The overall size of a view is the model's, also when a round edge shows as an ellipse in it"},
   "257": {"tests": ["test_part_dimensions.py"]},
   "258": {"tests": ["test_title_template.py"]},
@@ -200,7 +199,6 @@
   "270": {"tests": ["test_sheet_metal.py"], "rule": "A flat pattern deleted in Fusion counts as none; a sheet metal read that fails is a line in Checks and stops Save to vault"},
   "271": {"tests": ["test_unfold.py"]},
   "273": {"tests": ["test_unfold.py"], "rule": "The flat pattern sheet: 0,0 stays at the bottom-left corner of the blank, every bend location carries its bend name, note 1 names the sheets with the formed sizes"},
-  "274": {"tests": ["test_unfold.py"]},
   "275": {"tests": ["test_sheet_metal.py", "test_unfold.py"], "rule": "Rev A starts only when nothing stops the save; the old form for typing press-in sizes is gone"},
   "276": {"tests": ["test_editor_layout.py", "test_existing_drawing.py", "test_own_window.py"]},
   "277": {"tests": ["test_line_tidy.py"]},
@@ -301,6 +299,7 @@
   "394": {"tests": ["test_outside_diameters.py", "test_cut_along_holes.py", "test_part_dimensions.py"]},
   "395": {"tests": ["test_assembly_tolerance.py", "test_process_blocks.py", "test_build_direction.py", "test_tolerance_pick.py", "test_small_radius.py"]},
   "396": {"tests": ["test_flat_pockets.py", "test_ordinate_lines.py", "test_unfold.py", "test_bend_places.py"]},
+  "397": {"tests": ["test_sheet_metal.py", "test_unfold.py", "test_flat_texts.py", "test_leader_off_holes.py", "test_leader_off_parts.py", "test_weldment.py", "test_faceted_and_threads.py", "test_letters.py"]},
   "365": {"tests": ["test_weldment.py"]},
   "367": {"tests": ["test_model_rule.py", "test_standing_rules.py"]},
   "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"},
@@ -336,7 +335,9 @@
   "130": [132],
   "152": [164],
   "184": [213],
+  "255": [397],
   "272": [315],
+  "274": [397],
   "346": [353]
  },
  "finished": {

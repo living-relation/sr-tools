@@ -581,8 +581,8 @@ def draw_weld_table(sh, el, doc):
 
 
 def set_table(doc, on, add_sheet):
-    """Turn the weld table on or off. On: it goes on free paper (a sheet of its own when no sheet has room) and every
-    symbol's tail shows its number. Off: the table goes and the tails show the process again."""
+    """Turn the weld table on or off. On: it goes in the parts list's place, on the cut list (`follow_table`), else on free paper (a sheet of
+    its own when no sheet has room), and every symbol's tail shows its number. Off: the table goes and the tails show the process again."""
     doc.properties[KEY] = dict(_need(doc), weld_table=bool(on))
     have = any(e.get('type') == 'weld_table' for s in doc.sheets for e in s.get('elements') or [])
     if not on:
@@ -592,6 +592,15 @@ def set_table(doc, on, add_sheet):
     if have:
         return
     w, h = table_size(doc)
+    for index, sheet in enumerate(doc.sheets):
+        whole = list(sheet.get('elements') or [])
+        for kinds in ((), ('notes', 'weld_key')):           # the notes and the key make room for it where nothing else would (93a)
+            sheet['elements'] = [e for e in whole if e.get('type') not in kinds]
+            spot = _by_cut_list(doc, index, sheet, w, h)
+            if spot:
+                sheet['elements'].append({'id': 'weld_table', 'type': 'weld_table', 'x': spot[0], 'y': spot[1], 'by_list': list(spot)})
+                return place_extras(doc, add_sheet)
+        sheet['elements'] = whole
     h = max(h, WELD_ROW_H * 8)          # room for the welds still to come
 
     def put():
@@ -606,6 +615,34 @@ def set_table(doc, on, add_sheet):
         sid = add_sheet()
         doc.properties[KEY] = dict(_need(doc), sheets=list(_need(doc).get('sheets') or []) + [sid])
         put()
+
+
+def _by_cut_list(doc, index, sheet, w, h):
+    """The top left corner of a w x h table standing on this sheet's cut list, right edges in line, else left of it on the same level; None
+    where neither is free (handbuilt-cad DRAWING-RULES 93a, ADR-397: "a or where it fits")."""
+    from .model import FRAME_MARGIN, LIST_GAP
+    lists, (taken, width, _height) = _bom_boxes(doc, sheet), _taken(doc, index, sheet)
+    for x0, y0, x1, y1 in lists:
+        for left, low in ((x1 - w, y1 + LIST_GAP), (x0 - LIST_GAP - w, y0)):
+            others = [r for r in taken if tuple(r) != (x0, y0, x1, y1)]
+            if left >= FRAME_MARGIN and not any(left < r[2] and r[0] < left + w and low < r[3] and r[1] < low + h for r in others):
+                return round(left, 3), round(low + h, 3)
+    return None
+
+
+def follow_table(doc):
+    """A weld table that stands by the cut list stays there when either grows. One the engineer moved stays where it was put."""
+    for index, sheet in enumerate(doc.sheets):
+        for el in [e for e in sheet.get('elements') or [] if e.get('type') == 'weld_table' and e.get('by_list')]:
+            if [round(float(el[k]), 3) for k in ('x', 'y')] != [round(float(v), 3) for v in el['by_list']]:
+                el.pop('by_list')
+                continue
+            sheet['elements'].remove(el)
+            w, h = table_size(doc)
+            spot = _by_cut_list(doc, index, sheet, w, h) or _free(*_taken(doc, index, sheet), w, h, True)
+            sheet['elements'].append(el)
+            if spot:
+                el.update(x=round(spot[0], 3), y=round(spot[1], 3), by_list=[round(v, 3) for v in spot])
 
 
 def draw_key(sh, el, props):

@@ -620,16 +620,6 @@ def _said_of(sketch, text):
     return out
 
 
-def _finish(faces):
-    """The appearance of a text's faces where it is not the body's, or ''. A color in the model can be a finish or only for the screen."""
-    try:
-        own = {f.appearance.name for f, _c in faces if f.appearance}
-        body = {f.body.appearance.name for f, _c in faces if f.body.appearance}
-        return own.pop() if len(own) == 1 and len(body) == 1 and own != body else ''
-    except Exception:  # noqa: BLE001 - not every read gives it
-        return ''
-
-
 def _corners(face):
     lo, hi = face.boundingBox.minPoint, face.boundingBox.maxPoint
     return [[x, y, z] for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
@@ -706,12 +696,10 @@ def letters(design):
                         groups.append(mine)
                     mine[1].append((face, corners))
             for (sketch, text), faces in groups:
-                got, said, finish = _depth(sketch, faces), _said_of(sketch, text), _finish(faces)
+                got, said = _depth(sketch, faces), _said_of(sketch, text)
                 for m in moves:
                     note = {'text': ' '.join(str(text.text or '').split()), 'box': _placed_box([c for _f, cs in faces for c in cs], m)}
                     note.update({k: said[k] for k in ('font', 'size') if said.get(k)})
-                    if finish:
-                        note['finish'] = finish
                     if said.get('line'):
                         note['line'] = [_placed_box([p], m)[:3] for p in said['line']]
                     if got:

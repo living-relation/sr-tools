@@ -113,16 +113,12 @@ def test_a_pick_nobody_knows_is_refused_and_one_from_a_newer_version_is_no_pick(
     assert '\u00b1.030' in prints(newer) and T.summary(DrawingDocument.from_dict(newer))['now'] == ''
 
 
-def test_sheet_metal_keeps_its_long_bend_angle_and_an_as_modeled_part_takes_no_pick(monkeypatch):
+def test_sheet_metal_keeps_its_long_bend_angle(monkeypatch):
     from sheet2d import sheetmetal
-    facts = {'cut': 'laser', 'bends': 1, 't_mm': 2.0, 'angle': 2.0, 'override': None}
+    facts = {'cut': 'laser', 'bends': 1, 't_mm': 2.0, 'angle': 2.0}
     monkeypatch.setattr(sheetmetal, 'block_facts', lambda _props: facts)
     doc = pick(drawing(), 'waterjet')
     assert '\u00b1.010' in prints(doc) and 'ANGLES \u00b12\u00b0' in prints(doc)
-    facts['override'] = 'NO TOLERANCES'
-    assert T.summary(DrawingDocument.from_dict(doc))['locked'] == T.AS_MODELED and prints(doc) == 'NO TOLERANCES'
-    with pytest.raises(ValueError, match='as modeled'):
-        pick(doc, 'pcb')
 
 
 def test_the_editor_runs_it_in_one_undo_step_and_offers_it_on_the_sheet_tab():

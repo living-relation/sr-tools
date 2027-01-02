@@ -361,13 +361,13 @@ def _make(kind, p, c):
     return BRepBuilderAPI_MakeEdge(fit.Curve()).Edge()
 
 
-def _lay(g, place):
-    """One face laid on the blank, looking at the viewer."""
+def _lay(g, place, whole=True):
+    """One face laid on the blank, looking at the viewer. whole: False leaves its holes out."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
     from OCP.ShapeFix import ShapeFix_Face
     from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
     wires = []
-    for shapes in [g.wires[g.outer]] + [w for i, w in enumerate(g.wires) if i != g.outer]:
+    for shapes in [g.wires[g.outer]] + [w for i, w in enumerate(g.wires) if i != g.outer and whole]:
         left = [_curve(_Edge(e), place) for e in shapes]
         chain, turned = [left.pop(0)], False
         while left:                                      # end to end, whatever the edges' order and direction
@@ -533,7 +533,7 @@ def _bent_sizes(faces, near, t):
     return [{k: v for k, v in o.items() if k in ('what', 'along', 'any')} for o in out]
 
 
-def unfold(solid, k, holes=()):
+def unfold(solid, k, holes=(), texts=(), letters=()):
     """The blank and its bends of a bent sheet metal solid (see the top of this file). k: the K factor. holes: the model's, as
     `features3d.model_features` gives them, to say where each lands."""
     sols = _shapes(solid, 'Solid')
@@ -563,8 +563,8 @@ def unfold(solid, k, holes=()):
         extra = sum(_area(f) for f in s.values()) - _area(one)
         if extra > .02 * WIDE * _perimeter(one) + 1e-4 * _area(one):
             raise UnfoldError('the blank would overlap itself')
-    pockets = _pockets(sides, whole, faces, t)
-    _whole_part(solid, sides, faces, t, skins, sum(_area(q['face']) * (t / 2 - q['depth']) for q in pockets))
+    pockets = _pockets(sides, whole, faces, t, [q['box'] for q in texts] + list(letters))
+    _whole_part(solid, sides, faces, t, skins, sum(_area(q['face']) * t / 2 - q['metal'] * q['depth'] for q in pockets))
     pts = np.array([q for one in whole for e in _shapes(one, 'Edge') for q in _points(_Edge(e))])
     lo = pts.min(0)                                      # places are named from the blank's bottom-left corner
     warn, differ, odd = _compare(sides, laid, whole, t, lo, [q['face'] for q in pockets])
@@ -583,7 +583,8 @@ def unfold(solid, k, holes=()):
     return {'loops': _loops(got[0], lo), 'bends': bends, 't': round(t, 5), 'top': bool(n[2] > SMOOTH),
             'radii': sorted(radii, key=lambda r: (-radii[r], r)), 'warnings': warn, 'holes': _hole_places(sides[0][0], faces, lo, holes),
             'pockets': [{'near': q['skin'] == 0, 'depth': round(q['depth'], 5), 'loop': _loops(q['face'], lo)[0]['edges'],
-                         'hole': _blind_hole(faces[q['floor']], holes)} for q in pockets], 'odd': odd,
+                         'hole': _blind_hole(faces[q['floor']], holes), **({} if q['box'] is None else {'letter': [lp['edges'] for lp in _loops(_lay(faces[q['floor']], q['place']), lo) if not lp['outer']]})} for q in pockets], 'odd': odd,
+            'texts': _texts(texts, pockets, lo),
             'sizes': _bent_sizes(faces, near, t), 'angled': angled_flats(faces, near, t, skins, _bend_faces(faces, t), _Edge)}
 
 
@@ -592,19 +593,23 @@ def _points(e, n=24):
 
 
 def _under(faces, base, t):
-    """The face on the other side of the sheet from the base."""
-    b = faces[base]
+    """The face on the other side of the sheet from the base: the largest there, for the middle of an engraved O is a face of its own."""
+    b, found = faces[base], set()
     for p in (q - t * b.n for q in b.spots):             # a pocket in the other skin may lie under one point
         for i, g in enumerate(faces):
             if g.kind == 'plane' and np.dot(g.n, b.n) < -SMOOTH and abs(np.dot(g.o - p, b.n)) < TOL and g.has(p, TOL):
-                return i
+                found.add(i)
+    if found:
+        return max(found, key=lambda i: faces[i].area)
     raise UnfoldError('the main face has no matching face under it')
 
 
-def _pockets(sides, whole, faces, t):
+def _pockets(sides, whole, faces, t, letters=()):
     """[{'skin': 0 | 1, 'depth', 'face': its floor laid on the blank, 'floor': the number of that face}] of every pocket and blind hole: an
     opening in one skin of a flat face, with square walls down to one flat floor inside the sheet (handbuilt-cad `unfold._pockets`,
-    DRAWING-RULES 81b). One round an island, or with a hole at its edge, is left to `_compare`, which lists it."""
+    DRAWING-RULES 81b). One round an island, or with a hole at its edge, is left to `_compare`, which lists it. letters: the boxes round the
+    letters of the part's texts, model mm. A letter keeps its island, such as the middle of an O (rule 50d, ADR-397). 'box': which of them it is
+    in, or None; 'place': lays its face on the blank; 'metal': the area that is cut away."""
     skin, out = set(sides[0][0]) | set(sides[1][0]), []
     for s in (0, 1):
         for d in _wide(_over(whole[1 - s], whole[s], 'Cut')):
@@ -614,17 +619,47 @@ def _pockets(sides, whole, faces, t):
             for i, pl in sides[s][0].items():
                 f = faces[i]
                 for j, g in enumerate(faces) if isinstance(pl, _Flat) and got is None else ():
-                    if j in skin or g.kind != 'plane' or len(g.wires) != 1 or np.dot(g.n, f.n) < SMOOTH:
+                    if j in skin or g.kind != 'plane' or np.dot(g.n, f.n) < SMOOTH:
                         continue
                     depth = float(np.dot(f.o - g.o, f.n))
-                    if not TOL < depth < t - TOL or abs(g.area - _area(d)) > .02 * _perimeter(d):
+                    if not TOL < depth < t - TOL:
                         continue
-                    floor = _lay(g, pl)
+                    box = _box_of(g, letters)
+                    if len(g.wires) != 1 and box is None or len(g.wires) == 1 and abs(g.area - _area(d)) > .02 * _perimeter(d):
+                        continue
+                    floor = _lay(g, pl, len(g.wires) == 1)
+                    if abs(_area(floor) - _area(d)) > .02 * _perimeter(d):
+                        continue
                     if sum(map(_area, _shapes(_over(floor, d, 'Common'), 'Face'))) > _area(d) - .02 * _perimeter(d):
-                        got = {'skin': s, 'depth': depth, 'face': floor, 'floor': j}
+                        got = {'skin': s, 'depth': depth, 'face': floor, 'floor': j, 'box': box, 'place': pl, 'metal': g.area}
                         break
             if got:
                 out.append(got)
+    return out
+
+
+def _box_of(g, boxes):
+    """Which of the boxes (low corner + high corner) a flat face lies in, or None."""
+    if not boxes:
+        return None
+    pts = np.array([_Edge(e).at(q / 8) for e in g.edges for q in range(9)])
+    lo, hi = pts.min(0), pts.max(0)
+    return next((i for i, b in enumerate(boxes) if (lo > np.array(b[:3]) - TEXT_TOL).all() and (hi < np.array(b[3:]) + TEXT_TOL).all()), None)
+
+
+TEXT_TOL = .05
+
+
+def _texts(texts, pockets, lo):
+    """The texts whose letters the blank carries, as the model gives them, each with 'near' (in the face the blank shows), 'letters': how many
+    there are, and 'line', the line it stands on, laid on the blank."""
+    out = []
+    for i, text in enumerate(texts):
+        mine = [q for q in pockets if q['box'] == i]
+        if mine:
+            line = text.get('line') and [[round(float(x), 5) for x in mine[0]['place'](np.array(p, float))[0] - lo] for p in text['line']]
+            out.append(dict({k: text[k] for k in ('text', 'font', 'size') if text.get(k)}, depth=text.get('depth') or round(mine[0]['depth'], 5),
+                            near=mine[0]['skin'] == 0, line=line or None, letters=[pockets.index(q) for q in mine]))
     return out
 
 
@@ -798,9 +833,9 @@ def _loops(face, lo):
     return out
 
 
-def unfold_step(step, k):
+def unfold_step(step, k, texts=(), letters=()):
     """{'flat': {'loops', 'bends'}, 'radii', 'warnings', 'pockets': [{'near': in the face the blank shows, 'depth', 'loop': its edges, 'hole': its
-    number in 'holes' or None}], 'odd': the spots of the warnings, 'holes': `_hole_places`, 'bores', 'sizes': `_bent_sizes`, 'angled': `angled_flats`} of a part's STEP file, or
+    number in 'holes' or None, 'letter': it is one of a text, and these are the outlines of the islands in it}], 'texts': `_texts`, 'odd': the spots of the warnings, 'holes': `_hole_places`, 'bores', 'sizes': `_bent_sizes`, 'angled': `angled_flats`} of a part's STEP file, or
     {'error': why it cannot be unfolded, 'holes', 'bores'}, whose holes have no place."""
     from .features3d import model_features
     from .xq import _hash, load_shape
@@ -808,10 +843,10 @@ def unfold_step(step, k):
     found = model_features(step)
     lost = {'holes': _hole_places({}, [], 0, found['holes']), 'bores': found['bores']}
     try:
-        got = unfold(shape, float(k), found['holes'])
+        got = unfold(shape, float(k), found['holes'], texts, letters)
     except UnfoldError as e:
         return dict(lost, error=str(e))
     except Exception as e:  # noqa: BLE001 - a broken face in the model: the drawing says so and asks for Fusion's flat pattern
         return dict(lost, error='its faces could not be read (%s)' % type(e).__name__)
-    return dict({k: got[k] for k in ('radii', 'warnings', 'top', 'holes', 'sizes', 'angled', 'pockets', 'odd')}, bores=found['bores'],
+    return dict({k: got[k] for k in ('radii', 'warnings', 'top', 'holes', 'sizes', 'angled', 'pockets', 'odd', 'texts')}, bores=found['bores'],
                 flat={'loops': got['loops'], 'bends': got['bends']})

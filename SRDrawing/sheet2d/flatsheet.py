@@ -24,6 +24,7 @@ from .canvas import CMARK_FRAC
 from .features import DEPTH, DIA, num
 from .font import text_width_mm
 from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle
+from .autodims import near_hole
 from .annotate import with_own_text
 from .units import along, at_hole, bent, degrees_text, tight, whole, worked
 
@@ -43,7 +44,7 @@ MAX_CALLED_OUT = 12
 OVERRUN = 4.0           # sheet mm a bend line runs past the blank
 TAG_OFF = OVERRUN + 3.0 # and how far its tag stands from the blank
 ROW_H = 4.6
-BEND_COLS = (12, 19, 13, 17, 9, 22, 23)
+BEND_COLS = (13, 21, 15, 18, 24, 24)
 HOLE_COLS = (13, 21, 21)
 ITEMS = ('marks', 'tables', 'notes')
 
@@ -63,6 +64,8 @@ def _lines(st):
                     out[-1]['mark'] = False         # an opening is marked where it is placed (`_marks_of`)
             else:
                 out.append({'kind': 'poly', 'pts': e['pts'], 'style': 'vis'})
+            if e.get('letter'):
+                out[-1]['mark'] = False
     for b in st['bends']:       # snapped to like any line; drawn with their overrun by _marks
         out.append({'kind': 'poly', 'pts': [b['p0'], b['p1']], 'style': 'bend'})
     return out
@@ -102,7 +105,7 @@ def _registered(st):
     """The name its lines are kept under."""
     from .viewsheet import register_view_geometry, view_geometry
     more = [bool(st.get('front'))] + [[q['depth'], q['loop'], q['near']] for q in st['unfolded'].get('pockets') or []] if st.get('front') or any(
-        'deep' in q for q in st['blank']['holes'] + st['blank']['cuts']) else []
+        'deep' in q for q in st['blank']['holes'] + st['blank']['cuts']) or st.get('texts') else []
     key = 'flat:' + hashlib.sha1(json.dumps([st['flat'], 3] + more + [q['centers'] for q in st['blank']['cuts'] if st['slots'] != 'radius'] if st['cuts'] else st['flat'], sort_keys=True).encode('utf-8')).hexdigest()[:16]
     if view_geometry(key) is None:
         register_view_geometry(key, {'lines': _lines(st), 'name': 'flat', 'marks': _marks_of(st),
@@ -187,7 +190,8 @@ def _place_other(doc, st, sheet, flat, s):
         _drop_other(doc)
     else:
         kept = []
-    words = [t for _l, t, _c in hole_groups(other)] + [t for t, _p, _k in _radius_notes(other)] + [t for t, _q, _k in _slot_notes(other)]
+    from .partdims import text_words
+    words = [text_words(t, {}, st['units'], doc.properties) for t in other['texts']] + [t for _l, t, _c in hole_groups(other)] + [t for t, _p, _k in _radius_notes(other)] + [t for t, _q, _k in _slot_notes(other)]
     right = max([text_width_mm(_said(r), ORD_H) for r in _other_rows(other, s)[1]] or [0.0]) + ORD_OFF + 8.0 + max(
         text_width_mm('2X ' + line, 2.5) for t in words for line in t.split('\n'))      # its callouts stand right of its values
     beyond = max([text_width_mm(_said(r), ORD_H) for r in ordinate_rows(st, s)[1] if r['far']] or [-ORD_OFF]) + ORD_OFF
@@ -350,6 +354,11 @@ def _feature_spots(st, with_holes=True):
     for i, q in enumerate(blank['cuts'] if st.get('cuts') else []):
         for k in (0, 1):
             out[k].extend(p + (('cut', i),) for p in q['anchors'][k])
+    for i, t in enumerate(st.get('texts') or []):       # the line a text stands on places it: its left end, and both ends of one that runs up (rule 50d)
+        line = t['line'] or []
+        for p in line[:1] if line and min(abs(line[1][k] - line[0][k]) for k in (0, 1)) < .001 else line:
+            for k in (0, 1):
+                out[k].append((p[k], p[1 - k], False, ('text', i)))
     return out
 
 
@@ -735,10 +744,15 @@ def _split(rects, box):
     return [b for b in (cut(r, box) for r in rects) if real(b)], [b for r in rects for b in (cut(r, s) for s in sides) if real(b)]
 
 
+LEVEL_GAP = 1.0         # mm: a leader's level end nearer than this to an edge reads as part of it
+
+
 class _Around:
     """What stands round the blank on paper, for the words that go off it (`_off_blank`). box: the blank's outline. solid: rectangles that words
     and leaders keep off. runs: the location lines over the blank. folds: the bend lines. openings: the holes and cut-outs. strips: where the
-    location values stand."""
+    location values stand. holes: [(middle, radius)] of the round ones."""
+    holes = rim = ()
+
     def __init__(self, st, place, solid, lines, strips, box):
         from .anchors import to_sheet
         ring = lambda h: [(h['c'][0] + h['d'] / 2 * math.cos(math.pi * i / 12), h['c'][1] + h['d'] / 2 * math.sin(math.pi * i / 12)) for i in range(24)]
@@ -747,6 +761,8 @@ class _Around:
         self.solid = solid + beyond
         self.folds = [(to_sheet(place, *b['p0']), to_sheet(place, *b['p1'])) for b in st['bends']]
         polys = [[to_sheet(place, *p) for p in poly] for poly in [q['poly'] for q in st['blank']['cuts']] + [ring(h) for h in st['blank']['holes']]]
+        self.holes = [(to_sheet(place, *h['c']), h['d'] / 2 * place['s']) for h in st['blank']['holes']]
+        self.rim = [(to_sheet(place, *e['a']), to_sheet(place, *e['b'])) for e in st['blank']['outer'] if e['kind'] == 'line']
         self.openings = [(p, (min(q[0] for q in p), min(q[1] for q in p), max(q[0] for q in p), max(q[1] for q in p))) for p in polys]
 
     def through(self, path):
@@ -759,10 +775,21 @@ class _Around:
                     return True
         return False
 
+    def near(self, path):
+        """True when a leader grazes a hole it does not point at (rule 27b)."""
+        return near_hole(leads.legs(path), self.holes, path[0]) > 0
 
-def _off_blank(words, tips, around, bounds):
+    def along(self, path):
+        """True when the level end of a leader lies on a level edge of the blank, so that the two read as one line."""
+        (ax, y), (bx, _y) = path[-2:]
+        return any(abs(p[1] - q[1]) < 0.01 and abs(p[1] - y) < LEVEL_GAP and min(max(ax, bx), max(p[0], q[0])) - max(min(ax, bx), min(p[0], q[0])) > LEVEL_GAP
+                   for p, q in self.rim)
+
+
+def _off_blank(words, tips, around, bounds, keep=True):
     """(tip, (x, y)) of a callout whose words stand off the blank's outline on the nearest clear side (handbuilt-cad DRAWING-RULES 108b, its
-    `sheetmetal._callout_spot`), or None when no side has room. tips: [(point on paper, the paper radius of its hole, or the shape it is on)]."""
+    `sheetmetal._callout_spot`), or None when no side has room. keep: its leader
+    stays HOLE_GAP clear of every other hole and its level end off the blank's edges, tried first. tips: [(point on paper, the paper radius of its hole, or the shape it is on)]."""
     from .autodims import CORNER, _hits, _seg_hits, _text_box, at_corner
     from .callouts import crosses
     x0, y0, x1, y1 = around.box
@@ -793,7 +820,7 @@ def _off_blank(words, tips, around, bounds):
         if best and cost >= best[0]:
             continue
         legs = leads.legs(path)
-        if any(_seg_hits(p, q, b) for p, q in legs for b in around.solid) or around.through(path):
+        if any(_seg_hits(p, q, b) for p, q in legs for b in around.solid) or around.through(path) or keep and (around.near(path) or around.along(path)):
             continue
         cost += OVER * (sum(any(crosses(p, q, *fold) for p, q in legs) for fold in around.folds) + sum(any(_seg_hits(p, q, b) for p, q in legs) for b in around.runs)) + (
             CORNER * at_corner(legs, [(a, b) for a in (x0, x1) for b in (y0, y1)]))
@@ -829,10 +856,18 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
         ends = sorted(near, key=lambda q: (mid[0] - q[0][0]) + 0.6 * (mid[1] - q[0][1]))
         jobs.append((text, [(to_sheet(place, *c), c[0] >= mid[0], [to_sheet(place, *p) for p in poly]) for c, poly in ends[:TRY]], key,
                      [(to_sheet(place, *c), [to_sheet(place, *p) for p in poly]) for c, poly in ends]))
+    for t in st.get('texts') or []:         # on the flat pattern too, in the words of the Dimensions sheet (rule 50d, ADR-397)
+        from .partdims import TEXT_PARTS, text_words
+        ends = [p for lp in t['polys'] for p in lp]
+        key = ('text', tuple(round((min(p[k] for p in ends) + max(p[k] for p in ends)) / 2, 3) for k in (0, 1)))
+        tips = [(to_sheet(place, *cutouts.inside(lp)), [to_sheet(place, *p) for p in lp]) for lp in t['polys']]
+        row = [(c, c[0] >= to_sheet(place, *mid)[0], poly) for c, poly in tips]
+        jobs.append((text_words(t, ownsize.find(el, *key), st['units'], props), [row[0], row[-1]] if len(row) > 1 else row, key + (TEXT_PARTS,), tips))
     for text, ps, key in _radius_notes(st, el, props):
         p = max(ps, key=lambda p: (p[0] - mid[0]) + 0.6 * (p[1] - mid[1]))
         jobs.append((text, [(to_sheet(place, *p), p[0] >= mid[0], 0.0)], key, [(to_sheet(place, *p), 0.0) for p in ps]))
     placed, light = [], Grid(lines) if lines else None
+    holes = [(to_sheet(place, *h['c']), h['d'] / 2 * place['s']) for h in st['blank']['holes']]
     if light and around:
         light.corners = [(around.box[i], around.box[j]) for i in (0, 2) for j in (1, 3)]
     for text, tips, key, all_tips in jobs:
@@ -844,7 +879,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
             # the hole's own rim is no obstacle to its leader (it made a leader leave through the row of sizes below)
             others = [b for b in occupied if max(abs(b[0] - tip[0]), abs(b[2] - tip[0]), abs(b[1] - tip[1]), abs(b[3] - tip[1])) > r + 2 * EDGE]
             for t in dict.fromkeys((text, text.replace(' CENTER TO CENTER', '\nCENTER TO CENTER'))) if lines else (text,):
-                got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light, rad=r)
+                got = best_text(t.split('\n'), tip, right, others, bounds, (max(abs(p[1] - tip[1]) for p in poly) if poly else r) + 4.0, light, rad=r, holes=holes)
                 if got and (best is None or got[0] + 15 < best[0]):         # one more line, or another hole of the size, for a much nearer place
                     best = got + (t, tip, r, poly)
         if best:
@@ -854,7 +889,7 @@ def _callouts(st, place, occupied, bounds, apart=True, el=None, props=None, line
             poly = r if isinstance(r, list) else None
             x, y = tip[0] + 10.0, tip[1] + 10.0
         if around and _hits(_text_box(text.split('\n'), x, y, tip[0] <= x), around.box):
-            off = _off_blank(text.split('\n'), all_tips, around, bounds)
+            off = _off_blank(text.split('\n'), all_tips, around, bounds) or _off_blank(text.split('\n'), all_tips, around, bounds, False)
             if off:
                 tip, r, (x, y) = off
                 poly = r if isinstance(r, list) else None
@@ -917,7 +952,7 @@ def _marks(sh, doc, sheet, st, place, el):
     from .anchors import to_sheet
     from .canvas import draw_hole_callout
     from .draftcheck import _printed
-    from .partdims import mark_radii
+    from .partdims import mark_radii, text_line
     from .viewsheet import center_marks
     u, s = st['units'], place['s']
     x0, y0 = to_sheet(place, 0, 0)
@@ -962,16 +997,6 @@ def _marks(sh, doc, sheet, st, place, el):
         t = next((t for t in spots if not any(r[0] < t[0] + wide and t[0] - wide < r[2] and r[1] < t[1] + 2.2 and t[1] - 2.2 < r[3] for r in lines + tags + edges)), spots[0])
         sh.txt(t[0], t[1], b['id'], h=2.8, bold=True)       # past the line's top or right end: its place reads at the other end, below or left (rule 82)
         tags.append((t[0] - 3, t[1] - 2.5, t[0] + 3, t[1] + 2.5))
-    flags = []
-    for i, p in enumerate(_flagged(st), 1):
-        if p.get('where'):
-            tip = to_sheet(place, *p['where'])
-            c = (tip[0] + 7.0, tip[1] + 7.0)
-            while any(abs(c[0] - f[0]) < 6 and abs(c[1] - f[1]) < 6 for f in flags):
-                c = (c[0] + 6.5, c[1])
-            flags.append(c)
-            _problem_box(sh, c, i, tip)
-            tags.append((c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3))
     if table:
         for letter, _note, cs in hole_groups(st):
             for n, c in enumerate(cs, 1):
@@ -1001,6 +1026,9 @@ def _marks(sh, doc, sheet, st, place, el):
         _PLACED[key] = _callouts(st, place, occupied, bounds, st['bend_ends'], el, doc.properties, lines, around)
         _PAIRS[key] = pairs
     from .autodims import _text_box
+    for t in st.get('texts') or []:
+        if t['line']:
+            text_line(sh, place, t['line'])
     slotstyle.draw(sh, el, _PAIRS.get(key) or [])
     for text, path, (x, y), (k, p, numbers) in _PLACED[key]:
         words = text.split('\n')
@@ -1013,17 +1041,6 @@ def _marks(sh, doc, sheet, st, place, el):
         have = [c for c, _r in _marks_of(st)] + [c for c, _r, _a in center_marks(_lines(st), s)]
         mark_radii(sh, [(to_sheet(place, *p), to_sheet(place, *c), r * s) for p, c, r in arcs],
                    [path[0] for _t, path, _at, (k, _p, _n) in _PLACED[key] if k in ('radius', 'cut_radius')], [to_sheet(place, *c) for c in have])
-
-
-def _problem_box(sh, c, number, tip=None):
-    """A problem's number in a square: the one shape no other annotation uses (ADR-154)."""
-    r = 2.6
-    if tip is not None:
-        from .canvas import leader
-        side = 1 if c[0] >= tip[0] else -1
-        leader(sh, leads.bent(tip, (c[0] - side * r, c[1]), side) if sh.leads == 'bent' else [tip, (c[0] - r, c[1] - r)])
-    sh.pl([(c[0] - r, c[1] - r), (c[0] + r, c[1] - r), (c[0] + r, c[1] + r), (c[0] - r, c[1] + r)], 'vis', closed=True)
-    sh.txt(c[0], c[1], str(number), h=2.6, bold=True)
 
 
 # ---------------------------------------------------------------- tables
@@ -1065,22 +1082,17 @@ def cell_box(x0, ytop, cols, row, col):
 
 
 def direction_lines(st, doc=None):
-    """What the bend table says about UP and DOWN. They are read from the side the sheet shows, so while nobody knows that side, or a
-    bend came with no direction, the shop is sent to the formed views (rules 80, 83, ADR-274)."""
-    no = [b['id'] for b in st['bends'] if st['named'] and (SM.side_unknown(st) or not b['dir'])]
-    out = ['UP = TOWARD VIEWER.'] if len(no) < len(st['bends']) else []
-    if no:
-        out.append('%s NOT CONFIRMED. BEND AS SHOWN ON SHEET %d.' % (
-            'DIRECTIONS' if len(no) == len(st['bends']) else '- =', SM.top_sheet(doc) or 1))
-    return out
+    """What the bend table says about UP and DOWN, which are read on this sheet itself (rule 83). A bend that came with no direction sends
+    the shop to the formed views."""
+    no = [b['id'] for b in st['bends'] if st['named'] and not b['dir']]
+    return (['UP = TOWARD VIEWER.'] if len(no) < len(st['bends']) else []) + (['- = BEND AS SHOWN ON SHEET %d.' % (SM.top_sheet(doc) or 1)] if no else [])
 
 
 def bend_rows(st, el=None, props=None, keys=None):
     """The bend table's rows. The radius is the model's own; the allowance and deduction are worked out from it with one place more
     (rules 50a, 83, ADR-295). keys: a list that gets [(column, kind, numbers, parts)] of each row's sizes."""
     u, k, t = st['units'], st['k'], st['t_mm']
-    k_cell = ('%.2f' % k).lstrip('0') if st['k_from'] else '-'
-    out, unknown, ids = [], SM.side_unknown(st), [] if keys is None else keys
+    out, ids = [], [] if keys is None else keys
     for b in st['bends']:
         at, row = [(p + q) / 2 for p, q in zip(b['p0'], b['p1'])], []
         ids.append(row)
@@ -1089,19 +1101,19 @@ def bend_rows(st, el=None, props=None, keys=None):
             row.append((col, kind, at, (('size', name, angle, zeros),)))
             return ownsize.find(el, kind, at)
         a = own(2, 'angle', 'Angle', True)
-        cells = [b['id'], '-' if unknown else b['dir'] or '-', ownsize.worded(a, ownsize.angled(a, 'size', b['angle']))]
+        cells = [b['id'], b['dir'] or '-', ownsize.worded(a, ownsize.angled(a, 'size', b['angle']))]
         if SM.mixed_radii(st):
-            out.append(cells + ['SEE MODEL', k_cell, '-', '-'])
+            out.append(cells + ['SEE MODEL', '-', '-'])
             continue
         r = SM.bend_radius(st, b)
         if r is None or not st['k_from']:       # nothing made up in their place (rules 78 and 83)
             own(3, 'bend_radius', 'Inside radius')
-            out.append(cells + ['NOT READ' if r is None else 'R' + num(r, bent(u)), k_cell, '-', '-'])
+            out.append(cells + ['NOT READ' if r is None else 'R' + num(r, bent(u)), '-', '-'])
             continue
         ded = G.bend_deduction(b['angle'], r, t, k)
         mine = own(3, 'bend_radius', 'Inside radius')
-        cells += [ownsize.worded(mine, ownsize.sized(mine, 'size', r, bent(u), props, 'R', kind='rad')), k_cell]
-        for col, kind, name, v in ((5, 'allowance', 'Bend allowance', G.bend_allowance(b['angle'], r, t, k)), (6, 'deduction', 'Bend deduction', ded)):
+        cells += [ownsize.worded(mine, ownsize.sized(mine, 'size', r, bent(u), props, 'R', kind='rad'))]
+        for col, kind, name, v in ((4, 'allowance', 'Bend allowance', G.bend_allowance(b['angle'], r, t, k)), (5, 'deduction', 'Bend deduction', ded)):
             mine = own(col, kind, name, zeros=False) if v is not None else {}
             cells.append('-' if v is None else ownsize.worded(mine, ownsize.sized(mine, 'size', v, tight(u), props)))
         out.append(cells)
@@ -1141,13 +1153,11 @@ def _bends(sh, st, x, y, doc=None, el=None):
         return y
     keys = []
     rows = bend_rows(st, el, doc.properties if doc else None, keys)
-    heads = ['BEND', 'DIRECTION', 'ANGLE', 'INSIDE R', 'K', 'BEND ALLOW.', 'BEND DEDUCT.']
+    heads = ['BEND', 'DIRECTION', 'ANGLE', 'INSIDE R', 'BEND ALLOW.', 'BEND DEDUCT.']
     cols = _room(BEND_COLS, heads, rows) if (el or {}).get('own') else BEND_COLS
     _cells(sh, el, x, y, cols, rows, keys)
     y = draw_table(sh, x, y, cols, heads, rows, title='BEND TABLE')
     lines = direction_lines(st, doc) + (slant_lines(st) if st['named'] else [])
-    if st['k_from'] == 'usual':
-        lines.append(SM.k_text(st) + '.')
     for i, line in enumerate(lines):
         sh.txt(x, y - 1.5 - 3.6 * i, line, h=2.2, ha='left', va='top')
     return y - 9.0 - 3.6 * (len(lines) - 1)
@@ -1210,24 +1220,15 @@ def _holes(sh, st, x, y, doc=None, el=None):
     return y - 5.0
 
 
-def _flagged(st):
-    """The problems numbered on the flat pattern: a draft's open ones, then the accepted ones. An as-modeled drawing
-    claims no standard, so it numbers none (rule 99)."""
-    return (st['problems'] if st['mode'] == 'draft' else []) + (st['accepted'] if st['mode'] != 'override' else [])
-
-
-def _numbered(sh, x, y, title, lines, width, boxes=False, start=1):
+def _numbered(sh, x, y, title, lines, width):
     from .canvas import _wrap
     sh.txt(x, y, title, h=2.8, ha='left', va='top', bold=True)
     y -= 5.5
-    for i, t in enumerate(lines, start):
+    for i, t in enumerate(lines, 1):
         body = _wrap(t, width - 7.0, TEXT)
-        if boxes:
-            _problem_box(sh, (x + 2.8, y - 2.0), i)
-        else:
-            sh.txt(x, y, '%d.' % i, h=TEXT, ha='left', va='top')
+        sh.txt(x, y, '%d.' % i, h=TEXT, ha='left', va='top')
         sh.txt(x + 7.0, y, '\n'.join(body), h=TEXT, ha='left', va='top')
-        y -= max(len(body) * TEXT * 1.6 + 1.0, 6.4 if boxes else 0)
+        y -= len(body) * TEXT * 1.6 + 1.0
     return y
 
 
@@ -1245,7 +1246,7 @@ def _grain(sh, x, y, axis):
 
 
 def draw_item(sh, doc, sheet, el):
-    """One flat_item. The column on the right stacks in order: bend table, hole table, grain arrow, problems."""
+    """One flat_item. The column on the right stacks in order: bend table, hole table, grain arrow."""
     from .anchors import view_place
     st = SM.state(doc.properties)
     if st is None or st['blank'] is None:
@@ -1280,13 +1281,6 @@ def _column(sh, st, doc=None, el=None, top=TABLE_TOP):
     y = _holes(sh, st, TABLE_X, _bends(sh, st, TABLE_X, top, doc, el), doc, el)
     if st['answers'].get('grain'):          # only a direction the engineer set (rule 85)
         y = _grain(sh, TABLE_X, y, st['answers']['grain'])
-    if st['mode'] == 'draft':
-        y = _numbered(sh, TABLE_X, y, 'MODEL PROBLEMS TO FIX BEFORE RELEASE:',
-                      [SM.problem_text(p, st['units']) for p in st['problems']], 114.0, boxes=True)
-    if st['accepted'] and st['mode'] != 'override':
-        y = _numbered(sh, TABLE_X, y - (3.0 if st['mode'] == 'draft' else 0.0), 'ACCEPTED AS DESIGNED:',
-                      [SM.accepted_text(p, st['units']) for p in st['accepted']], 114.0, boxes=True,
-                      start=len(st['problems']) + 1)
     return y
 
 
