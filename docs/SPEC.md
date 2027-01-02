@@ -136,8 +136,9 @@ and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the
 ### Sheet metal parts (ADR-158)
 
 - One sheet metal body in the design: MATERIAL prints the gauge line, the tolerance box holds the sheet metal rows, and
-  a FLAT PATTERN sheet is added (ordinates, bend lines, callouts or hole table, bend table; a grain arrow only when the engineer sets a direction).
-- Holes, slots and cutouts are sized and placed on the FLAT PATTERN sheet only, with thread, counterbore, countersink and the engineer's own tolerance. The formed views give
+  a FLAT PATTERN sheet is added (ordinates below and left from 0,0, dashed bend lines (ADR-396), callouts or hole table, bend table; a grain arrow only when the engineer sets a direction).
+- Holes, slots and cutouts are sized and placed on the FLAT PATTERN sheet only, with thread, counterbore, countersink and the engineer's own tolerance. A blind hole or pocket has its depth there, in the face it is cut from; one in the
+  other face is in a view of that face, beside the flat pattern or on a sheet after it (ADR-396). The formed views give
   every size bending makes: how far each flange reaches and where it stands. An angled flange gets what fixes its length and place, none twice (ADR-320). A slot is its end radius (`2X R3`, with a floor `2X R3 ↧ 6`) and a place
   and a cross for each radius center, on every part; the engineer can pick another way for a drawing (Sheet tab, `Slots`; ADR-359). Callout words stand beside the part, never on it (ADR-384); a
   rectangle its four sides and one radius; another shape its corners, arc centres and radii (ADR-308, ADR-324). Every location line runs to its feature (ADR-324). A bent part that cannot be laid flat keeps its hole callouts on the formed views (ADR-304).
@@ -148,7 +149,7 @@ and what may stand in a frame follow ASME Y14.5-2018 and Y14.36. They tie to the
   at a time, with initials and a reason (ADR-255). Only a part with no open problem goes to the vault.
   A part drawing says nothing about what goes into a hole: size as modeled, THRU or depth, and what the engineer types (ADR-315).
 - No flat pattern in Fusion: the blank is worked out from the bent model, or the drawing says why it cannot be. With one, the two are compared (ADR-268).
-  The sheet names each bend location, says when 0,0 is off the metal and which side it shows, and prints sizes as other drawings do, the bend allowance and deduction one place finer (ADR-273, ADR-295).
+  The sheet prints sizes as other drawings do, the bend allowance and deduction one place finer (ADR-273, ADR-295).
   A bend's inside radius prints once, in the note; bends with different radii each have a callout on the formed views, from the open side of the bend (ADR-373, ADR-391), and the outside radius never prints (ADR-327).
   Then the bend table gives each bend's own inside radius and allowance, read from the bent model. Hole leaders on the flat pattern keep off bend lines and words (ADR-329).
   MATERIAL prints the model's own words; a radius nobody read prints NOT READ and a K the model did not give is marked assumed (ADR-313).
