@@ -70,8 +70,8 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - An overall size takes the side with the fewest lines crossed (ADR-218, ADR-323).
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
 - A location line stops at the first feature it places; its number counts all there (`2X 60`, ADR-377).
-- A dimension never names its feature: no SLOT, INSIDE, LEFT (ADR-391).
-- A radius under 2 mm on paper: on sheet 1 if larger there; its center marked (ADR-391).
+- A dimension never names its feature; a small radius goes to a larger view (ADR-391).
+- A diameter: on its full circle, or in a section along it (ADR-394).
 - Location lines stop at other words (ADR-324). Callout words never stand on the part (ADR-384).
 - Checks lists drafting mistakes (ADR-263, ADR-267).
 - Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).

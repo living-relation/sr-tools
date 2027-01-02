@@ -8,6 +8,7 @@ this looks at what the engineer added or moved, for the editor's Checks tab. It 
     48  two sizes whose ends print closer than NEAR_MM: nobody can tell them apart (steps without a size: smallsteps)
     49  text on a view of the part; a longer dimension inside a shorter one; one size given twice; an angle whose sides are not
         parallel to its view, and what stands on a 3D view (`on_3d_views`, ADR-302)
+    49a a diameter typed in a plain view from the side (`posts.from_the_side`, ADR-394)
     50  plain length dimensions beside ordinates on one sheet
     51  the engineer's words beside a size name or describe the feature (SLOT, TOP FACE, LEFT; ADR-391)
     53  a slot whose radius centers no shown ordinate or dimension places; a slot's overall length typed in a note (ADR-359)
@@ -290,7 +291,7 @@ def _slots(doc):
     return out + _typed_slots(doc, units) + ([] if by_middle(doc.properties) else _left_slots(doc))
 
 
-CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'radius', 'cut_radius')      # the callouts the drawing places by itself
+CALLED_OUT = ('hole', 'cutout', 'slot', 'slot_end', 'boss', 'chamfer', 'radius', 'cut_radius')      # the callouts the drawing places by itself
 
 
 def _callouts_on_part(doc):
@@ -701,6 +702,7 @@ def _model_note(doc):
 def problems(doc, name, skip=()):
     """[(line, sheet or None, item or None)] for a part drawing; an assembly's gives only text over text and lines through a text.
     name(sheet, item): what the editor calls an item. skip: ids of overall sizes the caller already lists for their extension lines."""
+    from .posts import from_the_side
     from .render import render_sheets
     if doc.bom:
         return _overprint(doc, name, (), render_sheets(doc))
@@ -719,4 +721,4 @@ def problems(doc, name, skip=()):
     out += _twice(doc, rows, lambda el: name(by_id[id(el)], el))
     with watch_sizes() as sizes:
         canvases = render_sheets(doc)
-    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _names_feature(doc, name) + _brake_die(doc) + _model_note(doc) + builddir.problems(doc)
+    return out + _overprint(doc, name, listed, canvases) + _decimals(doc, sizes, canvases) + _slots(doc) + _callouts_on_part(doc) + _words(doc, name) + _names_feature(doc, name) + from_the_side(doc, name) + _brake_die(doc) + _model_note(doc) + builddir.problems(doc)

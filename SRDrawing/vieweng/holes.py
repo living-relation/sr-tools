@@ -571,7 +571,7 @@ def slopes(solid):
 def round_faces_of(step):
     """[{'d', 'base', 'r', 'concave', 'full'}]: every cylinder of a part on an X, Y or Z axis (faces of one cylinder
     joined): concave for a hole, slot end or inside corner, full when it goes all the way round. The round end of a slot with a floor
-    has 'blind' too: [[open toward d, depth, where the floor is along d]]."""
+    has 'blind' too: [[open toward d, depth, where the floor is along d]]. A full one has 'lands', one for each length of it (`_lands`)."""
     from .slots import blind_slots
     from .xq import _hash, _solid_list, _solids, load_shape
     shape, _s, _f, _names = load_shape(step, _hash(step))
@@ -593,11 +593,57 @@ def round_faces_of(step):
                 around[(a, b)] = around.get((a, b), 0.0) + span
             out.append({'d': g['d'], 'base': [float(c) for c in g['base']], 'r': float(g['r']),
                         'concave': bool(g['concave']), 'full': max(around.values()) > 2 * math.pi - 0.05})
+            if out[-1]['full']:
+                out[-1]['lands'] = _lands(solid, g, faces)
         for s in blind_slots(solid, faces):
             for g in out[len(out) - len(rows):]:
                 if g['d'] == s['d'] and g['concave'] and abs(g['r'] - s['r']) < 1e-3 and any(math.dist(g['base'], e) < 1e-2 for e in s['ends']):
                     g.setdefault('blind', []).append([bool(s['up']), float(s['depth']), float(s['floor'])])
     return out
+
+
+def _lands(solid, g, faces):
+    """[{'t': [from, to] along d, 'seen': [from the low end, from the high end], 'ch': [[length along d, across it, where its middle is along d and its
+    radius there, True at the high end]]}] of each full length of one cylinder (handbuilt-cad `posts.posts`). One cut in halves by a CAD export is one.
+    seen: its round edge is in plain sight from that end, as far as other metal goes. ch: the chamfers round its ends."""
+    same = lambda f, kind: f['kind'] == kind and f['axis'] == g['axis'] and f['concave'] == g['concave'] and math.dist(f['base'], g['base']) < 1e-2
+    turn, cones = {}, {}
+    for f in faces:
+        if same(f, 'cyl') and abs(f['r'] - g['r']) < 1e-3:
+            at = next((k for k in turn if abs(k[0] - f['t0']) < 0.01 and abs(k[1] - f['t1']) < 0.01), (f['t0'], f['t1']))
+            turn[at] = turn.get(at, 0.0) + f['span']
+        elif same(f, 'cone'):
+            at = tuple(tuple(round(v, 2) for v in e) for e in f['ends'])
+            cones.setdefault(at, [f['ends'], 0.0])[1] += f['span']
+    out = []
+    for (t0, t1), span in sorted(turn.items()):
+        if span < 2 * math.pi - 0.05:
+            continue
+        ch = []
+        for ((a, ra), (b, rb)), round_ in cones.values():
+            hi, lo = abs(a - t1) < 0.01 and abs(ra - g['r']) < 0.01 and rb < ra, abs(b - t0) < 0.01 and abs(rb - g['r']) < 0.01 and ra < rb
+            if round_ > 2 * math.pi - 0.05 and (hi or lo):
+                ch.append([round(float(v), 5) for v in (b - a, abs(rb - ra), (a + b) / 2, (ra + rb) / 2)] + [bool(hi)])
+        seen = [] if g['concave'] else [_open_rim(solid, g, t, way) for t, way in ((t0, -1.0), (t1, 1.0))]
+        out.append({'t': [round(float(t0), 5), round(float(t1), 5)], 'seen': seen, 'ch': ch})
+    return out
+
+
+def _open_rim(solid, g, t, way):
+    """True when some point just outside the round edge at t has no metal before it toward `way` along the axis."""
+    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+    ray, d = IntCurvesFace_ShapeIntersector(), g['d']
+    ray.Load(solid, 1e-6)
+    k = max(range(3), key=lambda i: abs(d[i]))
+    for a in (0.785, 0.4, 1.2, 2.36, 3.93, 5.5, 0.0, 1.57, 3.14, 4.71):
+        n = [0.0, 0.0, 0.0]
+        n[(k + 1) % 3], n[(k + 2) % 3] = math.cos(a), math.sin(a)
+        p = [float(g['base'][i] + t * d[i] + (g['r'] + 0.02) * n[i]) for i in range(3)]
+        ray.PerformNearest(gp_Lin(gp_Pnt(*p), gp_Dir(*[way * c for c in d])), 1e-3, 1e6)
+        if ray.IsDone() and not ray.NbPnt():
+            return True
+    return False
 
 
 def step_faces_of(step, min_area=0.5, letters=()):

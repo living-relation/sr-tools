@@ -6306,3 +6306,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 58 has the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
 - Tests: `tests/test_tolerance_own.py`.
 - Reopen if: Daniel wants words or rows of the engineer's own in the block.
+
+## ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out (2027-01-02, handbuilt-cad PR 306, template 9cd367455f1a; changes ADR-160, ADR-309, ADR-387, ADR-391)
+- Context: the rest of handbuilt-cad's PR 306, its rules 49a and 50b. A turned neck printed no diameter at all and Checks said nothing. Copied without asking (ADR-284).
+- Decision:
+  - The outside diameters of a part (posts, shafts, necks) are read from the model with whether an end view shows their full circle. Each size has one callout, on the circle; the count is what that view shows, and equal
+    lengths on one axis are one circle. Where only the view from behind shows it, a new Dimensions sheet gets that view.
+  - Where no end view shows the circle (a neck between larger ends, a groove inside a bore), a section along the axis is added with the callout on the edge of its profile. One section takes all of them in one plane, and a
+    groove inside a bore gets both its ends there too. A part whose circles all show gets no section.
+  - The chamfer round an end, up to 6 mm, is called out on its slanted edge in the side view, `1.5 X 45°`, else its length along the axis X the angle. Where it starts is no size of its own.
+  - What stands on the axis of a part that is round as a whole gets no place, and a diameter that is the whole part replaces that overall size.
+  - A diameter or chamfer the engineer typed is not said twice. Checks lists a diameter typed in a plain view from the side, and every outside diameter or end chamfer that has no size.
+  - Left out: sheet metal (its flat pattern sizes it), letters cut in a part, and radii under 0.6 mm.
+- Kept differences: a section the engineer cuts does not take the callout by itself, and the added section can be deleted; an edge-break note takes no chamfer callout away; a drawing that has its Dimensions sheet gets no
+  new view from behind after a model change, Checks says it (as ADR-387).
+- HB: rule 49a, with 50b, at 9cd367455f1a.
+- Tests: `tests/test_outside_diameters.py`, `tests/test_cut_along_holes.py`, `tests/test_part_dimensions.py`.
+- Reopen if: handbuilt-cad changes one of these rules.
