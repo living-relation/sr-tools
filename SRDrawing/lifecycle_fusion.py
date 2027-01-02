@@ -601,9 +601,9 @@ def split_save(design, cid, name, description=''):
     folder. Returns Fusion's upload (DataFileFuture); split_saved asks it."""
     comp = components_by_id(design)[cid]
     folder = design.parentDocument.dataFile.parentFolder
-    before = _named(folder, name) if len(name) > TOLD_UP_TO else None
+    before = _ids_before(folder, name) if len(name) > TOLD_UP_TO else None
     upload = comp.saveCopyAs(name, folder, description or '', '')
-    return upload if before is None else LongName(upload, folder, name, {f.id for f in before})
+    return upload if before is None else LongName(upload, lambda: design.parentDocument.dataFile.parentFolder, name, before)
 
 
 TOLD_UP_TO = 49             # characters: Fusion saves a copy with a longer name, but never says that it is done (work Fusion 2027-01-02)
@@ -611,8 +611,27 @@ LOOK_AGAIN_S = 2
 
 
 def _named(folder, name):
-    files = folder.dataFiles
-    return [f for f in (files.item(i) for i in range(files.count)) if f.name == name]
+    """(the folder's files of that name, True when Fusion read every file). Now and then Fusion cannot read one file of a folder for some
+    seconds ("InternalValidationError : item", work Fusion 2027-01-02): the others still count."""
+    files, found, whole = folder.dataFiles, [], True
+    for i in range(files.count):
+        try:
+            file = files.item(i)
+            if file.name == name:
+                found.append(file)
+        except Exception:       # noqa: BLE001 - said by `whole`
+            whole = False
+    return found, whole
+
+
+def _ids_before(folder, name):
+    """The ids of the files that have the name already. A list with a gap would make one of them pass for the new file."""
+    for _try in range(5):
+        found, whole = _safe(lambda: _named(folder, name), None) or ([], False)
+        if whole:
+            return {f.id for f in found}
+        time.sleep(0.5)
+    raise RuntimeError('Fusion could not read the files in the design\'s folder just now')
 
 
 class LongName(object):
@@ -626,7 +645,8 @@ class LongName(object):
     def dataFile(self):
         if self._file is None and time.monotonic() >= self._look:
             self._look = time.monotonic() + LOOK_AGAIN_S
-            new = [f for f in _safe(lambda: _named(self._folder, self._name), []) if f.id not in self._before]
+            found, _whole = _safe(lambda: _named(self._folder(), self._name), None) or ([], False)
+            new = [f for f in found if f.id not in self._before]
             self._file = next((f for f in new if _safe(lambda f=f: f.isComplete, True)), None)
         return self._file or _safe(lambda: self._upload.dataFile)
 

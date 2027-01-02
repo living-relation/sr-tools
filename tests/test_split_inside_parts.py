@@ -271,9 +271,28 @@ def test_a_long_name_is_looked_up_in_the_folder_because_fusion_never_says_it_is_
     bracket.saveCopyAs = lambda *_a: type('Upload', (), {'uploadState': 0, 'dataFile': None})()
     upload = lf.split_save(design, 'b', name)
     assert lf.split_saved(upload) is None                 # the older file of that name is not the new one
+    class Unread(object):           # Fusion now and then cannot read one file of a folder for some seconds
+        @property
+        def name(self):
+            raise RuntimeError('2 : InternalValidationError : item')
+    files.append(Unread())
     files.append(file('new', name))
     clock[0] += 10
     assert lf.split_saved(upload).id == 'new'
+
+
+def test_a_folder_with_a_file_that_cannot_be_read_starts_no_save_under_a_long_name(monkeypatch):
+    """An older file of the name could pass for the new one."""
+    import pytest
+
+    class Unread(object):
+        name = property(lambda self: (_ for _ in ()).throw(RuntimeError('item')))
+    monkeypatch.setattr(lf.time, 'sleep', lambda _s: None)
+    design, _root, _arm, _pin, bracket = _design()
+    design.parentDocument.dataFile.parentFolder = type('Folder', (), {'dataFiles': Items([Unread()])})()
+    with pytest.raises(RuntimeError, match='could not read'):
+        lf.split_save(design, 'b', 'PRT-0849 BASE, STAND, LONG DESCRIPTION FOR THE WIDTH OF A WINDOW')
+    assert not bracket.saved
 
 
 def test_every_placement_becomes_the_linked_file_at_the_same_spot():

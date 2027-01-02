@@ -3287,7 +3287,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   49 s in all. Reopened from the hub: both are linked files with their numbers, and no placement moved. Not seen: a close by hand.
 - Updated 2026-12-27 (full run in work Fusion): a finished split makes an imported Hybrid design an Assembly design before it saves. It
   stayed Hybrid before, so Save to vault stopped although every part was linked. A stopped split leaves the design type alone.
-- Changed 2027-01-02: a part whose file name has 50 characters or more stopped the split ("Fusion did not finish saving"): Fusion saves that copy in a second but never says so. SR Drawing now finds such a file in its folder.
+- Changed 2027-01-02: a part whose file name has 50 characters or more stopped the split ("Fusion did not finish saving"): Fusion saves that copy in a second but never says so. SR Drawing now finds such a file in its folder, also while Fusion
+  cannot read another file there for some seconds.
 - Tests: `tests/test_split_inside_parts.py`, `tests/test_vault_lock.py` (stand-ins).
 
 ## ADR-217: A part's old number goes to sparkCAD when it takes its vault number (2026-12-22, Claude Code, built overnight at Daniel's word; continues ADR-174)
