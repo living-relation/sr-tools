@@ -601,14 +601,79 @@ def split_save(design, cid, name, description=''):
     folder. Returns Fusion's upload (DataFileFuture); split_saved asks it."""
     comp = components_by_id(design)[cid]
     folder = design.parentDocument.dataFile.parentFolder
-    return comp.saveCopyAs(name, folder, description or '', '')
+    if len(name) <= TOLD_UP_TO:
+        return comp.saveCopyAs(name, folder, description or '', '')
+    return LongName(lambda: design.parentDocument.dataFile.parentFolder, name,
+                    lambda to: components_by_id(design)[cid].saveCopyAs(name, to, description or '', ''))
+
+
+TOLD_UP_TO = 49             # characters: Fusion saves a copy with a longer name, but never says that it is done (work Fusion 2027-01-02)
+LOOK_AGAIN_S = 2
+READ_AGAIN_S, READ_FOR_S = 7, 30       # Fusion keeps a folder's list for about 5 s, one with a gap too
+
+
+def _named(folder, name):
+    """(the folder's files of that name, True when Fusion read every file). Now and then Fusion cannot read one file of a folder for some
+    seconds ("InternalValidationError : item", work Fusion 2027-01-02): the others still count."""
+    files, found, whole = folder.dataFiles, [], True
+    for i in range(files.count):
+        try:
+            file = files.item(i)
+            if file.name == name:
+                found.append(file)
+        except Exception:       # noqa: BLE001 - said by `whole`
+            whole = False
+    return found, whole
+
+
+class LongName(object):
+    """The save of a file whose name is too long for Fusion to say that it is there, so it is looked up in its folder. The save starts
+    once the folder was read in full: with a gap in the list, an older file of the name would pass for the new one. Fusion is free
+    between two looks, and reads the folder afresh only after some seconds."""
+
+    def __init__(self, folder, name, save):
+        self._folder, self._name, self._save = folder, name, save
+        self._upload, self._before, self._file, self.why = None, None, None, ''
+        self._from = self._look = time.monotonic()
+        self._go_on()
+
+    def _go_on(self):
+        now = time.monotonic()
+        if self.why or self._file is not None or now < self._look:
+            return
+        found, whole = _safe(lambda: _named(self._folder(), self._name), None) or ([], False)
+        if self._upload is not None:
+            self._look = now + LOOK_AGAIN_S
+            self._file = next((f for f in found if f.id not in self._before and _safe(lambda f=f: f.isComplete, True)), None)
+            return
+        self._look = now + READ_AGAIN_S
+        if whole:
+            self._before = {f.id for f in found}
+            try:
+                self._upload = self._save(self._folder())
+            except Exception as e:      # noqa: BLE001 - said by split_saved
+                self.why = str(e) or 'Fusion could not save the new file'
+            self._look = now + LOOK_AGAIN_S
+        elif now - self._from >= READ_FOR_S:
+            self.why = 'Fusion could not read the files in the design\'s folder just now'
+
+    @property
+    def dataFile(self):
+        return self._file or _safe(lambda: self._upload.dataFile)
+
+    @property
+    def uploadState(self):
+        self._go_on()
+        if self.why or self._upload is not None and int(self._upload.uploadState) == UPLOAD_FAILED:
+            return UPLOAD_FAILED
+        return UPLOAD_DONE if self.dataFile is not None else 0
 
 
 def split_saved(upload):
     """The new file once Fusion has it, None while it is still going up. Raises when Fusion says it failed."""
     state = _safe(lambda: int(upload.uploadState))
     if state == UPLOAD_FAILED:
-        raise RuntimeError('Fusion could not save the new file')
+        raise RuntimeError(getattr(upload, 'why', '') or 'Fusion could not save the new file')
     return _safe(lambda: upload.dataFile) if state == UPLOAD_DONE else None
 
 

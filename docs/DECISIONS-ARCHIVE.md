@@ -2488,6 +2488,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - A linked part is renamed from its own design. A bought part is not renamed.
 - Checked live 2026-12-21, Fusion 2707.1.38, throwaway files: the open design shows the new name in about 0.2 s; an assembly
   that uses the part shows the new name, number and description, also after closing and opening again.
+- Changed 2027-01-02: the window for several parts opens at least 1000 pixels wide (Fusion opens it at its last width, 760, whatever it is asked), the description has more room, and a long file name takes two lines.
 - Rejected: a Rename button in the editor (it runs outside Fusion, and the STEP would already carry the old name).
 - Tests: `tests/test_rename_in_fusion.py`.
 - Reopen if: Fusion links files by name, or the suggested descriptions are mostly retyped.
@@ -3286,6 +3287,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   49 s in all. Reopened from the hub: both are linked files with their numbers, and no placement moved. Not seen: a close by hand.
 - Updated 2026-12-27 (full run in work Fusion): a finished split makes an imported Hybrid design an Assembly design before it saves. It
   stayed Hybrid before, so Save to vault stopped although every part was linked. A stopped split leaves the design type alone.
+- Changed 2027-01-02: a part whose file name has 50 characters or more stopped the split ("Fusion did not finish saving"): Fusion saves that copy in a second but never says so. SR Drawing now finds such a file in its folder.
+  Fusion sometimes cannot read the newest files of a folder for some seconds: the save then waits up to 30 s, with a fresh look every 7 s, so no older file of that name is taken for the new one.
 - Tests: `tests/test_split_inside_parts.py`, `tests/test_vault_lock.py` (stand-ins).
 
 ## ADR-217: A part's old number goes to sparkCAD when it takes its vault number (2026-12-22, Claude Code, built overnight at Daniel's word; continues ADR-174)
@@ -6149,7 +6152,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - The program crops, breaks and cuts open nothing by itself.
   - Since 2027-01-02, after the look in work Fusion: "fasteners stay whole" holds by name, not only by size. A screw, nut, washer, rivet or dowel of an assembly is not cut in a broken-out section or a full section (ADR-117), whatever its
     size (ASME Y14.3; SOLIDWORKS leaves fasteners out of a section too). O-rings, hose clamps, spacers, standoffs and inserts are cut. A fastener that stands wholly in what is taken away goes with it. A drawing of fasteners alone cuts them.
-    A broken or cropped view that nobody moved stays where it is at every Rebuild. The shape's edge is a full thin line; it was printed with a tangent edge's dashes.
+    A broken or cropped view that nobody moved stays where it is at every Rebuild. The shape's edge is a full thin line; it was printed with a tangent edge's dashes. The hatch of a tapped hole stops at the screw in it.
 - Checked against later rules: every view says its scale only where it differs (357) stays; sizes always come from the model (319) stays.
 - HB: not a drawing rule; handbuilt-cad has no such views, and none prints unless an engineer makes it.
 - Tests: `tests/test_view_cuts.py`, `tests/test_broken_out.py`.
