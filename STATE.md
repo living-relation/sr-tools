@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: 058ce924
-Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templates in the drawing editor, kept in the vault (393), sparkCAD's side is being built; handbuilt-cad PR 306's rules are copied (391, 394), its PR 307 comes next; Question IDs: the coordinator hands them out
+Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templates in the drawing editor, kept in the vault (393), sparkCAD's side is being built; handbuilt-cad PRs 306 and 307 are copied (391, 394, 395); Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2027-01-02 -- Claude Code: app owners change official blocks and templa
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-394 (outside diameters on their circle), ADR-393 (the vault owns values and templates), ADR-392 (numbers changed for one drawing)
+- Latest_ADR: ADR-395 (an assembly never tighter than its parts), ADR-394 (outside diameters on their circle), ADR-393 (the vault owns values and templates)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

@@ -13,7 +13,7 @@ Updated: 2027-01-02 -- Claude Code
 - Detail: none
 
 ## Next Single Step
-- [NEXT] sparkCAD's side: the controlled files, the app owner mark, approval; then load Rev A from the corrected rows and try the whole path on the test server (T27).
+- [NEXT] sparkCAD's side: the controlled files, the app owner mark, approval; then load Rev A from the corrected rows and try the whole path on the test server (T28).
 
 ## Pointers
 - Branch_States: none

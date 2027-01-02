@@ -265,6 +265,7 @@ function stdBlockForm() {
     values(c.in_height ? 'Width and length, ±' : 'Values, ±', '');
     html += '<label><input type="checkbox" data-c="height"' + (c.in_height ? ' checked' : '') + '> Other values for the height (3D prints)</label>';
     if (c.in_height) values('Height, ±', '_height');
+    html += '<div class="grid"><b>Large sizes, ± %</b>' + stdNum('percent', c.percent, 'Percent of a large size') + '<b>empty: none</b></div>';
   }
   if (!c.adds) html += '<h3>Angles, ± degrees</h3><div class="grid"><b></b>' + stdNum('angle', c.angle, 'Angles') + '<b></b><b>Long bend</b>' + stdNum('angle_long', c.angle_long, 'Angles of a long bend') + '<b>empty: the same</b></div>';
   html += '<h3>When a drawing takes it by itself</h3><div class="ticks">' + std.choices.processes.map(function (p) {

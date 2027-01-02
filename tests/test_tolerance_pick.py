@@ -70,7 +70,7 @@ def test_a_size_takes_its_tolerance_from_the_pick():
 def test_an_assembly_can_have_another_block_too():
     doc = drawing()
     doc['bom'] = [{'item': 1, 'pn': 'A', 'desc': 'A', 'qty': 2}, {'item': 2, 'pn': 'B', 'desc': 'B', 'qty': 1}]
-    assert '\u00b1.005' in prints(doc) and '\u00b1.063' in prints(pick(doc, 'large_weldment'))
+    assert '\u00b1.010' in prints(doc) and '\u00b1.063' in prints(pick(doc, 'large_weldment'))
 
 
 def test_a_pick_takes_the_place_of_rows_typed_before():
@@ -99,10 +99,10 @@ def test_engraved_marks_keep_their_row():
 
 
 def test_build_direction_follows_the_block_in_force():
-    doc = pick(drawing('CNC MILLED'), 'mjf')
+    doc = pick(drawing('CNC MILLED'), 'sla')
     doc = execute(doc, 'set_build_direction', {'axis': '+Z'})['document']
-    assert 'XY' in prints(doc) and '\u00b1.020' in prints(doc) and '\u00b1.030' in prints(doc)
-    assert dict(rows(doc))['mjf'] == prints(doc)
+    assert 'XY' in prints(doc) and '\u00b1.012' in prints(doc) and '\u00b1.025' in prints(doc)
+    assert dict(rows(doc))['sla'] == prints(doc)
     assert 'XY' not in prints(pick(doc, 'waterjet'))
 
 

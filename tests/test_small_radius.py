@@ -65,7 +65,7 @@ def test_a_small_radius_goes_to_the_larger_view_of_the_same_side(tmp_path, marks
 
 def test_a_radius_large_enough_stays_with_the_other_sizes(tmp_path, marks):
     doc = draw(tmp_path, block(8.0))
-    assert callouts(doc) == [[], ['4X R8']] and moved(doc) == []
+    assert callouts(doc) == [[], ['4X R8']]
     assert len([m for m in marks if m[2] == pytest.approx(8 / 1.5)]) == 1
 
 
@@ -79,12 +79,21 @@ def test_it_comes_back_when_the_other_view_is_no_longer_larger(tmp_path):
     assert callouts(doc) == [[], ['4X R2.5']]
 
 
+def test_it_moves_when_the_engineer_makes_its_view_smaller_and_back(tmp_path):
+    """Seen in work Fusion (T24): a radius that was large enough stayed on the Dimensions view after that was made smaller by hand."""
+    doc = draw(tmp_path, block(4.0))
+    assert callouts(doc) == [[], ['4X R4']]
+    small = execute(doc, 'set_sheet_scale', {'sheet': 'dims', 'scale': '1:4'})['document']
+    assert callouts(small) == [['4X R4'], []]
+    assert callouts(execute(small, 'set_sheet_scale', {'sheet': 'dims', 'scale': '1:1.5'})['document']) == [[], ['4X R4']]
+
+
 def test_a_model_change_moves_it_again(tmp_path):
     doc = draw(tmp_path, block(8.0))
     doc = draw(tmp_path, block(2.5), 'again', before=doc)
     assert callouts(doc) == [['4X R2.5'], []] and len(moved(doc)) == 1
     doc = draw(tmp_path, block(8.0), 'more', before=doc)
-    assert callouts(doc) == [[], ['4X R8']] and moved(doc) == []
+    assert callouts(doc) == [[], ['4X R8']]
 
 
 def test_the_engineer_gives_it_a_tolerance_where_it_stands(tmp_path):

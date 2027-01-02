@@ -174,6 +174,7 @@ def _flat(block):
             out['Wire %s %g %s' % ('to' if up else 'over', up or last, unit)] = '+%g%s' % (plus, '' if up else ' %')
             last = up or last
     out['Angles'] = '\u00b1%g\u00b0' % block['angle'] if block.get('angle') else ''
+    out['Percent of a large size'] = '\u00b1%g%%' % block['percent'] if block.get('percent') else ''
     out['Angles of a long bend'] = '\u00b1%g\u00b0' % block['angle_long'] if block.get('angle_long') else ''
     out['In the list'] = 'no, retired' if block.get('retired') else 'yes'
     return out

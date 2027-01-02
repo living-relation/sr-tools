@@ -399,19 +399,20 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-383: A circuit board on an assembly drawing is a plain board with its main parts.
 - ADR-384: The words of a callout never stand on the part.
 - ADR-385: A 3D print has one tolerance block per print method, with width and length apart from height. Changed in part by
-  ADR-390.
+  ADR-390, ADR-395.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
   process is dimensioned alike. Changed in part by ADR-391, ADR-394.
 - ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391,
-  ADR-392.
+  ADR-392, ADR-395.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
 - ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block. Changed in part
-  by ADR-393.
+  by ADR-393, ADR-395.
 - ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its
-  own tolerance line. Changed in part by ADR-394.
+  own tolerance line. Changed in part by ADR-394, ADR-395.
 - ADR-392: The engineer changes the numbers of the tolerance block for one drawing.
 - ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
+- ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it.
 
 ### Replaced or finished: kept as history
 
@@ -1077,6 +1078,6 @@ ADR-301 by ADR-378.
   - The Spark logo stays locked (ADR-204).
 - Rejected: handbuilt-cad stays in charge and the vault shows a copy (owners could not edit); the values in SR Tools' code (every change would need an update on every PC).
 - HB: rules 58 and 97 to 99 follow the vault once Rev A is loaded; sent 2027-01-02.
-- As built in SR Tools: one record per block (`sheet2d/blocks.py`) holds its numbers in inches and in millimeters, what it is for and the words that mean it; `sheet2d/standards.py` keeps this PC's copy and the drawing's own; the screen is `Official blocks and templates…` under Tolerance block on the Sheet tab. Anyone signed in can look. Retiring or going back to an earlier rev is a change like any other and is approved. A block that two drawings could not tell apart, text that does not fit and a template with a box missing, over another or over the border are not submitted. The page for developers that made template files is gone.
+- As built in SR Tools: one record per block (`sheet2d/blocks.py`) holds its numbers in inches and in millimeters, a print's percent of a large size, what it is for and the words that mean it; `sheet2d/standards.py` keeps this PC's copy and the drawing's own; the screen is `Official blocks and templates…` under Tolerance block on the Sheet tab. Anyone signed in can look. Retiring or going back to an earlier rev is a change like any other and is approved. A block that two drawings could not tell apart, text that does not fit and a template with a box missing, over another or over the border are not submitted. The page for developers that made template files is gone.
 - Tests: `tests/test_drawing_standards.py`, `tests/test_tolerance_pick.py`. Not built yet: sparkCAD's side (the files, the app owner mark) and Rev A.
 - Reopen if: Daniel says so in words.

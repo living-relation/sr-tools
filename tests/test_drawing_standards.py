@@ -56,6 +56,7 @@ def test_the_built_in_blocks_say_what_the_process_table_says():
         for material, t_mm, axis in itertools.product(('', 'NYLON', 'ABS'), (None, 1, 3.302, 6.35, 10), ('xy', 'z')):
             found = B.auto(note, material, t_mm)
             assert tuple(B.rows(found, False, axis == 'z')) == P.mm_rows(note, material, t_mm, axis), (note, material, t_mm)
+            assert ''.join(B.percent_lines(found)) == ('OR \u00b1%g%% OF SIZE IF LARGER' % P.percent([(note, material)]) if P.percent([(note, material)]) else '')
             assert tuple(B.rows(found, True, axis == 'z')) == P.dec_rows(note, material, t_mm, axis), (note, material, t_mm)
     covered = {k for b in B.built_in().values() for k in b['process']}
     assert covered == set(P.PROCESSES) - {'weldment'}       # welded with no kind has none: the engineer says which
@@ -113,6 +114,16 @@ def test_a_block_sr_tools_never_heard_of():
     assert [b['key'] for b in in_force({'process': 'WIRE EDM, CNC MILLED'})] == ['wire_edm', 'mill_metal']      # the loosest of both
     assert ['wire_edm', 'Machined', 'Wire EDM'] in [c[:3] for c in summary(DrawingDocument.from_dict(doc))['choices']]
     assert '\u00b1.0005' in prints(execute(drawing('CNC MILLED'), 'set_tolerance_block', {'block': 'wire_edm'})['document'])
+
+
+def test_a_parts_block_is_kept_with_the_assembly_and_its_percent_is_the_owners():
+    assert S.keep([block('mjf', rev='A', percent=0.8, mm=[3, 2, 1])])
+    doc = execute(None, 'add_sheet', {'size': 'B'})['document']
+    doc['bom'] = [{'key': 'k%d' % i, 'item': i, 'qty': 1, 'pn': 'P-%d' % i, 'desc': 'PLATE', 'mat': mat} for i, mat in enumerate(('CNC MILLED', 'MJF'), 1)]
+    doc = execute(doc, 'set_title', {'field': 'units', 'value': 'mm'})['document']
+    assert doc['properties']['tol_blocks']['mjf']['rev'] == 'A'
+    assert '\u00b11' in prints(doc) and 'OR \u00b10.8% OF SIZE IF LARGER' in prints(doc)
+    assert S.keep([block('mjf', rev='B')]) and '0.8%' in prints(doc)          # until a Rebuild
 
 
 def test_a_retired_block_leaves_the_list_and_old_drawings_keep_it():

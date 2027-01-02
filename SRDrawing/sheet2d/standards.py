@@ -93,14 +93,15 @@ def template(key, environ=None):
 
 def pin(doc):
     """After every change: the drawing holds the vault's template of each sheet size it has and the vault's blocks in force on it."""
-    from .annotate import in_force
+    from .annotate import with_parts, in_force
     from .formats import format_key
     from .model import props_with_process
     for index, sheet in enumerate(doc.sheets):
         key = format_key(sheet.get('size') or 'B', index > 0)
         if key not in doc.formats and template(key):
             doc.formats[key] = dict(template(key))
-    official = {b['key']: b for b in in_force(props_with_process(doc), True) if b.get('rev')}
+    props = props_with_process(doc)
+    official = {b['key']: b for b in in_force(props, True) + with_parts(props) if b.get('rev')}
     if official:
         doc.properties['tol_blocks'] = official
     else:

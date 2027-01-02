@@ -74,10 +74,11 @@ def test_picking_another_block_takes_the_changes_away():
 
 
 def test_a_3d_print_keeps_its_two_columns():
-    doc = execute(drawing('MJF'), 'set_build_direction', {'axis': '+Z'})['document']
+    doc = execute(drawing('SLS'), 'set_build_direction', {'axis': '+Z'})['document']
     doc = change(doc, xy=[.1, .03, .011], rows=[.1, .04, .022], angle=1)
     row = [line for line in prints(doc).split('\n') if '.XXX' in line][0]
-    assert row.index('.011') < row.index('.022') and numbers(doc)['xy'][2][1:3] == [.02, .011]
+    assert row.index('.011') < row.index('.022') and numbers(doc)['xy'][2][1:3] == [.012, .011]
+    assert 'OR \u00b10.3% OF SIZE IF LARGER' in prints(doc)            # only numbers change: the line for a large print stays
     with pytest.raises(ValueError, match='every row'):
         change(doc, rows=[.1, .04, .022], angle=1)
 

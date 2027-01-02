@@ -299,6 +299,7 @@
   "391": {"tests": ["test_no_feature_names.py", "test_small_radius.py", "test_brake_die.py", "test_part_dimensions.py", "test_ordinate_lines.py"]},
   "392": {"tests": ["test_tolerance_own.py"]},
   "394": {"tests": ["test_outside_diameters.py", "test_cut_along_holes.py", "test_part_dimensions.py"]},
+  "395": {"tests": ["test_assembly_tolerance.py", "test_process_blocks.py", "test_build_direction.py", "test_tolerance_pick.py", "test_small_radius.py"]},
   "365": {"tests": ["test_weldment.py"]},
   "367": {"tests": ["test_model_rule.py", "test_standing_rules.py"]},
   "368": {"tests": ["test_material_confirmed.py", "test_missing_material.py", "test_confirm_before_save.py"], "rule": "A made part's material counts only once an engineer confirmed it in SR Tools, in the window in Fusion or at Save to vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself"},

@@ -109,6 +109,12 @@ def in_force(props, added=False):
     return B.auto(note, props.get('material'), t_mm, props) + more
 
 
+def with_parts(props):
+    """The blocks whose loosest row each row of the block is: the ones in force, and on an assembly those of its parts (ADR-395)."""
+    from .tolblock import picked
+    return in_force(props) + B.of_parts(props.get('made_parts'), props, guess=not picked(props))
+
+
 def block_tiers(props, axis='z'):
     """The rows in force for a drawing: its own, else those of its blocks (ADR-218, ADR-393): inches .X, .XX and .XXX; millimetres X, X.X
     and X.XX. [] when the unit is not read yet and for a harness. axis: a 3D print's height ('z') or its width and length ('xy') (ADR-385)."""
@@ -118,8 +124,16 @@ def block_tiers(props, axis='z'):
         return []
     inch = units_key(props['units']) == 'in'
     found = in_force(props)
-    have = None if B.harness_of(found) else B.rows(found, inch, axis == 'z')
+    have = None if B.harness_of(found) or not found else B.rows(with_parts(props), inch, axis == 'z')
     return [{'decimals': d + inch, 'value': v} for d, v in enumerate(have or [])]
+
+
+def _percent_row(props):
+    """The percent line of the block (`blocks.percent_lines`); [] with a block of the drawing's own. Numbers changed for this drawing
+    leave the line there (ADR-392)."""
+    if props.get('tol') or (props.get('tol_tiers') and not props.get('tol_own_units')) or not props.get('units'):
+        return []
+    return B.percent_lines(with_parts(props)) if in_force(props) else []
 
 
 def block_angle(props):
@@ -129,13 +143,15 @@ def block_angle(props):
         return float(props['tol_angle'])
     if not props.get('units') or _override(props):
         return B.DEFAULT_ANGLE
-    return B.angle(in_force(props), bool((block_facts(props) or {}).get('angle')))
+    return B.angle(with_parts(props), bool((block_facts(props) or {}).get('angle')))
 
 
 def block_value(props, decimals):
     """The block ± tolerance for a dimension shown with `decimals` digits, or None; None also where a 3D print's two columns differ,
-    because the block then gives no one value for it."""
+    because the block then gives no one value for it, and where a large print's value grows with its size."""
     from .builddir import columns
+    if _percent_row(props):
+        return None
     found = {t['value'] for axis in ('z', 'xy')[:1 + columns(props)] for t in block_tiers(props, axis) if t['decimals'] == decimals}
     return found.pop() if len(found) == 1 else None
 
@@ -186,7 +202,7 @@ def block_text(props):
         else:
             lines.append('TOLERANCES:')
             lines += ['  %-6s\u00b1%s' % (_tier_pattern(t['decimals'], inch), _row_value(t, inch)) for t in tiers]
-        lines += ['  ' + t for t in (B.lines(found, inch) if tiers else [])]
+        lines += ['  ' + t for t in _percent_row(props) + (B.lines(found, inch) if tiers else [])]
         lines.append(angle)
         lines += B.lines(B.added(props.get('process'), props), inch)
     return '\n'.join(lines + [ASME_LINE])

@@ -9,7 +9,8 @@ A block:
   material                     '' for any, 'soft' (plastic, wood) or 'nylon'
   thick                        None, or {'in': limit in inches, 'over': the block is for thicker ones, 'limit': the limit itself is its own}
   in, mm                       its three rows (.X .XX .XXX; X X.X X.XX), None when it has none; of a 3D print: width and length
-  in_height, mm_height         a 3D print's height; None for any other
+  in_height, mm_height         a 3D print's height; None when it holds the same in every direction, and for any other
+  percent                      None, or the percent of a size it may be off when that is more than the row (a 3D print)
   angle, angle_long            degrees; the second for a bend longer than 24 in, None when it makes no difference
   lines                        None, or {'in': [text], 'mm': [text]}: lines of its own under the rows
   harness                      None, or {'in': [[up to, plus]], 'mm': ...}: wire length, plus only; the last, up to None, in percent
@@ -25,7 +26,7 @@ from . import processes as P
 _THIN, _THICK = 1.0, 25.4      # mm: a cut on either side of every limit in P.THICK_CUT
 # (key, group, what the engineer reads, process words, material words, thickness of the cut). The words are what `processes` reads.
 CHOICES = (
-    ('general', 'General', 'Assemblies, or no process named', '', '', None),
+    ('general', 'General', 'No process named', '', '', None),
     ('mill_metal', 'Machined', 'Milled or turned, metal', 'CNC MILLED', '', None),
     ('mill_soft', 'Machined', 'Milled or turned, plastic or wood', 'CNC MILLED', 'PLASTIC', None),
     ('saw', 'Machined', 'Sawn, metal', 'SAWN', '', None),
@@ -40,8 +41,7 @@ CHOICES = (
     ('press_brake', 'Bent and welded', 'Bent on a press brake', 'PRESS BRAKE', '', None),
     ('welded_sheet', 'Bent and welded', 'Welded sheet metal', 'WELDED SHEET METAL', '', None),
     ('large_weldment', 'Bent and welded', 'Large weldment', 'LARGE WELDMENT', '', None),
-    ('mjf_nylon', '3D printed', 'MJF, nylon', 'MJF', 'NYLON', None),
-    ('mjf', '3D printed', 'MJF, another material', 'MJF', '', None),
+    ('mjf', '3D printed', 'MJF, any material', 'MJF', '', None),
     ('sls_nylon', '3D printed', 'SLS, nylon', 'SLS', 'NYLON', None),
     ('sls', '3D printed', 'SLS, another material', 'SLS', '', None),
     ('sla', '3D printed', 'SLA', 'SLA', '', None),
@@ -62,7 +62,7 @@ ROWS = {'in': ('.X', '.XX', '.XXX'), 'mm': ('X', 'X.X', 'X.XX')}
 
 def _record(key, group, name, **values):
     return dict({'key': key, 'name': name, 'group': group, 'order': 0, 'process': [], 'words': [], 'material': '', 'thick': None,
-                 'in': None, 'mm': None, 'in_height': None, 'mm_height': None, 'angle': DEFAULT_ANGLE, 'angle_long': None, 'lines': None,
+                 'in': None, 'mm': None, 'in_height': None, 'mm_height': None, 'percent': None, 'angle': DEFAULT_ANGLE, 'angle_long': None, 'lines': None,
                  'harness': None, 'adds': False}, **values)
 
 
@@ -77,7 +77,8 @@ def built_in():
             block['harness'] = {u: [[up, plus] for up, plus in _bands(u == 'in')] for u in KINDS}
         else:
             block.update({'in': list(P.dec_rows(note, material, t_mm, 'xy')), 'mm': list(P.mm_rows(note, material, t_mm, 'xy'))})
-            if P.print_keys(note):
+            block['percent'] = P.percent([(note, material)]) or None
+            if P.two_columns(note):
                 block.update(in_height=list(P.dec_rows(note, material, t_mm)), mm_height=list(P.mm_rows(note, material, t_mm)))
         if t_mm is not None:
             limit, counts, _rows = P.THICK_CUT[process[0]]
@@ -165,6 +166,20 @@ def auto(note, material=None, t_mm=None, props=None):
     if soft and (named or rest == str(note or '')):
         found.append(best('mill'))
     return list({b['key']: b for b in found if b}.values())
+
+
+def of_parts(parts, props=None, guess=True):
+    """The blocks of an assembly's made parts: it never asks for more than a part in it holds (handbuilt-cad DRAWING-RULES 58e, ADR-395).
+    parts: [(process words or None, material)]. A cut counts as thick, because a parts list gives no thickness. guess: a part nobody
+    said how it is made counts as bent sheet metal; without it such a part sets nothing (the engineer picked the block)."""
+    found = [b for note, material in parts or () if note or guess for b in auto(note or P.ASM_UNKNOWN, material, 1000.0, props)]
+    return list({b['key']: b for b in found if not b['harness']}.values())
+
+
+def percent_lines(blocks):
+    """[the line under a 3D print's rows, for a size so large that a percent of it is more], the loosest of these blocks (ADR-395)."""
+    most = max([b.get('percent') or 0 for b in blocks], default=0)
+    return ['OR \u00b1%g%% OF SIZE IF LARGER' % most] if most else []
 
 
 def added(note, props=None):
@@ -267,6 +282,10 @@ def clean(data):
             out[unit] = _numbers(data.get(unit) or (), 'Values in %s' % said)
             if high:
                 out[unit + '_height'] = _numbers(data.get(unit + '_height') or (), 'Height in %s' % said)
+        if data.get('percent') not in (None, ''):
+            out['percent'] = _numbers([data['percent']], 'Percent of a large size', 1)[0]
+            if out['percent'] > 100:
+                raise ValueError('Percent of a large size: 100 at most')
     if not out['adds']:
         out['angle'] = _numbers([data.get('angle') or DEFAULT_ANGLE], 'Angle', 1)[0]
         if data.get('angle_long') not in (None, ''):

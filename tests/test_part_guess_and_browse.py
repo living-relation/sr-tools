@@ -57,10 +57,10 @@ def _session(monkeypatch, record=LID, kind='PRT', **kw):
 
 
 def _tolerance(ses):
-    from sheet2d.annotate import block_value
+    from sheet2d.annotate import block_tiers
     from sheet2d.model import DrawingDocument, props_with_process
     props = props_with_process(DrawingDocument.from_dict(ses.doc))
-    return block_value(dict(props, tol_tiers=None), 2)      # the X.XX row the process gives, without the sample's own rows
+    return next((t['value'] for t in block_tiers(dict(props, tol_tiers=None)) if t['decimals'] == 2), None)      # the X.XX row the process gives, without the sample's own rows
 
 
 def _block(ses):
@@ -77,7 +77,7 @@ def test_the_window_suggests_the_note_and_the_tolerance_follows_it(monkeypatch):
     assert got['ask'] is False                 # a drawing made before the question never asks
     assert 'Aluminum 6061' in v['material_warning'] and _tolerance(ses) == .13 and not ses.can_undo()
     ses.command('set_process', {'text': ses.scene()['process']['suggested']})
-    assert _tolerance(ses) == .42 and ses.scene()['process']['text'] == 'PROCESS: MJF, PA12'
+    assert _tolerance(ses) == .3 and ses.scene()['process']['text'] == 'PROCESS: MJF, PA12'
     ses.command('set_process', {'text': '5-axis machined, then anodized'})
     v = ses.scene()['vault']
     assert ses.scene()['process']['text'] == 'PROCESS: 5-axis machined, then anodized'
