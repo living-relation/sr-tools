@@ -13,7 +13,7 @@ Updated: 2027-01-01 -- Claude Code: state files checked against GitHub and the w
 
 ## Active Blocker
 - Status: BLOCKED
-- Detail: since 2026-12-28 9:16 AM ET the test server takes no saves and no uploads (a storage move there stopped halfway; no files missing). Nobody starts anything there before Daniel's yes in the vault rules thread. Daniel's own test is on hold until then.
+- Detail: since 2026-12-28 9:16 AM ET the test server takes no saves and no uploads (a storage move there stopped halfway; no files missing; still off 2027-01-01 10:25 PM). Nobody starts anything there before Daniel's yes in the vault rules thread. Daniel's own test is on hold until then.
 
 ## Next Single Step
 - [NEXT] Once the test server saves again: one Save to vault from work Fusion on main f11d2e2a or newer, then Daniel's own test (docs/DANIEL-TEST-STEPS.md); what breaks is fixed first.

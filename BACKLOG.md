@@ -16,7 +16,7 @@ test server before Daniel's one test; then the test server's state is pushed to 
 Phases (one owner each, ticked here at its merge or when it is seen done; the lines below say which phase they belong to):
 - [ ] Phase A: Spark PDM's change-flow update and Word files on the test server. Owner: the platform's Spark PDM thread. (platform repo)
 - [x] Phase B (2026-12-27): one run of the whole workflow from Fusion to approved in the real screens, and its fixes. Owner: the go-live thread. Lines 1, 4.
-- [ ] Phase C: the vault's upload checks (outside fasteners, materials), duplicates refused. SR Tools sets the required Fusion settings; checking out an
+- [x] Phase C (ticked in the platform's finish list 2027-01-01): the vault's upload checks (outside fasteners, materials), duplicates refused. SR Tools sets the required Fusion settings; checking out an
   assembly lets that person save the assembly, a part that part. Owners: the platform's vault thread; the Fusion settings thread. Line 3.
 - [ ] Phase D: drawing standards. Owner: the template copy thread. Lines 2, 5.
 - [ ] Phase E: Daniel's own test. Lines 6, 7.
