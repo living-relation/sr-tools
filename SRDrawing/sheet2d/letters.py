@@ -113,6 +113,8 @@ def points(lines, box):
     out = []
     for ln in lines:
         if (ln.get('style') or 'vis') == 'vis' and inside(_line_box(ln), [box]):
+            if ln.get('kind') == 'ellipse':
+                continue
             if ln.get('kind') in ('arc', 'circle') and ln.get('c'):
                 turns = (ln['a0'], ln['a1']) if ln['kind'] == 'arc' else (0.0, math.pi / 2)
                 out += [(ln['c'][0] + ln['r'] * math.cos(t), ln['c'][1] + ln['r'] * math.sin(t)) for t in turns]
@@ -122,6 +124,10 @@ def points(lines, box):
 
 
 def _line_box(ln):
+    if ln.get('kind') == 'ellipse':         # a hole in an angled face; a piece of one counts as all of it
+        cs, sn = math.cos(ln.get('rot') or 0.0), math.sin(ln.get('rot') or 0.0)
+        w, h = math.hypot(ln['rx'] * cs, ln['ry'] * sn), math.hypot(ln['rx'] * sn, ln['ry'] * cs)
+        return [ln['c'][0] - w, ln['c'][1] - h, ln['c'][0] + w, ln['c'][1] + h]
     if ln.get('kind') in ('arc', 'circle') and ln.get('c'):
         (x, y), r = ln['c'], ln['r']
         if ln['kind'] == 'circle':

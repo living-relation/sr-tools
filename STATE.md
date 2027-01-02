@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 27940451
-Updated: 2027-01-02 -- Claude Code: Save to vault and the looks T25 to T27 and T29 pass in work Fusion; T28 waits for sparkCAD's side of the official blocks (393); handbuilt-cad PRs 305, 306, 307 and 322 are copied (391, 394 to 397), its PR 326 is next; Question IDs: the coordinator hands them out
+Last_Verified_SHA: 8323f7bc
+Updated: 2027-01-02 -- Claude Code: handbuilt-cad's drawing rules are copied up to its PR 327 (ADR-391, 394 to 398); the looks T25 to T27, T29 and T30 and Save to vault pass in work Fusion; T31 and the older points are being looked at; T28 waits for sparkCAD's side of the official blocks (393)
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,13 +16,13 @@ Updated: 2027-01-02 -- Claude Code: Save to vault and the looks T25 to T27 and T
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 27940451 or newer; what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main 8323f7bc or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-397 (the drawing shows the model and judges nothing), ADR-396 (pockets on the flat pattern in their face), ADR-393 (the vault owns values and templates)
+- Latest_ADR: ADR-398 (round-bottom grooves and text in an angled face), ADR-397 (the drawing shows the model and judges nothing), ADR-393 (the vault owns values and templates)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

@@ -400,6 +400,11 @@ def test_a_size_written_in_a_note_counts():
     assert left('n3', one, 'POCKET 6.0 DEEP') == [13.0]                # another depth
     assert left('n4', one, 'BREAK EDGES 7.0 MAX') == [13.0]            # no depth
     assert left('n5', [[2, 0.0], [2, 10.0], [2, 17.0], [2, 20.0], [2, 7.0]], 'POCKET 3.0 DEEP') == [17.0, 7.0]   # which one?
+    groove = [[0, 0.0], [0, 45.0], [0, 48.4], [0, 120.0]]               # a width, from a side or a middle that is placed (ADR-398)
+    assert left('n6', groove, 'GROOVE 3.4 WIDE, 4.45 DEEP') == [] and left('n7', groove, 'GROOVE 3.5 WIDE') == [48.4]
+    assert left('n8', [[0, 0.0], [0, 43.3], [0, 46.7], [0, 120.0]], 'GROOVE 3.4 WIDE') == []
+    assert left('n9', one, 'ALL OTHER DIMENSIONS PER THE 3D MODEL') == [] and left('n10', one, 'the 3D model defines every size not shown') == []
+    assert left('n11', one, 'SEE 3D MODEL') == [13.0] and left('n12', one, 'NOT IN THE 3D MODEL') == [13.0]      # says nothing of the rest
 
 
 def test_the_editors_checks_tab_lists_what_the_part_sheets_leave_open():

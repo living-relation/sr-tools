@@ -625,11 +625,26 @@ def _corners(face):
     return [[x, y, z] for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
 
 
-def _on_text(corners, texts):
+def _level(sketch):
+    """True for a sketch square to X, Y or Z."""
+    return max(abs(v) for v in _square_to(sketch)) >= 1.0 - 1e-6
+
+
+def _square_to(sketch):
+    x, y = _xyz(sketch.xDirection), _xyz(sketch.yDirection)
+    return [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]
+
+
+def _own_points(face, corners):
+    """The points that say how far a face of a letter goes in a sketch at an angle: its own corners, for the box round it is square to X, Y, Z."""
+    return [_xyz(v.geometry) for v in _items(face.vertices)] or corners
+
+
+def _on_text(corners, texts, face):
     """(sketch, text) of the text whose outline a face stands in, seen square to its sketch, or None."""
     import adsk.core
     for sketch, text, (x0, y0, x1, y1) in texts:
-        flat = [sketch.modelToSketchSpace(adsk.core.Point3D.create(*c)) for c in corners]
+        flat = [sketch.modelToSketchSpace(adsk.core.Point3D.create(*c)) for c in (corners if _level(sketch) else _own_points(face, corners))]
         if all(x0 - TEXT_TOL <= p.x <= x1 + TEXT_TOL and y0 - TEXT_TOL <= p.y <= y1 + TEXT_TOL for p in flat):
             return sketch, text
     return None
@@ -641,13 +656,10 @@ TEXT_TOL = 0.005        # cm
 def _depth(sketch, faces):
     """(the direction one text faces, how deep or high it is in cm, True when it is raised), or None when its letters have no flat ends
     all in one plane square to the sketch, or their walls differ (cut through, or on a round face). faces: [(face, corners)]."""
-    x, y = _xyz(sketch.xDirection), _xyz(sketch.yDirection)
-    n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]
-    if max(abs(v) for v in n) < 1.0 - 1e-6:
-        return None
+    n, level = _square_to(sketch), _level(sketch)
     ends, walls, ways = set(), set(), set()
     for face, corners in faces:
-        along = sorted(_dot(c, n) for c in corners)
+        along = sorted(_dot(c, n) for c in (corners if level else _own_points(face, corners)))
         way = _dot(_xyz(face.evaluator.getNormalAtPoint(face.pointOnFace)[1]), n) if _kind(face.geometry) == 'Plane' else 0.0
         if abs(way) > 1.0 - 1e-6:
             ends.add(round(along[0], 4))
@@ -660,6 +672,23 @@ def _depth(sketch, faces):
     if end not in (lo, hi) or hi - lo < 1e-4:
         return None
     return [v if up else -v for v in n], hi - lo, (end == hi) == up
+
+
+def _rim(sketch, text, got, faces):
+    """Four corners round a text, in the face it is cut into or stands on, cm in the component: for the view square to an angled face (ADR-398)."""
+    import adsk.core
+    pts = [p for curve in _curves(text) for p in curve]
+    if not pts:
+        return None
+    n, _deep, raised = got
+    far = [_dot(c, n) for face, corners in faces for c in _own_points(face, corners)]
+    level, out = (min if raised else max)(far), []
+    (x0, x1), (y0, y1) = ([f(p[k] for p in pts) for f in (min, max)] for k in (0, 1))
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        p = _xyz(sketch.sketchToModelSpace(adsk.core.Point3D.create(x, y, 0.0)))
+        k = level - _dot(p, n)
+        out.append([a + k * b for a, b in zip(p, n)])
+    return out
 
 
 def letters(design):
@@ -686,7 +715,7 @@ def letters(design):
             groups = []
             for face in _items(feature.faces):
                 corners = _corners(face)
-                on = one or _on_text(corners, texts)
+                on = one or _on_text(corners, texts, face)
                 if made == 'text' or on:
                     out += [_placed_box(corners, m) for m in moves]
                 if on:
@@ -697,6 +726,7 @@ def letters(design):
                     mine[1].append((face, corners))
             for (sketch, text), faces in groups:
                 got, said = _depth(sketch, faces), _said_of(sketch, text)
+                rim = _rim(sketch, text, got, faces) if got and not _level(sketch) else None
                 for m in moves:
                     note = {'text': ' '.join(str(text.text or '').split()), 'box': _placed_box([c for _f, cs in faces for c in cs], m)}
                     note.update({k: said[k] for k in ('font', 'size') if said.get(k)})
@@ -705,6 +735,8 @@ def letters(design):
                     if got:
                         way = got[0] if m is None else [sum(m[4 * r + c] * got[0][c] for c in range(3)) for r in range(3)]
                         note.update(toward=[round(v, 6) + 0.0 for v in way], depth=round(got[1] * 10.0, 5), raised=got[2])
+                    if rim:
+                        note['rim'] = [_placed_box([p], m)[:3] for p in rim]
                     notes.append(note)
     return out, notes
 

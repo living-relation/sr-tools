@@ -790,7 +790,11 @@ def follow_parents(doc):
         d = el.get('detail')
         if el.get('kind') == 'detail' and d:
             if d.get('boundary') == 'circle' and 'cx' in d:
-                d['cx'], d['cy'] = (round(c, 4) for c in move(d['cx'], d['cy']))
+                was = d['cx'], d['cy']
+                d['cx'], d['cy'] = (round(c, 4) for c in move(*was))
+                for k, i in (('label_x', 0), ('label_y', 1)):       # its letter keeps its distance (ADR-398)
+                    if k in d:
+                        d[k] = round(d[k] + d[('cx', 'cy')[i]] - was[i], 4)
                 d['r'] = round(float(d['r']) * place['s'] / old['s'], 4)
             if d.get('points'):
                 d['points'] = [[round(c, 4) for c in move(*p)] for p in d['points']]
