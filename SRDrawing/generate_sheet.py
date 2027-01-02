@@ -413,11 +413,12 @@ def _occupied(drawing, sheet):
     return occupied, (m, m, width - m, height - m)
 
 
-def place_overall_dims(doc, part, again=()):
+def place_overall_dims(doc, part, again=(), only=None):
     """Overall dimensions on the first sheet: a part's in full, an assembly's as reference sizes in parentheses
     (ADR-121, `sheet2d.autodims.overall_dims`), each on a side that is clear of everything already there.
     again: ids of those that are there and only take the side that is clear now; what they say stays. A size has two sides and a
-    balloon many places, so the program's own balloons give way."""
+    balloon many places, so the program's own balloons give way.
+    only: the ids to place, where not all of them."""
     from sheet2d.autodims import overall_dims
     from sheet2d.layoutcheck import element_box
     from sheet2d.model import DrawingDocument
@@ -431,7 +432,7 @@ def place_overall_dims(doc, part, again=()):
     from sheet2d.partdims import overall_given
     given = overall_given(drawing) if part else set()
     for args in overall_dims(drawing, sheet, reference=not part, blocked=blocked, bounds=bounds):
-        if args.get('id') in given:
+        if args.get('id') in given or only is not None and args.get('id') not in only:
             continue        # the Dimensions sheet's far ordinate line is this size: one method per drawing (ADR-221)
         if again:
             if args['id'] not in again:

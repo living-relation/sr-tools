@@ -3420,6 +3420,8 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   ANGLE and ROOT GAP columns (no such fields on a weld symbol here yet). SIZE in the flat pattern sheet's hole table.
 - Checks (rule 62): an automatic overall size whose extension lines cross or run along drawn lines of its view on the side
   it is on and on the opposite side too is listed, "give this size in another view". Placement already takes the clear side.
+- 2027-01-02: after a Rebuild too, each overall size is there once. One whose ordinate went with the change comes back on sheet 1, and leaves it when the ordinate is there again, unless the engineer put words, a tolerance or a place on it. A plate cut at 35 degrees had no length after a Rebuild.
+- Test of that: `tests/test_length_always_given.py`.
 - Tests: `tests/test_anchored_dims.py`, `tests/test_auto_layout.py`, `tests/test_dimension_style.py`, `tests/test_part_dimensions.py`,
   `tests/test_parts_list_up.py`, `tests/test_part_guess_and_browse.py`, `tests/test_weldment.py`. Pictures: `renders/2026-12-22-hb-0103/`. Checked in a browser on FH-201, FH-200 and the AOI; not
   yet in Fusion.
@@ -3994,6 +3996,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - The walls of a slot are not listed: its note gives them. A flat face that meets a rounded corner gets its size.
   - The thickness of a sheet metal part is not a step too small to read.
   - A long line may be drawn up to 0.06 mm off its face (a short one 0.03 mm): a straight wall of a plate had no size.
+  - 2027-01-02: a straight edge between two angled faces has no flat face to go by. Drawn aslant by up to 0.01 mm it still gets its size, at its middle; 0.0016 mm had been enough to lose it (`tests/test_length_always_given.py`).
   - Lines in Checks over all 85 parts: 363 before, 238 after, 85 of them the "how is it made" question of a new drawing.
 
 ## ADR-251: Views from behind get their own sheet when they crowd the first (2026-12-23, Claude Code; continues ADR-244, ADR-247)
@@ -6181,6 +6184,7 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
   - A callout that already stands beside the blank stays there. A bend's inside radius stays in its bend (ADR-373).
   - Where no side has room the words stay on the part and Checks says so. It stops no save.
   - No leader of these callouts runs through a corner of a view, or along an edge up to it: it reads as a line of the part. Of 5,703 made-up plates with two holes, 103 had one; now none.
+  - In an auxiliary view the check goes by the part's own turned outline, not by the upright box round it, which takes in free paper (2027-01-02, `tests/test_length_always_given.py`).
 - HB: rule 108b, the same. The corner is ours; handbuilt-cad has no words for it yet.
 - Tests: `tests/test_callouts_off_part.py`, `tests/test_flat_leaders.py`.
 - Reopen if: Daniel says so in words.

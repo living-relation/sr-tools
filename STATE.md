@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: 42877d98
-Updated: 2027-01-02 -- Claude Code: an auxiliary view shows the whole part, an assembly gets no tolerances, no check of what the model owns (399). Left of docs/TEST-VERSION-CHECKS.md in work Fusion: T32, T28 (waits for sparkCAD, 393), and M6 and F5 by hand in Daniel's own test
+Last_Verified_SHA: b27d24b8
+Updated: 2027-01-02 -- Claude Code: a part's overall size is there once after a Rebuild too; a callout beside a turned view is not listed (221, 249, 384). Left in docs/TEST-VERSION-CHECKS.md: T33, T28 (waits for sparkCAD), M6 and F5 (Daniel's own test)
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -16,7 +16,7 @@ Updated: 2027-01-02 -- Claude Code: an auxiliary view shows the whole part, an a
 - Detail: saving on the test server works again since 2027-01-01 11:50 PM ET.
 
 ## Next Single Step
-- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main f0d54ab9 or newer; what breaks is fixed first.
+- [NEXT] Daniel's own test (docs/DANIEL-TEST-STEPS.md) on main b27d24b8 or newer; what breaks is fixed first.
 
 ## Pointers
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
