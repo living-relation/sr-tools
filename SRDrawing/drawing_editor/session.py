@@ -16,6 +16,7 @@ from sheet2d import family, stampmap
 from sheet2d.model import DrawingDocument, is_assembly, layout_bom, resolved_title
 from sheet2d.partdims import next_issue
 from sheet2d.formats import template_for
+from sheet2d.standards import taken
 from sheet2d.scene import build_scene
 from sheet2d.threads import turned_on
 from sheet2d.viewsheet import project_display, scale_label, register_view_geometry, view_geometry
@@ -372,6 +373,7 @@ class Session(object):
         note = self.bom_note or {}
         parts = ['%d %s' % (note[k], k) for k in ('added', 'changed', 'removed') if note.get(k)]
         said = ['BOM rows: %s.' % ', '.join(parts)] if parts else []
+        said += taken(before, self.doc)
         if not self._same_drawing(before, self.doc):
             self._keep(before, None, made_from)
             self.join, self.rebuild_from = True, before
@@ -1725,7 +1727,7 @@ class Session(object):
         self.vault_client = None
         if self.access.can_edit():
             self.version_note = vault_client.engine_check(self.access.client)['message']   # ADR-115: at sign-in
-            vault_client.keep_logo(self.access.client)
+            vault_client.keep_sheet_files(self.access.client)
             self.vault_client = self.access.client
             self._refresh_part_types()
             self.take_approvals()
@@ -1744,7 +1746,7 @@ class Session(object):
             if client is not self.vault_client:
                 self.vault_client = client
                 self.version_note = vault_client.engine_check(client)['message']   # ADR-115: at sign-in
-                vault_client.keep_logo(client)
+                vault_client.keep_sheet_files(client)
                 self._refresh_part_types()
             return client
         if self.vault_client is not None:
@@ -1756,7 +1758,7 @@ class Session(object):
                 raise ValueError('log in to the vault first (sparkCAD email and password)')
             client.login(a.get('user') or '', a['password'])
             self.version_note = vault_client.engine_check(client)['message']   # ADR-115: at sign-in
-            vault_client.keep_logo(client)
+            vault_client.keep_sheet_files(client)
         self.vault_client = client
         self._refresh_part_types()
         return client

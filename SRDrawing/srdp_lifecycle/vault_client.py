@@ -567,6 +567,34 @@ class HttpVault(object):
         svg = answer.get('svg') if isinstance(answer, dict) else None
         return svg if isinstance(svg, str) and svg else None
 
+    def drawing_standards(self):
+        """The official tolerance blocks and sheet templates (ADR-393, IAP scad_drawing_standards): {'owner': whether this person may
+        edit them, 'items': [{'kind', 'key', 'rev', 'content', 'retired'}], 'drafts': an owner's open changes}. None when the server
+        has no such call yet."""
+        try:
+            answer = self._rpc('scad_drawing_standards', {})
+        except VaultUnavailable as e:
+            if 'has no scad_drawing_standards call' in str(e):
+                return None
+            raise
+        if not isinstance(answer, dict) or not isinstance(answer.get('items'), list):
+            raise _odd_answer('no list of drawing standards')
+        return answer
+
+    def change_standard(self, action, kind, key, **args):
+        """One step of an app owner's change to a block or template (IAP scad_drawing_standard_<action>): start, save, submit, approve,
+        send_back, drop, retire, roll_back. The server checks who may."""
+        if action not in STANDARD_STEPS:
+            raise ValueError('unknown step %r' % action)
+        return self._rpc('scad_drawing_standard_' + action, dict({'p_kind': kind, 'p_key': key}, **{'p_' + k: v for k, v in args.items()}))
+
+    def standard_history(self, kind, key):
+        """[{'rev', 'note', 'by', 'approved_by', 'approved_at', 'content'}] of one block or template, newest first."""
+        answer = self._rpc('scad_drawing_standard_history', {'p_kind': kind, 'p_key': key})
+        if not isinstance(answer, list):
+            raise _odd_answer('no history')
+        return answer
+
     def note_old_number(self, number, old):
         """Tell sparkCAD that vault part `number` used to be called `old` (IAP scad_note_old_number, ADR-217), so a
         search for the old number finds it. True when noted. Never raises: a server without the call, a refusal or
@@ -914,10 +942,21 @@ def engine_check(client):
     return engine_version.check(tag)
 
 
-def keep_logo(client):
-    """Right after a sign-in: this PC's copy of the Spark logo becomes the one sparkCAD serves (ADR-204)."""
+STANDARD_STEPS = ('start', 'save', 'submit', 'approve', 'send_back', 'drop', 'retire', 'roll_back')
+
+
+def keep_sheet_files(client):
+    """Right after a sign-in: this PC's copies of the Spark logo (ADR-204) and of the official tolerance blocks and sheet templates
+    (ADR-393) become the ones sparkCAD serves. No answer keeps the copies this PC has."""
+    from sheet2d import standards
     from sheet2d.formats import keep_spark_logo
     svg = client.company_logo() if client is not None and hasattr(client, 'company_logo') else None
+    try:
+        served = client.drawing_standards() if client is not None and hasattr(client, 'drawing_standards') else None
+    except VaultError:
+        served = None
+    if served:
+        standards.keep(served['items'])
     return bool(svg) and keep_spark_logo(svg)
 
 

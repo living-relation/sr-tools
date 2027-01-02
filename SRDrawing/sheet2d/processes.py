@@ -198,22 +198,6 @@ def dec_rows(note=None, material=None, t_mm=None, axis='z'):
     return max(one, .1), two, three
 
 
-def harness_bands(inch):
-    """[(its length, the plus allowed, True for a percentage)] of a harness block, shortest first."""
-    i = 0 if inch else 1
-    return [('TO %g' % up[i] if up else 'OVER %g' % lo[i], tol[i], not up)
-            for (up, tol), lo in zip(HARNESS_LEN, [None] + [u for u, _ in HARNESS_LEN[:-1]])]
-
-
-def harness_rows(inch, own=None):
-    """The rows of a harness block, title first: wire length plus only by length, places along a run half of it each
-    way. own: the amounts of this drawing's own, one for each band (ADR-392)."""
-    bands = ['%s +%g%s' % (name, value, '%' if part else '')
-             for (name, _std, part), value in zip(harness_bands(inch), own or [b[1] for b in harness_bands(inch)])]
-    return ['HARNESS TOLERANCES:', '  LENGTH (NEVER SHORT): ' + '  '.join(bands[:2]), '    ' + '  '.join(bands[2:]),
-            '  POSITIONS: \u00b1 HALF THE LENGTH TOLERANCE']
-
-
 def ground_row(inch):
     return 'GROUND SURFACES \u00b1%s' % GROUND[0 if inch else 1]
 
