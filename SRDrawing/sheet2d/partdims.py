@@ -17,7 +17,7 @@ import math
 import re
 
 from .units import along, either, in_view, mm_places, shown_units
-from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize, posts, slotstyle, troughs
+from . import auxview, cutview, formedpart, leads, letters, ordlines, ownsize, posts, slotstyle, tabletags, troughs
 from .anchors import view_basis
 from .viewcuts import whole
 from .annotate import TEXT_FIELDS, units_key, with_own_text
@@ -52,6 +52,7 @@ AREA = (12.0, 30.0, 418.0, 266.0)
 OPEN_R = 1.5            # model mm: a bore open on a side, or a round-ended notch, from this radius on has its center given (ADR-253)
 SMALL_MM = 60.0         # a sheet whose biggest view is smaller than this on paper is hard to read
 TABLE_COLS = (13, 21, 21)
+TAG_ROOM = 10.0         # right of and above a view, where a tag with a leader may stand
 TABLE_W = 60.0         # a table without its SIZE column, with the gap to the next one
 SIZE_MIN = 18.0         # the SIZE column is as wide as its longest callout (ADR-221), never under this
 SAME = 0.02             # model mm: two distances this close are one
@@ -937,7 +938,7 @@ def blocked(doc, sheet, parts=None, pairs=True):
         light += _line_boxes(place)
     for part in _tables(doc, sheet, parts):
         out += part['boxes']
-        out += [(x, y, x + text_width_mm(tag, h), y + h) for tag, x, y, h in _tag_spots(part)]
+        out += tabletags.boxes(_tag_spots(part))
     if parts and sheet.get('id') in SHEETS:
         x, y = _note_at(doc)
         out.append((x, y, x + text_width_mm(NOTE, ORD_H), y + ORD_H))
@@ -1077,49 +1078,30 @@ def _tables(doc, sheet, parts):
         t['at'] = [(x0 + c * pitch, y) for c, y in t['spots']]
         t['boxes'] = [(x - 1.0, y - ROW_H * (2 + len(rows)), x + pitch - 4.0, y + 1.0)
                       for (x, y), rows in zip(t['at'], t['cols'])]
+    for t in out:
+        t['keep'] = [b for o in out for b in o['boxes']] + [_view_box(p) for ident, p in places.items() if ident != t['view']]
     return out
+
+
+_TAGS = {}              # where the tags of a table stand, once per state of the view: the callouts ask for them too
 
 
 def _tag_spots(table):
-    """[(tag, x, y, height)]: each hole's tag beside its rim, off the other holes, tags and view lines; smaller where
-    it is crowded."""
+    """What `tabletags.settle` gives for a hole table: each tag at its own hole, or led to it (ADR-400)."""
     from .anchors import to_sheet
     from .autodims import Grid
-    lines = Grid(_line_boxes(table['place'], False))
-    s = table['place']['s']
-    at = [(tag, to_sheet(table['place'], *c), r * s) for tag, c, r in table['tags']]
-    cells = {}
-
-    def add(b):
-        for i in range(int(b[0] // 10), int(b[2] // 10) + 1):
-            for j in range(int(b[1] // 10), int(b[3] // 10) + 1):
-                cells.setdefault((i, j), []).append(b)
-
-    def hits(b):
-        near = {q for i in range(int(b[0] // 10), int(b[2] // 10) + 1) for j in range(int(b[1] // 10), int(b[3] // 10) + 1)
-                for q in cells.get((i, j), ())}
-        return sum(1 for q in near if b[0] < q[2] and q[0] < b[2] and b[1] < q[3] and q[1] < b[3])
-    for _t, p, r in at:
-        q = 0.7 * r         # the square inside the rim: a tag may sit beside the round
-        add((p[0] - q, p[1] - q, p[0] + q, p[1] + q))
-    out = []
-    for tag, p, r in at:
-        best = None
-        for h in (2.0, 1.6, 1.3):
-            w, d, e = text_width_mm(tag, h), 0.71 * r + 0.4, r + 0.5
-            for x, y in ((p[0] + d, p[1] + d), (p[0] - d - w, p[1] + d), (p[0] + d, p[1] - d - h), (p[0] - d - w, p[1] - d - h),
-                         (p[0] - w / 2, p[1] + e), (p[0] - w / 2, p[1] - e - h), (p[0] + e, p[1] - h / 2),
-                         (p[0] - e - w, p[1] - h / 2)):
-                n = hits((x, y, x + w, y + h)) + 0.5 * lines.covers((x, y, x + w, y + h))
-                if best is None or n < best[0]:
-                    best = (n, x, y, w, h)
-            if best[0] == 0:
-                break
-        _n, x, y, w, h = best
-        add((x, y, x + w, y + h))
-        out.append((tag, x, y, h))
-    return out
-
+    place = table['place']
+    s = place['s']
+    key = repr((id(place['geom']), place['cx'], place['cy'], s, table['tags'], table['keep']))
+    if key not in _TAGS:
+        if len(_TAGS) > 12:
+            _TAGS.clear()
+        box = _view_box(place)
+        _TAGS[key] = tabletags.settle(
+            [(tag, tuple(to_sheet(place, *c)), tuple(to_sheet(place, *c)) + (r * s,)) for tag, c, r in table['tags']],
+            tabletags.outlines(place['geom'], place), Grid(_line_boxes(place, False)),
+            (box[0] - 1.0, box[1] - 1.0, box[2] + TAG_ROOM, box[3] + TAG_ROOM), table['keep'])
+    return _TAGS[key]
 
 def draw_item(sh, doc, sheet, el):
     """One part_dims (a view's ordinates and callouts) or the sheet's part_tables (hole tables and the note)."""
@@ -1138,8 +1120,7 @@ def draw_item(sh, doc, sheet, el):
                 for r, (row, keys) in enumerate(zip(rows, t['keys'][i])):
                     for c, (k, p, *numbers) in enumerate(keys, 1):
                         ownsize.hit(sh, el, k, p, row[c], cell_box(x, y, cols, r, c), *numbers)
-            for tag, x, y, h in _tag_spots(t):
-                sh.txt(x, y, tag, h=h, ha='left', va='bottom')
+            tabletags.draw(sh, _tag_spots(t))
         if parts:
             sh.txt(*_note_at(doc), NOTE, h=ORD_H, ha='left', va='bottom')
         return
@@ -1979,4 +1960,5 @@ def warnings(doc, faces=True):
                [_view_box(place) for _e, _v, place, _w in mine]):
             out.append('the hole table of the %s covers a view: move the view or give it a smaller scale'
                        % t['title'].split(', ')[-1].lower())
+        out += tabletags.unclear(_tag_spots(t), t['title'].split(', ')[-1].lower())
     return out

@@ -70,11 +70,6 @@ def compare(flat, other):
     return False in found, True in found
 
 
-def same_blank(flat, other):
-    """True when the two flat patterns are one blank, seen from either face and turned any way."""
-    return bool(_moves(flat, other))
-
-
 def bend_radii_of(flat, own):
     """The inside radius of each bend of a flat pattern (in `placed_flat` order), from the same blank worked out from the bent model, whose
     bends each have theirs: Fusion's does not say which bend has which. [] unless every way to lay the two on each other gives the same."""

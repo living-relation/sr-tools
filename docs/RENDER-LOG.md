@@ -4,6 +4,13 @@ Every render run gets one entry: date, model, engine path, every setting, code v
 Newest first. Images live in the SparkCAD project files, `renders/<run folder>/`. -- Claude Code, 2026-12-02
 A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entry; no picture needed: one line on why (ADR-349).
 
+## 2027-01-02 · ADR-401 · the flat pattern the model holds
+- No picture: the sheet looks the same; only which blank it draws changed, and a test holds its size. Work Fusion later (T34).
+
+## 2027-01-02 · ADR-400 · tags of a hole table
+- Folder: `2027-01-02-hole-table-tags/`: `flat-pattern-tags-before.png`, `flat-pattern-tags-after.png` (18 holes 4 mm apart at 1:1). Also read: a Dimensions sheet with two rows of holes in front of four square openings. Made-up parts.
+- Result: read at print scale; every tag beside its hole or led to it, none over another. Cloud; work Fusion later (T33).
+
 ## 2027-01-02 · ADR-399 · the whole part in an auxiliary view, an assembly's block, two letters in a triangle
 - Folder: `2027-01-02-whole-part-view/`: `strut-before.png`, `strut-after.png`, `block-after.png` (lined up with its parent), `assembly-block-and-AB.png`. Made-up parts.
 - Result: read at print scale; no text on the part, the name clear of the other views, AB inside its triangle. The strut's view no longer fits beside the other three, so it has its own sheet with the front view. Cloud; work Fusion later (T32).

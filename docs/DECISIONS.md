@@ -266,7 +266,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-315.
 - ADR-267: Checks lists text over text and lines through a text.
 - ADR-268: The blank is worked out from the bent model when Fusion has no flat pattern, and compared with it when there is one.
-  Changed in part by ADR-269, ADR-270, ADR-273, ADR-397.
+  Changed in part by ADR-269, ADR-270, ADR-273, ADR-397, ADR-401.
 - ADR-269: A sheet's printed thickness always holds the model; Checks shows the sheet metal checks. Changed in part by ADR-397.
 - ADR-270: A flat pattern deleted in Fusion counts as none; a sheet metal read that fails is a line in Checks and stops Save to
   vault. Changed in part by ADR-271, ADR-272, ADR-315.
@@ -415,9 +415,11 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-398, ADR-399.
 - ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from.
 - ADR-397: The drawing shows the model and judges nothing about it; leaders, tables and scales get HB's new places. Changed in
-  part by ADR-399.
+  part by ADR-399, ADR-401.
 - ADR-398: Engraved text in an angled face, round-bottom grooves no view shows, and what a typed note gives.
 - ADR-399: An auxiliary view shows the whole part, an assembly gets no tolerances, and no check looks at what the model owns.
+- ADR-400: Every tag of a hole table stands at its own hole, or a leader runs to it.
+- ADR-401: A bent part's drawing shows the flat pattern its Fusion model holds.
 
 ### Replaced or finished: kept as history
 

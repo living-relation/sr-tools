@@ -185,7 +185,7 @@ def test_long_hole_tables_flow_into_columns_and_tags_stay_apart():
     assert table['size_w'] >= longest + 3.0 - 1e-6           # the column is as wide as its longest callout
     assert not any('covers a view' in w for w in P.warnings(d))         # the view made room for both columns
     from sheet2d.font import text_width_mm
-    boxes = [(x, y, x + text_width_mm(t, h), y + h) for t, x, y, h in P._tag_spots(table)]
+    boxes = [(x, y, x + text_width_mm(t, h), y + h) for t, x, y, h, *_led in P._tag_spots(table)]
     clash = [1 for i, a in enumerate(boxes) for b in boxes[:i] if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]]
     assert not clash
 
