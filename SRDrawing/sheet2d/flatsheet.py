@@ -23,7 +23,7 @@ from . import sheetmetal as SM
 from .canvas import CMARK_FRAC
 from .features import DEPTH, DIA, num
 from .font import text_width_mm
-from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle
+from . import bendplaces, cutouts, leads, ordlines, ownsize, slotstyle, tabletags
 from .autodims import near_hole
 from .annotate import with_own_text
 from .units import along, at_hole, bent, degrees_text, tight, whole, worked
@@ -634,7 +634,7 @@ def hole_groups(st, el=None, props=None, keys=None):
         ids.append(('slot', (w, l), SLOT_PARTS))
         own = ownsize.find(el, 'slot', (w, l))
         out.append((ownsize.worded(own, _slot_text(st, own, w, g[0]['ends'], props)), [s['c'] for s in g]))
-    return [(_letter(i), note, sorted(cs, key=lambda c: (c[1], c[0]))) for i, (note, cs) in enumerate(out)]
+    return [(_letter(i, st['bends']), note, sorted(cs, key=lambda c: (c[1], c[0]))) for i, (note, cs) in enumerate(out)]
 
 
 SLOT_PARTS = (('size', 'Width', False), ('centers', 'Between radius centers', False))
@@ -652,8 +652,9 @@ def _curved(st):
     return [cutouts.inside(q['poly']) for q in st['blank']['cuts'] if q['odd'] and not q.get('deep')]
 
 
-def _letter(i):
-    letters = 'ABCDEFGHJKMNPRSTUVWXYZ'
+def _letter(i, bends=()):
+    """The letter of a row's tags. Never B beside bends: B1, B2 are theirs on this sheet (handbuilt-cad DRAWING-RULES 82)."""
+    letters = 'ACDEFGHJKMNPRSTUVWXYZ' if bends else 'ABCDEFGHJKMNPRSTUVWXYZ'
     return letters[i % len(letters)] * (1 + i // len(letters))
 
 
@@ -948,6 +949,42 @@ _PLACED = {}
 _PAIRS = {}             # the two dimensions of each slot, when the engineer picked them (`slotstyle`)
 
 
+_TAGS = {}
+
+
+def _hole_tags(st, place):
+    """What `tabletags.settle` gives for the holes of the hole table: each tag at its own hole or cut-out, or led to it (ADR-400)."""
+    from .anchors import to_sheet
+    from .autodims import Grid
+    blank, s = st['blank'], place['s']
+    key = repr((st['key'], place['cx'], place['cy'], s, bool(st.get('cuts'))))
+    if key not in _TAGS:
+        _TAGS.clear()
+        shapes = [tuple(to_sheet(place, *h['c'])) + (h['d'] / 2 * s,) for h in blank['holes']]
+        shapes += [[tuple(to_sheet(place, *p)) for p in SM.loop_points(lp)] for lp in blank['cutouts'] if not SM._circle_of(lp)]
+        rows = []
+        for letter, _note, cs in hole_groups(st):
+            for n, c in enumerate(cs, 1):
+                p = tuple(to_sheet(place, *c))
+                own = [q for q in shapes if tabletags.holds(q, p)]
+                rows.append(('%s%d' % (letter, n), p, own[0] if own else p + (0.0,)))
+        bare = dict(st, blank=dict(blank, cutouts=[], holes=[], cuts=[]))       # the features are outlines: what is left is the blank's edge and the bends
+        x0, y0 = to_sheet(place, 0, 0)
+        x1, y1 = to_sheet(place, blank['w'], blank['h'])
+        _TAGS[key] = tabletags.settle(rows, shapes, Grid(_line_boxes(bare, place)), (x0 - 1.0, y0 - 1.0, x1 + 3.0, y1 + 3.0))
+    return _TAGS[key]
+
+
+def tag_warnings(doc):
+    """The line in Checks for hole table tags on the flat pattern that nothing could be done for."""
+    from .anchors import view_place
+    st = SM.state(doc.properties)
+    if st is None or st['blank'] is None or not uses_hole_table(st):
+        return []
+    at = [view_place(doc, sheet, el) for sheet in doc.sheets for el in sheet.get('elements') or [] if el.get('id') == VIEW]
+    return [w for place in at if place for w in tabletags.unclear(_hole_tags(st, place), 'flat pattern')]
+
+
 def _marks(sh, doc, sheet, st, place, el):
     from .anchors import to_sheet
     from .canvas import draw_hole_callout
@@ -998,10 +1035,8 @@ def _marks(sh, doc, sheet, st, place, el):
         sh.txt(t[0], t[1], b['id'], h=2.8, bold=True)       # past the line's top or right end: its place reads at the other end, below or left (rule 82)
         tags.append((t[0] - 3, t[1] - 2.5, t[0] + 3, t[1] + 2.5))
     if table:
-        for letter, _note, cs in hole_groups(st):
-            for n, c in enumerate(cs, 1):
-                p = to_sheet(place, *c)
-                sh.txt(p[0] + 1.6, p[1] + 1.6, '%s%d' % (letter, n), h=2.0, ha='left', va='bottom')
+        tabletags.draw(sh, _hole_tags(st, place))
+        tags += tabletags.boxes(_hole_tags(st, place))
     key = (other, repr(beside(sheet)), st['key'], st.get('see'), repr((doc.properties.get('typed_sizes'), el.get('own'))), st['bend_ends'], st['named'], round(place['cx'], 3), round(place['cy'], 3), round(s, 6))
     if key not in _PLACED:
         around = None

@@ -12,7 +12,7 @@ The drawing keeps this in properties['sheet_metal']:
     cut_words  slots and cut-outs are called out and placed as handbuilt-cad's rule 81a says (ADR-308); absent: a drawing from before
     bend_places a size that depends on a bend prints the normal decimals (ADR-326); absent: a drawing from before
     unfolded the blank worked out from the bent model itself (vieweng.unfold, ADR-268): {'flat', 'radii', 'warnings'} or
-             {'error'}; it is drawn when Fusion has no flat pattern or one that is not this model's (rule 86a, ADR-397)
+             {'error'}; it is drawn only when Fusion's model has no flat pattern (rule 86a, ADR-401)
 
 Everything printed (MATERIAL, the tolerance block, notes, the bend table) is worked out from those every time, so a changed
 answer or a changed model never leaves an old line behind. The model drives the drawing: no model is questioned, flagged or
@@ -28,7 +28,7 @@ from . import cutouts, slotstyle
 from . import gauges as G
 from .features import num
 from .modelrule import same_numbers
-from .units import bent, degrees_text, shown_units, tight
+from .units import bent, degrees_text, shown_units
 
 KEY = 'sheet_metal'
 STOCK = (('sheet', 'Sheet'), ('bar', 'Flat bar'))
@@ -49,7 +49,7 @@ _CACHE = {}
 
 def state(props):
     """Everything the drawing needs, or None when the part is not sheet metal. Keys: facts, answers, material, row,
-    k, radius, bends, blank, not_used (why Fusion's flat pattern is not the one drawn), questions, open (the first unanswered)."""
+    k, radius, bends, blank, flat (Fusion's own flat pattern, else the one worked out here: 'from_model'), questions, open (the first unanswered)."""
     d = data_of(props)
     if d is None:
         return None
@@ -76,11 +76,9 @@ def _resolve(d, units, taps=None):
     questions = [_material_question(facts)] if material is None else []
     cut = answers.get('cut') if answers.get('cut') in G.CUT_PROCESSES else None
     from . import flatface
-    flat, not_used = facts.get('flat') or own.get('flat'), []
-    if facts.get('flat') and own.get('flat') and facts.get('k') and not flatface.same_blank(own['flat'], facts['flat']):       # the model's own blank is drawn (rule 86a)
-        flat, not_used = own['flat'], differences(facts['flat'], own['flat'], units) or ['an edge, a hole or a bend is at another place']
+    flat = facts.get('flat') or own.get('flat')         # the designer's own always: a bend table in Fusion can give another size than the K does (rule 86a)
     bends, blank = placed_flat(flat) if flat else ([], None)
-    if len(facts.get('radii') or []) > 1 and facts.get('flat') and not not_used and own.get('flat'):
+    if len(facts.get('radii') or []) > 1 and facts.get('flat') and own.get('flat'):
         for b, r in zip(bends, flatface.bend_radii_of(facts['flat'], own['flat'])):
             b['r'] = r
     row, stock = None, _stock(answers, material, cut)
@@ -103,8 +101,8 @@ def _resolve(d, units, taps=None):
     k = float(facts['k']) if facts.get('k') else usual or 0.4
     st = {'facts': facts, 'answers': answers, 'material': material, 'row': row, 't_mm': t_mm, 'cut': cut, 'k': k,
           'k_from': 'model' if facts.get('k') else 'usual' if usual else None, 'radius': radius, 'bends': bends, 'blank': blank,
-          'questions': questions, 'units': units, 'flat': flat, 'unfolded': own, 'not_used': not_used,
-          'from_model': bool(own.get('flat')) and (not facts.get('flat') or bool(not_used))}
+          'questions': questions, 'units': units, 'flat': flat, 'unfolded': own,
+          'from_model': bool(own.get('flat')) and not facts.get('flat')}
     st['face'] = _face(st) if blank else None
     # what the sheet says of the model's holes; None for a drawing from before they were kept (ADR-304)
     st['holes'] = flatface.hole_calls(st, taps) if blank and own.get('holes') is not None else None
@@ -256,16 +254,19 @@ def warnings(props, doc=None):
     for p in st['unsized'] if not st['from_model'] else []:
         out.append('sheet metal: one face is cut back more than the other%s (a pocket with no flat floor or at an edge, or a slanted edge), and no size '
                    'says how: add it by hand' % (' at X %s, Y %s on the flat pattern' % tuple(num(v, st['units']) for v in p) if p else ''))
+    if doc is not None:
+        from .flatsheet import tag_warnings
+        out += ['sheet metal: ' + w for w in tag_warnings(doc)]
     no_dir = [b['id'] for b in st['bends'] if not b['dir']]
     if st['named'] and no_dir:
         out.append('sheet metal: the flat pattern gives no direction for %s, so the bend table prints none' % ', '.join(no_dir))
     if st['from_model']:
         out += ['sheet metal: ' + w for w in st['unfolded'].get('warnings') or []]
-    out += ['sheet metal: the flat pattern in Fusion is not what the bent model gives: %s. The sheet shows the model\'s own; update or delete the one in '
-            'Fusion, because the cut file is made from it' % w for w in st['not_used']]
-    if not st['flat']:
-        out.append('sheet metal: no FLAT PATTERN sheet: %s. The formed views size the holes' % (
-            'the bent model cannot be laid flat (%s)' % st['unfolded']['error'] if st['unfolded'].get('error') else 'the model has no flat pattern'))
+    if not st['facts'].get('flat') and (st['bends'] or not st['flat']):     # every bent part has one in its model (rule 86a)
+        cannot = ' (the bent model cannot be laid flat here: %s)' % st['unfolded']['error'] if st['unfolded'].get('error') else ''
+        out.append('sheet metal: %s. Make one in Fusion (Create Flat Pattern), then Rebuild' % (
+            'the model has no flat pattern, so the FLAT PATTERN sheet is worked out from the bent model' if st['flat'] else
+            'no FLAT PATTERN sheet: the model has no flat pattern%s. The formed views size the holes' % cannot))
     return out
 
 
@@ -605,26 +606,3 @@ def _inside(poly, p):
 
 
 # ---------------------------------------------------------------- the bent model against Fusion's flat pattern (rule 86a)
-def differences(flat, own, units):
-    """What Fusion's flat pattern and the one of the unfolded model do not have in common, in words."""
-    u, (had, mine), (bends, blank) = tight(units), placed_flat(flat), placed_flat(own)
-    out = []
-    if max(abs(mine['w'] - blank['w']), abs(mine['h'] - blank['h'])) > .1:
-        out.append('its blank is %s x %s, the model gives %s x %s' % tuple(num(v, u) for v in (mine['w'], mine['h'], blank['w'], blank['h'])))
-    if len(mine['cutouts']) != len(blank['cutouts']):
-        out.append('it has %d cutouts, the model has %d' % (len(mine['cutouts']), len(blank['cutouts'])))
-    elif not out and abs(_cut_area(mine) - _cut_area(blank)) > .002 * _cut_area(blank):
-        out.append('the outline or a hole size is not the same')
-
-    def count(rows, turned=False):
-        return sorted((round(b['angle'], 1), (b['dir'] == 'UP') != turned) for b in rows)
-    if all(b['dir'] for b in had) and count(had) not in (count(bends), count(bends, True)):        # Fusion may look at the other face of the sheet
-        out.append('its bends are %s, the model has %s' % tuple(
-            ', '.join('%g\u00b0' % a for a, _up in count(rows)) or 'none' for rows in (had, bends)))
-    return out
-
-
-def _cut_area(blank):
-    def area(p):
-        return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1]))) / 2
-    return area(blank['poly']) - sum(area(loop_points(lp)) for lp in blank['cutouts'])
