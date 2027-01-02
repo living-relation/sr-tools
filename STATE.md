@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: ea4baecd
-Updated: 2027-01-02 -- Claude Code: the engineer can change the block's numbers for one drawing (392); the vault will own tolerance values and sheet templates, H7 answered (393); Question IDs: the coordinator hands them out
+Last_Verified_SHA: 058ce924
+Updated: 2027-01-02 -- Claude Code: the block's numbers can change for one drawing (392); the vault will own tolerance values and sheet templates (393); handbuilt-cad PR 306's rules are copied (391, 394), its PR 307 comes next; Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2027-01-02 -- Claude Code: the engineer can change the block's numbers 
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-393 (the vault owns values and templates), ADR-392 (numbers changed for one drawing), ADR-390 (rows match other shops)
+- Latest_ADR: ADR-394 (outside diameters on their circle), ADR-393 (the vault owns values and templates), ADR-392 (numbers changed for one drawing)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8
