@@ -1,13 +1,11 @@
 """The build direction of a 3D print (handbuilt-cad DRAWING-RULES 58c, ADR-385). A print holds its size within a layer better than
 from layer to layer, so its tolerance block has a column for width and length (XY) and one for height (Z), and sheet 1 an arrow
-marked Z. The engineer gives the direction, a model axis; nobody else picks it. With none the block has one column, the height
+marked Z; MJF holds the same in every direction and has neither (ADR-395). The engineer gives the direction, a model axis; nobody else picks it. With none the block has one column, the height
 values, because any size could lie along the build.
 
 Property: `build_direction`, '+X' to '-Z'. Element on sheet 1: {'id', 'type': 'build_mark', 'view', 'dx', 'dy', 'x', 'y'}: x, y is the
 lower left corner of its room, dx, dy the same from the lower left corner of its view, which it follows.
 Plain Python: no Fusion and no OCP."""
-from . import processes as P
-from .tolblock import words as tol_words
 
 AXES = ('+X', '-X', '+Y', '-Y', '+Z', '-Z')
 LONG, WIDE, UPRIGHT = 34.0, 13.0, 24.0         # its room along the arrow and across it, lying and upright (the words beside it), sheet mm
@@ -19,13 +17,19 @@ ROOM = 'No room on sheet 1 for the build direction arrow beside a view that sees
 
 def columns(props):
     """True when the block has the two columns: a print, its direction given, and no block of the engineer's own."""
-    return bool(props.get('build_direction') and P.print_keys(tol_words(props)) and not props.get('tol')
+    return bool(props.get('build_direction') and _print(props) and not props.get('tol')
                 and (props.get('tol_tiers_xy') or not props.get('tol_tiers')))
+
+
+def _print(props):
+    """True when a block in force has values of its own for the height."""
+    from .annotate import in_force
+    return any(b.get('in_height') for b in in_force(props))
 
 
 def _asked(doc):
     from .model import props_with_process
-    return bool(P.print_keys(tol_words(props_with_process(doc))))
+    return _print(props_with_process(doc))
 
 
 def _shown(doc):
@@ -157,7 +161,7 @@ def put(doc, axis):
     if axis and axis not in AXES:
         raise ValueError('build direction: a model axis, one of %s' % ', '.join(AXES))
     if axis and not _asked(doc):
-        raise ValueError('only a 3D printed part has a build direction: pick how the part is made first')
+        raise ValueError('only an SLS, SLA or FDM print has a build direction: pick how the part is made first')
     if axis != doc.properties.get('build_direction'):
         for sheet in doc.sheets:                # another direction finds its own place
             sheet['elements'] = [el for el in sheet.get('elements') or [] if el.get('type') != 'build_mark']
@@ -178,7 +182,7 @@ def move(doc, x, y):
 
 
 def summary(doc, sheet=None):
-    """What the Sheet tab shows, with the arrow's room when `sheet` has it; None for a part that is not 3D printed."""
+    """What the Sheet tab shows, with the arrow's room when `sheet` has it; None for a part that is not 3D printed, or by MJF."""
     if not _asked(doc):
         return None
     now = mark_of(doc)

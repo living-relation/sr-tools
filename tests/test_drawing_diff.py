@@ -274,7 +274,7 @@ def test_an_assemblys_threads_are_its_parts_own(plate):
     now = copy.deepcopy(ses.doc)
     now['properties']['tapped'] = [TAP]
     now['bom'] = [{'key': 'r1', 'pn': 'PRT-1', 'qty': 1}, {'key': 'r2', 'pn': 'PRT-2', 'qty': 1}]
-    assert _says(ses.doc, now) == 'clerical'
+    assert _says(dict(ses.doc, bom=now['bom']), now) == 'clerical'
     now['properties']['weldment'] = {'on': True}
     assert 'thread' in _says(ses.doc, now)
 

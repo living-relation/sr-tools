@@ -640,7 +640,7 @@ def test_a_sawn_copper_blank_is_flat_bar_and_prints_its_size_and_bar_spec():
     from sheet2d.flatsheet import ordinate_values
     assert ordinate_values(st)[0][-1] == 120.0                      # the round end's real edge, not a point on its arc
     # sawn and bent: the sawn rows and the brake's, the looser of each (the sawn ones here, ADR-390), nothing by thickness
-    assert block_text(props).split('\n')[2:5] == ['  X     \u00b11', '  X.X   \u00b10.8', '  X.XX  \u00b10.38']
+    assert block_text(props).split('\n')[2:5] == ['  X     \u00b11', '  X.X   \u00b10.5', '  X.XX  \u00b10.25']
 
 
 def test_copper_asks_bar_or_sheet_and_sheet_takes_the_models_thickness():

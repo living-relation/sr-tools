@@ -42,7 +42,7 @@ def _exploded(tmp_path, tree):
     rows = [{'component_name': n, 'description': n.upper(), 'part_number': 'PRT-%04d' % (i + 1), 'qty': 1} for i, (n, _s) in enumerate(tree)]
     doc, _report = build_step_sheet(step, 'T', units='mm', keep=parts_list_room(rows))
     doc = execute(doc, 'bom_from_components', {'sheet': 's1', 'components': rows, 'anchor': 'above_title'})['document']
-    doc['properties'][WANTED] = True
+    doc['properties'].update({WANTED: True, 'tol_block': 'mill_metal'})      # picked: the parts do not say how they are made (ADR-395)
     ses = Session(doc, step=step)
     ses.explode.start(wait=True)
     none, ones, plan = (tmp_path / n for n in ('none.json', 'ones.json', 'plan.json'))

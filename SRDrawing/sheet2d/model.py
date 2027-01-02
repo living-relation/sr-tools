@@ -70,6 +70,7 @@ DRAWING_OPTIONS = ('part_type', 'shop_files', 'from_model', 'not_drawn', 'view_o
                    'slot_style', 'slot_marks',                           # how the engineer wants the slots sized; absent: by the end radius, ADR-359
                    'build_direction',                                    # the model axis a 3D print is built along, the engineer's word, ADR-385
                    'tol_block',                                          # the tolerance block the engineer picked; absent: by the process note, ADR-388
+                   'tol_blocks',                                         # the vault's tolerance blocks this drawing was made with, ADR-393
                    'tol_tiers_xy', 'tol_harness', 'tol_own_units',       # the block's rows changed for this drawing only, ADR-392
                    'boards',                                             # which parts of a circuit board the engineer wants to see, ADR-383
                    'boards_drawn',                                       # how the views show the circuit boards, ADR-383
@@ -320,14 +321,17 @@ def is_assembly(doc):
 
 def props_with_process(doc):
     """The title fields plus the process note's words and the part's thinnest size: the tolerance block follows them
-    (ADR-166, ADR-168). An assembly mixes part types, so it gets the general block whatever its note says, unless it is a
+    (ADR-166, ADR-168). An assembly mixes part types, so its block comes from its parts (`made_parts`, ADR-395) whatever its note says, unless it is a
     harness or a circuit board (ADR-208). A weldment keeps its note: it says which kind of weldment it is (ADR-378)."""
     from .weldment import data_of
     text = process_text(doc)[0]
     if data_of(doc.properties) is not None:
         return dict(doc.properties, process=text)
     if is_assembly(doc):
-        return dict(doc.properties, process=text if process_kind(text) in ('harness', 'pcb') else 'ASSEMBLY')
+        if process_kind(text) in ('harness', 'pcb'):
+            return dict(doc.properties, process=text)
+        from .asmtol import parts
+        return dict(doc.properties, process='ASSEMBLY', made_parts=[p[1:] for p in parts(doc)])
     return dict(doc.properties, process=text, thin_mm=thinnest_mm(doc)) if text else doc.properties
 
 
@@ -444,8 +448,6 @@ def resolved_title(doc, sheet, sheet_no, n_sheets):
 
 BOM_ANCHORS = ('bottom_left', 'above_title', 'free')
 FRAME_MARGIN = 10.0
-TITLE_W = 178.0
-TITLE_H = 52.0
 LIST_GAP = 3.0      # a parts list the program places stands this far above the title block or strip (ADR-351, handbuilt-cad 102a)
 
 
@@ -461,12 +463,13 @@ def _sheet_wh(doc, sheet):
 
 def title_height(doc, sheet):
     """Height of the title block on this sheet: the full block on sheet 1, the thin strip after it (ADR-155)."""
-    if not doc.sheets or doc.sheets[0] is sheet:
-        return TITLE_H
-    from .formats import template_for
-    template = template_for(doc, sheet.get('size') or 'B', continuation=True)
-    tops = [float(b['y']) + float(b['h']) for b in template.get('boxes') or [] if b.get('field') != 'tol']
-    return (max(tops) - FRAME_MARGIN) if tops else 0.0
+    return title_rects(doc, sheet).get('the title block', (0, 0, 0, FRAME_MARGIN))[3] - FRAME_MARGIN
+
+
+def title_rects(doc, sheet):
+    """{'the title block': rect, 'the tolerance block': rect} as this sheet's template has them (ADR-393)."""
+    from .formats import block_rects, sheet_format
+    return dict(block_rects(sheet_format(doc, sheet.get('size') or 'B', continuation=bool(doc.sheets) and doc.sheets[0] is not sheet)))
 
 
 def list_base(doc, sheet):
@@ -662,7 +665,7 @@ def _bom_warnings(doc, warnings):
     for index, sheet in enumerate(doc.sheets):
         width, height = _sheet_wh(doc, sheet)
         margin = FRAME_MARGIN
-        title = (width - margin - TITLE_W - 92.0, margin, width - margin, margin + title_height(doc, sheet))
+        titles = list(title_rects(doc, sheet).values())
         rev = revlog_rect(rows, x1=width - margin, y1=height - margin) if index == 0 else None
         for el in sheet.get('elements') or []:
             if el.get('type') != 'bom':
@@ -677,7 +680,7 @@ def _bom_warnings(doc, warnings):
             box = (seg['x1'] - sum(colw), seg['bottom'], seg['x1'], seg['ytop'])
             if box[0] < -0.01 or box[1] < -0.01 or box[2] > width + 0.01 or box[3] > height + 0.01:
                 warnings.append('BOM region %s runs off the sheet' % el.get('id'))
-            if _overlap(box, title):
+            if any(_overlap(box, title) for title in titles):
                 warnings.append('BOM region %s overlaps the title block' % el.get('id'))
             if rev is not None and _overlap(box, rev):
                 warnings.append('BOM region %s overlaps the rev table' % el.get('id'))

@@ -1,5 +1,5 @@
 {
-  "template_id": "9cd367455f1a",
+  "template_id": "5462eef36b23",
   "matched": "2027-01-02",
   "copy": "SRDrawing",
   "kept_differences": [
@@ -14,6 +14,7 @@
     "Rule 49 (ADR-387): no list of typed sizes that end where a view draws no line; a size in the editor is made by clicking lines or points the view draws",
     "Rules 58a and 92 (ADR-378): a weldment that does not say its kind opens with an empty tolerance block and cannot be saved to the vault; handbuilt-cad makes no drawing until it is said",
     "Rule 58 (handbuilt-cad bb735b89ceef): no search for typed tolerances; there it finds the ones an agent may have added, here only the engineer types one, so none is held or listed",
+    "Rule 58e (ADR-395): our parts list has no process, tolerance or long bend of each part, so a part's own block and its 2 degrees do not reach the assembly, and a part nobody said how it is made is a line in Checks; handbuilt-cad holds the release",
     "Rule 58c (ADR-385): no room for the build direction arrow is a line in Checks; handbuilt-cad stops the drawing",
     "Rule 83a (ADR-371): no K factor table of a user; the K comes only from Fusion's sheet metal rule, because Fusion makes the DXF with that K",
     "Rule 108a (ADR-354): a leader with no bend is a line in Checks; handbuilt-cad holds the drawing for it",

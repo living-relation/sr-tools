@@ -105,7 +105,7 @@ def _after_sign_in(client):
     from srdp_lifecycle import vault_client
     _vault_login['checked'] = True
     version = vault_client.engine_check(client)
-    vault_client.keep_logo(client)
+    vault_client.keep_sheet_files(client)
     if version['action'] == 'warn':
         return '', version['message']
     if version['action'] == 'block':

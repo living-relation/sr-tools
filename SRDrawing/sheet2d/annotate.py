@@ -26,6 +26,7 @@ Rules (Daniel, Nov 22 2026):
 import math
 import re
 
+from . import blocks as B
 from . import processes as P
 from .units import places_text, shown_units
 
@@ -75,65 +76,82 @@ def normalize_tiers(tiers):
     return [{'decimals': d, 'value': out[d]} for d in sorted(out)]
 
 
-def _made(props):
-    """(process note, material, thickness of a cut, angle tolerance) the block's values follow, or None when the block
-    has no rows: no unit read, a harness, or a sheet metal part drawn as modeled. A sheet metal part names its cut and,
-    when bent, the press brake; a weldment's note names its kind (handbuilt-cad DRAWING-RULES 58, 77, 92)."""
+def _override(props):
+    """A sheet metal part drawn as modeled: no tolerance applies (rule 99)."""
+    from .sheetmetal import block_facts
+    return bool((block_facts(props) or {}).get('override'))
+
+
+def in_force(props, added=False):
+    """The tolerance blocks a drawing prints, as one (`blocks`): the engineer's pick (ADR-388), else one for each process it is made
+    by. A sheet metal part names its cut and, when bent, the press brake; a weldment's note names its kind (handbuilt-cad DRAWING-RULES
+    58, 77, 92). [] for a part drawn as modeled and while nobody said how the part is made. added: also those that only add a line."""
+    from .model import process_open
     from .sheetmetal import block_facts
     from .tolblock import picked
     from .weldment import data_of
-    if not props.get('units'):
-        return None
+    pick, sheet = picked(props), block_facts(props)
+    if _override(props) or (process_open(props) and not pick):
+        return []
     note = str(props.get('process') or '')
+    more = B.added(note, props) if added else []
     part_type = str(props.get('part_type') or '').strip().lower()
     if not note and (part_type in PRINTED_PART_TYPES or part_type.startswith('print_')):
         note = {'print_mjf': 'MJF', 'print_fff': 'FDM'}.get(part_type, '3D PRINTED')     # a drawing made before the process note (ADR-166) keeps its printed part type
-    sheet = block_facts(props)
-    pick = picked(props)                # the engineer's pick for this drawing (ADR-388)
-    if sheet is not None:
-        if sheet.get('override'):
-            return None
-        if pick:
-            return pick + (sheet['angle'],)         # the bends stay as long as they are
-        words = [sheet['cut'] or ''] + (['press_brake'] if sheet['bends'] else []) + [note]
-        return ', '.join(w for w in words if w), props.get('material'), sheet['t_mm'], sheet['angle']
     if pick:
-        return None if P.kind(pick[0]) == 'harness' else pick + (None,)
-    if data_of(props) is not None:
-        return note, props.get('material'), None, None
-    if P.kind(note) == 'harness':
-        return None
-    return note, props.get('material'), props.get('thin_mm') if P.is_plate_cut(note) else None, None
+        return [pick] + more
+    t_mm = None
+    if sheet is not None:
+        note = ', '.join(w for w in [sheet['cut'] or ''] + (['press_brake'] if sheet['bends'] else []) + [note] if w)
+        t_mm = sheet['t_mm']
+    elif data_of(props) is None and P.is_plate_cut(note):
+        t_mm = props.get('thin_mm')
+    return B.auto(note, props.get('material'), t_mm, props) + more
+
+
+def with_parts(props):
+    """The blocks whose loosest row each row of the block is: the ones in force, and on an assembly those of its parts (ADR-395)."""
+    from .tolblock import picked
+    return in_force(props) + B.of_parts(props.get('made_parts'), props, guess=not picked(props))
 
 
 def block_tiers(props, axis='z'):
-    """The rows in force for a drawing: its own, else the ones for how it is made (ADR-218): inches .X, .XX and .XXX;
-    millimetres X, X.X and X.XX, the inch rows converted (handbuilt-cad 0105). [] when the unit is not read yet and for a harness.
-    axis: a 3D print's height ('z') or its width and length ('xy') (ADR-385)."""
+    """The rows in force for a drawing: its own, else those of its blocks (ADR-218, ADR-393): inches .X, .XX and .XXX; millimetres X, X.X
+    and X.XX. [] when the unit is not read yet and for a harness. axis: a 3D print's height ('z') or its width and length ('xy') (ADR-385)."""
     if props.get('tol_tiers'):
         return normalize_tiers((axis == 'xy' and props.get('tol_tiers_xy')) or props['tol_tiers'])
-    from .model import process_open
-    from .tolblock import picked
-    made = None if process_open(props) and not picked(props) else _made(props)
-    if made is None:
+    if not props.get('units'):
         return []
-    if units_key(props.get('units')) == 'in':
-        return [{'decimals': d + 1, 'value': v} for d, v in enumerate(P.dec_rows(*made[:3], axis=axis))]
-    return [{'decimals': d, 'value': v} for d, v in enumerate(P.mm_rows(*made[:3], axis=axis))]
+    inch = units_key(props['units']) == 'in'
+    found = in_force(props)
+    have = None if B.harness_of(found) or not found else B.rows(with_parts(props), inch, axis == 'z')
+    return [{'decimals': d + inch, 'value': v} for d, v in enumerate(have or [])]
+
+
+def _percent_row(props):
+    """The percent line of the block (`blocks.percent_lines`); [] with a block of the drawing's own. Numbers changed for this drawing
+    leave the line there (ADR-392)."""
+    if props.get('tol') or (props.get('tol_tiers') and not props.get('tol_own_units')) or not props.get('units'):
+        return []
+    return B.percent_lines(with_parts(props)) if in_force(props) else []
 
 
 def block_angle(props):
-    """The angle tolerance in degrees: the engineer's own, else 1, or 2 on a sheet metal part with a long bend."""
+    """The angle tolerance in degrees: the engineer's own, else the blocks', wider on a sheet metal part with a long bend."""
+    from .sheetmetal import block_facts
     if props.get('tol_angle') not in (None, ''):
         return float(props['tol_angle'])
-    made = _made(props)
-    return made[3] if made and made[3] else DEFAULT_ANGLE_TOL
+    if not props.get('units') or _override(props):
+        return B.DEFAULT_ANGLE
+    return B.angle(with_parts(props), bool((block_facts(props) or {}).get('angle')))
 
 
 def block_value(props, decimals):
     """The block ± tolerance for a dimension shown with `decimals` digits, or None; None also where a 3D print's two columns differ,
-    because the block then gives no one value for it."""
+    because the block then gives no one value for it, and where a large print's value grows with its size."""
     from .builddir import columns
+    if _percent_row(props):
+        return None
     found = {t['value'] for axis in ('z', 'xy')[:1 + columns(props)] for t in block_tiers(props, axis) if t['decimals'] == decimals}
     return found.pop() if len(found) == 1 else None
 
@@ -170,12 +188,13 @@ def block_text(props):
     lines = ['DIMENSIONS ARE IN %s' % ('INCHES' if inch else 'MILLIMETERS')]
     tiers = block_tiers(props)
     from .model import process_open
-    from .tolblock import picked, words
+    from .tolblock import picked
     if not tiers and process_open(props) and not picked(props):       # nobody chose a tolerance yet, and the sheet says so (ADR-301)
         return '\n'.join(lines + ['TOLERANCES: NOT SET', '  PROCESS NOT PICKED', ASME_LINE])
-    harness = not tiers and P.kind(words(props)) == 'harness'
+    found = in_force(props)
+    harness = None if tiers else B.harness_of(found)
     if harness:
-        lines += P.harness_rows(inch, props.get('tol_harness'))
+        lines += B.harness_rows(harness, inch, props.get('tol_harness'))
     else:
         from .builddir import columns
         if columns(props):
@@ -183,12 +202,19 @@ def block_text(props):
         else:
             lines.append('TOLERANCES:')
             lines += ['  %-6s\u00b1%s' % (_tier_pattern(t['decimals'], inch), _row_value(t, inch)) for t in tiers]
-        if tiers and P.is_brake_die(words(props)) and (picked(props) or not (sheet and sheet['bends'])):
-            lines.append('  ' + P.ground_row(inch))
+        lines += ['  ' + t for t in _percent_row(props) + (B.lines(found, inch) if tiers else [])]
         lines.append(angle)
-        if 'laser_engrave' in P.keys(props.get('process')):
-            lines.append(P.engraved_row(inch))
+        lines += B.lines(B.added(props.get('process'), props), inch)
     return '\n'.join(lines + [ASME_LINE])
+
+
+def sample_text(block, unit):
+    """What one block prints on a part of its own, for its owner (ADR-393). unit: 'in' or 'mm'."""
+    props = {'units': unit, 'tol_block': block['key'], 'tol_blocks': {block['key']: block}}
+    if block['adds']:
+        props = {'units': unit, 'tol_block': B.GENERAL}
+    lines = block_text(dict(props, build_direction='+Z' if block.get('in_height') else None)).split('\n')
+    return '\n'.join(lines[:-1] + B.lines([block], unit == 'in') * block['adds'] + lines[-1:])
 
 
 def _two_columns(flat, height, inch):

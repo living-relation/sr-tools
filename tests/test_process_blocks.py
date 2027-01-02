@@ -24,16 +24,16 @@ def test_the_note_names_its_processes(note, keys, kind, plate):
     assert (P.keys(note), P.kind(note), P.is_plate_cut(note)) == (keys, kind, plate)
 
 
-A_, Y, C, V = (.1, .01, .005), (.1, .02, .017), (.1, .04, .030), (.1, .04, .035)     # CAD, the heights of nylon, MJF and FDM in inches (ADR-385, ADR-390)
-T, N, S, R, L = (.1, .02, .010), (.1, .02, .015), (.1, .03, .015), (.1, .06, .030), (.2, .13, .063)   # cut and bent, punch, sawn, rough, large weldment (ADR-378, ADR-390)
+A_, Y, C, V = (.1, .01, .005), (.1, .02, .017), (.1, .02, .012), (.1, .04, .035)     # CAD, the heights of nylon, MJF and FDM in inches (ADR-385, ADR-395)
+T, N, R, L = (.1, .02, .010), (.1, .02, .015), (.1, .06, .030), (.2, .13, .063)   # cut, bent and sawn, punch, rough, large weldment (ADR-378, ADR-390)
 
 
 @pytest.mark.parametrize('note, material, t_mm, rows', [
-    (None, None, None, A_), ('ASSEMBLY', None, None, A_), ('CNC MILLED', '6061-T6', None, A_), ('CNC TURNED', None, None, A_), ('SAW CUT', None, None, S), ('CNC MILLED', 'DELRIN', None, T),
+    (None, None, None, A_), ('ASSEMBLY', None, None, A_), ('CNC MILLED', '6061-T6', None, A_), ('CNC TURNED', None, None, A_), ('SAW CUT', None, None, T), ('CNC MILLED', 'DELRIN', None, T),
     (None, 'BIRCH PLYWOOD', None, T), ('PCB', None, None, A_), ('PCB', 'FR4', None, A_), ('WATERJET', None, 2.0, T), ('LASER CUT', None, 2.0, A_),
     ('LASER CUT', None, 6.34, A_), ('LASER CUT', None, 6.35, T), ('CO2 LASER CUT', None, 6.35, T), ('PUNCHED', None, 3.302, A_), ('PUNCHED', None, 3.4, N),
-    ('CNC ROUTED', None, 12.0, A_), ('LASER CUT, CNC MILLED', None, 10.0, T), ('LASER CUT, CNC MILLED', None, 2.0, A_), ('CNC MILLED', '6061-T6', 10.0, A_), ('LASER CUT, PRESS BRAKE', None, 2.0, T), ('SAW CUT, PRESS BRAKE', None, None, S),
-    ('MJF, PA12', None, None, Y), ('SLS', 'Nylon 12', None, Y), ('3D PRINTED', 'POLYAMIDE', None, Y), ('MJF', None, None, C), ('MJF', 'TPU', None, C), ('FDM', 'PA6', None, V), ('FDM', None, None, V), ('PLASMA CUT', None, 6.0, R), ('WELDED SHEET METAL', None, None, R),
+    ('CNC ROUTED', None, 12.0, A_), ('LASER CUT, CNC MILLED', None, 10.0, T), ('LASER CUT, CNC MILLED', None, 2.0, A_), ('CNC MILLED', '6061-T6', 10.0, A_), ('LASER CUT, PRESS BRAKE', None, 2.0, T), ('SAW CUT, PRESS BRAKE', None, None, T),
+    ('MJF, PA12', None, None, C), ('SLS', 'Nylon 12', None, Y), ('3D PRINTED', 'POLYAMIDE', None, Y), ('MJF', None, None, C), ('MJF', 'TPU', None, C), ('FDM', 'PA6', None, V), ('FDM', None, None, V), ('PLASMA CUT', None, 6.0, R), ('WELDED SHEET METAL', None, None, R),
     ('PLASMA CUT, LARGE WELDMENT', None, None, L), ('LASER CUT, BENT, WELDED SHEET METAL', None, None, R)])
 def test_each_process_has_its_row_values_and_several_take_the_loosest(note, material, t_mm, rows):
     assert P.dec_rows(note, material, t_mm) == pytest.approx(rows)
@@ -51,7 +51,7 @@ def test_every_block_reads_the_same():
     # the mm block prints its own values, each with its row's decimals
     assert A.block_text({'units': 'mm', 'process': 'LARGE WELDMENT'}).split('\n')[2:5] == [
         '  X     \u00b15', '  X.X   \u00b13.2', '  X.XX  \u00b11.60']
-    assert A.block_text({'units': 'mm', 'process': 'MJF', 'material': 'PA12'}).split('\n')[2:5] == ['  X     \u00b11', '  X.X   \u00b10.6', '  X.XX  \u00b10.42']
+    assert A.block_text({'units': 'mm', 'process': 'SLS', 'material': 'PA12'}).split('\n')[2:5] == ['  X     \u00b11', '  X.X   \u00b10.6', '  X.XX  \u00b10.42']
     assert A.block_text({'units': 'mm', 'process': 'PCB'}) == A.block_text({'units': 'mm'})        # an assembled board is an assembly (ADR-390)
     for note in (None, 'FDM', 'PCB', 'MJF', 'MJF, PA12', 'SAWN', 'WELDED SHEET METAL', 'LARGE WELDMENT', 'PLASMA CUT', 'LASER CUT, PRESS BRAKE', 'WATERJET'):
         for units in ('in', 'mm'):
@@ -93,7 +93,7 @@ def test_the_rows_in_force_follow_the_process():
         {'decimals': 0, 'value': 2.0}, {'decimals': 1, 'value': 1.5}, {'decimals': 2, 'value': .76}]
     assert A.block_value({'units': 'mm'}, 1) == .25 and A.block_value({'units': 'mm'}, 0) == .5
     assert A.block_tiers({'process': 'FDM'}) == []          # no unit read: no rows, no guess
-    assert A.block_tiers({'units': 'in', 'part_type': 'print_mjf'})[2]['value'] == .03     # an older drawing's part type
+    assert A.block_tiers({'units': 'in', 'part_type': 'print_mjf'})[2]['value'] == .012     # an older drawing's part type
 
 
 @pytest.mark.parametrize('units, first, last', [('in', 'TO 12 +1  TO 60 +2', 'OVER 300 +5%'),
@@ -114,7 +114,7 @@ def test_engraved_marks_add_one_row():
     assert 'ENGRAVED' not in A.block_text({'units': 'in', 'process': 'WIRE HARNESS, LASER MARKED'})
 
 
-def test_an_assembly_keeps_the_general_block():
+def test_an_assembly_takes_its_parts_block():
     def block(note, bom):
         doc = execute(None, 'add_sheet', {'id': 's1'})['document']
         doc = execute(doc, 'set_title', {'field': 'units', 'value': 'in'})['document']
@@ -122,6 +122,6 @@ def test_an_assembly_keeps_the_general_block():
         return A.block_text(props_with_process(DrawingDocument.from_dict(doc)))
     one = {'item': 1, 'pn': 'A', 'qty': 1}
     rows = [one, dict(one, item=2, pn='B')]
-    assert '\u00b1.017' in block('MJF, PA12', [one]) and '\u00b1.005' in block('MJF, PA12', [dict(one, qty=2)])
-    assert '\u00b1.017' in block('MJF, PA12', []) and '\u00b1.005' in block('MJF, PA12', rows)
+    assert '\u00b1.012' in block('MJF, PA12', [one]) and '\u00b1.010' in block('MJF, PA12', [dict(one, qty=2)])
+    assert '\u00b1.012' in block('MJF, PA12', []) and '\u00b1.010' in block('MJF, PA12', rows)
     assert 'HARNESS TOLERANCES' in block('WIRE HARNESS', rows)

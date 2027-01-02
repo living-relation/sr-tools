@@ -6323,3 +6323,16 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 49a, with 50b, at 9cd367455f1a.
 - Tests: `tests/test_outside_diameters.py`, `tests/test_cut_along_holes.py`, `tests/test_part_dimensions.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it (2027-01-02, handbuilt-cad PR 307, template 5462eef36b23; changes ADR-385, ADR-388, ADR-390, ADR-391)
+- Context: handbuilt-cad's PR 307 corrected the rows of ADR-390, and an assembly printed the machined rows also over printed or welded parts. Copied without asking (ADR-284).
+- Decision:
+  - Sawn parts have the bent sheet metal row, `.XXX ±.010`; the row `SAWN` is gone. MJF has one row in every material and every direction, so no XY and Z columns, no arrow and no build direction. SLS, SLA and nylon are `±.012` in width and length, FDM `±.020`; the heights stay.
+  - The block of a 3D print has the line `OR ±0.3% OF SIZE IF LARGER` (FDM and an unnamed print 0.5%). A tolerance the engineer typed on a size of such a part always prints, because the block has no one value.
+  - Each row of an assembly is the loosest of the machined row and the rows of every made part in its parts list. How a part is made is read from its material's words (`PA12, MJF`) or from its name as an assembled board. Fasteners, bought parts and harnesses set nothing. A cut counts as thick.
+  - A part nobody said how it is made counts as bent sheet metal, and Checks lists it until the engineer picks a block. A picked block is never tighter than the parts that are known. Numbers the engineer types for the drawing (ADR-392) win.
+  - A small radius called out on the Dimensions sheet (ADR-391) also moves to sheet 1, and back, when a view's scale is changed by hand.
+- Kept differences: our parts list has no process, tolerance or long bend of each part, so a part's own block and its ±2° do not reach the assembly, and the line in Checks stops no save; handbuilt-cad holds the release.
+- HB: rule 58, with 58c, 58e and 77, at 5462eef36b23.
+- Tests: `tests/test_assembly_tolerance.py`, `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`, `tests/test_small_radius.py`.
+- Reopen if: handbuilt-cad changes one of these rules, or the parts list gets a process for each part.
