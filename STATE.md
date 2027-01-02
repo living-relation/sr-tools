@@ -2,7 +2,7 @@
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
 Last_Verified_SHA: b27d24b8
-Updated: 2027-01-02 -- Claude Code: every tag of a hole table stands at its own hole or has a leader to it, on the flat pattern too (400); a bent part shows the flat pattern its model holds (401). Left of docs/TEST-VERSION-CHECKS.md in work Fusion: T32 to T34, T28 (waits for sparkCAD, 393), and M6 and F5 by hand in Daniel's own test
+Updated: 2027-01-02 -- Claude Code: every hole table tag stands at its own hole (400); a bent part shows the flat pattern its model holds (401). Left in work Fusion (docs/TEST-VERSION-CHECKS.md): T32 to T34, T28 (waits for sparkCAD, 393); M6 and F5 by hand in Daniel's own test
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
