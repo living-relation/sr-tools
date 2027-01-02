@@ -52,9 +52,9 @@ def strut(extra=()):
     return BRepAlgoAPI_Fuse(foot, turned(arm, (0, 1, 0), DEG)).Shape()
 
 
-def _callouts(doc, sheet='dims'):
+def _callouts(doc, sheet=None):
     d = DrawingDocument.from_dict(doc)
-    return sorted((e['view'], ' / '.join(hole_callout_lines(e, d.properties))) for s in doc['sheets'] if s['id'] == sheet
+    return sorted((e['view'], ' / '.join(hole_callout_lines(e, d.properties))) for s in doc['sheets'] if sheet in (None, s['id'])
                   for e in s['elements'] if e['type'] == 'hole')
 
 
@@ -121,7 +121,7 @@ def test_the_model_gives_each_hole_whole(tmp_path):
 
 @needs_screen
 def test_a_view_square_to_an_angled_face(tmp_path):
-    """VIEW A looks square at the arm, lined up with the front view and at its scale; only the arm's face is drawn, with a straight hole's
+    """VIEW A looks square at the arm, lined up with the front view and at its scale; the whole part is drawn (ADR-399), with a straight hole's
     callouts and the hole places from the face's corner. The front view gets the arrow A, the angle, and the end of the arm."""
     from sheet2d.drawingfile import read_drawing_file, write_drawing_file
     doc, step = _drawn(tmp_path, strut())
@@ -133,25 +133,62 @@ def test_a_view_square_to_an_angled_face(tmp_path):
         assert sorted(t for v, t in _callouts(doc) if v == view['id']) == want and len(_callouts(doc)) == 4 and not _left(doc)
         assert not [w for w in A.anchor_warnings(DrawingDocument.from_dict(doc)) if 'lost' in w]
     model = DrawingDocument.from_dict(doc)
-    sheet = next(s for s in model.sheets if s['id'] == 'dims')
+    sheet = next(s for s in model.sheets if any(e['id'] == view['id'] for e in s['elements']))
     el = next(e for e in sheet['elements'] if e['id'] == view['id'])
-    parent = next(e for e in sheet['elements'] if e['id'] == 'd_front')
-    assert el['letter'] == 'A' and el['aux']['parent'] == 'd_front' and auxview.scale_of(model, el) == A.view_place(model, sheet, parent)['s']
-    # its rims are whole circles, and nothing but the face is drawn
+    parent = next(e for e in sheet['elements'] if e['id'] == el['aux']['parent'])
+    assert el['letter'] == 'A' and parent['label'] == 'FRONT' and auxview.scale_of(model, el) == A.view_place(model, sheet, parent)['s']
+    # its rims are whole circles, and the foot is there too, its hole as the ellipse it is from here
     place = A.view_place(model, sheet, el)
     lines = [ln for ln in place['geom']['lines'] if ln['style'] == 'vis']
-    assert {ln['kind'] for ln in lines} <= {'circle', 'arc', 'poly'} and sum(ln['kind'] == 'circle' for ln in lines) >= 6
+    assert sum(ln['kind'] == 'circle' for ln in lines) >= 6 and any(ln['kind'] == 'ellipse' for ln in lines)
     # the places are read along the face, from its corner
     dims = auxview.dims_of(sheet, el)
-    texts = [str(part) for i in _items(model, 'dims') for part in i]
+    texts = [str(part) for i in _items(model, sheet['id']) for part in i]
     assert dims and [t for t in ('3X 10', '3X 30', '2X 27.5', '2X 52.5', '2X 77.5') if t not in texts] == []
     angle = next(e for e in sheet['elements'] if e['id'] == el['angle'])
-    assert A.measure(model, sheet, angle) == pytest.approx(35, abs=0.05) and angle['bind']['view'] == 'd_front'
+    assert A.measure(model, sheet, angle) == pytest.approx(35, abs=0.05) and angle['bind']['view'] == parent['id']
     kept = str(tmp_path / 'strut.srdrawing')
     write_drawing_file(kept, doc)
     clear_view_geometry()
     back = read_drawing_file(kept)['document']
     assert _callouts(back) == _callouts(doc) and not auxview.due(DrawingDocument.from_dict(back), _views(back)[0])
+
+
+def _seen_lines(geom):
+    from sheet2d.ordlines import points_of
+    return [points_of(ln) for ln in geom['lines'] if ln['style'] == 'vis']
+
+
+@needs_screen
+def test_the_view_shows_every_visible_edge_of_the_whole_part(tmp_path):
+    """The same lines a view of the whole part has from there; its words stand off the part, and its name is nearer its own view than any
+    other (Dan, 2027-01-02, handbuilt-cad rule 21c, ADR-399)."""
+    from sheet2d import layoutcheck
+    from vieweng.xq import part_box, render_detail
+    for name, shape in (('strut', strut()), ('block', _part_block())):
+        doc, step = _drawn(tmp_path, shape, name)
+        model = DrawingDocument.from_dict(doc)
+        sheet, view = next((s, e) for s in model.sheets for e in s['elements'] if e.get('aux'))
+        place, basis = A.view_place(model, sheet, view), auxview.basis_of(view)
+        u0, u1, v0, v1 = part_box(step, basis)
+        whole, _t = render_detail(step, basis, {'center': ((u0 + u1) / 2, (v0 + v1) / 2), 'ext': (1.2 * (u1 - u0), 1.2 * (v1 - v0)), 'scale': place['s']}, small_pct=0)
+        length = lambda geom: sum(math.dist(p, q) for pts in _seen_lines(geom) for p, q in zip(pts, pts[1:]))
+        assert length(place['geom']) == pytest.approx(length(whole), rel=2e-3)
+        part, *rest = auxview.shapes(model, sheet, view)
+        dims = auxview.dims_of(sheet, view)
+        texts, _runs = auxview._row_shapes(view, dims, auxview.middle(view), place['s'], 'mm', model.properties)
+        words = texts + [auxview._corners(layoutcheck.element_box(model, e)) for e in sheet['elements'] if e['type'] == 'hole' and e['view'] == view['id']]
+        assert len(words) >= 4 and not any(auxview._meet(part, w) for w in words)
+        x, y = auxview.middle(view)[0], view['y'] - view['caption_drop'] - 2.0       # where its name begins
+        gap = lambda b: math.hypot(max(b[0] - x - 9, x - 9 - b[2], 0), max(b[1] - y, y - 3.5 - b[3], 0))
+        others = [partdims._view_box(A.view_place(model, sheet, e)) for e in sheet['elements'] if e['type'] == 'view' and e is not view]
+        assert others and min(map(gap, others)) >= auxview.NAME_ROOM - 0.1
+        assert min(p[1] for w in words + [part] for p in w) == pytest.approx(y + 2.0, abs=1.1)
+
+
+def test_the_hole_places_leave_on_the_side_with_less_of_the_part_in_the_way():
+    lines = [[(0, 0), (0, 10)], [(2, 0), (2, 10)], [(8, 0), (8, 10)]]
+    assert auxview._crossed(lines, 1, 5, 6, -4) == 2 and auxview._crossed(lines, 1, 5, 6, 12) == 1 and auxview._crossed(lines, 1, 50, 6, -4) == 0
 
 
 def _items(model, ident):
@@ -161,29 +198,31 @@ def _items(model, ident):
 
 @needs_screen
 def test_the_view_follows_the_model(tmp_path):
-    doc, step = _drawn(tmp_path, _part_block())
+    block = lambda holes=((14, 8), (14, 22)), deg=60.0: _part_block(deg, holes, 30.0)         # narrow, so that there is room in line
+    doc, step = _drawn(tmp_path, block())
     view, = _views(doc)
     assert [t for v, t in _callouts(doc) if v == view['id']] == ['2X ⌀5.5 THRU']
-    # lined up: the middle of the view lies straight off the middle of the face, in the direction the face looks
+    # lined up: the middle of the face in the view lies straight off its middle in the front view, in the direction the face looks
     model = DrawingDocument.from_dict(doc)
     sheet = next(s for s in model.sheets if s['id'] == 'dims')
     front = A.view_place(model, sheet, next(e for e in sheet['elements'] if e['id'] == 'd_front'))
-    a, mid = math.radians(35), auxview.middle(view)
+    a, (u0, u1, v0, v1) = math.radians(60), auxview._box(view, face=True)
+    mid = A.to_sheet(A.view_place(model, sheet, view), (u0 + u1) / 2, (v0 + v1) / 2)
     foot = A.to_sheet(front, 100 - 24 * math.cos(a), 40 - 24 * math.sin(a))
     assert (mid[0] - foot[0]) / (mid[1] - foot[1]) == pytest.approx(math.tan(a), abs=1e-3) and mid[1] > foot[1]
-    more = _changed(tmp_path, doc, _part_block(holes=((14, 15), (14, 45), (34, 30))), 'more')
+    more = _changed(tmp_path, doc, block(((14, 8), (14, 22), (34, 15))), 'more')
     assert [t for v, t in _callouts(more) if v == view['id']] == ['3X ⌀5.5 THRU'] and not _left(more)
     # another angle: the same view, still square to the face, with the new angle in the front view
-    turned_ = _changed(tmp_path, doc, _part_block(deg=42), 'turned')
+    turned_ = _changed(tmp_path, doc, block(deg=66), 'turned')
     now, = _views(turned_)
-    assert now['id'] == view['id'] and now['aux']['toward'][0] == pytest.approx(math.sin(math.radians(42)), abs=1e-4)
+    assert now['id'] == view['id'] and now['aux']['toward'][0] == pytest.approx(math.sin(math.radians(66)), abs=1e-4)
     model = DrawingDocument.from_dict(turned_)
     sheet = next(s for s in model.sheets if s['id'] == 'dims')
     angles = [A.measure(model, sheet, e) for e in sheet['elements'] if e.get('measure') == 'angle']
-    assert angles == [pytest.approx(42, abs=0.05)]
+    assert angles == [pytest.approx(90 - 66, abs=0.05)]
     assert [t for v, t in _callouts(turned_) if v == view['id']] == ['2X ⌀5.5 THRU'] and not _left(turned_)
     # no hole in the face any more: the view goes, with all that belongs to it
-    gone = _changed(tmp_path, doc, _part_block(holes=()), 'gone')
+    gone = _changed(tmp_path, doc, block(()), 'gone')
     assert not _views(gone) and not _callouts(gone)
     assert not [e for s in gone['sheets'] for e in s['elements'] if view['id'] in (e.get('view'), (e.get('bind') or {}).get('view'))]
     # one the engineer deletes stays deleted, and Checks says what is missing

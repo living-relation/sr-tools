@@ -4710,6 +4710,13 @@ def _in_window(solids, right, up, window, names=None):
     return (kept, kept_names) if names is not None else kept
 
 
+def part_box(step, basis):
+    """(u0, u1, v0, v1) round the whole model seen along `basis` (toward, right, up), model mm: its box's corners, so never too small."""
+    import numpy as np
+    corners = _corners(*_bbox(_solids(load_shape(step, drawn_hash(step))[0])))
+    return tuple(float(f(corners @ np.asarray(v, float))) for v in basis[1:] for f in (np.min, np.max))
+
+
 def render_detail(step, basis, window, small_pct=None, style='visible', quality=None, workers=None, mode='exact'):
     """A detail view of a standard or named view (ADR-165): (view, timing). The view `basis` (toward, right, up)
     is drawn again inside `window` {'center': (u, v), 'ext': (width, height), 'scale': detail scale} at the

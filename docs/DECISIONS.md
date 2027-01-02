@@ -195,7 +195,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-397.
 - ADR-206: A dimension goes where its feature can clearly be seen. Changed in part by ADR-302.
 - ADR-207: A design keeps the part numbers it was given, saved or not.
-- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388, ADR-390, ADR-393.
+- ADR-208: A tolerance block for every process. Changed in part by ADR-218, ADR-378, ADR-388, ADR-390, ADR-393, ADR-399.
 - ADR-209: A parent view drives its children; each sheet has its own scale; the title block has a DATE box. Changed in part by
   ADR-289, ADR-306, ADR-332, ADR-357.
 - ADR-210: A part number Fusion shares between files never changes a vault part's own number.
@@ -259,7 +259,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-261: One shop file of a kind per item. Changed in part by ADR-311.
 - ADR-262: The program that wrote a STEP file is not a maker's number.
 - ADR-263: Checks looks at drafting practice, callouts stand beside the part, stainless by default. Changed in part by ADR-302,
-  ADR-340.
+  ADR-340, ADR-399.
 - ADR-264: A drawing made by an older version says so and offers Update views. Changed in part by ADR-298.
 - ADR-265: Round edges at a slant are smooth, closed and at their true size.
 - ADR-266: A slanted bend line on sheet metal is placed by both of its ends. Changed in part by ADR-268, ADR-270, ADR-272,
@@ -308,7 +308,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   by ADR-334, ADR-338.
 - ADR-304: A bent part's holes are on the flat pattern sheet only, and every bent size is on the formed views. Changed in part by
   ADR-320, ADR-327, ADR-387, ADR-396.
-- ADR-305: A hole in an angled face is sized in a view square to that face.
+- ADR-305: A hole in an angled face is sized in a view square to that face. Changed in part by ADR-399.
 - ADR-306: DATE in the title block is the approval date, and nothing goes out blank.
 - ADR-307: A maker's number typed on the drawing goes in the hand-over record too.
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
@@ -383,8 +383,6 @@ The decisions below this list are in full because no test holds them yet, or bec
   vault; one part has one material; an SR Fastener keeps its own; SR Tools never sets one by itself.
 - ADR-369: The revision table prints its dates as month, day and year: MM/DD/YYYY.
 - ADR-370: A dragged parts list lines up near the border and the title block, and grows where it was put.
-- ADR-371: Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in
-  Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop.
 - ADR-372: The revision table starts with the ECR number, and its short columns are as wide as their longest text.
 - ADR-373: A bend's own radius is called out from inside the bend, never across the sheet. Changed in part by ADR-391.
 - ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
@@ -405,19 +403,21 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
   process is dimensioned alike. Changed in part by ADR-391, ADR-394, ADR-398.
 - ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391,
-  ADR-392, ADR-395.
+  ADR-392, ADR-395, ADR-399.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
 - ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block. Changed in part
-  by ADR-393, ADR-395.
+  by ADR-393, ADR-395, ADR-399.
 - ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its
   own tolerance line. Changed in part by ADR-394, ADR-395.
-- ADR-392: The engineer changes the numbers of the tolerance block for one drawing.
+- ADR-392: The engineer changes the numbers of the tolerance block for one drawing. Changed in part by ADR-399.
 - ADR-394: An outside diameter goes on its full circle only, or on its profile in a section along it; end chamfers are called out.
 - ADR-395: Tolerance rows as handbuilt-cad corrected them, and an assembly is never tighter than a part in it. Changed in part by
-  ADR-398.
+  ADR-398, ADR-399.
 - ADR-396: The flat pattern reads from one corner, and a blind hole or pocket is sized in the face it is cut from.
-- ADR-397: The drawing shows the model and judges nothing about it; leaders, tables and scales get HB's new places.
+- ADR-397: The drawing shows the model and judges nothing about it; leaders, tables and scales get HB's new places. Changed in
+  part by ADR-399.
 - ADR-398: Engraved text in an angled face, round-bottom grooves no view shows, and what a typed note gives.
+- ADR-399: An auxiliary view shows the whole part, an assembly gets no tolerances, and no check looks at what the model owns.
 
 ### Replaced or finished: kept as history
 
@@ -460,6 +460,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-272: The side a press-in part goes in is asked, never guessed. Replaced by ADR-315.
 - ADR-274: A flat pattern side nobody can tell is never printed as known. Replaced by ADR-397.
 - ADR-346: The parts list reads down on every sheet. Replaced by ADR-353.
+- ADR-371: Checks says when the bends between two edges could use up the tolerance block; the K factor stays in Fusion's sheet
+  metal rule. Replaced by ADR-399.
 
 ### In full below, but changed in part by a later one
 

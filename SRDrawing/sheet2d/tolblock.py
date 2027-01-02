@@ -12,6 +12,7 @@ from .blocks import CHOICES, SEED_WORDS, harness_bands, harness_of, table  # noq
 OWN = 'own'             # rows or words of the drawing's own, set before; a pick takes their place
 _OWN = ('tol_tiers', 'tol_tiers_xy', 'tol_angle', 'tol_harness', 'tol_own_units')
 _CLEAR = dict.fromkeys(_OWN + ('tol',))
+NONE = dict(_CLEAR, tol_block=None)      # what an assembly has of these (ADR-399)
 
 
 def picked(props):
@@ -27,6 +28,7 @@ def words(props):
 
 def put(doc, key):
     """The engineer's pick; empty follows the process note again. Either way rows of the drawing's own go: one block prints."""
+    _takes_one(doc)
     key = str(key or '').strip()
     have = _list(doc)
     if key and key not in have:
@@ -36,6 +38,13 @@ def put(doc, key):
     if key:
         doc.properties['tol_block'] = key
     return {'block': key, 'text': _text(doc)}
+
+
+def _takes_one(doc):
+    """An assembly gets no tolerances, so there is no block to pick or change (ADR-399)."""
+    from .model import props_with_process
+    if props_with_process(doc).get('no_tolerances'):
+        raise ValueError('tolerance block: an assembly gets no tolerances, because those of its parts stack up. Its block refers to the component drawings')
 
 
 def _standard(doc):
@@ -63,7 +72,7 @@ def numbers(doc):
     from .builddir import columns
     from .model import process_open, props_with_process
     props = props_with_process(doc)
-    if not props.get('units') or props.get('tol') or (process_open(props) and not picked(props)):
+    if props.get('no_tolerances') or not props.get('units') or props.get('tol') or (process_open(props) and not picked(props)):
         return None
     inch, plain = units_key(props['units']) == 'in', dict(props, **_CLEAR)
     if tol_units_mismatch(props):           # typed in the other unit: those numbers mean nothing here
@@ -98,6 +107,7 @@ def _typed(values, count, what):
 def change(doc, args):
     """The engineer's own numbers for this drawing only (ADR-392): rows, xy and harness, one number for each row `numbers` gives, and
     angle. Numbers equal to the standard ones are no change; standard=True goes back to the block as it is."""
+    _takes_one(doc)
     if args.get('standard'):
         _standard(doc)
         return {'changed': False, 'text': _text(doc)}
@@ -135,8 +145,12 @@ def _text(doc, **change):
 
 def summary(doc):
     """What the Sheet tab shows: every block with the text it would print on this drawing, the one in force and its numbers."""
-    from .model import resolved_title
+    from .model import props_with_process, resolved_title
     from .standards import newer
+    if props_with_process(doc).get('no_tolerances'):
+        name = 'Refer to component drawings'
+        return {'now': '', 'choices': [['', '', name, resolved_title(doc, doc.sheets[0], 1, len(doc.sheets)).get('tol') if doc.sheets else _text(doc)]],
+                'numbers': None, 'block': name, 'newer': newer(doc.to_dict())}
     own = any(doc.properties.get(k) not in (None, '', []) for k in ('tol', 'tol_tiers', 'tol_angle', 'tol_harness'))
     now = OWN if own else doc.properties['tol_block'] if picked(doc.properties) else ''
     rows = [['', '', 'From the process note', _text(doc, tol_block=None, **_CLEAR)]] + [

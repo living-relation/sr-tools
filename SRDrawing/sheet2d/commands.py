@@ -1748,6 +1748,8 @@ def _cmd_delete_hole(doc, args):
 
 
 def _cmd_set_tiers(doc, args):
+    from .tolblock import _takes_one
+    _takes_one(doc)
     if args.get('clear'):
         doc.properties['tol_tiers'] = None
         doc.properties['tol_angle'] = None

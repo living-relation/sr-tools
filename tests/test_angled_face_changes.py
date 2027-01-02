@@ -76,16 +76,6 @@ def test_a_mouth_over_the_corner_of_a_face_gives_the_corner_back():
     assert _whole(face, [dict(hole, square=[False, False])])[2] == face[2]
 
 
-def test_an_outline_goes_round_a_mouth_past_its_edge():
-    square = [[0, 0], [10, 0], [10, 10], [0, 10]]
-    assert auxview._with_mouths(square, [[5, 5, 2]]) == square == auxview._with_mouths(square, [])
-    for loop in (square, square[::-1]):
-        got = auxview._with_mouths(loop, [[5, 9, 3]])
-        assert max(p[1] for p in got) == pytest.approx(12, abs=0.05) and min(p[1] for p in got) == 0 and [0, 0] in got
-    corner = auxview._with_mouths(square, [[9, 9, 3]])
-    assert [10, 10] not in corner and max(max(p) for p in corner) == pytest.approx(12, abs=0.05)
-
-
 @needs_screen
 def test_the_view_stays_whole_when_the_countersinks_cut_the_edge(tmp_path):
     doc, _step = _drawn(tmp_path, block())
