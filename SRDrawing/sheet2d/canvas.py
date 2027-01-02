@@ -318,12 +318,11 @@ def draw_frame(sh, info, sheet_no, n_sheets, width=None, height=None, zones=(8, 
     draw_template(sh, template, info, sheet_no, n_sheets)
     from .formats import _in_tol_block
     title_boxes = [b for b in template.get('boxes') or [] if not _in_tol_block(template, b)]
-    if title_boxes and (info.get('draft') or info.get('stamp')):
+    if title_boxes and (info.get('draft')):
         x0 = min(float(b['x']) for b in title_boxes)
         x1 = max(float(b['x']) + float(b['w']) for b in title_boxes)
         y1 = max(float(b['y']) + float(b['h']) for b in title_boxes)
-        # A sheet metal part that fails its checks says so in place of the draft number (ADR-158, rule 99).
-        label = info.get('stamp') or 'DRAFT %s, NOT RELEASED' % int(info['draft'])
+        label = 'DRAFT %s, NOT RELEASED' % int(info['draft'])
         sh.pl([(x0, y1), (x1, y1), (x1, y1 + 7), (x0, y1 + 7)], 'tb', closed=True)
         sh.txt((x0 + x1) / 2, y1 + 3.5, label, h=3.0, bold=True)
         sh.items.append(('wm', width / 2, height / 2, label, 16, 32))

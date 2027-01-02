@@ -6350,3 +6350,20 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 81b, with 62a, 80, 81 and 82, at 06f84019a8b7.
 - Tests: `tests/test_flat_pockets.py`, `tests/test_ordinate_lines.py`, `tests/test_unfold.py`, `tests/test_bend_places.py`.
 - Reopen if: handbuilt-cad changes one of these rules, or Fusion's flat pattern can be read with its pockets.
+
+## ADR-397: The drawing shows the model and judges nothing about it; leaders, tables and scales get HB's new places (2027-01-02, handbuilt-cad PR 322, template 7842b314720b; replaces ADR-255, ADR-274; changes ADR-158, ADR-205, ADR-239, ADR-268, ADR-269, ADR-313, ADR-345, ADR-355, ADR-358)
+- Context: Daniel's words in handbuilt-cad, 2027-01-01: "Models drive the drawing, not the other way around. The drawing only must accurately show the model."; "No warnings. It must not be possible for the drawing to show anything but the model as it's designed, accurately"; "K value is an engineering value. Don't show in table"; "Anything with engraved text gets it. No color required"; "however best fits. Sometimes you have to compromise." Copied without asking (ADR-284).
+- Decision:
+  - Sheet metal: no limit on reliefs, holes, flanges or stock is checked, no draft is marked and nothing is accepted by name. Checks compares the drawing with the model only. The K factor prints nowhere; the sheet asks for material (Fusion only), stock and cut, never for the grain or the side shown.
+  - A size stands beside a gauge only when the gauge's own printed tolerance holds the model's thickness; else the model's size prints alone.
+  - Fusion's flat pattern that is not this model's blank is not drawn: the blank worked out from the model is, and Checks says why.
+  - Every edge of a real solid is drawn, small slopes too. Only a scan, a mesh or a curve cut into flats that turns at least 6 ways draws as its outline. A hole with a thin floor is a blind hole like any other, with no line in Checks.
+  - Text cut into a bent part has its note on the flat pattern too, on its line, in the face it is cut from. Its color is the engineer's to give, never asked for.
+  - The weld table stands on the cut list, right edges in line; left of it, or on free paper, where that is full. Where the engineer drags it, it stays.
+  - A callout's leader keeps 1.5 mm of paper off every hole it does not point at, and its level end off the blank's edges, where a place allows it.
+  - In an exploded view a balloon's leader keeps off the other parts where a free place exists, by another point of its part or a place farther out. A balloon goes as far out as the paper reaches before it stays on a crossing.
+  - A view's own scale or name stands right under the view, and the balloons below it stand lower.
+- Rejected: a switch to turn the shape checks back on (nobody asked for it).
+- HB: rule 86, with 16c, 24a, 27a, 27b, 44a, 50d, 74, 80, 83, 86a and 93a at 7842b314720b. Kept differences are in `docs/engine/hb-drawing-template.json`.
+- Tests: `tests/test_sheet_metal.py`, `tests/test_unfold.py`, `tests/test_flat_texts.py`, `tests/test_leader_off_holes.py`, `tests/test_leader_off_parts.py`, `tests/test_weldment.py`, `tests/test_faceted_and_threads.py`, `tests/test_letters.py`.
+- Reopen if: handbuilt-cad changes one of these rules.

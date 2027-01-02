@@ -76,22 +76,16 @@ def normalize_tiers(tiers):
     return [{'decimals': d, 'value': out[d]} for d in sorted(out)]
 
 
-def _override(props):
-    """A sheet metal part drawn as modeled: no tolerance applies (rule 99)."""
-    from .sheetmetal import block_facts
-    return bool((block_facts(props) or {}).get('override'))
-
-
 def in_force(props, added=False):
     """The tolerance blocks a drawing prints, as one (`blocks`): the engineer's pick (ADR-388), else one for each process it is made
     by. A sheet metal part names its cut and, when bent, the press brake; a weldment's note names its kind (handbuilt-cad DRAWING-RULES
-    58, 77, 92). [] for a part drawn as modeled and while nobody said how the part is made. added: also those that only add a line."""
+    58, 77, 92). [] while nobody said how the part is made. added: also those that only add a line."""
     from .model import process_open
     from .sheetmetal import block_facts
     from .tolblock import picked
     from .weldment import data_of
     pick, sheet = picked(props), block_facts(props)
-    if _override(props) or (process_open(props) and not pick):
+    if process_open(props) and not pick:
         return []
     note = str(props.get('process') or '')
     more = B.added(note, props) if added else []
@@ -141,7 +135,7 @@ def block_angle(props):
     from .sheetmetal import block_facts
     if props.get('tol_angle') not in (None, ''):
         return float(props['tol_angle'])
-    if not props.get('units') or _override(props):
+    if not props.get('units'):
         return B.DEFAULT_ANGLE
     return B.angle(with_parts(props), bool((block_facts(props) or {}).get('angle')))
 
@@ -173,14 +167,9 @@ def block_text(props):
     """The text of the tolerance box: one simple block for every way of making a part (ADR-218, handbuilt-cad
     DRAWING-RULES 58): the unit, TOLERANCES, a row per number of decimals with that process's values, the angles and
     the ASME line. A harness has its own length rows; engraved marks add a row; a 3D print whose build
-    direction is given has two columns (ADR-385); a sheet metal part drawn as modeled
-    says no tolerance applies; with no unit read the line UNITS NOT SET and the angles only, never a guess.
+    direction is given has two columns (ADR-385); with no unit read the line UNITS NOT SET and the angles only, never a guess.
     The engineer's pick for the drawing takes the place of the process note (ADR-388, `tolblock`).
     Tiers set on the drawing print as its rows in either unit."""
-    from .sheetmetal import block_facts
-    sheet = block_facts(props)
-    if sheet is not None and sheet.get('override'):
-        return sheet['override']
     angle = '  ANGLES \u00b1%s\u00b0' % fmt_tol_value(block_angle(props), False)
     if not props.get('units'):
         return '\n'.join(['UNITS NOT SET: SEE MODEL', 'TOLERANCES:', angle, ASME_LINE])

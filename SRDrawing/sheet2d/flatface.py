@@ -70,6 +70,11 @@ def compare(flat, other):
     return False in found, True in found
 
 
+def same_blank(flat, other):
+    """True when the two flat patterns are one blank, seen from either face and turned any way."""
+    return bool(_moves(flat, other))
+
+
 def bend_radii_of(flat, own):
     """The inside radius of each bend of a flat pattern (in `placed_flat` order), from the same blank worked out from the bent model, whose
     bends each have theirs: Fusion's does not say which bend has which. [] unless every way to lay the two on each other gives the same."""
@@ -82,14 +87,11 @@ def bend_radii_of(flat, own):
 
 
 def _ways(st):
-    """How the blank worked out from the bent model lies on the one the sheet shows (`_moves`); the engineer's word on the side decides where
-    both fit."""
-    own, flat = st['unfolded'], st['facts'].get('flat')
+    """How the blank worked out from the bent model lies on the one the sheet shows (`_moves`)."""
+    own, flat = st['unfolded'], st['flat']
     if not own.get('flat'):
         return []
-    ways = _moves(own['flat'], flat) if flat else [(False, lambda p: p)]
-    said = {'same': False, 'opposite': True}.get((st['answers'] or {}).get('flat_side')) if own.get('top') else None
-    return [w for w in ways if w[0] == said] if said is not None and len({over for over, _m in ways}) == 2 else ways
+    return [(False, lambda p: p)] if st['from_model'] else _moves(own['flat'], flat)
 
 
 def moved_edge(e, move):
@@ -117,7 +119,7 @@ def with_pockets(st):
     from .features import _seen_from, one_sheet
     from .sheetmetal import _circle_of, _slot_of, flat_placer, loop_points
     own, blank = st['unfolded'], st['blank']
-    st = dict(st, through=blank, other=None, unsized=[])
+    st = dict(st, through=blank, other=None, unsized=[], texts=[])
     rows = own.get('pockets') or []
     if not blank or not st['holes'] or not rows and not own.get('odd'):
         return st
@@ -128,10 +130,14 @@ def with_pockets(st):
     put = flat_placer(own['flat'])[0]
     over, move = next((w for w in ways if w[0] == (st['face'] == -1)), ways[0])       # more than one fits only a blank that is the same either way
     st['unsized'] = [move(put(p)) for p in own.get('odd') or []]
-    told, recs, faces = [], st['holes']['recs'], ([], [])
+    told, recs, faces, words = [], st['holes']['recs'], ([], []), ([], [])
     for q in rows:
         edges = [moved_edge(e, lambda p: tuple(round(v, 5) for v in move(put(p)))) for e in q['loop']]
         c, rec = _circle_of(edges), None
+        if q.get('letter') is not None:         # its text is called out, its outline gets no sizes (rule 50d)
+            on = lambda p: tuple(round(v, 5) for v in move(put(p)))
+            faces[q['near'] == over].extend((lp, None, None, None) for lp in [edges] + [[moved_edge(e, on) for e in lp] for lp in q['letter']])
+            continue
         if c:
             rec = {'dia': c['d'], 'depth': q['depth'], 'through': False}
             if q['hole'] is not None:
@@ -139,12 +145,20 @@ def with_pockets(st):
                 told.append([rec['center'], rec['dir']])
         faces[q['near'] == over].append((edges, c, rec, q['depth']))
 
+    for t in own.get('texts') or []:
+        on = lambda p: tuple(round(v, 5) for v in move(put(p)))
+        words[t['near'] == over].append(dict(t, line=t['line'] and [on(p) for p in t['line']],
+                                             polys=[loop_points([moved_edge(e, on) for e in rows[i]['loop']]) for i in t['letters']]))
+
     def carry(blank, calls, rows, turn=None):
         """(the blank with these pockets, the calls of its holes with theirs)."""
         out = dict(blank, **{k: list(blank[k]) for k in ('cutouts', 'holes', 'slots', 'openings', 'cuts')})
         for edges, c, rec, deep in rows:
             edges = [moved_edge(e, turn) for e in edges] if turn else edges
             out['cutouts'].append(edges)
+            if deep is None:
+                out['cutouts'][-1] = [dict(e, letter=True) for e in edges]        # no center mark on an O
+                continue
             if c:
                 out['holes'].append(dict(_circle_of(edges), deep=deep))
                 calls = calls + [{'rec': rec, 'see': False}]
@@ -154,7 +168,7 @@ def with_pockets(st):
             out['cuts'].append(dict(cutouts.read(edges), deep=deep))
         return out, calls
     near, calls = carry(blank, st['holes']['calls'], faces[0])
-    st.update(blank=near, holes=dict(st['holes'], calls=calls, told=st['holes']['told'] + told))
+    st.update(blank=near, texts=words[0], holes=dict(st['holes'], calls=calls, told=st['holes']['told'] + told))
     if faces[1]:
         flip = lambda p: (round(blank['w'] - p[0], 5), round(p[1], 5))
         outer = [moved_edge(e, flip) for e in blank['outer']]
@@ -162,7 +176,8 @@ def with_pockets(st):
                     holes=[], slots=[], openings=[], cuts=[])
         far, calls = carry(bare, [], faces[1], flip)
         bends = [dict(b, p0=p, p1=q, dir={'UP': 'DOWN', 'DOWN': 'UP'}.get(b['dir'])) for b in st['bends'] for p, q in [sorted((flip(b['p0']), flip(b['p1'])))]]
-        st['other'] = dict(st, blank=far, through=bare, bends=bends, holes={'calls': calls, 'told': []}, front=st, other=None, problems=[], accepted=[])
+        said = [dict(t, line=t['line'] and [flip(p) for p in t['line']], polys=[[flip(p) for p in lp] for lp in t['polys']]) for t in words[1]]
+        st['other'] = dict(st, texts=said, blank=far, through=bare, bends=bends, holes={'calls': calls, 'told': []}, front=st, other=None)
     return st
 
 

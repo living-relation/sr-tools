@@ -92,12 +92,13 @@ def rollup_components(components):
     return rows, targets
 
 
-def layout_balloons(view, tips, pattern, reverse, blockers, sheet, magnetic, radius=None):
+def layout_balloons(view, tips, pattern, reverse, blockers, sheet, magnetic, radius=None, below=0.0):
     """(placements, lines). placements are (x, y, ax, ay) in sheet millimetres, in the order of `tips`.
 
     Balloons sit outside the view on the chosen pattern and move until they
     clear each other and the blockers (other views, the title block, the BOM).
     radius: the largest balloon drawn (a 3-digit item number is wider than BALLOON_R).
+    below: how much lower the ring runs under the view, for the scale or name printed there (handbuilt-cad DRAWING-RULES 44a).
 
     Leaders do not cross (handbuilt-cad DRAWING-RULES 27, `asm.place_balloons`): each balloon takes the place on
     the pattern that follows the order of the leader tips round the view (Square: a ring round the view, each
@@ -115,7 +116,7 @@ def layout_balloons(view, tips, pattern, reverse, blockers, sheet, magnetic, rad
     known = any(_known(tip) for tip in tips)
     anchors = [_tip_xy((x, y, w, h), tip, i, n) for i, tip in enumerate(tips)]
     if pattern == 'square' and known:
-        slots = _ring_slots((x, y, w, h), anchors, clear, blockers, sheet)
+        slots = _ring_slots((x, y, w, h), anchors, clear, blockers, sheet, below)
     else:
         slots = _slots(x, y, w, h, n, pattern)
         if known:
@@ -165,7 +166,7 @@ def _ordered(slots, anchors, pattern, center):
     return out
 
 
-def _ring_slots(view, anchors, clear, blockers, sheet):
+def _ring_slots(view, anchors, clear, blockers, sheet, below=0.0):
     """One spot per tip on a ring round the view (handbuilt-cad `asm.place_balloons`, credit: handbuilt-cad, read
     only, ADR-009). Each tip is carried straight out from the ring's centre onto the ring; the spots are then spread
     along the ring, in tip order, until no two are closer than a balloon and its gap. More tips than one ring holds
@@ -182,7 +183,7 @@ def _ring_slots(view, anchors, clear, blockers, sheet):
         spots = []
         for t in range(tiers):
             grow = pad + t * (gap + 1.0)
-            ring = (x - grow, y - grow, x + w + grow, y + h + grow)
+            ring = (x - grow, y - grow - below, x + w + grow, y + h + grow)
             members = order[t::tiers]
             spots += list(zip(members, _spread_on_ring(ring, [anchors[i] for i in members], gap * 1.45)))
         if tiers >= 8 or _spots_clear(spots, gap):
@@ -431,6 +432,7 @@ _SETTLE_OFFSETS = sorted(((2.0 * dx, 2.0 * dy) for dx in range(-30, 31) for dy i
                          key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
 
 
+FAR_STEP = 5.0      # mm between the places tried beyond those, out to the paper's edge: a leader's length has no limit (handbuilt-cad DRAWING-RULES 27a)
 LOOKS = 100     # how often a balloon of one view is looked at to make room for another, at most: a few seconds
 
 
@@ -473,7 +475,8 @@ def _cuts(a, b, box):
 def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed=(), only=None):
     """placed (x, y, ax, ay) with each balloon whose leader has no room to bend (`bends`) or runs through the box `text` (the view's caption), another
     balloon or another leader moved the shortest way to a place where it does none of that. With no such place it takes
-    one where a single neighbor is in the way, and that neighbor moves on, two of them at most (ADR-345); else it stays.
+    one where a single neighbor is in the way, and that neighbor moves on, two of them at most (ADR-345), or one farther
+    out, as far as the paper goes; else it stays.
     frame, outline: the balloons' own view, its rectangle and the outline round its lines. With them a leader that runs
     over anything else on the sheet (another view, a dimension, a table) gets the place nearest its tip instead, which
     may be a free corner of its own view's rectangle (ADR-188).
@@ -533,6 +536,19 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                     return new
         return None
 
+    def farther(placed, i):
+        """The balloons with number i farther out than `_SETTLE_OFFSETS` go, as near as a clean place is; None when the paper has none."""
+        p, rest = placed[i], placed[:i] + placed[i + 1:] + fixed
+        centers, run = [o[:2] for o in rest], max(FAR_SIDE, inside(path_of(p), outline)) if outline else None
+        near = _SETTLE_OFFSETS[-1][0]
+        spots = [(p[0] + FAR_STEP * a, p[1] + FAR_STEP * b, p[2], p[3]) for a in range(-int(p[0] / FAR_STEP), int((sheet[0] - p[0]) / FAR_STEP) + 1)
+                 for b in range(-int(p[1] / FAR_STEP), int((sheet[1] - p[1]) / FAR_STEP) + 1) if max(abs(a), abs(b)) * FAR_STEP > abs(near)]
+        for q in sorted(spots, key=lambda q: (math.dist(q[:2], p[2:]), q)):
+            if _free(q[0], q[1], blockers, centers, sheet[0], sheet[1], clear) and not bad(q, rest) and not joined(q, rest) and not over(q) \
+                    and (run is None or inside(path_of(q), outline) <= run):
+                return placed[:i] + [q] + placed[i + 1:]
+        return None
+
     def traded(placed, i):
         """The balloons with number i and another one in each other's places, where that leaves the fewest of the two in trouble; None
         when no trade helps."""
@@ -568,7 +584,7 @@ def settle(placed, text, blockers, sheet, clear, frame=None, outline=None, fixed
                 placed[i] = q
                 break
         else:
-            placed = aside(placed, i, 1) or aside(placed, i, 2) or traded(placed, i) or placed
+            placed = aside(placed, i, 1) or aside(placed, i, 2) or farther(placed, i) or traded(placed, i) or placed
     for i in order if outline else ():      # a level part can run through the view: a place nearby may keep it off (ADR-354)
         p = placed[i]
         rest, best = placed[:i] + placed[i + 1:] + fixed, inside(path_of(p), outline) - 4.0

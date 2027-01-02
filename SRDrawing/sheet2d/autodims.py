@@ -405,10 +405,26 @@ def at_corner(legs, corners, near=1.0):
     return any(far(p, q, c) < near for p, q in legs for c in corners)
 
 
-def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None, rad=0.0):
+def _gap_to(q, a, b):
+    """How far a point is from the line a-b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = min(1.0, max(0.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
+    return math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
+
+
+HOLE_GAP = 1.5          # mm: the clear space a leader keeps from every hole it does not point at (handbuilt-cad DRAWING-RULES 27b, ADR-397)
+
+
+def near_hole(runs, holes, tip, rad=0.0):
+    """How many of the holes [(middle, radius)] the lines of a leader run through or graze. The one its tip is on does not count."""
+    return sum(1 for q, r in holes if math.dist(q, tip) > max(r, rad) + .6 and any(_gap_to(q, a, b) < r + HOLE_GAP - .05 for a, b in runs))
+
+
+def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None, rad=0.0, holes=()):
     """(cost, x, y) of `place_text`'s spot, or None when the text fits nowhere inside the bounds, or nowhere with a bent leader (`leads`).
     light: a Grid of rectangles the text keeps off too, that a leader may cross for LIGHT each, and of views it stays beside
-    where it can (ON_VIEW)."""
+    where it can (ON_VIEW). holes: [(middle, radius)] on the sheet of every hole there; a leader through another one, or grazing it, reads as
+    pointing at that one."""
     spots = sorted(((math.hypot(dx, dy) + (0 if go_right == right else 10) + abs(dy) * 0.2, dx, dy, go_right)
                     for dx in LEADER_DX for dy in LEADER_DY if abs(dy) >= min_dy for go_right in (True, False)),
                    key=lambda spot: spot[0])
@@ -441,6 +457,8 @@ def best_text(lines, tip, right, occupied, bounds, min_dy=0.0, light=None, rad=0
         leader = (min(tip[0], tx), min(tip[1], ty), max(tip[0], tx), max(tip[1], ty))
         cost += 150 * sum(1 for r in blocks if r[0] <= leader[2] and leader[0] <= r[2] and r[1] <= leader[3]
                           and leader[1] <= r[3] and any(_seg_hits(p, q, r) for p, q in runs))
+        if holes and (best is None or cost < best[0]):
+            cost += 150 * near_hole(runs, holes, tip, rad)
         if light and (best is None or cost < best[0]):
             cost += LIGHT * sum(light.crossed(p, q) for p, q in runs) + CORNER * at_corner(runs, light.corners)
         if best is None or cost < best[0]:

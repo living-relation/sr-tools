@@ -196,7 +196,7 @@ def _generic(name):
     base = re.sub(r'(\s*\(\d+\))?(:\d+)?$', '', name.strip())
     return base.upper() in GENERIC_NAMES
 
-BUILD_TAG = 'b8'  # b8: a screw's thread end knows whether the shank goes on as wide; b7: no lines between the flats of a cut-up curve; b6: curves sampled to defl at quarter points too; b5: smooth bodies carry no edges; b4: threads carry pitch and ends; small parts by size (ADR-114)
+BUILD_TAG = 'b9'  # b9: a real solid with many small slopes keeps every line; b8: a screw's thread end knows whether the shank goes on as wide; b7: no lines between the flats of a cut-up curve; b6: curves sampled to defl at quarter points too; b5: smooth bodies carry no edges; b4: threads carry pitch and ends; small parts by size (ADR-114)
 BUILD_MEMO_SIZE = 2
 BUILD_DISK_KEEP = 3
 _BUILD_MEMO = {}
@@ -2182,18 +2182,14 @@ def _edges_in_zone(points, counts, threads, sides):
     return whole
 
 
-# A body made of many small flat faces (a mesh turned into a solid, often a bought part) draws as its outline:
-# the sharp edges always, and a smooth facet edge only where it is the body's silhouette in that view. Every
-# other facet edge would fill the body with lines.
-FACET_MIN_FACES = 40
-TRIANGLES_MIN = 12          # a body of flat triangles only is a mesh from this many on (handbuilt-cad DRAWING-RULES 16c, ADR-351)
-FACET_PLANAR_SHARE = 0.9
-FACET_SMOOTH_SHARE = 0.25
+# A scan or a mesh beside other parts (`scanbody.triangles_of`) draws as its outline: the sharp edges always, and a
+# smooth facet edge only where it is the body's silhouette in that view. A real solid draws every line, however many
+# small slopes it has (handbuilt-cad DRAWING-RULES 16c, ADR-397).
 CREASE_DEG = 30.0
 
 
 def _facet_edges(solid, step):
-    """Edge data for a faceted body, or None when the body is a real solid.
+    """Edge data for a body made of a mesh, or None when the body is a real solid.
 
     Returns (points, counts, tangent, analytic, normals, crease). normals holds each edge's two outward face
     normals; crease is True for an edge between faces that meet at CREASE_DEG or more, or on a curved face.
@@ -2208,38 +2204,31 @@ def _facet_edges(solid, step):
     from OCP.collections import (
         IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher as Map,
     )
+    from .scanbody import triangles_of
+    if not triangles_of(solid):
+        return None
     mapped = Map()
     TopExp.MapShapesAndAncestors_s(solid, TopAbs_EDGE, TopAbs_FACE, mapped)
-    n_faces = n_planar = 0
     explorer = TopExp_Explorer(solid, TopAbs_FACE)
     normal_of = {}  # face hash -> [(face, normal)]; asking OCC again per edge was 40 s on a 2,460-face part (ADR-118)
     while explorer.More():
-        n_faces += 1
         face = _cast(TopoDS, 'Face')(explorer.Current())
-        normal = _plane_normal(face)
-        normal_of.setdefault(hash(face), []).append((face, normal))
-        n_planar += normal is not None
+        normal_of.setdefault(hash(face), []).append((face, _plane_normal(face)))
         explorer.Next()
-    triangles = n_planar == n_faces >= TRIANGLES_MIN and 2 * mapped.Extent() == 3 * n_faces
-    if not triangles and (n_faces < FACET_MIN_FACES or n_planar < FACET_PLANAR_SHARE * n_faces):
-        return None
     cos_crease = np.cos(np.radians(CREASE_DEG))
     pts, counts, normals, crease = [], [], [], []
-    smooth = total = 0
     for index in range(1, mapped.Extent() + 1):
         edge = _cast(TopoDS, 'Edge')(mapped.FindKey(index))
         if BRep_Tool.Degenerated_s(edge):
             continue
         faces = _edge_faces(mapped, index)
         pair = [_cached_normal(normal_of, face) for face in faces[:2]]
-        total += 1
         if len(faces) >= 2 and pair[0] is not None and pair[1] is not None:
             is_crease = float(np.dot(pair[0], pair[1])) <= cos_crease
             pair_n = np.stack(pair)
         else:
             is_crease = True
             pair_n = np.full((2, 3), np.nan)
-        smooth += 0 if is_crease else 1
         try:
             curve = BRepAdaptor_Curve(edge)
             if curve.GetType() == GeomAbs_Line:
@@ -2256,7 +2245,7 @@ def _facet_edges(solid, step):
         counts.append(len(sampled))
         normals.append(pair_n)
         crease.append(is_crease)
-    if not total or smooth < FACET_SMOOTH_SHARE * total or not pts:
+    if not pts:
         return None
     dense, new_counts = _densify_many(pts, step)
     k = len(new_counts)
@@ -2313,12 +2302,14 @@ def _facet_split(shape, part_names, step):
 
 
 # A round shape that was cut into flats before it came to us (12 sides or more to a circle) has a line between every two
-# flats. On a body too small for the count above they are left out too, at any angle, but where they are the outline
-# (handbuilt-cad DRAWING-RULES 16c, ADR-351). A row is flats that turn the same way by the same angle about one direction.
+# flats. They are left out, at any angle, but where they are the outline (handbuilt-cad DRAWING-RULES 16c, ADR-351).
+# A row is flats that turn the same way by the same angle about one direction and face SEAM_WAYS ways or more: a curve
+# keeps turning, and many equal slopes cut from one flat face, such as a knurl or a stepped ramp, do not (ADR-397).
 SEAM_DEG = (0.5, 31.0)
 SEAM_ROW = 5                # joins in a row, at least
 SEAM_FINE_DEG = 16.0        # a finer row counts from a quarter circle or so on, a coarser one from half a circle
 SEAM_TURN = (80.0, 170.0)
+SEAM_WAYS = 6
 
 
 def _seam_edges(solid, step):
@@ -2381,7 +2372,11 @@ def _seam_edges(solid, step):
                     faces |= set(join[0])
                     left = [other for other in left if other is not join]
                     grew = True
-        if len(row) >= SEAM_ROW and sum(join[1] for join in row) >= SEAM_TURN[row[0][1] > SEAM_FINE_DEG]:
+        ways, apart = [], math.cos(math.radians(row[0][1] / 2.0))
+        for n in (n for join in row for n in join[5]):
+            if all(float(n @ w) < apart for w in ways):
+                ways.append(n)
+        if len(row) >= SEAM_ROW and len(ways) >= SEAM_WAYS and sum(join[1] for join in row) >= SEAM_TURN[row[0][1] > SEAM_FINE_DEG]:
             found += row
     if not found:
         return None
