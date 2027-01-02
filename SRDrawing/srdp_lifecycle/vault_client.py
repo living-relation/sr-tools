@@ -583,7 +583,7 @@ class HttpVault(object):
 
     def change_standard(self, action, kind, key, **args):
         """One step of an app owner's change to a block or template (IAP scad_drawing_standard_<action>): start, save, submit, approve,
-        send_back, drop, retire, roll_back. The server checks who may."""
+        send_back, drop. The server checks who may, and by `version` that the one approved or sent back is the one that was looked at."""
         if action not in STANDARD_STEPS:
             raise ValueError('unknown step %r' % action)
         return self._rpc('scad_drawing_standard_' + action, dict({'p_kind': kind, 'p_key': key}, **{'p_' + k: v for k, v in args.items()}))

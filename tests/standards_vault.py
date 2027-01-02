@@ -29,16 +29,18 @@ class StandardsVault(object):
         if action == 'start':
             if draft:
                 raise VaultRefused('%s is changing it' % draft['by'], 409)
-            f['draft'] = {'state': 'editing', 'by': self.me, 'rev': chr(65 + len(f['revs'])), 'content': a['content'], 'note': '', 'sent_back': ''}
+            f['draft'] = {'state': 'editing', 'by': self.me, 'rev': chr(65 + len(f['revs'])), 'content': a['content'], 'note': '', 'sent_back': '', 'version': 1}
             return None
         if not draft:
             raise VaultRefused('Nobody is changing it', 409)
         if action in ('save', 'submit') and (draft['by'] != self.me or draft['state'] != 'editing'):
             raise VaultRefused('It is not checked out to you', 409)
+        if action in ('approve', 'send_back') and a.get('version') != draft['version']:
+            raise VaultRefused('It was submitted again since you opened it: open it again', 409)
         if action == 'save':
             draft['content'] = a['content']
         elif action == 'submit':
-            draft.update(state='submitted', note=a['note'])
+            draft.update(state='submitted', note=a['note'], version=draft['version'] + 1)
         elif action == 'send_back':
             draft.update(state='editing', sent_back=a['reason'])
         elif action == 'drop':

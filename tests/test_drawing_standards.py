@@ -183,6 +183,8 @@ def editor():
 
 
 def step(ses, what, key='plasma', kind='block', **a):
+    if what in ('approve', 'send_back'):        # the page sends the submission it shows
+        a.setdefault('version', ses.command('standards_open', {'kind': kind, 'key': key})['version'])
     return ses.command('standards_step', dict(a, step=what, kind=kind, key=key))['open']
 
 
@@ -206,6 +208,16 @@ def test_an_owner_changes_a_block_and_a_drawing_takes_it_once_it_is_approved(edi
     step(editor, 'start')
     with pytest.raises(ValueError, match='Nothing is changed'):
         step(editor, 'submit', content=typed, note='again')
+
+
+def test_nobody_approves_a_submission_they_did_not_see(editor):
+    typed = step(editor, 'start')['typed']
+    seen = step(editor, 'submit', content=dict(typed, angle=2), note='one')['version']
+    step(editor, 'send_back', reason='Not 2')
+    step(editor, 'submit', content=dict(typed, angle=3), note='two')
+    with pytest.raises(ValueError, match='since you opened it'):
+        step(editor, 'approve', version=seen)
+    assert step(editor, 'approve')['rev'] == 'A'
 
 
 def test_who_may_do_what_is_sparkcads_word(editor):
@@ -250,3 +262,20 @@ def test_a_server_without_it_says_so(editor, monkeypatch):
     monkeypatch.setattr(editor.vault_client, 'drawing_standards', lambda: None)
     with pytest.raises(ValueError, match='does not keep'):
         editor.command('standards_list', {})
+
+
+def test_rev_a_is_loaded_once_and_changes_no_drawing(editor):
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(__file__), '..', 'tools', 'standards', 'load_rev_a.py')
+    spec = importlib.util.spec_from_file_location('load_rev_a', path)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    vault, before = editor.vault_client, {note: prints(drawing(note)) for note in NOTES}
+    editor.command('standards_step', {'step': 'start', 'kind': 'block', 'key': 'saw'})
+    everything = len(B.built_in()) + 18
+    assert tool.load(vault, say=lambda _t: None) == everything - 1 and not vault.drawing_standards()['items']
+    assert tool.load(vault, True, say=lambda _t: None) == everything - 1
+    assert tool.load(vault, True, say=lambda _t: None) == 0                 # a second run finds nothing to do
+    editor.command('standards_list', {})
+    assert S.blocks()['plasma']['rev'] == 'A' and {note: prints(drawing(note)) for note in NOTES} == before
