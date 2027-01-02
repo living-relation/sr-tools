@@ -193,6 +193,10 @@ def pin_at(doc, sheet, x, y):
     for key, x0, y0, x1, y1 in _bom_rows(doc, sheet):
         if x0 <= x <= x1 and y0 <= y <= y1:
             return {'kind': 'bom', 'key': key}
+    from .scene import piece_geometry
+    for piece in piece_geometry(doc, sheet.get('id')):          # its heads: the row nearest to them stands for the list
+        if piece['rows'] and piece['x0'] <= x <= piece['x1'] and piece['y0'] <= y <= piece['y1']:
+            return {'kind': 'bom', 'key': min(piece['rows'], key=lambda r: abs((r['y0'] + r['y1']) / 2.0 - y))['key']}
     for key, x0, y0, x1, y1 in _note_rows(doc, sheet):
         if x0 - 2 <= x <= x1 and y0 <= y <= y1:
             return {'kind': 'note', 'key': key}

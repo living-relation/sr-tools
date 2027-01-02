@@ -132,6 +132,17 @@ def test_one_marker_beside_the_parts_list_and_one_for_the_notes():
     assert note['already'] and len(_marks(doc)) == 2
 
 
+def test_a_click_on_the_heads_of_the_parts_list_marks_the_list_once():
+    """Seen in work Fusion 2027-01-02: every click there put another triangle above the list."""
+    from sheet2d.scene import piece_geometry
+    doc, _ = _run(build_sample(), 'new_rev', by='DG')
+    head = piece_geometry(DrawingDocument.from_dict(doc), 's1')[0]['header']
+    at = {'x': (head['x0'] + head['x1']) / 2, 'y': (head['y0'] + head['y1']) / 2}
+    doc, got = _run(doc, 'place_rev_mark', sheet='s1', **at)
+    doc, again = _run(doc, 'place_rev_mark', sheet='s1', **at)
+    assert got['pin']['kind'] == 'bom' and again['already'] and len(_marks(doc)) == 1
+
+
 def test_a_marker_that_fits_nowhere_at_full_size_is_smaller(monkeypatch):
     doc, _ = _run(build_sample(), 'new_rev', by='DG')
     monkeypatch.setattr(revmarks._Grid, 'free', lambda self, r: r[2] - r[0] < 7.0)
