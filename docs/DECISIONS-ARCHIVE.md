@@ -6293,3 +6293,16 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - HB: rule 51, with 54b and 58d, at 9cd367455f1a.
 - Tests: `tests/test_no_feature_names.py`, `tests/test_small_radius.py`, `tests/test_brake_die.py`, `tests/test_part_dimensions.py`, `tests/test_ordinate_lines.py`.
 - Reopen if: handbuilt-cad changes one of these rules.
+
+## ADR-392: The engineer changes the numbers of the tolerance block for one drawing (2027-01-02, Daniel in words; changes ADR-218, ADR-388)
+- Context, the owner's words, 2026-12-30: "how do we allow small modifications to an individual drawing file's tolerance block by the engineer editing a drawing? Such changes would only be saved within the drawing file itself, so must not alter the controlled tolerance block saved in the vault."
+- Decision:
+  - The Sheet tab's Tolerance block has `Change for this drawing only…`: one box for each row, the angle too, with the standard number beside it. A 3D print with a build direction has its XY and its Z rows, a wire harness one number for each length.
+  - The numbers are kept in the drawing file only. The list says `Changed here:` and the name of the block. `Back to the standard block` takes them away and keeps the pick; picking another block takes them away too. Numbers equal to the standard ones are no change. One undo step.
+  - The rows, the words and the ASME line stay the block's. Only numbers can be typed, each over 0.
+  - Sizes follow the changed row as they follow the block. On a released drawing it is another tolerance, so it takes the next full letter (ADR-319).
+  - The numbers are in the unit they were typed in. When the model's unit changes, Save to vault stops until they are typed again or taken away (ADR-150).
+- Rejected: typing free text in the block (a row could say anything); a second list of changed blocks (it would look like a controlled one).
+- HB: rule 58 has the engineer's own block that wins; handbuilt-cad has no editor, so nothing to copy.
+- Tests: `tests/test_tolerance_own.py`.
+- Reopen if: Daniel wants words or rows of the engineer's own in the block.

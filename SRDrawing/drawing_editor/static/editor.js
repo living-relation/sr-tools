@@ -1551,7 +1551,7 @@ var tolTry = null;          // the block looked at and not used yet; null: the o
 var tolFile = '';
 
 function tolRows() {
-  if (tolFile !== scene.file.path) { tolFile = scene.file.path; tolTry = null; }
+  if (tolFile !== scene.file.path) { tolFile = scene.file.path; tolTry = null; tolOwn = false; }
   var t = scene.tolerance, at = tolTry === null ? t.now : tolTry, group = '', html = '';
   if (!t.choices.some(function (c) { return c[0] === at; })) { at = t.now; tolTry = null; }
   t.choices.forEach(function (c) {
@@ -1574,8 +1574,12 @@ function tolSample() {
   }
   $('tol-sample').classList.toggle('trial', trial);
   $('tol-use').hidden = $('tol-back').hidden = !trial;
+  var n = t.numbers, open = tolOwn && !trial && !!n;
+  $('tol-change').hidden = trial || !n || open;
+  $('tol-standard').hidden = trial || t.now !== 'own' || open;
+  $('tol-own').hidden = !open;
   $('tol-why').textContent = t.locked || (trial ? 'Sample. The drawing still has its own block.' :
-    t.now && t.now !== 'own' ? 'Picked for this drawing. A change of the process note does not change it.' : '');
+    t.now === 'own' ? 'These values are in this drawing only. The controlled block is not changed, and a change of the process note does not change them.' : t.now && t.now !== 'own' ? 'Picked for this drawing. A change of the process note does not change it.' : '');
 }
 
 $('tol-pick').addEventListener('change', function (e) {
@@ -1588,6 +1592,46 @@ $('tol-use').addEventListener('click', function () {
   run('set_tolerance_block', {block: block});
 });
 $('tol-back').addEventListener('click', function () { tolTry = null; tolRows(); $('tol-pick').focus(); });
+
+// Other numbers in this drawing's block (ADR-392): one box a row, the standard number beside it. Kept in the drawing file only.
+var tolOwn = false;         // the boxes are open
+
+function tolBoxes() {
+  var n = scene.tolerance.numbers, rows = [];
+  function add(part, name, r, sign) { rows.push({part: part, name: name, std: r[0], now: r[1], sign: sign}); }
+  if (n.harness) n.harness.forEach(function (r) { add('harness', r[0], r.slice(1), '+'); });
+  (n.xy || []).forEach(function (r) { add('xy', 'XY ' + r[0], r.slice(1), '\u00b1'); });
+  (n.rows || []).forEach(function (r) { add('rows', (n.xy ? 'Z ' : '') + r[0], r.slice(1), '\u00b1'); });
+  if (n.angle) add('angle', 'Angles \u00b0', n.angle, '\u00b1');
+  $('tol-own-rows').innerHTML = rows.map(function (r) {
+    return '<tr><td>' + esc(r.name) + '</td><td>' + (r.std === null ? '' : r.sign + r.std) + '</td><td>' + r.sign + ' <input type="number" step="any" min="0" required data-part="' +
+      r.part + '" data-std="' + r.std + '" value="' + r.now + '" aria-label="' + esc(r.name) + ', this drawing"></td></tr>';
+  }).join('');
+  tolDiffers();
+}
+
+function tolDiffers() {
+  $('tol-own-rows').querySelectorAll('input').forEach(function (i) { i.classList.toggle('differs', i.value !== '' && Number(i.value) !== Number(i.dataset.std)); });
+}
+
+$('tol-own-rows').addEventListener('input', tolDiffers);
+$('tol-change').addEventListener('click', function () {
+  tolOwn = true;
+  tolBoxes();
+  tolSample();
+  $('tol-own-rows').querySelector('input').select();
+});
+$('tol-own-back').addEventListener('click', function () { tolOwn = false; tolSample(); $('tol-change').focus(); });
+$('tol-own').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var args = {};
+  $('tol-own-rows').querySelectorAll('input').forEach(function (i) {
+    if (i.dataset.part === 'angle') args.angle = i.value;
+    else (args[i.dataset.part] = args[i.dataset.part] || []).push(i.value);
+  });
+  run('change_tolerance_block', args, function () { tolOwn = false; tolRows(); });
+});
+$('tol-standard').addEventListener('click', function () { run('change_tolerance_block', {standard: true}); });
 
 // The finish note (ADR-389): pick a finish, fill in its details, read the words, put them on the drawing. finTry holds the pick
 // while the sheet still has its old note: {key, values, text, missing, own}; own: names of the details typed freely.

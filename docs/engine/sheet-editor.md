@@ -197,6 +197,7 @@ of its own and no angle row. Engraved marks in the process note add one row for 
 unless it is a harness. With no unit read the block has no length rows and the drawing check says so. The
 table is `sheet2d/processes.py` (`TOL_STD`, `TOL_CLASS`), copied from handbuilt-cad, which changes first.
 `set_tolerance_block` with a `block` of `sheet2d/tolblock.py` `CHOICES` prints another block of that table on this drawing; empty follows the process note again (ADR-388).
+`change_tolerance_block` changes its numbers for this drawing only: `rows`, one for each row in the order it prints, `xy` for a 3D print's width and length, `angle`; `harness` for a harness; `standard` goes back (ADR-392).
 
 `set_finish` with a `key` of `sheet2d/finishnote.py` `FINISHES` and its `values`, or with `text` of your own, puts the finish note on the drawing (`FINISH: ...`); empty text takes it off. `finish_words` gives the words and what is still missing, and changes nothing (ADR-389).
 

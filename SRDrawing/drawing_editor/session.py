@@ -50,6 +50,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'accept_limit',   # a shape limit accepted by name, never by an agent (ADR-255)
                 'set_process',   # the process note, how the part is made (ADR-166)
                 'set_tolerance_block',   # the drawing's tolerance block, the engineer's pick (ADR-388)
+                'change_tolerance_block',   # its numbers for this drawing only, the engineer's (ADR-392)
                 'set_finish',   # the finish note, the engineer's pick (ADR-389)
                 'set_build_direction', 'move_build_mark',   # how a 3D print is built (ADR-385)
                 'set_slots',   # how the drawing sizes its slots (ADR-359)

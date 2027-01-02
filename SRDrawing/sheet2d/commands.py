@@ -154,6 +154,7 @@ COMMAND_DOCS = {
     'save': 'Save the drawing JSON.',
     'load': 'Replace this drawing with a JSON file.',
     'set_tolerance_block': 'The tolerance block of the drawing, only ever the engineer\'s pick (ADR-388): block, a key of sheet2d/tolblock.py CHOICES such as "waterjet"; empty follows the process note. Rows set with set_tolerance_tiers go.',
+    'change_tolerance_block': 'The numbers of the tolerance block for this drawing only, only ever the engineer\'s word (ADR-392): rows, one number for each row in the order it prints, xy the same for a 3D print\'s width and length, angle in degrees; harness, one plus for each length. standard true goes back to the block as it is.',
     'set_finish': 'The finish note, only ever the engineer\'s pick (ADR-389): text, its words, printed as FINISH: ...; key and values, the finish of sheet2d/finishnote.py FINISHES they came from and its details. Empty text takes it off.',
     'finish_words': 'Read only: the words a finish note would have (key, values) and the details still missing.',
     'set_build_direction': 'The model axis a 3D print is built along (axis +X to -Z, empty takes it back), only ever the engineer\'s word (ADR-385): the tolerance block then has an XY and a Z column and sheet 1 an arrow marked Z.',
@@ -319,6 +320,11 @@ def _cmd_reorder(doc, args):
 def _cmd_set_tolerance_block(doc, args):
     from . import tolblock
     return tolblock.put(doc, args.get('block'))
+
+
+def _cmd_change_tolerance_block(doc, args):
+    from . import tolblock
+    return tolblock.change(doc, args)
 
 
 def _cmd_set_finish(doc, args):
@@ -2362,6 +2368,7 @@ COMMANDS = {
     'save': _cmd_save,
     'load': _cmd_load,
     'set_tolerance_block': _cmd_set_tolerance_block,
+    'change_tolerance_block': _cmd_change_tolerance_block,
     'set_finish': _cmd_set_finish,
     'finish_words': _cmd_finish_words,
     'set_build_direction': _cmd_set_build_direction,
@@ -2474,6 +2481,7 @@ export_pdf = _bind('export_pdf')
 save = _bind('save')
 load = _bind('load')
 set_tolerance_block = _bind('set_tolerance_block')
+change_tolerance_block = _bind('change_tolerance_block')
 set_finish = _bind('set_finish')
 finish_words = _bind('finish_words')
 set_build_direction = _bind('set_build_direction')
