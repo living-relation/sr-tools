@@ -234,7 +234,7 @@ def test_a_hole_that_opens_only_at_the_bottom_gets_a_bottom_view(tmp_path, proje
         # every hole from the same edges of the block, whichever side it is drawn from (ADR-247)
         d = DrawingDocument.from_dict(doc)
         rows = partdims.ordinates(partdims._sheet_parts(d, next(q for q in d.sheets if q['id'] == 'dims')))
-        got = {key: [round(m['value'], 2) for m in rows[key] if 'HOLE' in m['auto']] for key in rows}
+        got = {key: [round(m['value'], 2) for m in rows[key] if 'HOLE' in m['name']] for key in rows}
         assert got[('pd_bottom', 'u')] == [30.0] and got[('pd_top', 'u')] == [10.0, 60.0]
         assert got[('pd_bottom', 'v')] == [15.0] == got[('pd_top', 'v')]
         ends = [(round(m['value'], 2), round(m['along'], 2)) for m in rows[('pd_bottom', 'v')] if m.get('end')]

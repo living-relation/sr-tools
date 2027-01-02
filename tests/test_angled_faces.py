@@ -144,7 +144,7 @@ def test_a_view_square_to_an_angled_face(tmp_path):
     # the places are read along the face, from its corner
     dims = auxview.dims_of(sheet, el)
     texts = [str(part) for i in _items(model, 'dims') for part in i]
-    assert dims and [t for t in ('3X HOLE 10', '3X HOLE 30', '2X HOLE 27.5', '2X HOLE 52.5', '2X HOLE 77.5') if t not in texts] == []
+    assert dims and [t for t in ('3X 10', '3X 30', '2X 27.5', '2X 52.5', '2X 77.5') if t not in texts] == []
     angle = next(e for e in sheet['elements'] if e['id'] == el['angle'])
     assert A.measure(model, sheet, angle) == pytest.approx(35, abs=0.05) and angle['bind']['view'] == 'd_front'
     kept = str(tmp_path / 'strut.srdrawing')

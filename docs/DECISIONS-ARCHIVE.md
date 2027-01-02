@@ -6277,6 +6277,23 @@ later number wins. Never edit an entry: a change is a new entry in `DECISIONS.md
 - Tests: `tests/test_process_blocks.py`, `tests/test_build_direction.py`, `tests/test_tolerance_pick.py`.
 - Reopen if: handbuilt-cad changes a value; it changes there first.
 
+## ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its own tolerance line (2027-01-02, handbuilt-cad PR 306, template 9cd367455f1a; changes ADR-160, ADR-309, ADR-320, ADR-324, ADR-359, ADR-373, ADR-377, ADR-387, adds to ADR-378, ADR-388)
+- Context: handbuilt-cad merged its rules 51, 54b and 58d. Its changes are copied without asking (ADR-284). Its rule 49a, diameters of posts and necks, came in the same pull request and follows here on its own.
+- Decision:
+  - A dimension prints its value, its symbols, its count and its tolerance, and nothing else. Gone beside a value: `HOLE`, `SLOT`, `INSIDE`, `OUTSIDE`, bend names with LEFT or RIGHT, and the name an
+    engineer could type on a location line (`2X HOLE 60` is `2X 60`; `SLOT 2X R3` is `2X R3`; `R2 INSIDE` is `R2`). Notes and the bend table keep their words: they are not dimensions.
+  - The editor no longer offers a name for a location line. Its hint still says what stands there; nothing of it prints.
+  - Checks lists a word typed beside a size, or in a note with an arrow and a size, that names or describes the feature. It prints as typed and stops nothing.
+  - A radius under 2 mm on paper is called out on sheet 1 instead, in the view of the same side, when that view is at least 1.2 times as large. It goes back when that view is made smaller or removed.
+    It takes the engineer's tolerance and words in either place.
+  - The radius a leader points to gets a center mark, on the formed views and the flat pattern, when its arc is at least 1 mm on paper and nothing marks its center yet. The view's `Center marks` switch turns it off too.
+  - A press brake punch or die, the tool itself, is a machined part whose block has one more line, `GROUND SURFACES` ±.0008 (mm ±0.02). It is in the picker's list too. Checks says when the notes leave
+    out its hardness, its ground surfaces or its largest load, and never fills one in. A part bent on a press brake keeps the bent block.
+- Kept difference: no larger view is added for a small radius when no view on sheet 1 is larger; it stays with the other sizes and the engineer can add a detail (ADR-117, ADR-248).
+- HB: rule 51, with 54b and 58d, at 9cd367455f1a.
+- Tests: `tests/test_no_feature_names.py`, `tests/test_small_radius.py`, `tests/test_brake_die.py`, `tests/test_part_dimensions.py`, `tests/test_ordinate_lines.py`.
+- Reopen if: handbuilt-cad changes one of these rules.
+
 ## ADR-392: The engineer changes the numbers of the tolerance block for one drawing (2027-01-02, Daniel in words; changes ADR-218, ADR-388)
 - Context, the owner's words, 2026-12-30: "how do we allow small modifications to an individual drawing file's tolerance block by the engineer editing a drawing? Such changes would only be saved within the drawing file itself, so must not alter the controlled tolerance block saved in the vault."
 - Decision:

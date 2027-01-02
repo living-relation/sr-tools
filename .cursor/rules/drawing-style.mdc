@@ -27,12 +27,12 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - MATERIAL prints the model's own; a typed one goes into the model first; with none the box stays blank (ADR-367).
 - MATERIAL says `SEE BOM` only when the drawing has a BOM; a long one breaks onto two lines before it shrinks (ADR-121, ADR-222).
 - The SCALE box of every sheet prints that sheet's ratio, never words; a view at another scale prints its own (ADR-332).
-- A scale the engineer typed or picked prints as given and is never swapped; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
+- A scale the engineer typed or picked prints as given; standard scales go on past 1:200 in 1-2-5 steps (ADR-357).
 - Text stays inside its box, 0.5 mm clear, and shrinks only when too long (ADR-241, ADR-258).
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
-- Tolerance block: rows by how the part is made; no standard named, none by feature (ADR-218, 378, 390); a 3D print: XY, Z (ADR-385); engineers pick or change it (ADR-388, 392).
-- Dimensions never depend on the process (ADR-387).
-- Nothing is drawn over a table, the title or tolerance block, the rev log or the border (ADR-289, ADR-336).
+- Tolerance block: rows by how the part is made; no standard named (ADR-378, ADR-390); a 3D print: XY, Z (ADR-385); a press brake tool: `GROUND SURFACES` (ADR-391); engineers pick or change it (ADR-392).
+- The process never changes dimensions (ADR-387).
+- Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
 - Finish: one note `FINISH: ...`, engineer's pick; a standard without its revision, no brand, no title box (ADR-389).
 - No torque, threadlocker or edge-break note, and no assembly instruction (`tests/test_standing_rules.py`; DRAWING-RULES 19).
@@ -67,13 +67,15 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 ## Sizes
 - Parts get full sizes, assemblies only overall reference sizes in parentheses (ADR-006). Each size once, in one method (ADR-160, ADR-221).
 - Size a feature only where it is parallel to the screen: never on a 3D view or a detail of one, by hand either (ADR-302).
-- A size prints as modeled, with the decimals typed in Fusion and no zero added; an engineer can add zeros, never take a digit away (ADR-295, ADR-326, ADR-331).
+- A size prints as modeled, with the decimals typed in Fusion; an engineer can add zeros, never take a digit (ADR-295, ADR-326, ADR-331).
 - SR Drawing adds no tolerance of its own; one prints beside a size only where the engineer typed it (ADR-027, ADR-146).
 - Dimension style: value level in the broken line, 1 mm gaps, extension lines 1 mm off the edge and 1 mm past the arrow (ADR-218).
-- An overall size takes the side with the fewest lines crossed and nothing over it (ADR-218, ADR-323).
+- An overall size takes the side with the fewest lines crossed (ADR-218, ADR-323).
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
-- A location line stops at the first feature it places, and its number counts all at that place (`2X HOLE 60`, ADR-377).
-- Every location line runs to its feature and stops at other words (ADR-324). Callout words never stand on the part (ADR-384).
+- A location line stops at the first feature it places; its number counts all there (`2X 60`, ADR-377).
+- A dimension never names its feature: no SLOT, INSIDE, LEFT (ADR-391).
+- A radius under 2 mm on paper: on sheet 1 if larger there; its center marked (ADR-391).
+- Location lines stop at other words (ADR-324). Callout words never stand on the part (ADR-384).
 - Checks lists drafting mistakes (ADR-263, ADR-267).
 - Letters cut in a part get no sizes (ADR-341); a text is one note: its words, font, size, depth, a color other than the part's, and the line under it is placed (ADR-355).
 
@@ -92,9 +94,9 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; where the two diff
 - Weldment: a cut list read from the model, bottom to top, which the engineer can turn around on one drawing; ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279, ADR-365).
 
 ## BOM and balloons
-- The BOM always reads bottom to top, on every sheet: header at the bottom, item 1 just above it, later items upward (ADR-353).
+- The BOM always reads bottom to top, on every sheet: header at the bottom, item 1 just above it (ADR-353).
 - The drawing carries its own BOM on top of the title block; it continues on added sheets, every row once (ADR-089, ADR-221).
-- A dragged BOM goes anywhere, lines up within 4 mm of the border or the title block, and grows upward with new rows (ADR-370).
+- A dragged BOM goes anywhere, lines up within 4 mm of border or title block, grows up (ADR-370).
 - Columns: ITEM, QTY, PART NUMBER, DESCRIPTION, MFR P/N, MATERIAL / FINISH; every cell but MFR P/N is locked to the part files (ADR-088, ADR-134).
 - Every row has a Spark or a maker's part number; one with neither stops Save to vault (ADR-226, ADR-227).
 - One place decides what a BOM row is; a sub-assembly that is its own file is one row and one balloon (ADR-317).

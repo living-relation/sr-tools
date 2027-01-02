@@ -8,6 +8,11 @@ A pull request that changes the drawing code (`sheet2d`, `vieweng`) adds an entr
 - Folder: `2027-01-02-tolerance-own/`: `boxes.png` (the boxes open, the standard numbers beside them), `used.png` (after Use these values).
 - Result: the sheet prints the typed number, the other rows stay. FH-201, the editor page in the cloud; work Fusion later (T25).
 
+## 2027-01-02 · ADR-391 · sizes without names, small radii, the press brake tool block
+- Folder: `2027-01-02-no-feature-names/`: `before-block-2.png`, `after-block-2.png` (a made-up milled block: no word beside a size), `small-radius-sheet-1.png` (its 2.5 mm corners called out on sheet 1,
+  drawn larger, with a center mark), `after-bent-2.png` (flat pattern: no bend name beside 92.0, a center mark at the R4), `press-brake-tool.png` (the line `GROUND SURFACES`).
+- Result: read at print scale, nothing over the part. The trial found a fault in the new code (a part with sizes on three sides and small corners could not be drawn); fixed and tested. Cloud; work Fusion later (T24).
+
 ## 2026-12-30 · ADR-390 · tolerance rows matched to other shops
 - No picture: only the numbers in the tolerance block change, and the tests read the printed text.
 

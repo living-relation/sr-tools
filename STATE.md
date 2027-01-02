@@ -1,8 +1,8 @@
 # STATE (max 30 lines, overwrite only)
 Repo: sr-tools (was sr-drawing-pack)
 Branch: main (integration branch feat/claude/drawing-pack, ADR-113)
-Last_Verified_SHA: a388783c
-Updated: 2027-01-01 -- Claude Code: state files checked against GitHub and the work threads; main is at f11d2e2a (pull request 501, 2026-12-29), ADR-388 to 390 wait on the integration branch; Question IDs: the coordinator hands them out
+Last_Verified_SHA: f4d9abbf
+Updated: 2027-01-02 -- Claude Code: the engineer can change the block's numbers for one drawing (392); the vault will own tolerance values and sheet templates, H7 answered (393); Question IDs: the coordinator hands them out
 
 ## Current Goal
 - Objective: design in Fusion, draw in SR Drawing, save to the vault, submit, approve, working on the live system (ADR-375).
@@ -22,7 +22,7 @@ Updated: 2027-01-01 -- Claude Code: state files checked against GitHub and the w
 - Backlog: BACKLOG.md (the finish list on top; the queue below it holds later ideas, not planned work)
 - Checks in work Fusion: docs/TEST-VERSION-CHECKS.md
 - Branch_States: generated
-- Latest_ADR: ADR-390 (tolerance rows match other shops), ADR-389 (the finish note picker), ADR-388 (the engineer picks the tolerance block)
+- Latest_ADR: ADR-393 (the vault owns values and templates), ADR-392 (numbers changed for one drawing), ADR-390 (rows match other shops)
 - Last_Cleanup: 2026-12-27 @ 27ad01c (STATE, BACKLOG, README, branches; before it 2026-12-26 @ 0074822: AGENTS, rules, SPEC, DECISIONS); workstation-core template_id 7342b5837348
 - Kept_Branches: feat/claude/drawing-pack (integration branch, ADR-113).
 - Question_Counter: Y8

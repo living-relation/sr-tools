@@ -145,7 +145,7 @@ def test_slot_boss_and_corner_radii_notes():
     facts = {'groups': [], 'holes': [], 'sides': [[], []],
              'rounds': [[6.0, 6.0, 6.0, False, False], [40.0, 40.0, 2.0, True, False]]}
     what = P.shown({'extent': (0.0, 60.0, 0.0, 60.0), 'lines': lines}, facts)
-    assert [t for t, _p, _r in P.round_notes(what, 'mm')] == ['R6.0 OUTSIDE', 'R2.0 INSIDE']
+    assert [t for t, _p, _r in P.round_notes(what, 'mm')] == ['R6.0', 'R2.0']
 
 
 def test_a_raised_slot_shape_is_no_slot():
@@ -200,20 +200,30 @@ def test_a_vent_pattern_is_one_callout():
 
 
 
+def test_no_dimension_prints_a_name():
+    # rule 51, ADR-391: the names above are the editor's hints only
+    from sheet2d.render import render_sheets
+    doc = _drawing('plain')
+    sheets = render_sheets(DrawingDocument.from_dict(doc))
+    said = [str(i[3]) for i in sheets[1].items if i[0] == 'tx']
+    assert {'45', '60', '(120)', '(24)'} <= {t.replace('.0', '') for t in said}
+    assert not [t for t in said if any(c.isdigit() for c in t) and any(w in t for w in ('HOLE', 'SLOT', 'BOSS', 'EDGE', 'END', 'TOP', 'SIDE'))]
+    with pytest.raises(ValueError, match='no name'):
+        execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 45.0, 'name': 'WALL'})
+
+
 def test_edge_breaks_and_tiny_radii_are_left_out():
     assert 'EDGE 19.8' not in _ords(_drawing('break', step_x=19.8))['top.u']      # beside the hole at 20
     assert 'EDGE 119.8' not in _ords(_drawing('end', step_x=119.8))['top.u']      # beside the end at 120
     what = {'slots': [], 'bosses': [], 'radii': [{'inside': False, 'r': r, 'at': [(0, 0)]} for r in (0.3, 2.0)]}
-    assert [t for t, _p, _r in P.round_notes(what, 'mm', 1.0)] == ['R2.0 OUTSIDE']
+    assert [t for t, _p, _r in P.round_notes(what, 'mm', 1.0)] == ['R2.0']
     assert len(P.round_notes(what, 'mm', 5.0)) == 2
 
 
-def test_rename_hide_and_restore_one_dimension():
+def test_hide_and_restore_one_dimension():
     doc = _drawing('edit')
-    doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 45.0, 'name': ' wall  a '})['document']
     doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 20.0, 'hidden': True})['document']
-    assert _ords(doc)['top.u'][:2] == ['WALL A 45', 'HOLE/BOSS 60']
-    doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 45.0, 'name': None})['document']
+    assert _ords(doc)['top.u'][:2] == ['EDGE 45', 'HOLE/BOSS 60']
     doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 20.0, 'hidden': False})['document']
     assert _ords(doc)['top.u'][:2] == ['HOLE 20', 'EDGE 45']
     assert next(e for e in _sheet(doc)['elements'] if e['id'] == 'pd_top')['edits'] == []
@@ -221,13 +231,13 @@ def test_rename_hide_and_restore_one_dimension():
         execute(doc, 'part_dimensions', {'id': 'v_top', 'axis': 'u', 'at': 1.0})
 
 
-def test_a_name_whose_edge_is_gone_is_flagged():
+def test_a_hidden_dimension_whose_edge_is_gone_is_flagged():
     doc = _drawing('gone')
-    doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 45.0, 'name': 'WALL'})['document']
+    doc = execute(doc, 'part_dimensions', {'id': 'pd_top', 'axis': 'u', 'at': 45.0, 'hidden': True})['document']
     later = _drawing('gone', step_x=50.0)       # the same views, drawn again from the changed model
     assert 'EDGE 50' in _ords(later)['top.u']
     assert 'EDGE 50' in _ords(doc)['top.u']   # the distance follows by itself
-    assert _warnings(doc) == ['the dimension you named WALL at 45 is gone from the model']
+    assert _warnings(doc) == ['the dimension you hid at 45 is gone from the model']
 
 
 def test_a_model_change_adds_new_callouts_and_keeps_deleted_ones_away():

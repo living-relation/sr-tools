@@ -55,7 +55,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
                 'set_build_direction', 'move_build_mark',   # how a 3D print is built (ADR-385)
                 'set_slots',   # how the drawing sizes its slots (ADR-359)
                 'set_sheet_size',   # every sheet of the drawing, from the Sheet tab (ADR-221)
-                'part_dimensions',   # rename or hide one dimension of the Dimensions sheet (ADR-160)
+                'part_dimensions',   # hide or show one dimension of the Dimensions sheet (ADR-160)
                 'weldment', 'place_weld', 'move_weld', 'delete_weld',   # ADR-161
                 'place_gdt', 'move_gdt', 'delete_gdt',   # tolerance frames, datums, surface finish (ADR-381)
                 'crop_view', 'uncrop_view', 'break_view', 'unbreak_view',   # ADR-382
@@ -69,7 +69,7 @@ ENGINE_EDITS = ('move_bom', 'split_table', 'merge_tables', 'move_balloon', 'dele
 # itself, from the model it has (ADR-319).
 SAID = {'sheet_metal': ('key', 'value', 'notes', 'note', 'text'),
         'weldment': ('on', 'weld_table', 'cut_list_down', 'notes', 'note', 'text', 'process', 'quality'),
-        'part_dimensions': ('id', 'axis', 'at', 'name', 'hidden', 'added')}
+        'part_dimensions': ('id', 'axis', 'at', 'hidden', 'added')}
 # Commands that read the drawing and change nothing: no undo step.
 READ_ONLY = ('snap_at', 'smart_preview', 'rev_marks', 'finish_words')
 # What still works while a Rebuild draws every view again (ADR-176): looking, not changing.

@@ -47,9 +47,9 @@ def rect(w, h, r=0.0):
 @pytest.mark.parametrize('deg, ends', [(0, [(24, 17), (38, 17)]), (90, [(31, 10), (31, 24)]), (150, [(24.9378, 20.5), (37.0622, 13.5)])])
 def test_a_slot_is_its_end_radius_and_its_two_radius_centres(deg, ends):
     q = C.read(turned(slot(6, 20), deg))
-    assert q['kind'] == 'slot' and (q['w'], q['h']) == pytest.approx((6, 20)) and [r for r, _p in q['radii']] == pytest.approx([3, 3]) and not q['odd']
+    assert q['kind'] == 'slot' and (q['w'], q['h']) == pytest.approx((6, 20)) and [r for r, *_x in q['radii']] == pytest.approx([3, 3]) and not q['odd']
     assert q['at'] == q['ends'] and [p == pytest.approx(e, abs=1e-3) for p, e in zip(sorted(q['at']), ends)] == [True, True]
-    assert all(math.dist(p, c) == pytest.approx(3) and math.dist(p, (31, 17)) == pytest.approx(10) for (_r, p), c in zip(q['radii'], q['ends']))      # on the round ends
+    assert all(math.dist(p, c) == pytest.approx(3) and math.dist(p, (31, 17)) == pytest.approx(10) for (_r, p, _m), c in zip(q['radii'], q['ends']))      # on the round ends
     assert q['anchors'] == ([c + (True,) for c in q['ends']], [c[::-1] + (True,) for c in q['ends']])
 
 
@@ -87,7 +87,7 @@ def test_a_corner_on_an_arc_is_not_given_twice():
     key = [{'kind': 'arc', 'c': (0.0, 0.0), 'r': 5.0, 'a0': -math.pi / 2 + a, 'a1': 1.5 * math.pi - a}, {'kind': 'line', 'a': (-2, -5 * math.cos(a)), 'b': (-2, -14)},
            {'kind': 'line', 'a': (-2, -14), 'b': (2, -14)}, {'kind': 'line', 'a': (2, -14), 'b': (2, -5 * math.cos(a))}]
     q = C.read(key)
-    assert places(q) == [[-2, 0, 2], [-14, 0]] and [r for r, _p in q['radii']] == [5.0] and q['centers'] == [((0.0, 0.0), 5.0)]
+    assert places(q) == [[-2, 0, 2], [-14, 0]] and [r for r, *_x in q['radii']] == [5.0] and q['centers'] == [((0.0, 0.0), 5.0)]
 
 
 def test_unequal_corners_are_not_one_callout():
@@ -177,7 +177,7 @@ def test_the_engineers_words_and_tolerance_on_a_slot(tmp_path):
 def test_an_older_drawing_never_gives_an_overall_length_either(tmp_path):
     doc = _drawing(tmp_path, part(*slot_at(22, 16, 6, 20)))
     del doc['properties']['sheet_metal']['cut_words']
-    assert on_flat(doc) == {'SLOT 6 X 14 CENTER TO CENTER THRU': 1}
+    assert on_flat(doc) == {'6 X 14 CENTER TO CENTER THRU': 1}
 
 
 def test_words_typed_on_a_slot_of_a_formed_view_move(tmp_path):

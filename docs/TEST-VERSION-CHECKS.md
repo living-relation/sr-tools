@@ -29,7 +29,7 @@ Crossed off: R2 (ADR-342), F6 (ADR-169), L2 (ADR-354), T12 (ADR-369, 372), H3 (A
 - L3: a leader dragged level or upright is drawn as it is, Checks names it, Save to vault still goes.
 
 ## Batch 5 (in the integration branch since 2026-12-27)
-Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c.
+Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both on 8662bc0c; T20 (tiny board parts with all four sides, on main, 2027-01-01).
 - S1 to S5 (ADR-357): a typed scale (3:4, 1:12.5) prints exactly as typed for a sheet and for one view; "12", "1:0" and a word are refused;
   a view keeps its typed scale through Rebuild; an assembly longer than 50 m gets a drawing at 1:500 or smaller; balloons stand clear after a new scale.
 - P1 to P5 (ADR-370): the parts list can be dragged anywhere, a dashed box shows where it lands, it lines up within about 4 mm of the title block
@@ -40,19 +40,20 @@ Crossed off: T17 (ADR-385, on 5aaa20cc), T18 (ADR-386) and T19 (ADR-387), both o
   two blind holes that face each other each have their own callout.
 - T3 (ADR-360): a tapped through hole whose bore ends a hair short of the face: Checks says so, the callout gives the depth.
 - T4 (ADR-362): only a mesh body, or a mesh made a solid: no drawing, and the reason. A mesh beside a real body: the drawing is made.
-- T20 (found in T18): on a circuit board's own drawing the tiniest parts show all four sides in the flat views.
 - T6 (ADR-365): a weldment's `Cut list reads down` tick turns the list around on that drawing only. T7 (ADR-351): the parts list stands a little above the title block.
-- T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X HOLE 15`; on a flat pattern `2X 10`.
+- T8 (ADR-377): two holes in line: the location line stops at the first one and reads `2X 15`; on a flat pattern `2X 10`.
 - T9 (ADR-378): mark an assembly as welded: the editor asks which kind, the tolerance block is empty until it is said; `WELDED SHEET METAL` prints `.XXX ±.030`, `LARGE WELDMENT` `±.063`.
   A milled part prints `.XXX ±.005`, a laser cut plate 1/4 in thick `±.010`.
 - T21 (ADR-388): on the Sheet tab pick another Tolerance block: the sample changes, the drawing only after `Use this block`; Undo, Save, open again: it stands as picked.
 - T22 (ADR-389): on the Sheet tab pick a Finish note, `Anodize, colored`: `Put on drawing` stays off until the color is given; then the note is on the sheet; Save, open again, change only the color.
 - T23 (ADR-390): a bent sheet metal part prints `.XXX ±.010` (mm `X.XX ±0.25`); a milled mm part prints `X ±0.5`, `X.X ±0.25`, `X.XX ±0.13`, and so does a circuit board.
+- T24 (ADR-391): a milled part with a slot, holes and 2 mm corner radii: no size has a word like SLOT or INSIDE beside it; the small radius is on sheet 1 with a small cross at its center when that view is larger.
+  On the Sheet tab pick `Press brake punch or die`: the block gains `GROUND SURFACES`.
 - T25 (ADR-392): on the Sheet tab `Change for this drawing only…`, type another last number, `Use these values`: the sheet prints it; save, open again: it stands; `Back to the standard block` takes it away.
 - T10 (ADR-364): a V weld with a groove angle and a root gap: the gap prints inside the V, the angle beyond it, and no weld table appears by itself.
 - T11 (ADR-379): an assembly with screws and tapped holes: no thread lines in any view, detail or exploded view; `Cosmetic threads` in a view's properties shows them there. A part drawing still has them.
 - T13 (ADR-361): with Rev marker on, click a view twice: one triangle, just off its upper right corner; click a parts-list row: one triangle beside or right above the list.
-- T14 (ADR-373): a bent part with two different bend radii: each `R INSIDE` on the Dimensions sheet stands inside its bend, not across the metal.
+- T14 (ADR-373): a bent part with two different bend radii: each bend radius on the Dimensions sheet stands inside its bend, not across the metal.
 - G1 (ADR-381): on a part's drawing, place a Tolerance on an edge and one under a hole callout, a Datum on an edge, a Surface finish on an edge and with a leader; drag, double-click, Delete; Save, open again: all stand as placed.
 - G2 (ADR-382): on a long part, Break a view and drag a break line: the view in line breaks too and the sizes do not change. Crop a view with a circle, drag it, Delete, Undo. Rebuild, Save, open again: all stand as made.
 - G3 (ADR-382): on a part with an inside feature, draw a Broken-out section round it and click its depth in another view; type another depth, drag it, Undo. Same on an assembly. Rebuild after a model change: cut again.

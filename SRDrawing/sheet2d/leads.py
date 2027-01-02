@@ -16,7 +16,7 @@ FLAT, STEEP = 15.0, 80.0    # degrees from level: outside these the angled part 
 GOOD = (30.0, 65.0)         # what a placer looks for first
 
 KEY = 'leaders'             # the drawing file's word for it: 'bent', or 'straight' in a drawing saved before ADR-354
-TYPES = ('balloon', 'note_flag', 'hole', 'dim', 'text_note', 'flat_item', 'part_dims', 'gdt')
+TYPES = ('balloon', 'note_flag', 'hole', 'dim', 'text_note', 'flat_item', 'part_dims', 'part_radii', 'gdt')
 
 
 def style(doc):

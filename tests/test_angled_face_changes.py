@@ -102,8 +102,8 @@ def test_the_view_stays_whole_when_the_countersinks_cut_the_edge(tmp_path):
         lines = [ln for ln in A.view_place(model, sheet, el)['geom']['lines'] if ln['style'] == 'vis']
         bores = {(round(ln['c'][0], 1), round(ln['c'][1], 1)) for ln in lines if ln['kind'] == 'circle' and abs(ln['r'] - 3.3) < .02}
         assert len(bores) == 2, lines
-        texts = [re.sub(r'^\d+X (?=HOLE)', '', str(p)) for i in _items(model, 'dims') for p in i]     # a shared place has its count first (ADR-377)
-        assert not [t for t in ('HOLE 6', 'HOLE 15', 'HOLE 30', 'HOLE 45', 'HOLE 24') if t not in texts]
+        texts = [re.sub(r'^\d+X (?=\d+$)', '', str(p)) for i in _items(model, 'dims') for p in i]     # a shared place has its count first (ADR-377)
+        assert not [t for t in ('6', '15', '30', '45', '24') if t not in texts]
         assert A.measure(model, sheet, next(e for e in sheet['elements'] if e['id'] == el['angle'])) == pytest.approx(35, abs=0.05)
     assert _views(now)[0]['id'] == before['id']
 
@@ -122,7 +122,7 @@ def test_a_callout_goes_clear_when_its_face_turns(tmp_path, deg):
 def test_checks_names_a_callout_on_a_turned_size(tmp_path):
     doc, _step = _drawn(tmp_path, block())
     model = DrawingDocument.from_dict(doc)
-    size = next(i for i in _items(model, 'dims') if i[0] == 'tx' and i[3] == 'HOLE 45')
+    size = next(i for i in _items(model, 'dims') if i[0] == 'tx' and i[3] == '45')
     assert size[7] not in (0, 90)
     hole = next(e for s in doc['sheets'] for e in s['elements'] if e['type'] == 'hole' and e['count'] == 2)
     hole['x'], hole['y'] = size[1] - 2, size[2] - 1
@@ -161,7 +161,7 @@ def test_a_hole_on_the_very_edge_of_its_face_keeps_the_face_its_places_and_its_a
     model = DrawingDocument.from_dict(doc)
     u0, u1, v0, v1 = auxview._box(view)
     assert view['aux']['flat'] and (u1 - u0) * (v1 - v0) > 48 * 60
-    texts = [i[3].split('HOLE ')[1] for i in _items(model, 'dims') if i[0] == 'tx' and 'HOLE ' in i[3]]
+    texts = [re.sub(r'^\d+X (?=[\d.]+$)', '', i[3]) for i in _items(model, 'dims') if i[0] == 'tx' and re.fullmatch(r'(?:\d+X )?[\d.]+', i[3])]
     past = {-along} - {0.0}           # past the edge it is a place like any other (work Fusion 2026-12-26: 1.0 mm was nowhere on the drawing)
     assert {15, 45} | past <= {float(t) for t in texts} and _angles(doc) == [30.0] and _of_a_view(doc) == []
     sheet = next(s for s in model.sheets if s['id'] == 'dims')

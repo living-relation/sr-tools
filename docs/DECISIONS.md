@@ -144,7 +144,7 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-273, ADR-281, ADR-282, ADR-295, ADR-304, ADR-308, ADR-313, ADR-319, ADR-324, ADR-331.
 - ADR-159: SR Tools updates itself when Fusion closes, the same on every PC. Changed in part by ADR-223.
 - ADR-160: Part drawings get a Dimensions sheet with named ordinates. Changed in part by ADR-221, ADR-285, ADR-295, ADR-304,
-  ADR-324, ADR-359.
+  ADR-324, ADR-359, ADR-391.
 - ADR-161: Weldment drawings follow the handbuilt-cad template. Changed in part by ADR-218, ADR-222, ADR-279, ADR-313, ADR-319.
 - ADR-162: Save to vault guesses the part type, browses for files, and shows its answer in the window. Changed in part by ADR-166.
 - ADR-163: The editor screen stays put, with icons instead of paragraphs.
@@ -314,7 +314,7 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-308: On the flat pattern a slot is one callout placed by its centre; another shape is sized by its corners and arc centres;
   no word says what a cut-out is for. Changed in part by ADR-324, ADR-359.
 - ADR-309: Each hole is called out once, where its open end shows; a section for one that no view can show. Changed in part by
-  ADR-360, ADR-387.
+  ADR-360, ADR-387, ADR-391.
 - ADR-310: One of our numbers on two parts stops Save to vault.
 - ADR-311: A shop file is made from the model in the same save; nothing sliced or nested goes to the vault. Changed in part by
   ADR-334, ADR-335.
@@ -329,13 +329,13 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-318: A changed material, BOM part number or quantity takes a new rev letter, and sparkCAD says which.
 - ADR-319: The model and its drawing never have different rev letters (a decimal is for layout and spelling only), and nothing
   that comes from the model can be changed on the drawing; a save that breaks this stops, never only warns.
-- ADR-320: An angled flange gets the sizes that fix its length and place, and none twice.
+- ADR-320: An angled flange gets the sizes that fix its length and place, and none twice. Changed in part by ADR-391.
 - ADR-321: This file is the short list plus the entries in full below; a new entry goes at the end in full, and `python
   tools/decisions/decisions.py move` writes the list again.
 - ADR-322: An SR tool never writes to a record that another file uses. Changed in part by ADR-337.
 - ADR-323: Two extension lines may cross; an overall size over another dimension line is listed.
 - ADR-324: Every location line runs to its feature; a rectangle cut-out is its four sides and one radius. Changed in part by
-  ADR-377.
+  ADR-377, ADR-391.
 - ADR-325: A part number this vault never gave out counts as none; every vault needs step 0312 before the add-in is used with it.
   Changed in part by ADR-337.
 - ADR-326: The engineer can add zeros to any one size, and only zeros. Changed in part by ADR-331.
@@ -370,7 +370,8 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-355: A text cut in a part is called out with its font, size, depth and color, and a line under it gives its place.
 - ADR-357: Any typed scale, and standard scales for an assembly of any size.
 - ADR-358: A leader that crosses another annotation never stops a save.
-- ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length.
+- ADR-359: A slot is its end radius and a place for each of its two radius centers, never its overall length. Changed in part by
+  ADR-391.
 - ADR-360: THRU means all the way through, and a hole is called out only where it is seen. Changed in part by ADR-387.
 - ADR-361: One revision triangle near each view that changed and one beside the parts list, however much changed there.
 - ADR-362: A scan or a mesh gets no part drawing.
@@ -384,12 +385,13 @@ The decisions below this list are in full because no test holds them yet, or bec
 - ADR-371: Checks says when the bends between two edges could use up the tolerance block if K is a little off; K lives only in
   Fusion's sheet metal rule; the tolerance is read from the block in force; never a stop.
 - ADR-372: The revision table starts with the ECR number, and its short columns are as wide as their longest text.
-- ADR-373: A bend's own radius is called out from inside the bend, never across the sheet.
+- ADR-373: A bend's own radius is called out from inside the bend, never across the sheet. Changed in part by ADR-391.
 - ADR-376: GitHub shares the main tests out over several machines; the required job `checks` waits for all of them and fails when
   one failed or a test ran nowhere.
-- ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place.
+- ADR-377: A location line stops at the first feature it places, and its number counts the ones that share the place. Changed in
+  part by ADR-391.
 - ADR-378: The tolerance block starts from the numbers people normally use, and a weldment says which kind it is. Changed in part
-  by ADR-385, ADR-390.
+  by ADR-385, ADR-390, ADR-391.
 - ADR-379: An assembly drawing shows no thread lines until the engineer turns them on for a view.
 - ADR-380: Explode lines drawn by hand are moved, stretched and bent on the sheet with the mouse.
 - ADR-381: Tolerance frames, datum symbols and surface finish symbols are placed in the drawing editor.
@@ -400,11 +402,14 @@ The decisions below this list are in full because no test holds them yet, or bec
   ADR-390.
 - ADR-386: A circuit board is one item: one part number, one file, one row.
 - ADR-387: A count covers what its view shows, corners too; a hidden hole gets its place; FAR SIDE from the face shown; every
-  process is dimensioned alike.
-- ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-392.
+  process is dimensioned alike. Changed in part by ADR-391.
+- ADR-388: The engineer picks the drawing's tolerance block in the editor and sees a sample first. Changed in part by ADR-391,
+  ADR-392.
 - ADR-389: The engineer picks the finish in the editor, worded after the standards, and fills in the details.
 - ADR-390: The tolerance block matches what other shops publish, and an assembled board takes the assembly block. Changed in part
   by ADR-393.
+- ADR-391: No dimension names its feature, a small radius goes to a larger view with a center mark, and a press brake tool has its
+  own tolerance line.
 - ADR-392: The engineer changes the numbers of the tolerance block for one drawing.
 
 ### Replaced or finished: kept as history
