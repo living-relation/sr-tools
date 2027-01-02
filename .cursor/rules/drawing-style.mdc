@@ -32,7 +32,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Sheet 2 and on carry one thin strip, with no rev table or tolerance block (ADR-155). The Spark logo is locked on Spark's own drawings (ADR-204).
 - Tolerance block: rows by process, no standard named (ADR-378, ADR-390); print: XY, Z (ADR-385); assembly:
   loosest part (ADR-395); brake tool: `GROUND SURFACES` (ADR-391); engineers edit one drawing's (ADR-392), owners all (ADR-393).
-- Process never changes dimensions (ADR-387).
+- Process changes no dimension (ADR-387).
 - Nothing is drawn over a table, a block, the rev log or the border (ADR-289, ADR-336).
 - Notes are numbered, upper case, each on one sheet; a note the engineer typed prints word for word (ADR-180, ADR-233).
 - Finish: one note `FINISH: ...`, engineer's pick; a standard without its revision, no brand, no title box (ADR-389).
@@ -75,10 +75,10 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Dimensions sheet: ordinates from the lower left 0,0, one callout per hole size, a hole table for 6 or more of a size (ADR-160, ADR-229).
 - A location line stops at the first feature it places; its number counts all there (`2X 60`, ADR-377).
 - A dimension never names its feature; a small radius goes to a larger view (ADR-391).
-- A diameter: on its full circle, or in a section along it (ADR-394).
+- A diameter: on its full circle, or in a section along it (ADR-394); a groove no end view shows: a section across it (ADR-398).
 - Location lines stop at other words (ADR-324). Callout words never stand on the part (ADR-384).
 - Checks lists drafting mistakes (ADR-263, ADR-267).
-- Letters cut in a part get no sizes (ADR-341); a text is one note: words, font, size, depth; the line under it is placed (ADR-355).
+- Letters cut in a part get no sizes (ADR-341); a text is one note, its line placed (ADR-355).
 
 ## Holes, sheet metal, welds
 - There are no slanted holes. A hole in an angled face is sized in a view square to that face, `VIEW A` (ADR-305, ADR-328, ADR-340).
@@ -90,7 +90,7 @@ its rules come from handbuilt-cad `drawing/DRAWING-RULES.md`; kept differences: 
 - Callouts in ISO syntax; never invent a depth. A thread comes from Fusion's feature, never the bore's size; no tap drill prints (ADR-288, ADR-295).
 - A bent part's holes, pockets and cutouts are sized on the FLAT PATTERN, in the face they are cut from (ADR-396); formed views: what bending makes (ADR-304, ADR-320).
 - A bend radius prints in the note; where bends differ, in the bend table and from inside each bend (ADR-327, ADR-329, ADR-373).
-- Sheet metal and weld lines say only what the model or the engineer says, else NOT READ (ADR-313); no shape is judged, no K prints (ADR-397).
+- Sheet metal and weld lines: what the model or the engineer says, else NOT READ (ADR-313); no shape is judged, no K prints (ADR-397).
 - Flat bar: thickness x width and metal, then `FLAT BAR`; no gauge (ADR-239).
 - Weldment: a cut list read from the model, bottom to top, can be turned around on one drawing; ISO 2553 system B symbols, weld notes and key (ADR-161, ADR-279, ADR-365).
 

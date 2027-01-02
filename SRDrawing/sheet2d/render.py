@@ -203,6 +203,12 @@ def draw_annotation(canvas, doc, sheet, el):
         draw_center_mark(canvas, float(el['x']), float(el['y']), _mark_radius(doc, sheet, el))
     elif kind == 'hole':
         draw_hole_callout(canvas, el, hole_lines(doc, el))
+        if el.get('mid'):           # the center of the radius it points to (ADR-398)
+            from .anchors import to_sheet, view_place
+            view = next((v for v in sheet.get('elements') or [] if v.get('id') == el.get('view')), None)
+            place = view_place(doc, sheet, view) if view else None
+            if place:
+                draw_center_mark(canvas, *to_sheet(place, *el['mid']), float(el['dia']) / 2 * place['s'])
 
 def out_of_date(doc, el):
     """The warning a view prints in place of its lines, or '': never old lines (ADR-114), blank until it is drawn from the
