@@ -83,14 +83,14 @@ def test_a_slanted_bend_line_is_placed_by_both_ends_but_not_on_an_older_drawing(
     from sheet2d.features import num
     doc = DrawingDocument.from_dict(_drawing(tmp_path, B.tray()))
     b, = [b for b in SM.state(doc.properties)['bends'] if b['skew']]
-    ends = {'%.1f %s %s' % (round(v, 9), b['id'], e) for p, e in ((b['p0'], 'LEFT'), (b['p1'], 'RIGHT')) for v in p}
+    ends = {'%.1f' % round(v, 9) for p in (b['p0'], b['p1']) for v in p}         # its tag stands on the line, never beside a number (ADR-391)
     before = {num(v, 'mm') for p in (b['p0'], b['p1']) for v in p}
 
     def printed():
         return {it[3] for it in render_sheets(doc)[1].items if it[0] == 'tx'}
     assert ends <= printed()
     del doc.properties[SM.KEY]['bend_names']          # last issued before ADR-273
-    assert before <= printed() and not ends & printed() and '0,0' in printed()
+    assert before <= printed() and '0,0' in printed()
     del doc.properties[SM.KEY]['bend_ends']           # last issued before ADR-266
     assert not before <= printed()
 
@@ -151,8 +151,8 @@ def test_a_slanted_flange_says_where_zero_is_and_names_every_bend_location(tmp_p
     """handbuilt-cad DRAWING-RULES 50a, 81, 83 (template 2213469b104b, ADR-273); the same numbers as its own test."""
     doc = _drawing(tmp_path, B.tray())
     text = _flat_sheet(doc)
-    for want in ('0,0 (OFF PART)', 'TO ZERO ON METAL USE THE CORNER AT X 22.1, Y 0.', '20.0 B1', '27.0 B2', '113.0 B3 LEFT',
-                 '143.0 B3 RIGHT', '110.0 B3 LEFT', '80.0 B3 RIGHT', 'B3 LINE RUNS (45\u00b0) FROM HORIZONTAL; ITS END LOCATIONS GOVERN.',
+    for want in ('0,0 (OFF PART)', 'TO ZERO ON METAL USE THE CORNER AT X 22.1, Y 0.', '20.0', '27.0', '113.0',
+                 '143.0', '110.0', '80.0', 'B3 LINE RUNS (45\u00b0) FROM HORIZONTAL; ITS END LOCATIONS GOVERN.',
                  '3X \u23006 THRU', 'R2', '4.08', '2.92'):
         assert want in text, want
     plain = _flat_sheet(_drawing(tmp_path, B.strip([30, 90, 60, 90, 30])))

@@ -127,7 +127,6 @@ def problems(doc):
     for sheet in doc.sheets:
         for el in sheet.get('elements') or []:
             texts = [t for target in [el] + own_of(el) for t in (target.get(k) for k in ('before', 'after', 'below'))]
-            texts += [e.get('name') for e in el.get('edits') or []]
             if el.get('type') in ('dim', 'hole', 'part_dims', 'part_tables', 'flat_item'):
                 out += ['the words "%s" beside a size hold a number that is not the model\'s: change them' % t
                         for t in texts if t and has_size(t)]

@@ -1,5 +1,5 @@
 """A slot cut right through a plate shows from above and from below: one view sizes it, the other one gives its edges no size (ADR-359).
-Full run in Fusion, 2026-12-27: the bottom view printed EDGE 35 and HOLE/EDGE 25 for a slot the top view had sized."""
+Full run in Fusion, 2026-12-27: the bottom view printed 35 and 25 for a slot the top view had sized."""
 import pytest
 
 pytest.importorskip('OCP')
@@ -38,7 +38,7 @@ def words(tmp_path_factory):
 
 
 def test_the_top_view_sizes_the_slot(words):
-    assert {'SLOT 90', 'SLOT 130', 'SLOT 30', '2X R5'} <= set(words['d_top'])
+    assert {'90', '130', '30', '2X R5'} <= set(words['d_top'])
 
 
 def test_the_bottom_view_does_not_size_its_edges_again(words):
@@ -46,4 +46,4 @@ def test_the_bottom_view_does_not_size_its_edges_again(words):
 
 
 def test_a_hole_level_with_the_slots_edge_keeps_its_size(words):
-    assert {'HOLE 300', 'HOLE 25', '⌀9 THRU'} <= set(words['d_bottom'])
+    assert {'300', '25', '⌀9 THRU'} <= set(words['d_bottom'])

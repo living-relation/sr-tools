@@ -31,7 +31,7 @@ def leaders(doc):
 def test_the_leader_and_its_text_stay_in_the_open_side_of_the_bend(tmp_path, segs):
     doc, _step = drawn(tmp_path, B.strip(segs, r=[2.0, 5.0]))
     got = leaders(doc)
-    assert sorted(t for t, *_x in got) == ['R2 INSIDE', 'R5 INSIDE']
+    assert sorted(t for t, *_x in got) == ['R2', 'R5']
     for _text, path, box, place, middle in got:
         tip = path[0]
         assert (path[1][0] - tip[0]) * (middle[0] - tip[0]) + (path[1][1] - tip[1]) * (middle[1] - tip[1]) > 0      # off the metal
@@ -44,7 +44,7 @@ def test_the_leader_and_its_text_stay_in_the_open_side_of_the_bend(tmp_path, seg
 
 def test_a_bend_with_no_room_inside_is_called_out_like_any_other(tmp_path):
     doc, _step = drawn(tmp_path, B.strip([12, 90, 10, 90, 12], r=[2.0, 3.0]))
-    assert sorted(t for t, *_x in leaders(doc)) == ['R2 INSIDE', 'R3 INSIDE']
+    assert sorted(t for t, *_x in leaders(doc)) == ['R2', 'R3']
 
 
 def test_a_drawing_issued_before_keeps_its_callouts_where_they_are(tmp_path):

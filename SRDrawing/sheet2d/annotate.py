@@ -183,6 +183,8 @@ def block_text(props):
         else:
             lines.append('TOLERANCES:')
             lines += ['  %-6s\u00b1%s' % (_tier_pattern(t['decimals'], inch), _row_value(t, inch)) for t in tiers]
+        if tiers and P.is_brake_die(words(props)) and (picked(props) or not (sheet and sheet['bends'])):
+            lines.append('  ' + P.ground_row(inch))
         lines.append(angle)
         if 'laser_engrave' in P.keys(props.get('process')):
             lines.append(P.engraved_row(inch))

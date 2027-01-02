@@ -102,7 +102,7 @@ def render_sheets(doc):
             elif kind == 'flat_item':
                 from .flatsheet import draw_item     # a flat pattern sheet's own marks, tables and notes (ADR-158)
                 draw_item(canvas, doc, sheet, el)
-            elif kind in ('part_dims', 'part_tables'):
+            elif kind in ('part_dims', 'part_tables', 'part_radii'):
                 from .partdims import draw_item     # a part's dimensions sheet (ADR-160)
                 draw_item(canvas, doc, sheet, el)
             elif kind == 'weld':

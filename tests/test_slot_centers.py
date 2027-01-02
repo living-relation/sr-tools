@@ -35,7 +35,7 @@ def test_a_part_with_no_flat_pattern_gives_the_end_radius_and_both_centers():
     assert {80.0, 92.0} <= set(places[0]) and 40.0 in places[1]
 
 
-@pytest.mark.parametrize('words, listed', [('SLOT 6 X 18 THRU', True), ('2X SLOT 6.0 X 18.0', True), ('SLOT 6 X 12 CENTER TO CENTER THRU', False), ('SLOT 8 X 18', False)])
+@pytest.mark.parametrize('words, listed', [('SLOT 6 X 18 THRU', True), ('6 X 18 THRU', True), ('2X 6.0 X 18.0', True), ('6 X 12 CENTER TO CENTER THRU', False), ('8 X 18', False)])
 def test_an_overall_length_typed_in_a_note_is_listed(words, listed):
     doc = execute(_drawing('typed'), 'add_note', {'text': words})['document']
     assert any('overall length of a slot' in line for line, _s, _e in draftcheck._typed_slots(D(doc), 'mm')) == listed
@@ -138,4 +138,4 @@ def test_a_notch_with_a_round_end_gives_its_width_its_radius_and_that_radiuss_ce
     notch = (B.box(37, -5, -5, 6, 20, 20), B.drill(40, 15, 3.0, -5, 20))
     doc, _s = drawn(tmp_path, part(*notch))
     xs, ys = FS.ordinate_values(SM.state(D(doc).properties))
-    assert {round(x, 1) for x in xs[:-1]} == {0.0, 37.0, 43.0} and 15.0 in {round(y, 3) for y in ys} and 'R3 INSIDE' in _flat_sheet(doc)
+    assert {round(x, 1) for x in xs[:-1]} == {0.0, 37.0, 43.0} and 15.0 in {round(y, 3) for y in ys} and 'R3' in _flat_sheet(doc).split()

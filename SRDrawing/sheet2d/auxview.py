@@ -364,14 +364,14 @@ def rows(view, el):
     for axis, e in zip('uv', _axes(a['turn'])):
         at = lambda p: p[0] * e[0] + p[1] * e[1]
         zero = min(at(p) for p in pts)
-        items = [{'at': zero, 'value': 0.0, 'along': 0.0, 'auto': '', 'name': '', 'end': True, 'own': {}, 'hidden': False, 'plain': True}]
+        items = [{'at': zero, 'value': 0.0, 'along': 0.0, 'name': '', 'end': True, 'own': {}, 'hidden': False, 'plain': True}]
         for q in sorted(at(h) for h in el['holes']):
             if any(abs(q - i['at']) < 2 * SAME for i in items):
                 continue
             value = abs(q - zero)
             edit = edit_of(el, axis, value)
-            items.append({'at': q, 'value': value, 'along': q - zero, 'auto': 'HOLE', 'own': ownsize.find(el, axis, (value,)), 'plain': True,
-                          'name': 'HOLE' if edit is None or edit.get('name') is None else edit['name'], 'hidden': bool(edit and edit.get('hidden')),
+            items.append({'at': q, 'value': value, 'along': q - zero, 'name': 'HOLE', 'own': ownsize.find(el, axis, (value,)), 'plain': True,
+                          'hidden': bool(edit and edit.get('hidden')),
                           'where': typed_along([e[0] * r + e[1] * v for r, v in zip(right, up)], zero, q)})
         out[axis] = sorted(items, key=lambda i: i['at']) if len(items) > 1 else []
     return out
@@ -399,7 +399,7 @@ def draw_rows(sh, view, el, mid, s, units, props=None, pick=False):
         where = [low[k] + i['along'] * s for i in items]
         for item, pos in zip(items, spread(where, ORD_STEP)):
             mine = [h[1 - k] for h in map(turned, el['holes']) if item['value'] > 0 and abs(h[k] - item['at']) < 2 * SAME]
-            text = ordlines.counted(len(mine), ' '.join(t for t in reversed(_row_text(item, units, props)) if t))
+            text = ordlines.counted(len(mine), _row_text(item, units, props))
             wide, half = text_width_mm(text, ORD_H), ORD_STEP / 2
             ordlines.draw(sh, lambda p, q: on((p - centre[k]) * s, (q - centre[1 - k]) * s), edges, k, item['at'],
                           min(mine) if mine else min(p[1 - k] for loop in loops for p in loop if abs(p[k] - item['at']) < 2 * SAME),

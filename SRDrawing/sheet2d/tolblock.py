@@ -12,6 +12,7 @@ CHOICES = (
     ('mill_metal', 'Machined', 'Milled or turned, metal', 'CNC MILLED', '', None),
     ('mill_soft', 'Machined', 'Milled or turned, plastic or wood', 'CNC MILLED', 'PLASTIC', None),
     ('saw', 'Machined', 'Sawn, metal', 'SAWN', '', None),
+    ('brake_die', 'Machined', 'Press brake punch or die, the tool itself', 'PRESS BRAKE DIE', '', None),
     ('router', 'Cut from sheet or plate', 'Routed, any thickness', 'CNC ROUTED', '', None),
     ('laser_thin', 'Cut from sheet or plate', 'Laser cut (fiber or CO2), under 1/4 in (6.35 mm)', 'LASER CUT', '', _THIN),
     ('laser_thick', 'Cut from sheet or plate', 'Laser cut (fiber or CO2), 1/4 in (6.35 mm) and thicker', 'LASER CUT', '', _THICK),
